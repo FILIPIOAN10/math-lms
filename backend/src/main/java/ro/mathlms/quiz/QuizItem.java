@@ -87,6 +87,10 @@ public class QuizItem {
     @Column(name = "numeric_answer", length = NumericAnswer.MAX_LENGTH)
     private String numericAnswer;
 
+    /** In a „Test asemănător” (V85): the question of the old paper this one stands in for; null = none. */
+    @Column(name = "follow_up_of_item_id")
+    private Long followUpOfItemId;
+
     /** The most characters a section heading (with its instruction) may have - the column's length. */
     public static final int MAX_SECTION = 300;
 
@@ -167,6 +171,11 @@ public class QuizItem {
     /** Marks a question that still needs its picture (import "[imagine]"). */
     public void requireImage(boolean required) {
         this.imageRequired = required && imageKey == null;
+    }
+
+    /** Stands in for this question of the paper the test follows up (V85). */
+    public void standInFor(Long itemId) {
+        this.followUpOfItemId = itemId;
     }
 
     /** Puts this question under a heading; blank = no heading. */

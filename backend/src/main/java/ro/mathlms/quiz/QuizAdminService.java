@@ -360,6 +360,19 @@ public class QuizAdminService {
         return saved;
     }
 
+    /**
+     * A copy of any question, with everything it holds, as a new one at {@code position} of a test nobody took yet
+     * („Test asemănător” takes questions from the teacher's other tests this way).
+     */
+    @Transactional
+    public QuizItem copyItemInto(Long itemId, Long quizId, int position) {
+        Quiz target = getQuiz(quizId);
+        requireNotTaken(target, "nu mai poți adăuga întrebări");
+        QuizItem copy = copyItem(getItem(itemId), target, position);
+        dropScoreCaches();
+        return copy;
+    }
+
     /** A question with everything it holds, as a new one in {@code target}. */
     private QuizItem copyItem(QuizItem item, Quiz target, int position) {
         QuizItem fresh = new QuizItem(target, position, item.getType(),

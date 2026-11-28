@@ -94,6 +94,10 @@ public class Quiz {
     @Column(name = "teacher_id")
     private Long teacherId;
 
+    /** „Test asemănător” (V85): the graded paper this test was made from, for that student; null = an ordinary test. */
+    @Column(name = "follow_up_of_attempt_id")
+    private Long followUpOfAttemptId;
+
     /** The chapter its questions practise unless one says otherwise (E6 mastery map); {@code null} = untagged. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "chapter_id")
@@ -107,6 +111,11 @@ public class Quiz {
     /** Records who owns the test: its creator (or whoever copied it). */
     public void ownedBy(Long teacherId) {
         this.teacherId = teacherId;
+    }
+
+    /** Made from this graded paper's lost questions (V85): the two papers can then be compared question by question. */
+    public void followUpOf(Long attemptId) {
+        this.followUpOfAttemptId = attemptId;
     }
 
     public void update(String title, String description) {

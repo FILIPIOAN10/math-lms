@@ -57,6 +57,8 @@ public enum AuditAction {
     QUIZ_FROM_PHOTOS(AuditCategory.QUIZ),
     /** A test made of „Teme recapitulative” exercises (V82); the quiz's own QUIZ_CREATED row comes with it. */
     QUIZ_FROM_RECAP(AuditCategory.QUIZ),
+    /** „Test asemănător” (V85) for one student, from their graded paper; QUIZ_CREATED and the homework come with it. */
+    QUIZ_FOLLOW_UP(AuditCategory.QUIZ),
     RECAP_REVIEWED(AuditCategory.CONTENT),
     RECAP_EDITED(AuditCategory.CONTENT),
     /** A question's right answer changed after the fact, every paper marked again. */
