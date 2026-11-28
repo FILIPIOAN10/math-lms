@@ -27,6 +27,9 @@ const api = vi.hoisted(() => ({
   getAiImportSettings: vi.fn(),
   getTutorSettings: vi.fn(),
   saveOptionMistake: vi.fn(),
+  getFollowUpProposal: vi.fn(),
+  createFollowUpTest: vi.fn(),
+  getFollowUpComparison: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -86,6 +89,7 @@ describe('AdminGradingPage', () => {
     api.getAiImportSettings.mockResolvedValue({ enabled: false })
     api.getTutorSettings.mockResolvedValue({ enabled: false })
     api.saveOptionMistake.mockResolvedValue(undefined)
+    api.getFollowUpComparison.mockResolvedValue({ followsUp: null, followUps: [] })
   })
 
   describe('„De ce e greșit” from the paper', () => {
@@ -904,5 +908,67 @@ describe('AdminGradingPage', () => {
 
     expect(screen.queryByTestId('attempts-line')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /\+1 încercare/ })).not.toBeInTheDocument()
+  })
+
+  describe('„Test asemănător”', () => {
+    const lost = (awardedPoints: number) => detail({
+      status: 'GRADED', score: awardedPoints,
+      items: [{
+        itemId: 101, position: 1, type: 'SINGLE_CHOICE', statement: 'Rezolvă', points: 4, barem: null,
+        selectedOptionText: '2', correctOptionText: '3', correct: awardedPoints === 4, awardedPoints, photoUploaded: false,
+        photoIds: [], teacherComment: null,
+      }],
+    })
+
+    it('makes a test of similar questions for this student from a graded paper, and links to it', async () => {
+      api.getFollowUpProposal.mockResolvedValue({
+        attemptId: 50, quizTitle: 'Simulare EN', studentName: 'Ana', suggestedTitle: 'Simulare EN — test asemănător',
+        questions: [{
+          itemId: 101, number: '1', type: 'SINGLE_CHOICE', statement: 'Rezolvă', points: 4, awardedPoints: 0,
+          enChapter: null, suggestedIndex: 0, candidates: [{
+            kind: 'QUESTION', id: 7, type: 'SINGLE_CHOICE', statement: 'Alta la fel', points: 4, origin: 'Banca',
+            image: null, options: ['1', '2'], parts: [],
+          }],
+        }],
+      })
+      api.createFollowUpTest.mockResolvedValue({ quizId: 77, assignmentId: 5, questionCount: 1 })
+      await openAttempt(lost(0))
+
+      await userEvent.click(screen.getByRole('button', { name: 'Test asemănător' }))
+      expect(await screen.findByRole('heading', { name: 'Test asemănător pentru Ana' })).toBeInTheDocument()
+      expect(api.getFollowUpProposal).toHaveBeenCalledWith(50)
+      await userEvent.click(await screen.findByRole('button', { name: 'Creează testul și dă-i-l (1 întrebare)' }))
+
+      expect(api.createFollowUpTest).toHaveBeenCalledWith(50, expect.objectContaining({
+        picks: [{ itemId: 101, kind: 'QUESTION', id: 7 }],
+      }))
+      expect(await screen.findByTestId('follow-up-done')).toHaveTextContent('doar lui Ana')
+      expect(screen.getByRole('link', { name: 'Vezi testul' })).toHaveAttribute('href', '/admin/quizzes/77/preview')
+    })
+
+    it('is not offered while the paper waits for its grade, nor when every point was won', async () => {
+      await openAttempt(detail())
+      expect(screen.queryByRole('button', { name: 'Test asemănător' })).not.toBeInTheDocument()
+    })
+
+    it('shows on the paper of a similar test how it compares with the old one, and opens the old paper', async () => {
+      api.getFollowUpComparison.mockImplementation((id: number) => Promise.resolve(id === 50 ? {
+        followsUp: {
+          attemptId: 40, quizTitle: 'Testul 1', understood: 1, total: 1,
+          pairs: [{ oldNumber: '2', oldStatement: 'Veche', oldAwarded: 0, oldPoints: 4, newNumber: '1', newAwarded: 4, newPoints: 4 }],
+        },
+        followUps: [],
+      } : { followsUp: null, followUps: [] }))
+      await openAttempt(lost(4))
+
+      expect(await screen.findByTestId('follow-up-comparison')).toHaveTextContent('S-a prins la 1 din 1 întrebare.')
+      await userEvent.click(screen.getByRole('button', { name: 'Deschide lucrarea din „Testul 1”' }))
+      await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('attempt=40'))
+    })
+
+    it('is not offered on a perfect paper', async () => {
+      await openAttempt(lost(4))
+      expect(screen.queryByRole('button', { name: 'Test asemănător' })).not.toBeInTheDocument()
+    })
   })
 })

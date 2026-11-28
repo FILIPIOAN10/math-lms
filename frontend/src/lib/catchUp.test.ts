@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { catchUpQuizzes, defaultCatchUpDue, weakStudentIds } from '@/lib/catchUp'
+import { catchUpQuizzes, defaultCatchUpDue, notInFuture, weakStudentIds } from '@/lib/catchUp'
 import type { ClassMastery, QuizSummary } from '@/lib/api'
 
 const grid: ClassMastery = {
@@ -46,5 +46,14 @@ describe('catchUpQuizzes', () => {
 describe('defaultCatchUpDue', () => {
   it('is one week later at 20:00 local time', () => {
     expect(defaultCatchUpDue(new Date(2026, 10, 9, 15, 30))).toBe('2026-11-16T20:00')
+  })
+})
+
+describe('notInFuture', () => {
+  it('refuses now and the past, accepts later', () => {
+    const now = Date.parse('2026-11-28T20:00:00Z')
+    expect(notInFuture('2026-11-28T20:00:00Z', now)).toBe(true)
+    expect(notInFuture('2026-11-28T19:59:00Z', now)).toBe(true)
+    expect(notInFuture('2026-11-28T20:01:00Z', now)).toBe(false)
   })
 })

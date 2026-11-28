@@ -75,6 +75,10 @@ Docker · GitHub Actions
   lesson → practice → mini test, mock papers in the last three weeks). The estimate is kept day by day and drawn
   against the target; the teacher sees who is falling behind and can pin a chapter into a student's plan; the parent
   reads it. No AI involved.
+- "Test asemănător": from a graded paper, a test for that one student with a similar question for each one they lost
+  points on (an unseen question from the teacher's other tests or an approved collection exercise, same EN chapter,
+  nearest by meaning first when indexed), given as homework to them only; the new paper is then compared with the old
+  one question by question ("understood 3 of 4"). Search and copy, no AI.
 
 **Accounts and privacy**
 - Email + password and Google sign-in; new accounts wait for the teacher's approval, or join directly through a class

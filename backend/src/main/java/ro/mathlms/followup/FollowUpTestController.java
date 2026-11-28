@@ -10,22 +10,29 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import ro.mathlms.followup.FollowUpDtos.ComparisonDto;
 import ro.mathlms.followup.FollowUpDtos.CreateRequest;
 import ro.mathlms.followup.FollowUpDtos.CreatedDto;
 import ro.mathlms.followup.FollowUpDtos.ProposalDto;
 import ro.mathlms.teaching.TeacherScope;
 
-/** „Test asemănător” from a graded paper: what could replace each lost question, then the test made of the picks. */
+/**
+ * „Test asemănător” from a graded paper: what could replace each lost question, the test made of the picks, and then
+ * the two papers side by side.
+ */
 @RestController
 @RequestMapping("/api/admin/quiz/attempts/{attemptId}/follow-up")
 @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
 public class FollowUpTestController {
 
     private final FollowUpTestService service;
+    private final FollowUpComparisonService comparisonService;
     private final TeacherScope scope;
 
-    public FollowUpTestController(FollowUpTestService service, TeacherScope scope) {
+    public FollowUpTestController(FollowUpTestService service, FollowUpComparisonService comparisonService,
+                                  TeacherScope scope) {
         this.service = service;
+        this.comparisonService = comparisonService;
         this.scope = scope;
     }
 
@@ -39,5 +46,12 @@ public class FollowUpTestController {
     public ResponseEntity<CreatedDto> create(@PathVariable Long attemptId, @Valid @RequestBody CreateRequest request) {
         scope.requireAttempt(attemptId);
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(attemptId, request));
+    }
+
+    /** Did it stick: this paper next to the one it follows up, and the tests made from it. */
+    @GetMapping("/comparison")
+    public ComparisonDto comparison(@PathVariable Long attemptId) {
+        scope.requireAttempt(attemptId);
+        return comparisonService.compare(attemptId);
     }
 }

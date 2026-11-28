@@ -2099,6 +2099,88 @@ export async function reopenGrading(attemptId: number): Promise<void> {
   await postJson(`/admin/quiz/attempts/${attemptId}/reopen`, {})
 }
 
+/**
+ * „Test asemănător”: a replacement for a lost question - a question of another of the teacher's tests (`origin` = its
+ * title) or an approved exercise of the collection (`origin` = its key, "T8-19"); `image` = its picture's key or null.
+ */
+export interface FollowUpCandidate {
+  kind: 'QUESTION' | 'RECAP'
+  id: number
+  type: QuizItemType
+  statement: string
+  points: number
+  origin: string
+  image: string | null
+  options: string[]
+  parts: string[]
+}
+
+/** A question the student lost points on, its replacements best first, the one picked by default (null = none left). */
+export interface FollowUpQuestion {
+  itemId: number
+  number: string
+  type: QuizItemType
+  statement: string
+  points: number
+  awardedPoints: number
+  enChapter: { id: number; code: string; title: string } | null
+  candidates: FollowUpCandidate[]
+  suggestedIndex: number | null
+}
+
+export interface FollowUpProposal {
+  attemptId: number
+  quizTitle: string
+  studentName: string
+  suggestedTitle: string
+  questions: FollowUpQuestion[]
+}
+
+/** What could replace each question the student lost points on (graded papers only). No AI: a search of the bank. */
+export async function getFollowUpProposal(attemptId: number): Promise<FollowUpProposal> {
+  const response = await apiFetch(`/admin/quiz/attempts/${attemptId}/follow-up`)
+  return response.json()
+}
+
+/** The picked replacements as a published test, given as homework to this paper's student only. */
+export async function createFollowUpTest(attemptId: number, input: {
+  title: string
+  /** ISO instant. */
+  dueAt: string
+  picks: { itemId: number; kind: FollowUpCandidate['kind']; id: number }[]
+}): Promise<{ quizId: number; assignmentId: number; questionCount: number }> {
+  const response = await postJson(`/admin/quiz/attempts/${attemptId}/follow-up`, input)
+  return response.json()
+}
+
+/** A question of the old paper and the one that stood in for it; `newAwarded` null = not graded yet. */
+export interface FollowUpPair {
+  oldNumber: string
+  oldStatement: string
+  oldAwarded: number
+  oldPoints: number
+  newNumber: string
+  newAwarded: number | null
+  newPoints: number
+}
+
+/**
+ * Did it stick: for a paper of a „Test asemănător”, the paper it was made from question by question (`followsUp`,
+ * null otherwise); for any paper, the tests made from it (`attemptId` null = not written yet).
+ */
+export interface FollowUpComparison {
+  followsUp: { attemptId: number; quizTitle: string; pairs: FollowUpPair[]; understood: number; total: number } | null
+  followUps: {
+    quizId: number; quizTitle: string; attemptId: number | null; status: QuizAttemptStatus | null
+    understood: number; total: number
+  }[]
+}
+
+export async function getFollowUpComparison(attemptId: number): Promise<FollowUpComparison> {
+  const response = await apiFetch(`/admin/quiz/attempts/${attemptId}/follow-up/comparison`)
+  return response.json()
+}
+
 /** A plain GET the browser makes itself for an <img>; the auth cookie rides along via the /api proxy. */
 export function attemptPhotoUrl(attemptId: number, itemId: number, photoId: number): string {
   return `/api/admin/quiz/attempts/${attemptId}/responses/${itemId}/photos/${photoId}`
