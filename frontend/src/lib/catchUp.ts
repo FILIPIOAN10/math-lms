@@ -33,3 +33,8 @@ export function defaultCatchUpDue(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
+
+/** A deadline the dialog may not send: not after now (the server refuses it too, with less to go on). */
+export function notInFuture(iso: string, now: number = Date.now()): boolean {
+  return !(Date.parse(iso) > now)
+}

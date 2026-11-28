@@ -2099,6 +2099,60 @@ export async function reopenGrading(attemptId: number): Promise<void> {
   await postJson(`/admin/quiz/attempts/${attemptId}/reopen`, {})
 }
 
+/**
+ * „Test asemănător”: a replacement for a lost question - a question of another of the teacher's tests (`origin` = its
+ * title) or an approved exercise of the collection (`origin` = its key, "T8-19"); `image` = its picture's key or null.
+ */
+export interface FollowUpCandidate {
+  kind: 'QUESTION' | 'RECAP'
+  id: number
+  type: QuizItemType
+  statement: string
+  points: number
+  origin: string
+  image: string | null
+  options: string[]
+  parts: string[]
+}
+
+/** A question the student lost points on, its replacements best first, the one picked by default (null = none left). */
+export interface FollowUpQuestion {
+  itemId: number
+  number: string
+  type: QuizItemType
+  statement: string
+  points: number
+  awardedPoints: number
+  enChapter: { id: number; code: string; title: string } | null
+  candidates: FollowUpCandidate[]
+  suggestedIndex: number | null
+}
+
+export interface FollowUpProposal {
+  attemptId: number
+  quizTitle: string
+  studentName: string
+  suggestedTitle: string
+  questions: FollowUpQuestion[]
+}
+
+/** What could replace each question the student lost points on (graded papers only). No AI: a search of the bank. */
+export async function getFollowUpProposal(attemptId: number): Promise<FollowUpProposal> {
+  const response = await apiFetch(`/admin/quiz/attempts/${attemptId}/follow-up`)
+  return response.json()
+}
+
+/** The picked replacements as a published test, given as homework to this paper's student only. */
+export async function createFollowUpTest(attemptId: number, input: {
+  title: string
+  /** ISO instant. */
+  dueAt: string
+  picks: { itemId: number; kind: FollowUpCandidate['kind']; id: number }[]
+}): Promise<{ quizId: number; assignmentId: number; questionCount: number }> {
+  const response = await postJson(`/admin/quiz/attempts/${attemptId}/follow-up`, input)
+  return response.json()
+}
+
 /** A plain GET the browser makes itself for an <img>; the auth cookie rides along via the /api proxy. */
 export function attemptPhotoUrl(attemptId: number, itemId: number, photoId: number): string {
   return `/api/admin/quiz/attempts/${attemptId}/responses/${itemId}/photos/${photoId}`

@@ -1450,6 +1450,32 @@ ziua examenului, niciodată în primele 14 zile.
 `EnPredictionCard.test.tsx`, `StudyPlanPage.test.tsx`, `ParentStudyPlanPage.test.tsx`,
 `StudentStudyPlanSection.test.tsx`, `EnExamDateCard.test.tsx`, `AdminMasteryPage.test.tsx`.
 
+### 64. „Test asemănător” pentru un elev, din lucrarea lui notată (V85) — ca profesor, apoi ca elev
+Din lucrarea notată a unui elev, profesorul face un test **doar pentru elevul acela**, cu câte o întrebare asemănătoare
+pentru fiecare întrebare la care a pierdut puncte (necompletat = pierdut), ca să vadă dacă s-a prins de explicații.
+Înlocuitorii vin din **celelalte teste ale profesorului** (administratorul: toate) și din **exercițiile aprobate din
+Culegere**, de pe același capitol EN (la o problemă cu cerințe: capitolele cerințelor greșite); când întrebările sunt
+indexate (`similar_index`, V71), cele mai apropiate ca sens întâi. Niciodată o întrebare pe care elevul a văzut-o (în
+orice test început de el, sau o copie a ei), nici o grilă fără răspunsul corect. **Fără AI**: căutare și copiere.
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Ca profesor: **Corectare** → o lucrare încă necorectată | Fără buton „Test asemănător” (nota nu e finală) |
+| 2 | Notează tot → **Finalizează nota** → filtrul „Corectate” → deschide lucrarea | În capul lucrării: butonul **Test asemănător** (doar dacă elevul a pierdut puncte undeva) |
+| 3 | Apasă **Test asemănător** | Fereastra „Test asemănător pentru <elev>”: fiecare întrebare pierdută („Întrebarea N · x / y p · capitolul”), sub ea un înlocuitor bifat, cu „din testul „…”” sau „din culegere, T3-1”, variantele grilei / cerințele a), b)… |
+| 4 | **Altă variantă** la o întrebare | Alt înlocuitor („Varianta 2 din 3”); niciodată unul pe care îl are deja altă întrebare bifată |
+| 5 | O întrebare fără nimic asemănător | „Nimic nevăzut de elev la <cod>…” (sau „…nu are capitol EN…”), fără bifă |
+| 6 | Debifează o întrebare → **Creează testul și dă-i-l (N întrebări)** | „Am dat testul „…” (N întrebări) doar lui <elev>…” + **Vezi testul** |
+| 7 | **Vezi testul** | Testul publicat, întrebările în ordinea lucrării, fără titlurile SUBIECTUL…, descrierea „Asemănător cu „…”: întrebările 2, 5.” |
+| 8 | **Teme** | Tema „Recuperare · doar 1 elev”, cu termenul ales |
+| 9 | **Jurnal** | „Test asemănător pentru un elev” cu „asemănător cu „…”: N întrebări (x din teste, y din culegere)”, plus „Test creat”, „Test publicat”, „Temă dată” |
+| 10 | Ca elevul acela: **Teme** / lista de teste | Testul nou apare doar la el, nu și la colegi |
+| 11 | Redeschide **Test asemănător** pe aceeași lucrare | Întrebările și exercițiile din testul dat nu mai sunt propuse: elevul le are deja ca temă |
+
+**Teste automate:** `FollowUpTestIntegrationTest` (Testcontainers: propunerea, ordinea, ce nu se propune niciodată,
+testul creat, tema pentru un singur elev, refuzurile), `FollowUpRankingTest`; Vitest: `FollowUpTestDialog.test.tsx`,
+`AdminGradingPage.test.tsx` („Test asemănător”), `catchUp.test.ts`.
+
 ## E. Debugging — unde te uiți când pică ceva
 
 ```bash

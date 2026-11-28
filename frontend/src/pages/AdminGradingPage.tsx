@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useSt
 import { Dialog } from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/progress'
 import { GRADING_KEYS, gradingKey, neighbourPaper } from '@/lib/gradingKeys'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
 import { Card, CardContent } from '@/components/ui/card'
@@ -13,6 +13,7 @@ import { PhotoPages } from '@/components/PhotoPages'
 import { QuestionImage } from '@/components/QuestionImage'
 import { FilterBar, FilterSelect, NoMatches } from '@/components/FilterBar'
 import { GradeByItem } from '@/components/GradeByItem'
+import { FollowUpTestDialog } from '@/components/FollowUpTestDialog'
 import { AiAutoProposalsSwitch } from '@/components/grading/AiAutoProposalsSwitch'
 import { GradingMistake } from '@/components/grading/GradingMistake'
 import { useConfirm } from '@/components/useConfirm'
@@ -24,12 +25,14 @@ import { itemTypeLabel } from '@/lib/numericAnswer'
 import {
   attemptPhotoUrl,
   commentOnAttempt,
+  createFollowUpTest,
   finalizeGrading,
   getAiGradingSettings,
   getAiImportSettings,
   getTutorSettings,
   getAiProposals,
   getAttemptForGrading,
+  getFollowUpProposal,
   grantExtraAttempt,
   gradeOpenItem,
   gradeOpenItemParts,
@@ -234,6 +237,9 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
   const [detail, setDetail] = useState<AdminAttemptDetail | null>(null)
   const [granting, setGranting] = useState(false)
   const [granted, setGranted] = useState<string | null>(null) // "Ana mai poate da testul o dată." after "+1 încercare"
+  // „Test asemănător”: the dialog open for this paper, and what was made from which paper (shown on that paper only).
+  const [followUpOpen, setFollowUpOpen] = useState(false)
+  const [followUpDone, setFollowUpDone] = useState<{ attemptId: number; text: string; quizId: number } | null>(null)
   const [loading, setLoading] = useState(true)
   const [finalizing, setFinalizing] = useState(false)
   // The paper finalised last: "Anulează" stays on screen while the teacher moves on, instead of a question per paper.
@@ -671,6 +677,12 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
                     </p>
                   )}
                   {granted && <p role="status" className="text-sm text-success-foreground">{granted}</p>}
+                  {followUpDone?.attemptId === detail.attemptId && (
+                    <p role="status" data-testid="follow-up-done" className="text-sm text-success-foreground">
+                      {followUpDone.text}{' '}
+                      <Link className="underline" to={`/admin/quizzes/${followUpDone.quizId}/preview`}>Vezi testul</Link>
+                    </p>
+                  )}
                   {detail.status === 'SUBMITTED' && (
                     <p className="text-xs text-muted-foreground">
                       Din tastatură: <kbd className="rounded border px-1 font-mono">0–9</kbd> dă punctajul și trece la
@@ -681,6 +693,12 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
                   )}
                 </div>
                 <div className="flex items-center gap-3">
+                  {detail.status === 'GRADED' && detail.items.some((i) => i.points > 0 && (i.awardedPoints ?? 0) < i.points) && (
+                    <Button size="sm" variant="outline" onClick={() => setFollowUpOpen(true)}
+                            title="Un test doar pentru acest elev, cu întrebări asemănătoare celor greșite (fără AI)">
+                      Test asemănător
+                    </Button>
+                  )}
                   <AttemptStatusBadge status={detail.status} />
                   <span className="text-sm">
                     {detail.status === 'GRADED' && detail.score !== null
@@ -764,6 +782,17 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
               </Card>
               </Fragment>
             ))}
+
+            {followUpOpen && (
+              <FollowUpTestDialog
+                attemptId={detail.attemptId}
+                studentName={detail.studentName}
+                onClose={() => setFollowUpOpen(false)}
+                onCreated={(text, quizId) => setFollowUpDone({ attemptId: detail.attemptId, text, quizId })}
+                getFollowUpProposal={getFollowUpProposal}
+                createFollowUpTest={createFollowUpTest}
+              />
+            )}
 
             <OverallComment
               key={detail.attemptId}

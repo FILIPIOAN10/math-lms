@@ -27,6 +27,8 @@ const api = vi.hoisted(() => ({
   getAiImportSettings: vi.fn(),
   getTutorSettings: vi.fn(),
   saveOptionMistake: vi.fn(),
+  getFollowUpProposal: vi.fn(),
+  createFollowUpTest: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -904,5 +906,52 @@ describe('AdminGradingPage', () => {
 
     expect(screen.queryByTestId('attempts-line')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /\+1 încercare/ })).not.toBeInTheDocument()
+  })
+
+  describe('„Test asemănător”', () => {
+    const lost = (awardedPoints: number) => detail({
+      status: 'GRADED', score: awardedPoints,
+      items: [{
+        itemId: 101, position: 1, type: 'SINGLE_CHOICE', statement: 'Rezolvă', points: 4, barem: null,
+        selectedOptionText: '2', correctOptionText: '3', correct: awardedPoints === 4, awardedPoints, photoUploaded: false,
+        photoIds: [], teacherComment: null,
+      }],
+    })
+
+    it('makes a test of similar questions for this student from a graded paper, and links to it', async () => {
+      api.getFollowUpProposal.mockResolvedValue({
+        attemptId: 50, quizTitle: 'Simulare EN', studentName: 'Ana', suggestedTitle: 'Simulare EN — test asemănător',
+        questions: [{
+          itemId: 101, number: '1', type: 'SINGLE_CHOICE', statement: 'Rezolvă', points: 4, awardedPoints: 0,
+          enChapter: null, suggestedIndex: 0, candidates: [{
+            kind: 'QUESTION', id: 7, type: 'SINGLE_CHOICE', statement: 'Alta la fel', points: 4, origin: 'Banca',
+            image: null, options: ['1', '2'], parts: [],
+          }],
+        }],
+      })
+      api.createFollowUpTest.mockResolvedValue({ quizId: 77, assignmentId: 5, questionCount: 1 })
+      await openAttempt(lost(0))
+
+      await userEvent.click(screen.getByRole('button', { name: 'Test asemănător' }))
+      expect(await screen.findByRole('heading', { name: 'Test asemănător pentru Ana' })).toBeInTheDocument()
+      expect(api.getFollowUpProposal).toHaveBeenCalledWith(50)
+      await userEvent.click(await screen.findByRole('button', { name: 'Creează testul și dă-i-l (1 întrebare)' }))
+
+      expect(api.createFollowUpTest).toHaveBeenCalledWith(50, expect.objectContaining({
+        picks: [{ itemId: 101, kind: 'QUESTION', id: 7 }],
+      }))
+      expect(await screen.findByTestId('follow-up-done')).toHaveTextContent('doar lui Ana')
+      expect(screen.getByRole('link', { name: 'Vezi testul' })).toHaveAttribute('href', '/admin/quizzes/77/preview')
+    })
+
+    it('is not offered while the paper waits for its grade, nor when every point was won', async () => {
+      await openAttempt(detail())
+      expect(screen.queryByRole('button', { name: 'Test asemănător' })).not.toBeInTheDocument()
+    })
+
+    it('is not offered on a perfect paper', async () => {
+      await openAttempt(lost(4))
+      expect(screen.queryByRole('button', { name: 'Test asemănător' })).not.toBeInTheDocument()
+    })
   })
 })
