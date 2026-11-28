@@ -64,6 +64,9 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
     @EntityGraph(attributePaths = "schoolClass")
     List<Quiz> findByTeacherId(Long teacherId);
 
+    /** „Test asemănător” (V85): the tests made from this graded paper, oldest first. */
+    List<Quiz> findByFollowUpOfAttemptIdOrderByIdAsc(Long attemptId);
+
     /**
      * Locks the test's row until the transaction ends. Inserting an attempt takes a FOR KEY SHARE lock on the same row
      * (its foreign key), and FOR UPDATE conflicts with it, so the two wait for each other: "nobody took it yet, change

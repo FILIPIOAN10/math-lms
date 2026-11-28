@@ -2153,6 +2153,34 @@ export async function createFollowUpTest(attemptId: number, input: {
   return response.json()
 }
 
+/** A question of the old paper and the one that stood in for it; `newAwarded` null = not graded yet. */
+export interface FollowUpPair {
+  oldNumber: string
+  oldStatement: string
+  oldAwarded: number
+  oldPoints: number
+  newNumber: string
+  newAwarded: number | null
+  newPoints: number
+}
+
+/**
+ * Did it stick: for a paper of a „Test asemănător”, the paper it was made from question by question (`followsUp`,
+ * null otherwise); for any paper, the tests made from it (`attemptId` null = not written yet).
+ */
+export interface FollowUpComparison {
+  followsUp: { attemptId: number; quizTitle: string; pairs: FollowUpPair[]; understood: number; total: number } | null
+  followUps: {
+    quizId: number; quizTitle: string; attemptId: number | null; status: QuizAttemptStatus | null
+    understood: number; total: number
+  }[]
+}
+
+export async function getFollowUpComparison(attemptId: number): Promise<FollowUpComparison> {
+  const response = await apiFetch(`/admin/quiz/attempts/${attemptId}/follow-up/comparison`)
+  return response.json()
+}
+
 /** A plain GET the browser makes itself for an <img>; the auth cookie rides along via the /api proxy. */
 export function attemptPhotoUrl(attemptId: number, itemId: number, photoId: number): string {
   return `/api/admin/quiz/attempts/${attemptId}/responses/${itemId}/photos/${photoId}`

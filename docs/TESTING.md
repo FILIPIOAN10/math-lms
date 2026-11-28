@@ -1470,11 +1470,16 @@ orice test început de el, sau o copie a ei), nici o grilă fără răspunsul co
 | 8 | **Teme** | Tema „Recuperare · doar 1 elev”, cu termenul ales |
 | 9 | **Jurnal** | „Test asemănător pentru un elev” cu „asemănător cu „…”: N întrebări (x din teste, y din culegere)”, plus „Test creat”, „Test publicat”, „Temă dată” |
 | 10 | Ca elevul acela: **Teme** / lista de teste | Testul nou apare doar la el, nu și la colegi |
-| 11 | Redeschide **Test asemănător** pe aceeași lucrare | Întrebările și exercițiile din testul dat nu mai sunt propuse: elevul le are deja ca temă |
+| 11 | Redeschide **Test asemănător** pe aceeași lucrare | Întrebările și exercițiile din testul dat nu mai sunt propuse: elevul le are deja ca temă; sub capul lucrării, cardul „Teste asemănătoare făcute din această lucrare”: „…: nu l-a rezolvat încă (N întrebări)” |
+| 12 | Ca elevul: rezolvă testul nou (unele bine, altele greșit, o problemă) și trimite-l | Rezultatul; la o grilă greșită, linkul lecției capitolului EN păstrat de la copiere |
+| 13 | Ca profesor: **Corectare** → lucrarea nouă (încă necorectată) | Cardul „Comparat cu „…””: „S-a prins la x din N întrebări (1 încă de corectat).”, rând cu rând „I.2 → 1 · 0 / 5 p · 5 / 5 p ✓ s-a prins”, „✗ încă nu”, „de corectat” |
+| 14 | Notează problema → **Finalizează nota** → redeschide lucrarea | „S-a prins la x din N întrebări.” fără „de corectat” |
+| 15 | **Deschide lucrarea veche** | Lucrarea veche; cardul ei: „„…”: s-a prins la x din N întrebări” + **Deschide lucrarea** (înapoi la cea nouă) |
 
 **Teste automate:** `FollowUpTestIntegrationTest` (Testcontainers: propunerea, ordinea, ce nu se propune niciodată,
-testul creat, tema pentru un singur elev, refuzurile), `FollowUpRankingTest`; Vitest: `FollowUpTestDialog.test.tsx`,
-`AdminGradingPage.test.tsx` („Test asemănător”), `catchUp.test.ts`.
+testul creat, tema pentru un singur elev, refuzurile, comparația), `FollowUpRankingTest`; Vitest:
+`FollowUpTestDialog.test.tsx`, `FollowUpComparison.test.tsx`, `AdminGradingPage.test.tsx` („Test asemănător”),
+`catchUp.test.ts`.
 
 ## E. Debugging — unde te uiți când pică ceva
 
