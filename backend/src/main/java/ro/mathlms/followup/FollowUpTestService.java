@@ -70,8 +70,9 @@ import java.util.stream.Collectors;
  * ones the teacher picks, given as homework to that student only (V59), each question remembering the one it stands in
  * for (V85). Search and copy only: no model is called, so nothing is made up and nothing costs tokens.
  *
- * <p>A teacher only ever draws from their own tests (an ADMIN from all); a question the student has seen - in any test
- * they started, or a copy of one with the same statement - is never offered, nor a grilă without its right answer.
+ * <p>A teacher only ever draws from their own tests (an ADMIN from all); a question the student has seen or will see - in
+ * any test they started or were given as homework, or a copy of one with the same statement - is never offered, nor a
+ * grilă without its right answer.
  */
 @Service
 public class FollowUpTestService {
@@ -157,8 +158,12 @@ public class FollowUpTestService {
         Map<Long, ItemResponse> responses = responseRepository.findByAttemptId(attemptId).stream()
                 .collect(Collectors.toMap(r -> r.getItem().getId(), Function.identity()));
 
-        Set<Long> seenQuizzes = attemptRepository.findByStudentIdOrderByStartedAtDesc(attempt.getStudent().getId())
+        // What the student has or will have in front of them: tests they started, and tests given to them as homework
+        // (a test of similar questions made earlier included) - its questions would come twice.
+        Long studentId = attempt.getStudent().getId();
+        Set<Long> seenQuizzes = attemptRepository.findByStudentIdOrderByStartedAtDesc(studentId)
                 .stream().map(a -> a.getQuiz().getId()).collect(Collectors.toSet());
+        quizRepository.findHomeworkGivenTo(List.of(studentId)).forEach(given -> seenQuizzes.add(given.quizId()));
         seenQuizzes.add(attempt.getQuiz().getId());
         Set<String> seenStatements = itemRepository.findByQuizIdIn(seenQuizzes).stream()
                 .map(i -> normalized(i.getStatement())).collect(Collectors.toSet());

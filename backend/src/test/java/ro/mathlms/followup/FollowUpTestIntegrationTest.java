@@ -417,6 +417,12 @@ class FollowUpTestIntegrationTest {
                             .doesNotContain("Nume Ana");
                     assertThat(e.getStudentId()).isEqualTo(ana.getId());
                 });
+
+        // Asked again, the test given now counts as seen: neither its questions nor its exercise come a second time.
+        JsonNode again = json(mockMvc.perform(get(url(paper)).with(asProf())).andExpect(status().isOk()));
+        assertThat(candidates(again.get("questions").get(0))).doesNotContain("QUESTION:" + b1.getId())
+                .contains("RECAP:" + rX.getId());
+        assertThat(candidates(again.get("questions").get(2))).containsExactly("QUESTION:" + b3.getId());
     }
 
     @Test
