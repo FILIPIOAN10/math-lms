@@ -280,20 +280,40 @@ public class RecapService {
         quizAdminService.addItems(quiz.getId(), items);
         List<QuizItem> created = itemRepository.findByQuizIdOrderByPosition(quiz.getId());
         for (int i = 0; i < chosen.size(); i++) {
-            RecapExercise exercise = chosen.get(i);
-            String copy = questionImages.copyOf(exercise.getImageKey());
-            if (copy != null) {
-                QuizItem item = created.get(i);
-                item.attachImage(copy);
-                itemRepository.save(item);
-            }
-            exercise.usedIn(quiz.getId());
-            repository.save(exercise);
+            placed(chosen.get(i), created.get(i));
         }
         auditLog.record(AuditEvent.of(AuditAction.QUIZ_FROM_RECAP, quiz.getId(), quiz.getTitle())
                 .details(RoCount.of(chosen.size(), "exercițiu", "exerciții") + " din culegere: "
                         + chosen.stream().map(RecapExercise::getSourceKey).collect(Collectors.joining(", "))));
         return quiz;
+    }
+
+    /**
+     * One approved exercise as an open problem at {@code position} of a test nobody took yet: „Test asemănător” mixes
+     * these with questions from the teacher's own tests, one at a time, in the order of the paper it follows up.
+     */
+    @Transactional
+    public QuizItem addToQuiz(Long quizId, Long exerciseId, int position) {
+        RecapExercise exercise = approved(List.of(exerciseId)).getFirst();
+        Long itemId = quizAdminService.addItem(quizId, item(exercise, position)).id();
+        return placed(exercise, itemRepository.findById(itemId).orElseThrow());
+    }
+
+    /** The exercise's drawing copied onto the question made of it (each question owns its file); remembered as used. */
+    private QuizItem placed(RecapExercise exercise, QuizItem item) {
+        String copy = questionImages.copyOf(exercise.getImageKey());
+        if (copy != null) {
+            item.attachImage(copy);
+            itemRepository.save(item);
+        }
+        exercise.usedIn(item.getQuiz().getId());
+        repository.save(exercise);
+        return item;
+    }
+
+    /** What a problem made of the exercise is worth here: so much a requirement, or the whole for one without any. */
+    public static int pointsOf(RecapExercise exercise) {
+        return exercise.getParts().isEmpty() ? POINTS_WHOLE : exercise.getParts().size() * POINTS_PER_PART;
     }
 
     /** An open problem: the statement, the requirements with their barem and answer, the typed result when checked. */

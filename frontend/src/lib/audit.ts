@@ -52,6 +52,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   QUESTION_IMAGE_REMOVED: 'Imagine scoasă de la întrebare',
   QUIZ_FROM_PHOTOS: 'Test generat din poze',
   QUIZ_FROM_RECAP: 'Test din culegere',
+  QUIZ_FOLLOW_UP: 'Test asemănător pentru un elev',
   RECAP_REVIEWED: 'Exercițiu din culegere verificat',
   RECAP_EDITED: 'Exercițiu aprobat din culegere corectat',
   ANSWER_GRADED: 'Punctaj dat',
