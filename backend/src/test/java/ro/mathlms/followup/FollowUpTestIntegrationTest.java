@@ -468,5 +468,87 @@ class FollowUpTestIntegrationTest {
         mockMvc.perform(get(url(paper)).with(as(bogdan, "TEACHER"))).andExpect(status().isNotFound());
         create(as(bogdan, "TEACHER"), paper, List.of(pick(q1, "QUESTION", b1.getId()))).andExpect(status().isNotFound());
         mockMvc.perform(get(url(paper)).with(as(ana, "STUDENT"))).andExpect(status().isForbidden());
+        mockMvc.perform(get(url(paper) + "/comparison").with(as(bogdan, "TEACHER"))).andExpect(status().isNotFound());
+        mockMvc.perform(get(url(paper) + "/comparison").with(as(ana, "STUDENT"))).andExpect(status().isForbidden());
+    }
+
+    // --- did it stick? ---
+
+    private JsonNode comparison(QuizAttempt attempt) throws Exception {
+        return json(mockMvc.perform(get(url(attempt) + "/comparison").with(asProf())).andExpect(status().isOk()));
+    }
+
+    @Test
+    void comparesTheNewPaperQuestionByQuestionWithTheOneItFollowsUp() throws Exception {
+        long quizId = json(create(asProf(), paper, List.of(pick(q1, "QUESTION", b1.getId()), pick(q3, "RECAP", rY.getId())))
+                .andExpect(status().isCreated())).get("quizId").asLong();
+
+        // Not written yet: the old paper lists the test, with nothing to compare.
+        JsonNode before = comparison(paper);
+        assertThat(before.get("followsUp").isNull()).isTrue();
+        assertThat(before.get("followUps")).hasSize(1);
+        JsonNode given = before.get("followUps").get(0);
+        assertThat(given.get("quizId").asLong()).isEqualTo(quizId);
+        assertThat(given.get("quizTitle").asString()).isEqualTo("Testul 1 — asemănător");
+        assertThat(given.get("attemptId").isNull()).isTrue();
+        assertThat(given.get("total").asInt()).isEqualTo(2);
+
+        // Ana writes it: the grilă right this time, the problem still half wrong (2 of 5).
+        Quiz followUp = quizRepository.findById(quizId).orElseThrow();
+        List<QuizItem> items = itemRepository.findByQuizIdOrderByPosition(quizId);
+        Long part = partRepository.findByItemIdOrderByPosition(items.get(1).getId()).getFirst().getId();
+        QuizAttempt second = graded(followUp, Map.of(items.get(0), 5, items.get(1), 2), Map.of(part, 2));
+
+        JsonNode after = comparison(second);
+        JsonNode followsUp = after.get("followsUp");
+        assertThat(followsUp.get("attemptId").asLong()).isEqualTo(paper.getId());
+        assertThat(followsUp.get("quizTitle").asString()).isEqualTo(testul1.getTitle());
+        assertThat(followsUp.get("understood").asInt()).isEqualTo(1);
+        assertThat(followsUp.get("total").asInt()).isEqualTo(2);
+        JsonNode pairs = followsUp.get("pairs");
+        assertThat(pairs).hasSize(2);
+        assertThat(pairs.get(0).get("oldNumber").asString()).isEqualTo("1");
+        assertThat(pairs.get(0).get("oldAwarded").asInt()).isZero();
+        assertThat(pairs.get(0).get("oldPoints").asInt()).isEqualTo(5);
+        assertThat(pairs.get(0).get("oldStatement").asString()).isEqualTo(q1.getStatement());
+        assertThat(pairs.get(0).get("newNumber").asString()).isEqualTo("1");
+        assertThat(pairs.get(0).get("newAwarded").asInt()).isEqualTo(5);
+        assertThat(pairs.get(0).get("newPoints").asInt()).isEqualTo(5);
+        assertThat(pairs.get(1).get("oldNumber").asString()).isEqualTo("3");
+        assertThat(pairs.get(1).get("oldAwarded").asInt()).isEqualTo(5);
+        assertThat(pairs.get(1).get("oldPoints").asInt()).isEqualTo(10);
+        assertThat(pairs.get(1).get("newNumber").asString()).isEqualTo("2");
+        assertThat(pairs.get(1).get("newAwarded").asInt()).isEqualTo(2);
+        assertThat(after.get("followUps")).isEmpty();
+
+        // And the old paper now says how the test went.
+        JsonNode old = comparison(paper).get("followUps").get(0);
+        assertThat(old.get("attemptId").asLong()).isEqualTo(second.getId());
+        assertThat(old.get("status").asString()).isEqualTo("GRADED");
+        assertThat(old.get("understood").asInt()).isEqualTo(1);
+        assertThat(old.get("total").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    void aQuestionStillToBeGradedIsNotCountedEitherWay() throws Exception {
+        long quizId = json(create(asProf(), paper, List.of(pick(q3, "RECAP", rY.getId())))
+                .andExpect(status().isCreated())).get("quizId").asLong();
+        QuizAttempt handedIn = new QuizAttempt(quizRepository.findById(quizId).orElseThrow(), ana);
+        handedIn.submit();
+        handedIn = attemptRepository.save(handedIn);
+
+        JsonNode followsUp = comparison(handedIn).get("followsUp");
+
+        assertThat(followsUp.get("pairs").get(0).get("newAwarded").isNull()).isTrue();
+        assertThat(followsUp.get("understood").asInt()).isZero();
+        assertThat(followsUp.get("total").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void anOrdinaryPaperHasNothingToCompare() throws Exception {
+        JsonNode body = comparison(paper);
+
+        assertThat(body.get("followsUp").isNull()).isTrue();
+        assertThat(body.get("followUps")).isEmpty();
     }
 }

@@ -13,6 +13,7 @@ import { PhotoPages } from '@/components/PhotoPages'
 import { QuestionImage } from '@/components/QuestionImage'
 import { FilterBar, FilterSelect, NoMatches } from '@/components/FilterBar'
 import { GradeByItem } from '@/components/GradeByItem'
+import { FollowUpComparison } from '@/components/FollowUpComparison'
 import { FollowUpTestDialog } from '@/components/FollowUpTestDialog'
 import { AiAutoProposalsSwitch } from '@/components/grading/AiAutoProposalsSwitch'
 import { GradingMistake } from '@/components/grading/GradingMistake'
@@ -32,6 +33,7 @@ import {
   getTutorSettings,
   getAiProposals,
   getAttemptForGrading,
+  getFollowUpComparison,
   getFollowUpProposal,
   grantExtraAttempt,
   gradeOpenItem,
@@ -708,6 +710,13 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
                 </div>
               </CardContent>
             </Card>
+
+            <FollowUpComparison
+              key={followUpDone?.attemptId === detail.attemptId ? `made-${followUpDone.quizId}` : 'paper'}
+              attemptId={detail.attemptId}
+              load={getFollowUpComparison}
+              onOpenPaper={open}
+            />
 
             {aiOn && detailQuizId !== null && detail.status === 'SUBMITTED' && detail.items.some((i) => i.type === 'OPEN') && (
               <Card>

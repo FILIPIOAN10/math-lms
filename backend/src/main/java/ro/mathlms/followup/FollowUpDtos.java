@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import ro.mathlms.quiz.QuizAttemptStatus;
 import ro.mathlms.quiz.QuizItemType;
 
 import java.time.Instant;
@@ -56,5 +57,32 @@ public final class FollowUpDtos {
 
     /** The published test and the homework that gives it to the student. */
     public record CreatedDto(Long quizId, Long assignmentId, int questionCount) {
+    }
+
+    /**
+     * Did it stick? For a paper of a test of similar questions, {@code followsUp}: the paper it was made from, question
+     * by question ({@code null} for any other paper). For any paper, {@code followUps}: the tests made from it.
+     */
+    public record ComparisonDto(PairedPaperDto followsUp, List<FollowUpTestDto> followUps) {
+    }
+
+    /** {@code understood}: pairs with full points now; {@code total}: every pair (still ungraded ones included). */
+    public record PairedPaperDto(Long attemptId, String quizTitle, List<PairDto> pairs, int understood, int total) {
+    }
+
+    /**
+     * A question of the old paper and the one that stood in for it: numbers as on each paper, points then and now
+     * ({@code newAwarded} {@code null} = not graded yet).
+     */
+    public record PairDto(String oldNumber, String oldStatement, int oldAwarded, int oldPoints, String newNumber,
+                          Integer newAwarded, int newPoints) {
+    }
+
+    /**
+     * A test of similar questions made from this paper, with the student's latest handed-in paper of it ({@code null}
+     * = not written yet; then {@code understood} is 0 and {@code total} is how many questions it pairs).
+     */
+    public record FollowUpTestDto(Long quizId, String quizTitle, Long attemptId, QuizAttemptStatus status,
+                                  int understood, int total) {
     }
 }

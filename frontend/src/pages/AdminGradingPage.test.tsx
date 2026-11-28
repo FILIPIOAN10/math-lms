@@ -29,6 +29,7 @@ const api = vi.hoisted(() => ({
   saveOptionMistake: vi.fn(),
   getFollowUpProposal: vi.fn(),
   createFollowUpTest: vi.fn(),
+  getFollowUpComparison: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -88,6 +89,7 @@ describe('AdminGradingPage', () => {
     api.getAiImportSettings.mockResolvedValue({ enabled: false })
     api.getTutorSettings.mockResolvedValue({ enabled: false })
     api.saveOptionMistake.mockResolvedValue(undefined)
+    api.getFollowUpComparison.mockResolvedValue({ followsUp: null, followUps: [] })
   })
 
   describe('„De ce e greșit” from the paper', () => {
@@ -947,6 +949,21 @@ describe('AdminGradingPage', () => {
     it('is not offered while the paper waits for its grade, nor when every point was won', async () => {
       await openAttempt(detail())
       expect(screen.queryByRole('button', { name: 'Test asemănător' })).not.toBeInTheDocument()
+    })
+
+    it('shows on the paper of a similar test how it compares with the old one, and opens the old paper', async () => {
+      api.getFollowUpComparison.mockImplementation((id: number) => Promise.resolve(id === 50 ? {
+        followsUp: {
+          attemptId: 40, quizTitle: 'Testul 1', understood: 1, total: 1,
+          pairs: [{ oldNumber: '2', oldStatement: 'Veche', oldAwarded: 0, oldPoints: 4, newNumber: '1', newAwarded: 4, newPoints: 4 }],
+        },
+        followUps: [],
+      } : { followsUp: null, followUps: [] }))
+      await openAttempt(lost(4))
+
+      expect(await screen.findByTestId('follow-up-comparison')).toHaveTextContent('S-a prins la 1 din 1 întrebare.')
+      await userEvent.click(screen.getByRole('button', { name: 'Deschide lucrarea din „Testul 1”' }))
+      await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent('attempt=40'))
     })
 
     it('is not offered on a perfect paper', async () => {
