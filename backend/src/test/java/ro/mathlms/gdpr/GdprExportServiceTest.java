@@ -42,11 +42,13 @@ class GdprExportServiceTest {
     private final FileService fileService = mock(FileService.class);
     private final ro.mathlms.quiz.QuizItemPartRepository partRepository = mock(ro.mathlms.quiz.QuizItemPartRepository.class);
     private final ro.mathlms.studyplan.EnGoalService goalService = mock(ro.mathlms.studyplan.EnGoalService.class);
+    private final ro.mathlms.notification.NotificationService notifications =
+            mock(ro.mathlms.notification.NotificationService.class);
     private final GdprExportService service = new GdprExportService(
             userRepository, enrollmentRepository, attemptRepository, responseRepository,
             mock(ro.mathlms.review.ReviewAnswerRepository.class),
             fileService, new ObjectMapper(), "uploads/quiz-photos", mock(ro.mathlms.tutor.StudentTutorService.class),
-            mock(ro.mathlms.quiz.ExplanationRequests.class), partRepository, goalService);
+            mock(ro.mathlms.quiz.ExplanationRequests.class), partRepository, goalService, notifications);
 
     private static <T> T withId(T entity, long id) {
         ReflectionTestUtils.setField(entity, "id", id);
@@ -121,6 +123,21 @@ class GdprExportServiceTest {
         assertThat(manifest)
                 .contains("\"enGoal\"").contains("9.25").contains("2026-11-28")
                 .contains("\"enEstimateHistory\"").contains("6.9");
+    }
+
+    /** The bell's notifications (V86) are the account's too: every one, with when it was read. */
+    @Test
+    void exportsTheNotifications() throws Exception {
+        User student = withId(new User("elev@scoala.ro", "Elev Pop", Role.STUDENT), 1L);
+        when(userRepository.findByEmail("elev@scoala.ro")).thenReturn(Optional.of(student));
+        when(notifications.allOf(1L)).thenReturn(List.of(new ro.mathlms.notification.NotificationDtos.NotificationDto(
+                7L, "RESULT_READY", "Nota e gata: Teză", "Ai primit 8 p din 10.", "/quizzes/attempts/3/result",
+                java.time.Instant.parse("2026-12-01T10:00:00Z"), null)));
+
+        String manifest = new String(unzip(service.exportZip("elev@scoala.ro")).get("manifest.json"));
+
+        assertThat(manifest).contains("\"notifications\"").contains("Nota e gata: Teză").contains("RESULT_READY")
+                .contains("2026-12-01T10:00:00Z");
     }
 
     private static Map<String, byte[]> unzip(byte[] zipBytes) throws Exception {

@@ -5,6 +5,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ro.mathlms.invite.InviteLinkService;
+import ro.mathlms.notification.NotificationService;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
@@ -22,9 +23,12 @@ public class RegistrationService {
     private final PasswordEncoder passwordEncoder;
     private final InviteRedeemer inviteRedeemer;
     private final InviteLinkService inviteLinkService;
+    private final NotificationService notifications;
 
     public RegistrationService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                               InviteRedeemer inviteRedeemer, InviteLinkService inviteLinkService) {
+                               InviteRedeemer inviteRedeemer, InviteLinkService inviteLinkService,
+                               NotificationService notifications) {
+        this.notifications = notifications;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.inviteRedeemer = inviteRedeemer;
@@ -60,6 +64,7 @@ public class RegistrationService {
         user.verifyEmail();
         userRepository.save(user);
         inviteLinkService.completeOnboarding(user);
+        notifications.accountWaiting(user); // still waiting after onboarding: the admins' bell
         return user;
     }
 

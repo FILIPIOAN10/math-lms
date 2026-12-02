@@ -13,6 +13,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.support.TransactionTemplate;
+import ro.mathlms.notification.NotificationRepository;
+import ro.mathlms.notification.NotificationType;
 import ro.mathlms.TestcontainersConfiguration;
 import ro.mathlms.assignment.Assignment;
 import ro.mathlms.assignment.AssignmentRepository;
@@ -90,6 +92,7 @@ class FollowUpTestIntegrationTest {
     @Autowired private AssignmentRepository assignmentRepository;
     @Autowired private AuditEntryRepository auditRepository;
     @Autowired private TransactionTemplate tx;
+    @Autowired private NotificationRepository notificationRepository;
     @Autowired private JdbcTemplate jdbc;
 
     private String stamp;
@@ -416,6 +419,15 @@ class FollowUpTestIntegrationTest {
                     assertThat(e.getDetails()).contains("„" + testul1.getTitle() + "”").contains("2 întrebări")
                             .doesNotContain("Nume Ana");
                     assertThat(e.getStudentId()).isEqualTo(ana.getId());
+                });
+
+        // The student's bell says it is a test made for them - once, not a second time as ordinary homework.
+        assertThat(notificationRepository.findAll()).filteredOn(n -> n.getUserId().equals(ana.getId()))
+                .singleElement()
+                .satisfies(n -> {
+                    assertThat(n.getType()).isEqualTo(NotificationType.FOLLOWUP_ASSIGNED);
+                    assertThat(n.getLink()).isEqualTo("/quizzes");
+                    assertThat(n.getBody()).contains("Testul 1 — asemănător");
                 });
 
         // Asked again, the test given now counts as seen: neither its questions nor its exercise come a second time.

@@ -10,6 +10,8 @@ import ro.mathlms.assignment.AssignmentProgress.State;
 import ro.mathlms.audit.AuditAction;
 import ro.mathlms.audit.AuditEvent;
 import ro.mathlms.audit.AuditLog;
+import ro.mathlms.notification.NotificationService;
+import ro.mathlms.notification.NotificationType;
 import ro.mathlms.audit.AuditText;
 import ro.mathlms.content.Enrollment;
 import ro.mathlms.content.EnrollmentRepository;
@@ -55,6 +57,7 @@ public class AssignmentService {
     private final UserRepository userRepository;
     private final OutboxEventPublisher publisher;
     private final AuditLog auditLog;
+    private final NotificationService notifications;
     private final Clock clock;
     private final int reminderLeadHours;
     private final boolean remindParents;
@@ -66,10 +69,12 @@ public class AssignmentService {
                              QuizRepository quizRepository,
                              SchoolClassRepository schoolClassRepository, EnrollmentRepository enrollmentRepository,
                              QuizAttemptRepository attemptRepository, UserRepository userRepository,
-                             OutboxEventPublisher publisher, AuditLog auditLog, Clock clock,
+                             OutboxEventPublisher publisher, AuditLog auditLog, NotificationService notifications,
+                             Clock clock,
                              @Value("${app.assignments.reminder-lead-hours:24}") int reminderLeadHours,
                              @Value("${app.assignments.remind-parents:true}") boolean remindParents) {
         this.auditLog = auditLog;
+        this.notifications = notifications;
         this.assignmentRepository = assignmentRepository;
         this.overrideRepository = overrideRepository;
         this.quizRepository = quizRepository;
@@ -117,6 +122,7 @@ public class AssignmentService {
         auditLog.record(AuditEvent.of(AuditAction.HOMEWORK_ASSIGNED, saved.getId(), label(saved))
                 .details("termen " + AuditText.dateTime(dueAt) + released(availableFrom)
                         + (saved.isHidesQuiz() ? ", testul ascuns tuturor până atunci" : "")));
+        announce(saved);
         return saved;
     }
 
@@ -196,6 +202,16 @@ public class AssignmentService {
     @Transactional
     public Assignment createForStudents(Long quizId, Long schoolClassId, List<Long> studentIds, Instant dueAt,
                                         Instant availableFrom) {
+        return createForStudents(quizId, schoolClassId, studentIds, dueAt, availableFrom, true);
+    }
+
+    /**
+     * {@code announce} false: the caller rings the students' bell itself, with its own words (a "Test asemănător"
+     * made for one student), so the homework does not ring it a second time.
+     */
+    @Transactional
+    public Assignment createForStudents(Long quizId, Long schoolClassId, List<Long> studentIds, Instant dueAt,
+                                        Instant availableFrom, boolean announce) {
         List<Long> ids = studentIds == null ? List.of() : studentIds.stream().distinct().toList();
         if (ids.isEmpty()) {
             throw new InvalidAssignmentException("Alege cel puțin un elev");
@@ -214,6 +230,9 @@ public class AssignmentService {
         auditLog.record(AuditEvent.of(AuditAction.HOMEWORK_ASSIGNED, saved.getId(), label(saved))
                 .details("termen " + AuditText.dateTime(dueAt) + released(availableFrom) + ", doar pentru " + ids.size()
                         + (ids.size() == 1 ? " elev" : " elevi")));
+        if (announce) {
+            announce(saved);
+        }
         return saved;
     }
 
@@ -264,6 +283,7 @@ public class AssignmentService {
                     .details("apare " + AuditText.dateTime(before) + " → "
                             + (availableFrom == null ? "acum" : AuditText.dateTime(availableFrom))));
         }
+        announce(assignment); // given now: it was hidden until this moment, so its students hear of it only now
         return saved;
     }
 
@@ -461,7 +481,7 @@ public class AssignmentService {
         Map<Long, AssignmentProgress> progress = progressOf(assignment, students, overrides);
         for (User student : students) {
             if (!overrides.containsKey(student.getId()) && !progress.get(student.getId()).isDone()) {
-                publishReminder(assignment, student);
+                publishReminder(assignment, student, assignment.getDueAt());
             }
         }
         assignment.markReminderSent(now);
@@ -501,7 +521,7 @@ public class AssignmentService {
                 assignment.getSchoolClass().getId());
         if (given && !AssignmentProgress.of(assignment, attemptRepository.findForAssignment(
                 assignment.getQuiz().getId(), List.of(student.getId()), assignment.opensAt())).isDone()) {
-            publishReminder(assignment, student);
+            publishReminder(assignment, student, override.getDueAt());
         }
         override.markReminderSent(now);
         overrideRepository.save(override);
@@ -544,7 +564,7 @@ public class AssignmentService {
         }
         int parents = 0;
         for (User student : pending) {
-            if (publishReminder(assignment, student)) {
+            if (publishReminder(assignment, student, assignment.getDueAt())) {
                 parents++;
             }
         }
@@ -564,7 +584,10 @@ public class AssignmentService {
      * One "due soon" email for the student, and one for their linked parent unless parents are not reminded. Says
      * whether the parent's copy went too.
      */
-    private boolean publishReminder(Assignment assignment, User student) {
+    private boolean publishReminder(Assignment assignment, User student, Instant due) {
+        notifications.notify(student, NotificationType.ASSIGNMENT_DUE_SOON,
+                "Termen aproape: " + assignment.getQuiz().getTitle(),
+                "Tema e de predat până " + AuditText.dateTime(due) + ".", "/quizzes");
         publisher.publish(OutboxEventTypes.ASSIGNMENT_REMINDER_EMAIL,
                 new AssignmentReminderPayload(assignment.getId(), student.getId()));
         if (remindParents && student.getParent() != null && !student.getParent().isErased()) {
@@ -576,6 +599,19 @@ public class AssignmentService {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /**
+     * New homework rings the bell of every student it is for - only once it is visible: a homework scheduled to appear
+     * later rings nothing now (the students could not open it yet).
+     */
+    private void announce(Assignment assignment) {
+        if (!assignment.isOpen(Instant.now(clock))) {
+            return;
+        }
+        notifications.notifyMany(rosterOf(assignment), NotificationType.ASSIGNMENT_NEW,
+                "Temă nouă: " + assignment.getQuiz().getTitle(),
+                "Termen: " + AuditText.dateTime(assignment.getDueAt()) + ".", "/quizzes");
+    }
 
     private Assignment require(Long id) {
         return assignmentRepository.findById(id)

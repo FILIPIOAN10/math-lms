@@ -29,3 +29,21 @@ export function initials(fullName: string): string {
 export function optionLetter(index: number): string {
   return index >= 0 ? String.fromCharCode(97 + index) : ''
 }
+
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+
+/** "acum", "acum 5 min", "acum o oră", "acum 3 ore", "ieri", "acum 3 zile", then the date. */
+export function relativeTime(iso: string, now = Date.now()): string {
+  const ms = Math.max(0, now - new Date(iso).getTime())
+  if (ms < MINUTE) return 'acum'
+  if (ms < HOUR) return `acum ${Math.floor(ms / MINUTE)} min`
+  if (ms < DAY) {
+    const hours = Math.floor(ms / HOUR)
+    return hours === 1 ? 'acum o oră' : `acum ${roCount(hours, 'oră', 'ore')}`
+  }
+  if (ms < 2 * DAY) return 'ieri'
+  if (ms < 7 * DAY) return `acum ${roCount(Math.floor(ms / DAY), 'zi', 'zile')}`
+  return formatDay(iso)
+}

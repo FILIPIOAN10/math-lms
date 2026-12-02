@@ -3294,3 +3294,52 @@ export async function setEnExamDate(examDate: string | null): Promise<string | n
   const response = await putJson('/admin/en-exam-date', { examDate })
   return ((await response.json()) as { examDate: string | null }).examDate
 }
+
+// ---------------------------------------------------------------- notifications (the bell, V86)
+
+export type NotificationType =
+  | 'RESULT_READY'
+  | 'ASSIGNMENT_NEW'
+  | 'ASSIGNMENT_DUE_SOON'
+  | 'SUBMISSION_RECEIVED'
+  | 'ACCOUNT_PENDING'
+  | 'FOLLOWUP_ASSIGNED'
+
+export interface AppNotification {
+  id: number
+  type: NotificationType
+  title: string
+  body: string | null
+  /** A route of this app, or null. */
+  link: string | null
+  createdAt: string
+  /** null = not read yet. */
+  readAt: string | null
+}
+
+/** The latest 30 notifications of the signed-in account, newest first. */
+export async function listNotifications(): Promise<AppNotification[]> {
+  const response = await apiFetch('/notifications')
+  return response.json()
+}
+
+/**
+ * The bell's number. Asked on its own every minute, so it never trades the refresh cookie for a new session (a 401
+ * just fails): the poll must not keep alive a session nobody is using (the idle sign-out).
+ */
+export async function getUnreadNotificationCount(): Promise<number> {
+  const response = await send('/notifications/unread-count', {})
+  if (!response.ok) {
+    throw new ApiError(response.status, await response.text().catch(() => ''), response.headers)
+  }
+  const body: { count: number } = await response.json()
+  return body.count
+}
+
+export async function markNotificationRead(id: number): Promise<void> {
+  await apiFetch(`/notifications/${id}/read`, { method: 'POST' })
+}
+
+export async function markAllNotificationsRead(): Promise<void> {
+  await apiFetch('/notifications/read-all', { method: 'POST' })
+}

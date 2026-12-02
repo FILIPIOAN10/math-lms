@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import io.jsonwebtoken.JwtException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import ro.mathlms.invite.InviteLinkService;
+import ro.mathlms.notification.NotificationService;
 import ro.mathlms.user.AccountStatus;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
@@ -26,6 +27,7 @@ class RegistrationServiceTest {
     private PasswordEncoder passwordEncoder;
     private InviteRedeemer inviteRedeemer;
     private InviteLinkService inviteLinkService;
+    private NotificationService notifications;
     private RegistrationService service;
 
     @BeforeEach
@@ -34,7 +36,9 @@ class RegistrationServiceTest {
         passwordEncoder = mock(PasswordEncoder.class);
         inviteRedeemer = mock(InviteRedeemer.class);
         inviteLinkService = mock(InviteLinkService.class);
-        service = new RegistrationService(userRepository, passwordEncoder, inviteRedeemer, inviteLinkService);
+        notifications = mock(NotificationService.class);
+        service = new RegistrationService(userRepository, passwordEncoder, inviteRedeemer, inviteLinkService,
+                notifications);
     }
 
     @Test
@@ -134,6 +138,7 @@ class RegistrationServiceTest {
         assertThat(result.getStatus()).isEqualTo(AccountStatus.PENDING_APPROVAL);
         verify(userRepository).save(user);
         verify(inviteLinkService).completeOnboarding(user);
+        verify(notifications).accountWaiting(user); // the admins' bell: an account to approve
     }
 
     @Test

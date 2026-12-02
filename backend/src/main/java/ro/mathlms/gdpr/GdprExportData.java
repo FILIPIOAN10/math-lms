@@ -67,6 +67,9 @@ public final class GdprExportData {
     /** The estimated EN grade on one day (V84), as drawn on the plan's chart. */
     public record EnEstimate(String day, double grade, double low, double high) {}
 
+    /** One notification of the in-app bell (V86); {@code readAt} null = never read. */
+    public record Notification(String type, String title, String body, String createdAt, String readAt) {}
+
     public record Archive(
             String exportedAt,
             Profile profile,
@@ -76,6 +79,7 @@ public final class GdprExportData {
             List<TutorQuestion> tutorQuestions,
             List<ExplanationRequest> explanationRequests,
             EnGoal enGoal, // null = no target set
-            List<EnEstimate> enEstimateHistory
+            List<EnEstimate> enEstimateHistory,
+            List<Notification> notifications
     ) {}
 }

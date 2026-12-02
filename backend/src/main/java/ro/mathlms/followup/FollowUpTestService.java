@@ -9,6 +9,9 @@ import ro.mathlms.assignment.AssignmentService;
 import ro.mathlms.audit.AuditAction;
 import ro.mathlms.audit.AuditEvent;
 import ro.mathlms.audit.AuditLog;
+import ro.mathlms.audit.AuditText;
+import ro.mathlms.notification.NotificationService;
+import ro.mathlms.notification.NotificationType;
 import ro.mathlms.content.Enrollment;
 import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.content.RoCount;
@@ -97,6 +100,7 @@ public class FollowUpTestService {
     private final AssignmentService assignmentService;
     private final TeacherScope scope;
     private final AuditLog auditLog;
+    private final NotificationService notifications;
     private final JdbcTemplate jdbc;
     private final double minDistance;
     private final double maxDistance;
@@ -107,7 +111,7 @@ public class FollowUpTestService {
                                RecapExerciseRepository recapRepository, EnrollmentRepository enrollmentRepository,
                                EnChapterLinks enChapterLinks, QuizAdminService quizAdminService,
                                RecapService recapService, AssignmentService assignmentService, TeacherScope scope,
-                               AuditLog auditLog, JdbcTemplate jdbc,
+                               AuditLog auditLog, NotificationService notifications, JdbcTemplate jdbc,
                                @Value("${app.similar.min-distance:0.02}") double minDistance,
                                @Value("${app.similar.max-distance:0.5}") double maxDistance) {
         this.attemptRepository = attemptRepository;
@@ -124,6 +128,7 @@ public class FollowUpTestService {
         this.assignmentService = assignmentService;
         this.scope = scope;
         this.auditLog = auditLog;
+        this.notifications = notifications;
         this.jdbc = jdbc;
         this.minDistance = minDistance;
         this.maxDistance = maxDistance;
@@ -455,7 +460,10 @@ public class FollowUpTestService {
         }
         quizAdminService.setPublished(quiz.getId(), true);
         Assignment homework = assignmentService.createForStudents(quiz.getId(), classId,
-                List.of(attempt.getStudent().getId()), request.dueAt());
+                List.of(attempt.getStudent().getId()), request.dueAt(), null, false);
+        notifications.notify(attempt.getStudent(), NotificationType.FOLLOWUP_ASSIGNED,
+                "Un test făcut pentru tine", "„" + quiz.getTitle() + "”, asemănător cu „" + source
+                        + "”. Termen: " + AuditText.dateTime(request.dueAt()) + ".", "/quizzes");
         int fromCollection = chosen.size() - fromTests;
         auditLog.record(AuditEvent.of(AuditAction.QUIZ_FOLLOW_UP, quiz.getId(), quiz.getTitle())
                 .details("asemănător cu „" + source + "”: " + RoCount.of(chosen.size(), "întrebare", "întrebări")

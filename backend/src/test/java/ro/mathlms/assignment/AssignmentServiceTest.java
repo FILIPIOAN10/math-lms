@@ -37,7 +37,14 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import ro.mathlms.notification.NotificationService;
+import ro.mathlms.notification.NotificationType;
+
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -65,10 +72,11 @@ class AssignmentServiceTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final OutboxEventPublisher publisher = mock(OutboxEventPublisher.class);
     private final AuditLog auditLog = mock(AuditLog.class);
+    private final NotificationService notifications = mock(NotificationService.class);
     private final SettableClock clock = new SettableClock();
     private final AssignmentService service = new AssignmentService(
             assignmentRepository, overrideRepository, quizRepository, schoolClassRepository, enrollmentRepository,
-            attemptRepository, userRepository, publisher, auditLog, clock, 24, true);
+            attemptRepository, userRepository, publisher, auditLog, notifications, clock, 24, true);
 
     private final SchoolClass ninth = withId(new SchoolClass("Clasa a 9-a", null), 5L);
     private final Quiz quiz = published(withId(new Quiz("Simulare EN", null), 10L));
@@ -513,7 +521,7 @@ class AssignmentServiceTest {
     void parentsAreLeftOutWhenTheSettingIsOff() {
         AssignmentService withoutParents = new AssignmentService(
                 assignmentRepository, overrideRepository, quizRepository, schoolClassRepository, enrollmentRepository,
-                attemptRepository, userRepository, publisher, auditLog, clock, 24, false);
+                attemptRepository, userRepository, publisher, auditLog, notifications, clock, 24, false);
         dueSoonWithRoster(withParent(student(1L, "Ana Pop"), 50L));
 
         withoutParents.queueReminders(1L);
@@ -1110,5 +1118,69 @@ class AssignmentServiceTest {
     void anUnknownHomeworkCannotBeReminded() {
         when(assignmentRepository.findByIdForUpdate(1L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.remindNow(1L)).isInstanceOf(AssignmentNotFoundException.class);
+    }
+
+    // --- the bell (V86) ---
+
+    @Test
+    void aNewHomeworkRingsTheBellOfEveryStudentOfTheClassButAnErasedOne() {
+        stubLookups();
+        User ana = student(1L, "Ana Pop");
+        User gone = student(2L, "Cont sters");
+        ReflectionTestUtils.setField(gone, "erased", true);
+        stubClassRoster(ana, gone);
+
+        service.create(10L, 5L, due);
+
+        verify(notifications).notifyMany(eq(List.of(ana)), eq(NotificationType.ASSIGNMENT_NEW),
+                contains("Simulare EN"), anyString(), eq("/quizzes"));
+    }
+
+    @Test
+    void aScheduledHomeworkRingsNoBellBeforeItAppears() {
+        stubLookups();
+        stubClassRoster(student(1L, "Ana Pop"));
+
+        service.create(10L, 5L, due, clock.now.plus(Duration.ofDays(1)));
+
+        verifyNoInteractions(notifications);
+    }
+
+    @Test
+    void homeworkForSomeStudentsRingsOnlyTheirBell() {
+        stubLookups();
+        User ana = student(1L, "Ana Pop");
+        User bob = student(2L, "Bob Ionescu");
+        stubClassRoster(ana, bob);
+
+        service.createForStudents(10L, 5L, List.of(2L), due);
+
+        verify(notifications).notifyMany(eq(List.of(bob)), eq(NotificationType.ASSIGNMENT_NEW),
+                anyString(), anyString(), eq("/quizzes"));
+    }
+
+    @Test
+    void aFollowUpHomeworkLeavesTheBellToTheFollowUp() {
+        stubLookups();
+        stubClassRoster(student(1L, "Ana Pop"));
+
+        service.createForStudents(10L, 5L, List.of(1L), due, null, false);
+
+        verify(notifications, never()).notifyMany(anyList(), any(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void theDueSoonReminderRingsOnlyTheBellOfWhoHasNotHandedIn() {
+        User ana = student(1L, "Ana Pop");
+        User bob = student(2L, "Bob Ionescu");
+        Assignment assignment = dueSoonWithRoster(ana, bob);
+        when(attemptRepository.findForAssignment(eq(10L), any(), eq(assignment.getCreatedAt())))
+                .thenReturn(List.of(attemptOf(ana, 100L, true, clock.now)));
+
+        service.queueReminders(1L);
+
+        verify(notifications).notify(eq(bob), eq(NotificationType.ASSIGNMENT_DUE_SOON), contains("Simulare EN"),
+                anyString(), eq("/quizzes"));
+        verify(notifications, never()).notify(eq(ana), any(), anyString(), anyString(), anyString());
     }
 }

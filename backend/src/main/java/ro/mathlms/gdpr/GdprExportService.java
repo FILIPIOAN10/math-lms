@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import ro.mathlms.auth.UserNotFoundException;
 import ro.mathlms.content.Enrollment;
 import ro.mathlms.content.EnrollmentRepository;
+import ro.mathlms.notification.NotificationService;
 import ro.mathlms.quiz.ExplanationRequests;
 import ro.mathlms.quiz.ItemResponse;
 import ro.mathlms.quiz.ItemResponseRepository;
@@ -53,13 +54,15 @@ public class GdprExportService {
     private final ExplanationRequests explanationRequests;
     private final QuizItemPartRepository partRepository;
     private final EnGoalService goalService;
+    private final NotificationService notifications;
 
     public GdprExportService(UserRepository userRepository, EnrollmentRepository enrollmentRepository,
                              QuizAttemptRepository attemptRepository, ItemResponseRepository responseRepository,
                              ReviewAnswerRepository reviewAnswerRepository, FileService fileService, ObjectMapper objectMapper,
                              @Value("${app.storage.quiz-photos-dir}") String quizPhotosDir, StudentTutorService studentTutor,
                              ExplanationRequests explanationRequests, QuizItemPartRepository partRepository,
-                             EnGoalService goalService) {
+                             EnGoalService goalService, NotificationService notifications) {
+        this.notifications = notifications;
         this.userRepository = userRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.attemptRepository = attemptRepository;
@@ -125,8 +128,13 @@ public class GdprExportService {
                 .map(e -> new GdprExportData.EnEstimate(e.day().toString(), e.grade(), e.low(), e.high()))
                 .toList();
 
+        List<GdprExportData.Notification> bell = notifications.allOf(user.getId()).stream()
+                .map(n -> new GdprExportData.Notification(n.type(), n.title(), n.body(), n.createdAt().toString(),
+                        n.readAt() == null ? null : n.readAt().toString()))
+                .toList();
+
         return new GdprExportData.Archive(Instant.now().toString(), profile, enrollments, attempts, reviews, tutorQuestions,
-                explanationRequests, enGoal, estimates);
+                explanationRequests, enGoal, estimates, bell);
     }
 
     private GdprExportData.Attempt toAttempt(QuizAttempt attempt) {

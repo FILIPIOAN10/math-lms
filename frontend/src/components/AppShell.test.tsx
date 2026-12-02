@@ -20,6 +20,8 @@ const api = vi.hoisted(() => ({
   listQuizzes: vi.fn(() => Promise.resolve([])),
   listActiveUsers: vi.fn(() => Promise.resolve([])),
   listEnChapters: vi.fn(() => Promise.resolve([])),
+  getUnreadNotificationCount: vi.fn(() => Promise.resolve(0)),
+  listNotifications: vi.fn(() => Promise.resolve([])),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 

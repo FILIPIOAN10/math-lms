@@ -3,6 +3,7 @@ package ro.mathlms.auth;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ro.mathlms.invite.InviteLinkService;
+import ro.mathlms.notification.NotificationService;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
@@ -16,11 +17,14 @@ public class UserProvisioningService {
     private final AuthProperties authProperties;
     private final InviteRedeemer inviteRedeemer;
     private final InviteLinkService inviteLinkService;
+    private final NotificationService notifications;
 
     public UserProvisioningService(UserRepository userRepository,
                                    AuthProperties authProperties,
                                    InviteRedeemer inviteRedeemer,
-                                   InviteLinkService inviteLinkService) {
+                                   InviteLinkService inviteLinkService,
+                                   NotificationService notifications) {
+        this.notifications = notifications;
         this.userRepository = userRepository;
         this.authProperties = authProperties;
         this.inviteRedeemer = inviteRedeemer;
@@ -49,6 +53,7 @@ public class UserProvisioningService {
                 .orElseGet(() -> {
                     User created = userRepository.save(newAccount(googleId, normalizedEmail, fullName, inviteToken));
                     inviteLinkService.completeOnboarding(created); // Google already verified the email
+                    notifications.accountWaiting(created); // still waiting after onboarding: the admins' bell
                     return created;
                 });
     }

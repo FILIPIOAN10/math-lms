@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ro.mathlms.invite.InviteLink;
 import ro.mathlms.invite.InviteLinkService;
+import ro.mathlms.notification.NotificationService;
 import ro.mathlms.user.AccountStatus;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
@@ -26,6 +27,7 @@ class UserProvisioningServiceTest {
     private UserProvisioningService service;
     private InviteTokenService inviteTokenService;
     private InviteLinkService inviteLinkService;
+    private NotificationService notifications;
 
     @BeforeEach
     void setUp() {
@@ -37,8 +39,9 @@ class UserProvisioningServiceTest {
                 60);
         inviteTokenService = new InviteTokenService(SecretKeys.derivedFrom(properties));
         inviteLinkService = mock(InviteLinkService.class);
+        notifications = mock(NotificationService.class);
         service = new UserProvisioningService(userRepository, properties,
-                new InviteRedeemer(inviteTokenService, inviteLinkService), inviteLinkService);
+                new InviteRedeemer(inviteTokenService, inviteLinkService), inviteLinkService, notifications);
     }
 
     @Test
@@ -128,6 +131,7 @@ class UserProvisioningServiceTest {
         assertThat(result.getRole()).isNull(); // real role assigned on admin approval
         assertThat(result.isEmailVerified()).isTrue();
         assertThat(result.getGoogleId()).isEqualTo("google-sub-7");
+        verify(notifications).accountWaiting(result); // the admins' bell: an account to approve
     }
 
     @Test

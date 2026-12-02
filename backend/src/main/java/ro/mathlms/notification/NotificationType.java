@@ -1,0 +1,17 @@
+package ro.mathlms.notification;
+
+/** What a bell notification is about; the frontend picks its icon from it. Stored by name (VARCHAR 40). */
+public enum NotificationType {
+    /** A test was graded: the student and their linked parent. */
+    RESULT_READY,
+    /** New homework, visible now: the students it is for. */
+    ASSIGNMENT_NEW,
+    /** The homework's deadline is near and it is not handed in yet: that student. */
+    ASSIGNMENT_DUE_SOON,
+    /** A test paper waits for grading: the teacher who owns the test (the admins for a test nobody owns). */
+    SUBMISSION_RECEIVED,
+    /** A new account waits for approval: the admins. */
+    ACCOUNT_PENDING,
+    /** A "Test asemănător" was made for one student: that student. */
+    FOLLOWUP_ASSIGNED
+}

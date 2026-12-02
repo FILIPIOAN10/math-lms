@@ -4,6 +4,7 @@ import { Menu } from '@base-ui/react/menu'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { CommandPalette } from '@/components/CommandPalette'
+import { NotificationBell } from '@/components/NotificationBell'
 import { useAuth } from '@/context/AuthContext'
 import { getMyAttempts, listAttemptsForGrading, listPendingUsers, type Role } from '@/lib/api'
 import { initials, roCount } from '@/lib/format'
@@ -359,18 +360,23 @@ export function AppShell() {
             </span>
             Math LMS
           </Link>
-          <button
-            type="button"
-            onClick={() => setSearching(true)}
-            aria-label="Caută"
-            aria-keyshortcuts="Control+K"
-            data-testid="open-search"
-            className="ml-auto flex size-11 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:size-9 lg:order-none lg:mb-2 lg:ml-0 lg:h-9 lg:w-full lg:justify-start lg:gap-2 lg:bg-muted lg:px-3 lg:text-sm"
-          >
-            <Search aria-hidden="true" className="size-4 shrink-0" />
-            <span aria-hidden="true" className="hidden flex-1 text-left lg:inline">Caută…</span>
-            <kbd aria-hidden="true" className="hidden rounded border bg-background px-1.5 text-xs lg:inline">Ctrl K</kbd>
-          </button>
+          {/* The search and the bell: on the right of the top bar, side by side at the top of the side menu. */}
+          <div className="ml-auto flex items-center gap-1 lg:mb-2 lg:ml-0">
+            <button
+              type="button"
+              onClick={() => setSearching(true)}
+              aria-label="Caută"
+              aria-keyshortcuts="Control+K"
+              data-testid="open-search"
+              className="flex size-11 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:size-9 lg:h-9 lg:w-auto lg:min-w-0 lg:flex-1 lg:justify-start lg:gap-2 lg:bg-muted lg:px-3 lg:text-sm"
+            >
+              <Search aria-hidden="true" className="size-4 shrink-0" />
+              <span aria-hidden="true" className="hidden flex-1 text-left lg:inline">Caută…</span>
+              <kbd aria-hidden="true" className="hidden rounded border bg-background px-1.5 text-xs lg:inline">Ctrl K</kbd>
+            </button>
+            {/* F8: before two-step sign-in is set up the staff's API answers 403, so the bell waits too. */}
+            {!user.twoFactorSetupRequired && <NotificationBell />}
+          </div>
           {/* On a computer only this part scrolls, so the account below stays in view on a short window; under lg the
               wrapper is `contents` and the links keep their place in the top bar. */}
           <div className="contents lg:-mx-1 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-1 lg:overflow-y-auto lg:px-1">
