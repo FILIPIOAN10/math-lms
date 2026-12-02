@@ -6,7 +6,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.jdbc.core.JdbcTemplate;
 import ro.mathlms.TestcontainersConfiguration;
+import ro.mathlms.notification.Notification;
+import ro.mathlms.notification.NotificationRepository;
+import ro.mathlms.notification.NotificationType;
 import ro.mathlms.content.Enrollment;
 import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.content.SchoolClass;
@@ -45,6 +49,9 @@ class ScheduledReleaseIntegrationTest {
     @Autowired private AssignmentService assignmentService;
     @Autowired private PublishAndAssignService publishAndAssignService;
     @Autowired private QuizAttemptService quizAttemptService;
+    @Autowired private AssignmentReleaseJob releaseJob;
+    @Autowired private NotificationRepository notificationRepository;
+    @Autowired private JdbcTemplate jdbc;
 
     private SchoolClass clasa;
     private User ana;  // in the class the homework is for
@@ -149,5 +156,42 @@ class ScheduledReleaseIntegrationTest {
 
         assertThat(listed(ana, teza)).isFalse();
         assertThat(assignmentService.myAssignments(ana.getEmail())).noneMatch(a -> a.quizId().equals(teza.getId()));
+    }
+
+    private java.util.List<Notification> bellOf(User student) {
+        return notificationRepository.findAll().stream().filter(n -> n.getUserId().equals(student.getId())).toList();
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void aScheduledHomeworkRingsItsStudentsBellOnceWhenItAppears() {
+        Quiz fractii = quiz("Fracții", clasa, true);
+        Assignment homework = assignmentService.create(fractii.getId(), clasa.getId(), due, friday);
+        releaseJob.tick();
+        assertThat(bellOf(ana)).isEmpty(); // Friday has not come
+
+        // Friday comes: the release moves to a moment just past.
+        jdbc.update("update assignments set available_from = ? where id = ?",
+                java.sql.Timestamp.from(Instant.now().minus(1, ChronoUnit.MINUTES)), homework.getId());
+        releaseJob.tick();
+        releaseJob.tick();
+
+        assertThat(bellOf(ana)).singleElement().satisfies(n -> {
+            assertThat(n.getType()).isEqualTo(NotificationType.ASSIGNMENT_NEW);
+            assertThat(n.getTitle()).contains(fractii.getTitle());
+            assertThat(n.getLink()).isEqualTo("/quizzes");
+        });
+        assertThat(bellOf(bob)).isEmpty();
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void aHomeworkGivenNowRingsOnceAndNeverAgainFromTheJob() {
+        Quiz fractii = quiz("Fracții", clasa, true);
+        assignmentService.create(fractii.getId(), clasa.getId(), due);
+
+        releaseJob.tick();
+
+        assertThat(bellOf(ana)).hasSize(1);
     }
 }

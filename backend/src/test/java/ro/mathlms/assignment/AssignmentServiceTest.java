@@ -1183,4 +1183,88 @@ class AssignmentServiceTest {
                 anyString(), eq("/quizzes"));
         verify(notifications, never()).notify(eq(ana), any(), anyString(), anyString(), anyString());
     }
+
+    // --- the bell when a scheduled homework appears (V87) ---
+
+    @Test
+    void aHomeworkGivenNowIsMarkedAnnouncedSoTheReleaseJobNeverRingsItAgain() {
+        stubLookups();
+        stubClassRoster(student(1L, "Ana Pop"));
+
+        Assignment created = service.create(10L, 5L, due);
+
+        assertThat(created.getAnnouncedAt()).isEqualTo(clock.now);
+    }
+
+    @Test
+    void aFollowUpHomeworkIsMarkedAnnouncedToo() {
+        stubLookups();
+        stubClassRoster(student(1L, "Ana Pop"));
+
+        Assignment created = service.createForStudents(10L, 5L, List.of(1L), due, null, false);
+
+        assertThat(created.getAnnouncedAt()).isEqualTo(clock.now);
+    }
+
+    @Test
+    void theReleaseJobLooksUpScheduledHomeworkWhoseMomentHasCome() {
+        when(assignmentRepository.findIdsDueForRelease(clock.now)).thenReturn(List.of(4L, 7L));
+
+        assertThat(service.findDueForReleaseIds()).containsExactly(4L, 7L);
+    }
+
+    @Test
+    void aScheduledHomeworkRingsTheBellOnceWhenItAppears() {
+        stubLookups();
+        User ana = student(1L, "Ana Pop");
+        stubClassRoster(ana);
+        Instant release = clock.now.plus(Duration.ofDays(1));
+        Assignment scheduled = service.create(10L, 5L, due, release);
+        assertThat(scheduled.getAnnouncedAt()).isNull();
+        when(assignmentRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(scheduled));
+
+        service.announceRelease(1L); // too early: nothing
+        verifyNoInteractions(notifications);
+
+        clock.now = release.plus(Duration.ofMinutes(1));
+        service.announceRelease(1L);
+        service.announceRelease(1L); // a second run, or a second instance: still once
+
+        verify(notifications, times(1)).notifyMany(eq(List.of(ana)), eq(NotificationType.ASSIGNMENT_NEW),
+                contains("Simulare EN"), anyString(), eq("/quizzes"));
+        assertThat(scheduled.getAnnouncedAt()).isEqualTo(clock.now);
+    }
+
+    @Test
+    void aScheduledHomeworkWhoseTestWasUnpublishedWaitsForTheRepublish() {
+        stubLookups();
+        stubClassRoster(student(1L, "Ana Pop"));
+        Instant release = clock.now.plus(Duration.ofDays(1));
+        Assignment scheduled = service.create(10L, 5L, due, release);
+        when(assignmentRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(scheduled));
+        clock.now = release.plus(Duration.ofMinutes(1));
+        quiz.unpublish();
+
+        service.announceRelease(1L);
+
+        verifyNoInteractions(notifications);
+        assertThat(scheduled.getAnnouncedAt()).isNull();
+    }
+
+    @Test
+    void givenNowRingsAndMarksItSoTheJobDoesNotRingItAgain() {
+        stubLookups();
+        User ana = student(1L, "Ana Pop");
+        stubClassRoster(ana);
+        Assignment scheduled = service.create(10L, 5L, due, clock.now.plus(Duration.ofDays(1)));
+        when(assignmentRepository.findById(1L)).thenReturn(Optional.of(scheduled));
+        when(assignmentRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(scheduled));
+
+        service.setRelease(1L, null);
+        service.announceRelease(1L);
+
+        verify(notifications, times(1)).notifyMany(eq(List.of(ana)), eq(NotificationType.ASSIGNMENT_NEW),
+                anyString(), anyString(), eq("/quizzes"));
+        assertThat(scheduled.getAnnouncedAt()).isEqualTo(clock.now);
+    }
 }

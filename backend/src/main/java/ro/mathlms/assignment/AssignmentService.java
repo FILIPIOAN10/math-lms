@@ -232,6 +232,8 @@ public class AssignmentService {
                         + (ids.size() == 1 ? " elev" : " elevi")));
         if (announce) {
             announce(saved);
+        } else {
+            saved.markAnnounced(Instant.now(clock)); // the caller rings it: the release job must not
         }
         return saved;
     }
@@ -598,6 +600,29 @@ public class AssignmentService {
         return false;
     }
 
+    // ---------------------------------------------------------------- release of scheduled homework
+
+    /** Scheduled homework whose release has come and whose students have not been told yet. */
+    @Transactional(readOnly = true)
+    public List<Long> findDueForReleaseIds() {
+        return assignmentRepository.findIdsDueForRelease(Instant.now(clock));
+    }
+
+    /**
+     * Rings the "Temă nouă" bell of a scheduled homework once its release has come. Re-checked under the row lock: too
+     * early, already rung (a second run, another instance, "Dă acum") or the test unpublished is a no-op - the last one
+     * rings after the republish.
+     */
+    @Transactional
+    public void announceRelease(Long id) {
+        assignmentRepository.findByIdForUpdate(id).ifPresent(assignment -> {
+            if (assignment.getAnnouncedAt() == null && assignment.getDueAt().isAfter(Instant.now(clock))) {
+                announce(assignment);
+                assignmentRepository.save(assignment);
+            }
+        });
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /**
@@ -605,12 +630,15 @@ public class AssignmentService {
      * later rings nothing now (the students could not open it yet).
      */
     private void announce(Assignment assignment) {
-        if (!assignment.isOpen(Instant.now(clock))) {
+        Instant now = Instant.now(clock);
+        if (assignment.getAnnouncedAt() != null || !assignment.isOpen(now)
+                || assignment.getQuiz().getStatus() != QuizStatus.PUBLISHED) {
             return;
         }
         notifications.notifyMany(rosterOf(assignment), NotificationType.ASSIGNMENT_NEW,
                 "Temă nouă: " + assignment.getQuiz().getTitle(),
                 "Termen: " + AuditText.dateTime(assignment.getDueAt()) + ".", "/quizzes");
+        assignment.markAnnounced(now);
     }
 
     private Assignment require(Long id) {

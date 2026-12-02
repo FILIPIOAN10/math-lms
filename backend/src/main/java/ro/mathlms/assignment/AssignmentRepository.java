@@ -42,4 +42,9 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
             + " and (a.availableFrom is null or a.availableFrom <= :now)"
             + " and a.quiz.status = ro.mathlms.quiz.QuizStatus.PUBLISHED order by a.dueAt")
     List<Long> findIdsDueForReminder(@Param("now") Instant now, @Param("until") Instant until);
+
+    /** Scheduled homework of a published quiz whose release has come and whose bell has not rung, deadline ahead. */
+    @Query("select a.id from Assignment a where a.announcedAt is null and a.availableFrom <= :now and a.dueAt > :now"
+            + " and a.quiz.status = ro.mathlms.quiz.QuizStatus.PUBLISHED order by a.availableFrom")
+    List<Long> findIdsDueForRelease(@Param("now") Instant now);
 }

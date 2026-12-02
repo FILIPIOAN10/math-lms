@@ -94,6 +94,10 @@ public class Assignment {
     @Column(name = "hides_quiz", nullable = false)
     private boolean hidesQuiz;
 
+    /** When its "Temă nouă" bell rang (V87); null = not yet (scheduled for later, rung by AssignmentReleaseJob). */
+    @Column(name = "announced_at")
+    private Instant announcedAt;
+
     public Assignment(Quiz quiz, SchoolClass schoolClass, Instant dueAt, Instant createdAt) {
         this.quiz = Objects.requireNonNull(quiz, "quiz");
         this.schoolClass = Objects.requireNonNull(schoolClass, "schoolClass");
@@ -141,6 +145,10 @@ public class Assignment {
 
     public void markReminderSent(Instant when) {
         this.reminderSentAt = Objects.requireNonNull(when, "when");
+    }
+
+    public void markAnnounced(Instant when) {
+        this.announcedAt = Objects.requireNonNull(when, "when");
     }
 
     public void markManualReminderSent(Instant when) {
