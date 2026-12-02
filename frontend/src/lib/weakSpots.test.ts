@@ -29,4 +29,10 @@ describe('weakSpotReason', () => {
     expect(weakSpotReason(spot({ lastAnsweredAt: '2026-10-01T10:00:00Z' }), NOW))
       .toBe('Ai 33% din puncte, din 3 întrebări. Nu ai mai lucrat la el de 44 de zile.')
   })
+
+  it('speaks about the student to the teacher', () => {
+    expect(weakSpotReason(spot({ recentWrong: 4, recentAnswered: 6, sureWrong: 1, lastAnsweredAt: '2026-10-01T10:00:00Z' }), NOW, 'teacher'))
+      .toBe('Are 33% din puncte, din 3 întrebări. În ultimele 2 săptămâni a greșit 4 din 6.'
+        + ' O dată a zis „Știu sigur” și era greșit. Nu a mai lucrat la el de 44 de zile.')
+  })
 })

@@ -47,6 +47,26 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
         Integer getScore();
     }
 
+    /** {@link #findCountedAttempts} with whose paper it is - „Pe elevi" on the statistics page. */
+    @Query(nativeQuery = true, value = """
+            select distinct on (a.student_id) a.id as attemptId, a.student_id as studentId,
+                   u.full_name as fullName, a.score as score
+              from quiz_attempts a join users u on u.id = a.student_id
+             where a.quiz_id = :quizId and a.status = 'GRADED' and a.mode = 'TEST' and a.score is not null
+             order by a.student_id, a.score desc, a.id
+            """)
+    List<CountedPaperRow> findCountedPapers(@Param("quizId") Long quizId);
+
+    interface CountedPaperRow {
+        Long getAttemptId();
+
+        Long getStudentId();
+
+        String getFullName();
+
+        Integer getScore();
+    }
+
     /**
      * {@link #findCountedAttempts} for several quizzes at once, and only for these students: one row per (quiz,
      * student) with the score that counts - the class gradebook. Neither list may be empty.

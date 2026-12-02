@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   getStudentProgress: vi.fn(),
   getStudentMastery: vi.fn(),
   getStudentReview: vi.fn(),
+  getStudentWeakSpots: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -49,6 +50,7 @@ describe('AdminStudentPage', () => {
     api.getStudentAssignments.mockResolvedValue([homework])
     api.getStudentProgress.mockResolvedValue([])
     api.getStudentMastery.mockResolvedValue([])
+    api.getStudentWeakSpots.mockResolvedValue([])
     api.getStudentReview.mockResolvedValue({
       doneToday: 2, remainingToday: 0, streak: 3, totalCards: 5, mastered: 1, lastReviewOn: null,
     })
@@ -106,5 +108,20 @@ describe('AdminStudentPage', () => {
     renderPage()
 
     expect(await screen.findByText('Nu există elevul 4.')).toBeInTheDocument()
+  })
+
+  it('leads with what the student should improve, the maps folded under „Toate statisticile”', async () => {
+    api.getStudentProgress.mockResolvedValue([
+      { attemptId: 11, quizId: 2, quizTitle: 'Simulare EN', submittedAt: '2026-10-10T08:30:00Z', score: 6, maxScore: 10, percent: 60 },
+    ])
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: 'Ce are de îmbunătățit' })).toBeInTheDocument()
+    expect(await screen.findByTestId('student-trend')).toHaveTextContent('nota 6,40 din 1 test')
+    expect(screen.getByTestId('student-trend')).not.toHaveTextContent('Ultimele') // one grade: the average says it all
+    expect(api.getStudentWeakSpots).toHaveBeenCalledWith(4)
+    const details = screen.getByTestId('student-details')
+    expect(details).not.toHaveAttribute('open')
+    expect(within(details).getByText('Progres în timp')).toBeInTheDocument()
   })
 })

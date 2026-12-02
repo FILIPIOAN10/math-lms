@@ -20,6 +20,11 @@ public interface ItemResponseRepository extends JpaRepository<ItemResponse, Long
             + " from ItemResponse r where r.attempt.id in :attemptIds group by r.item.id")
     List<ItemStat> findItemStatsByAttemptIds(@Param("attemptIds") java.util.Collection<Long> attemptIds);
 
+    /** The points of every answer of these attempts, in one query; not an empty list. */
+    @Query("select new ro.mathlms.quiz.AwardedPoints(r.attempt.id, r.item.id, r.awardedPoints)"
+            + " from ItemResponse r where r.attempt.id in :attemptIds")
+    List<AwardedPoints> findAwardedByAttemptIds(@Param("attemptIds") java.util.Collection<Long> attemptIds);
+
     /** Every grilă choice of the attempts that count, in one query: the per-option counts and the suspect-answer check. */
     @Query("select new ro.mathlms.quiz.OptionChoice(r.attempt.id, r.item.id, r.selectedOption.id, r.correct)"
             + " from ItemResponse r where r.attempt.id in :attemptIds and r.selectedOption is not null")

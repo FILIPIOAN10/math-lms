@@ -12,6 +12,7 @@ import { MasteryList } from '@/components/MasteryList'
 import { EnMasteryList } from '@/components/EnMasteryList'
 import { EnPredictionCard } from '@/components/EnPredictionCard'
 import { StudentStudyPlanSection } from '@/components/StudentStudyPlanSection'
+import { StudentFocusCard } from '@/components/StudentFocusCard'
 import { PageHeader } from '@/components/PageHeader'
 import { ProgressChart } from '@/components/ProgressChart'
 import { ReviewStatusLine } from '@/components/ReviewStatusLine'
@@ -47,8 +48,9 @@ interface StudentData {
 }
 
 /**
- * T5: one student on one page — classes, parent, daily review, homework, chapter map, progress and every paper — for
- * the teacher who wants to talk about Ana without visiting four pages. The sections are the very ones the parent sees.
+ * T5: one student on one page, for the teacher who wants to talk about Ana without visiting four pages. On top what
+ * matters for that talk - „Ce are de îmbunătățit” (average, trend, weakest chapters) - then homework, plan and papers;
+ * the chapter maps, the EN estimate and the chart stay under „Toate statisticile”, closed until asked for.
  */
 export function AdminStudentPage() {
   const { studentId } = useParams<{ studentId: string }>()
@@ -140,6 +142,8 @@ export function AdminStudentPage() {
               </CardContent>
             </Card>
 
+            <StudentFocusCard studentId={data.profile.id} progress={data.progress} />
+
             <AssignmentsSection
               assignments={data.assignments}
               attempts={data.attempts}
@@ -148,37 +152,45 @@ export function AdminStudentPage() {
               emptyText="Nicio temă dată claselor elevului."
             />
 
-            {mastery && (
-              <HomeSection title="Pe capitole">
-                <Card>
-                  <CardContent className="py-4">
-                    <MasteryList rows={mastery} />
-                  </CardContent>
-                </Card>
-              </HomeSection>
-            )}
-
-            <EnPredictionCard studentId={Number(studentId)} />
-
             <StudentStudyPlanSection studentId={Number(studentId)} />
 
-            {enMastery && enMastery.some((r) => r.questions > 0) && (
-              <HomeSection title="Pe capitolele EN">
+            {/* Everything the summary above is made of, for when the teacher wants the whole map: closed by default. */}
+            <details className="group rounded-lg border" data-testid="student-details">
+              <summary className="cursor-pointer select-none px-4 py-3 text-sm font-medium">
+                Toate statisticile <span className="font-normal text-muted-foreground">(pe capitole, EN, progres în timp)</span>
+              </summary>
+              <div className="space-y-4 px-4 pb-4">
+                {mastery && (
+                  <HomeSection title="Pe capitole">
+                    <Card>
+                      <CardContent className="py-4">
+                        <MasteryList rows={mastery} />
+                      </CardContent>
+                    </Card>
+                  </HomeSection>
+                )}
+
+                <EnPredictionCard studentId={Number(studentId)} />
+
+                {enMastery && enMastery.some((r) => r.questions > 0) && (
+                  <HomeSection title="Pe capitolele EN">
+                    <Card>
+                      <CardContent className="py-4">
+                        <EnMasteryList rows={enMastery} />
+                      </CardContent>
+                    </Card>
+                  </HomeSection>
+                )}
+
                 <Card>
-                  <CardContent className="py-4">
-                    <EnMasteryList rows={enMastery} />
+                  <CardContent className="space-y-2 py-4">
+                    <h2 className="font-medium">Progres în timp</h2>
+                    {/* "Lucrări" below lists the same tests with their points: no second table here. */}
+                    <ProgressChart points={data.progress} table={false} />
                   </CardContent>
                 </Card>
-              </HomeSection>
-            )}
-
-            <Card>
-              <CardContent className="space-y-2 py-4">
-                <h2 className="font-medium">Progres în timp</h2>
-                {/* "Lucrări" below lists the same tests with their points: no second table here. */}
-                <ProgressChart points={data.progress} table={false} />
-              </CardContent>
-            </Card>
+              </div>
+            </details>
 
             <section className="space-y-2">
               <h2 className="font-medium">Lucrări</h2>

@@ -21,9 +21,12 @@ public class QuizStatsController {
     private final QuizStatsService service;
     private final AnswerKeyCorrection correction;
     private final TeacherScope scope;
+    private final QuizStudentsService studentsService;
 
-    public QuizStatsController(QuizStatsService service, AnswerKeyCorrection correction, TeacherScope scope) {
+    public QuizStatsController(QuizStatsService service, AnswerKeyCorrection correction, TeacherScope scope,
+                               QuizStudentsService studentsService) {
         this.service = service;
+        this.studentsService = studentsService;
         this.correction = correction;
         this.scope = scope;
     }
@@ -32,6 +35,13 @@ public class QuizStatsController {
     public QuizStatsDto stats(@PathVariable Long quizId) {
         scope.requireQuiz(quizId);
         return service.getStats(quizId);
+    }
+
+    /** „Pe elevi": each student's paper that counts and what they should work on. */
+    @GetMapping("/api/admin/quizzes/{quizId}/students")
+    public StudentFocusDtos.QuizStudentsDto students(@PathVariable Long quizId) {
+        scope.requireQuiz(quizId);
+        return studentsService.forQuiz(quizId);
     }
 
     /** The marked answer of a grilă was wrong: changes it and marks every paper again. */

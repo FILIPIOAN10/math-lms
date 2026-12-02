@@ -5,7 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminQuizStatsPage } from '@/pages/AdminQuizStatsPage'
 import type { QuizStatsDto } from '@/lib/api'
 
-const api = vi.hoisted(() => ({ getQuizStats: vi.fn(), correctAnswerKey: vi.fn(), correctAnswerNumber: vi.fn() }))
+const api = vi.hoisted(() => ({
+  getQuizStats: vi.fn(), correctAnswerKey: vi.fn(), correctAnswerNumber: vi.fn(), getQuizStudents: vi.fn(),
+}))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
 const stats = (over: Partial<QuizStatsDto> = {}): QuizStatsDto => ({
@@ -26,9 +28,10 @@ const grila = (suspect: QuizStatsDto['items'][number]['suspect'] = null): QuizSt
   ],
 })
 
-function renderPage() {
+/** Most tests read the questions; `tab` null opens the page as a teacher does, on „Pe elevi”. */
+function renderPage(tab: string | null = 'intrebari') {
   return render(
-    <MemoryRouter initialEntries={['/admin/quizzes/3/stats']}>
+    <MemoryRouter initialEntries={[tab ? `/admin/quizzes/3/stats?vezi=${tab}` : '/admin/quizzes/3/stats']}>
       <Routes>
         <Route path="/admin/quizzes/:quizId/stats" element={<AdminQuizStatsPage />} />
       </Routes>
@@ -40,6 +43,35 @@ describe('AdminQuizStatsPage', () => {
   beforeEach(() => {
     api.getQuizStats.mockReset()
     api.getQuizStats.mockResolvedValue(stats())
+    api.getQuizStudents.mockReset()
+    api.getQuizStudents.mockResolvedValue({
+      quizId: 3, maxScore: 25, classFocus: [],
+      students: [{ studentId: 8, fullName: 'Bogdan Pop', attemptId: 80, score: 10, missed: ['1'], focus: [] }],
+    })
+  })
+
+  it('opens on „Pe elevi”, with each student and what to work on', async () => {
+    renderPage(null)
+
+    expect(await screen.findByRole('tab', { name: 'Pe elevi', selected: true })).toBeInTheDocument()
+    expect(await screen.findByTestId('student-focus')).toHaveTextContent('Bogdan Pop')
+    expect(api.getQuizStudents).toHaveBeenCalledWith(3)
+    expect(screen.queryByTestId('stats-item')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Pe întrebări' }))
+
+    expect(await screen.findByTestId('stats-item')).toBeInTheDocument()
+  })
+
+  it('switches to the questions from the warning at the top', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    api.getQuizStats.mockResolvedValue(stats({ items: [grila({ letter: 'b', chosen: 3, strong: 3 })] }))
+    renderPage(null)
+
+    await userEvent.click(within(await screen.findByTestId('stats-suspects')).getByRole('button', { name: 'întrebarea 1' }))
+
+    expect(await screen.findByTestId('stats-suggested-fix')).toBeInTheDocument()
+    expect(document.activeElement).toHaveTextContent('Întrebarea 1')
   })
 
   it('leads with the grade, the points under it, with Romanian decimals', async () => {

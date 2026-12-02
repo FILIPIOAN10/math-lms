@@ -2974,6 +2974,55 @@ export async function getWeakSpots(): Promise<WeakSpot[]> {
   return response.json()
 }
 
+/** The same list for one student, on the teacher's page of that student. */
+export async function getStudentWeakSpots(studentId: number): Promise<WeakSpot[]> {
+  const response = await apiFetch(`/admin/students/${studentId}/weak-spots`)
+  return response.json()
+}
+
+// ---------- „Pe elevi” on a test's statistics: what each student should work on (no AI) ----------
+
+/** A chapter one student is weak at in this test; `enChapterId` null = a textbook chapter (no EN page). */
+export interface FocusTopic {
+  enChapterId: number | null
+  code: string | null
+  title: string
+  earned: number
+  possible: number
+}
+
+/** A chapter where `students` of the class are under 70%; `percent` of all its points were earned. */
+export interface ClassTopic {
+  enChapterId: number | null
+  code: string | null
+  title: string
+  students: number
+  percent: number
+}
+
+/** One student's paper that counts (highest grade): the question numbers where points were lost, what to work on. */
+export interface StudentFocusRow {
+  studentId: number
+  fullName: string
+  attemptId: number
+  score: number
+  missed: string[]
+  focus: FocusTopic[]
+}
+
+/** Students weakest first. */
+export interface QuizStudentsDto {
+  quizId: number
+  maxScore: number
+  students: StudentFocusRow[]
+  classFocus: ClassTopic[]
+}
+
+export async function getQuizStudents(quizId: number): Promise<QuizStudentsDto> {
+  const response = await apiFetch(`/admin/quizzes/${quizId}/students`)
+  return response.json()
+}
+
 // --- „Culegere”: the „Teme recapitulative” collection (V82) ---
 
 export type RecapReview = 'DRAFT' | 'APPROVED' | 'REJECTED'

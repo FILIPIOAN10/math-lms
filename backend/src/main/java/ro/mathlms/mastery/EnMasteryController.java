@@ -76,6 +76,17 @@ public class EnMasteryController {
         return service.forStudent(student);
     }
 
+    /** „Ce are de îmbunătățit": the same weakest EN chapters, on the teacher's page of one student. */
+    @GetMapping("/api/admin/students/{studentId}/weak-spots")
+    @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
+    public List<EnMasteryService.WeakSpotDto> studentWeakSpots(@PathVariable Long studentId) {
+        scope.requireStudent(studentId);
+        User student = userRepository.findById(studentId)
+                .filter(u -> u.getRole() == Role.STUDENT)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return service.weakSpots(student);
+    }
+
     @GetMapping("/api/admin/classes/{classId}/en-mastery")
     @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
     public EnClassMasteryDto forClass(@PathVariable Long classId) {

@@ -1,7 +1,9 @@
-import { Fragment, useCallback, useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { QuizStudentsPanel } from '@/components/QuizStudentsPanel'
 import { ErrorState } from '@/components/ErrorState'
 import { MathContent } from '@/components/MathContent'
 import { SectionHeadingView } from '@/components/SectionHeadingView'
@@ -146,9 +148,39 @@ function NumberCounts({ item, graded, keyOpen, onMakeCorrect }: {
   )
 }
 
-/** Teacher analytics for one quiz: average, score distribution, and which items were hardest. */
+/** The two ways to read a test: who should work on what (the default), and how each question went. */
+type StatsTab = 'elevi' | 'intrebari'
+
+/**
+ * Teacher analytics for one quiz: the average and the distribution on top, then two tabs - „Pe elevi” (each student
+ * with what to work on, the default) and „Pe întrebări” (options, common mistakes, the answer key). The tab is in the
+ * URL (`?vezi=intrebari`), so a link or a reload keeps it.
+ */
 export function AdminQuizStatsPage() {
   const { quizId } = useParams<{ quizId: string }>()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab: StatsTab = searchParams.get('vezi') === 'intrebari' ? 'intrebari' : 'elevi'
+  const setTab = (next: StatsTab) =>
+    setSearchParams((params) => {
+      if (next === 'intrebari') params.set('vezi', 'intrebari')
+      else params.delete('vezi')
+      return params
+    }, { replace: true })
+  // A question the warning at the top points to while „Pe elevi” is open: reached once its tab is on screen.
+  const pendingItem = useRef<number | null>(null)
+  useEffect(() => {
+    if (tab !== 'intrebari' || pendingItem.current === null) return
+    goToItem(pendingItem.current)
+    pendingItem.current = null
+  }, [tab])
+  const openItem = (itemId: number) => {
+    if (tab === 'intrebari') {
+      goToItem(itemId)
+      return
+    }
+    pendingItem.current = itemId
+    setTab('intrebari')
+  }
   const [stats, setStats] = useState<QuizStatsDto | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -246,7 +278,7 @@ export function AdminQuizStatsPage() {
                     <button
                       type="button"
                       className="font-medium underline underline-offset-2 hover:no-underline"
-                      onClick={() => goToItem(s.item.itemId)}
+                      onClick={() => openItem(s.item.itemId)}
                     >
                       {suspects.length === 1 ? `întrebarea ${s.label}` : s.label}
                     </button>
@@ -254,25 +286,6 @@ export function AdminQuizStatsPage() {
                 ))}
                 : elevii cei mai buni au ales altă variantă decât cea marcată corectă.
               </p>
-            )}
-
-            {common.length > 0 && (
-              <Card>
-                <CardContent className="space-y-2 py-4" data-testid="stats-common">
-                  <h2 className="font-medium">Greșeli frecvente</h2>
-                  <ul className="space-y-1 text-sm">
-                    {common.map(({ label, option }) => (
-                      <li key={option.id}>
-                        <span className="font-medium">Întrebarea {label}, varianta {option.letter}):</span>{' '}
-                        {roCount(option.chosen, 'elev', 'elevi')}
-                        {option.mistake
-                          ? <> · <MathContent inline>{option.mistake}</MathContent></>
-                          : <span className="text-muted-foreground"> · fără explicație încă</span>}
-                      </li>
-                    ))}
-                  </ul>
-                </CardContent>
-              </Card>
             )}
 
             {stats.gradedAttempts === 0 ? (
@@ -315,80 +328,110 @@ export function AdminQuizStatsPage() {
               </CardContent>
             </Card>
 
-            <section className="space-y-2">
-              <h2 className="font-medium">Pe întrebări</h2>
-              {numbered.map(({ item, label, heading }) => (
-                <Fragment key={item.itemId}>
-                {heading && <SectionHeadingView heading={heading} />}
-                <Card>
-                  <CardContent className="space-y-2 py-3" data-testid="stats-item">
-                    <div className="flex items-center justify-between gap-2 text-sm">
-                      <span id={itemTitleId(item.itemId)} tabIndex={-1} className="scroll-mt-32 font-medium outline-none">
-                        Întrebarea {label} · {itemTypeLabel(item.type)} · {item.points} p
-                      </span>
-                      {hardest?.itemId === item.itemId && (
-                        <span className="rounded bg-rose-500/15 px-1.5 py-0.5 text-xs text-rose-700 dark:text-rose-300">
-                          cel mai greu
-                        </span>
-                      )}
-                    </div>
-                    <MathContent className="text-sm">{item.statement}</MathContent>
-                    {item.suspect && (
-                      <p data-testid="stats-suspect" className="rounded-lg border border-warning/40 bg-warning/10 p-2 text-sm">
-                        Verifică răspunsul marcat: {item.suspect.chosen} din {item.suspect.strong} elevi buni au ales{' '}
-                        varianta {item.suspect.letter}). Dacă ei au dreptate, apasă „Asta e varianta corectă” la {item.suspect.letter}).
-                      </p>
-                    )}
-                    {item.correctRate !== null && (
-                      <div className="grid grid-cols-[1fr_3rem] items-center gap-3 text-sm">
-                        <Bar fraction={item.correctRate} />
-                        <span className="text-right">{Math.round(item.correctRate * 100)}%</span>
-                      </div>
-                    )}
-                    {item.options.length > 0 && stats.gradedAttempts > 0 && (
-                      <OptionCounts
-                        item={item}
-                        graded={stats.gradedAttempts}
-                        aiOn={aiOn}
-                        tutorOn={tutorOn}
-                        keyOpen={keyOpen.has(item.itemId)}
-                        onMakeCorrect={(option) => void makeCorrect(label, `${option.letter})`, () => correctAnswerKey(item.itemId, option.id))}
-                        onMistakeSaved={() => void load().then(setStats).catch((e) => setError(errorMessage(e)))}
-                      />
-                    )}
-                    {item.type === 'NUMERIC' && stats.gradedAttempts > 0 && (
-                      <NumberCounts
-                        item={item}
-                        graded={stats.gradedAttempts}
-                        keyOpen={keyOpen.has(item.itemId)}
-                        onMakeCorrect={(number) => void makeCorrect(label, number.value, () => correctAnswerNumber(item.itemId, number.value))}
-                      />
-                    )}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      {item.averagePoints !== null && (
-                        <p className="text-xs text-muted-foreground">
-                          {item.correctRate !== null ? 'răspuns corect · ' : ''}
-                          în medie {formatPoints(item.averagePoints)} / {item.points} p
-                        </p>
-                      )}
-                      {stats.gradedAttempts > 0 && (item.options.length > 0 || item.type === 'NUMERIC') && (
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="ghost"
-                          aria-expanded={keyOpen.has(item.itemId)}
-                          className="ml-auto"
-                          onClick={() => toggleKey(item.itemId)}
-                        >
-                          Schimbă răspunsul corect <span aria-hidden="true">{keyOpen.has(item.itemId) ? '▴' : '▾'}</span>
-                        </Button>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-                </Fragment>
-              ))}
-            </section>
+            <Tabs value={tab} onValueChange={(value) => setTab(value as StatsTab)}>
+              <TabsList aria-label="Cum citești testul">
+                <TabsTrigger value="elevi">Pe elevi</TabsTrigger>
+                <TabsTrigger value="intrebari">Pe întrebări</TabsTrigger>
+              </TabsList>
+              <TabsContent value="elevi">
+                <QuizStudentsPanel quizId={stats.quizId} />
+              </TabsContent>
+              <TabsContent value="intrebari" className="space-y-4">
+                {common.length > 0 && (
+                  <Card>
+                    <CardContent className="space-y-2 py-4" data-testid="stats-common">
+                      <h2 className="font-medium">Greșeli frecvente</h2>
+                      <ul className="space-y-1 text-sm">
+                        {common.map(({ label, option }) => (
+                          <li key={option.id}>
+                            <span className="font-medium">Întrebarea {label}, varianta {option.letter}):</span>{' '}
+                            {roCount(option.chosen, 'elev', 'elevi')}
+                            {option.mistake
+                              ? <> · <MathContent inline>{option.mistake}</MathContent></>
+                              : <span className="text-muted-foreground"> · fără explicație încă</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    </CardContent>
+                  </Card>
+                )}
+
+                <section className="space-y-2">
+                  <h2 className="sr-only">Pe întrebări</h2>
+                  {numbered.map(({ item, label, heading }) => (
+                    <Fragment key={item.itemId}>
+                    {heading && <SectionHeadingView heading={heading} />}
+                    <Card>
+                      <CardContent className="space-y-2 py-3" data-testid="stats-item">
+                        <div className="flex items-center justify-between gap-2 text-sm">
+                          <span id={itemTitleId(item.itemId)} tabIndex={-1} className="scroll-mt-32 font-medium outline-none">
+                            Întrebarea {label} · {itemTypeLabel(item.type)} · {item.points} p
+                          </span>
+                          {hardest?.itemId === item.itemId && (
+                            <span className="rounded bg-rose-500/15 px-1.5 py-0.5 text-xs text-rose-700 dark:text-rose-300">
+                              cel mai greu
+                            </span>
+                          )}
+                        </div>
+                        <MathContent className="text-sm">{item.statement}</MathContent>
+                        {item.suspect && (
+                          <p data-testid="stats-suspect" className="rounded-lg border border-warning/40 bg-warning/10 p-2 text-sm">
+                            Verifică răspunsul marcat: {item.suspect.chosen} din {item.suspect.strong} elevi buni au ales{' '}
+                            varianta {item.suspect.letter}). Dacă ei au dreptate, apasă „Asta e varianta corectă” la {item.suspect.letter}).
+                          </p>
+                        )}
+                        {item.correctRate !== null && (
+                          <div className="grid grid-cols-[1fr_3rem] items-center gap-3 text-sm">
+                            <Bar fraction={item.correctRate} />
+                            <span className="text-right">{Math.round(item.correctRate * 100)}%</span>
+                          </div>
+                        )}
+                        {item.options.length > 0 && stats.gradedAttempts > 0 && (
+                          <OptionCounts
+                            item={item}
+                            graded={stats.gradedAttempts}
+                            aiOn={aiOn}
+                            tutorOn={tutorOn}
+                            keyOpen={keyOpen.has(item.itemId)}
+                            onMakeCorrect={(option) => void makeCorrect(label, `${option.letter})`, () => correctAnswerKey(item.itemId, option.id))}
+                            onMistakeSaved={() => void load().then(setStats).catch((e) => setError(errorMessage(e)))}
+                          />
+                        )}
+                        {item.type === 'NUMERIC' && stats.gradedAttempts > 0 && (
+                          <NumberCounts
+                            item={item}
+                            graded={stats.gradedAttempts}
+                            keyOpen={keyOpen.has(item.itemId)}
+                            onMakeCorrect={(number) => void makeCorrect(label, number.value, () => correctAnswerNumber(item.itemId, number.value))}
+                          />
+                        )}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          {item.averagePoints !== null && (
+                            <p className="text-xs text-muted-foreground">
+                              {item.correctRate !== null ? 'răspuns corect · ' : ''}
+                              în medie {formatPoints(item.averagePoints)} / {item.points} p
+                            </p>
+                          )}
+                          {stats.gradedAttempts > 0 && (item.options.length > 0 || item.type === 'NUMERIC') && (
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="ghost"
+                              aria-expanded={keyOpen.has(item.itemId)}
+                              className="ml-auto"
+                              onClick={() => toggleKey(item.itemId)}
+                            >
+                              Schimbă răspunsul corect <span aria-hidden="true">{keyOpen.has(item.itemId) ? '▴' : '▾'}</span>
+                            </Button>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                    </Fragment>
+                  ))}
+                </section>
+              </TabsContent>
+            </Tabs>
           </>
         )}
       </div>
