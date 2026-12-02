@@ -61,6 +61,8 @@ public class AssignmentService {
     private final Clock clock;
     private final int reminderLeadHours;
     private final boolean remindParents;
+    /** The automatic "due soon" also goes by email (NOTIFY_ASSIGNMENT_REMINDER); the bell rings either way. */
+    private final boolean emailReminders;
 
     /** How long a "Trimite reminder" waits after the last one for the same homework. */
     public static final Duration MANUAL_REMINDER_PAUSE = Duration.ofHours(12);
@@ -72,7 +74,9 @@ public class AssignmentService {
                              OutboxEventPublisher publisher, AuditLog auditLog, NotificationService notifications,
                              Clock clock,
                              @Value("${app.assignments.reminder-lead-hours:24}") int reminderLeadHours,
-                             @Value("${app.assignments.remind-parents:true}") boolean remindParents) {
+                             @Value("${app.assignments.remind-parents:true}") boolean remindParents,
+                             @Value("${app.notifications.assignment-reminder.enabled:false}") boolean emailReminders) {
+        this.emailReminders = emailReminders;
         this.auditLog = auditLog;
         this.notifications = notifications;
         this.assignmentRepository = assignmentRepository;
@@ -483,7 +487,7 @@ public class AssignmentService {
         Map<Long, AssignmentProgress> progress = progressOf(assignment, students, overrides);
         for (User student : students) {
             if (!overrides.containsKey(student.getId()) && !progress.get(student.getId()).isDone()) {
-                publishReminder(assignment, student, assignment.getDueAt());
+                publishReminder(assignment, student, assignment.getDueAt(), emailReminders);
             }
         }
         assignment.markReminderSent(now);
@@ -523,7 +527,7 @@ public class AssignmentService {
                 assignment.getSchoolClass().getId());
         if (given && !AssignmentProgress.of(assignment, attemptRepository.findForAssignment(
                 assignment.getQuiz().getId(), List.of(student.getId()), assignment.opensAt())).isDone()) {
-            publishReminder(assignment, student, override.getDueAt());
+            publishReminder(assignment, student, override.getDueAt(), emailReminders);
         }
         override.markReminderSent(now);
         overrideRepository.save(override);
@@ -566,7 +570,7 @@ public class AssignmentService {
         }
         int parents = 0;
         for (User student : pending) {
-            if (publishReminder(assignment, student, assignment.getDueAt())) {
+            if (publishReminder(assignment, student, assignment.getDueAt(), true)) {
                 parents++;
             }
         }
@@ -586,10 +590,17 @@ public class AssignmentService {
      * One "due soon" email for the student, and one for their linked parent unless parents are not reminded. Says
      * whether the parent's copy went too.
      */
-    private boolean publishReminder(Assignment assignment, User student, Instant due) {
+    /**
+     * One student's "due soon": always their bell; by email ({@code email}) to them and - unless parents are left out -
+     * their linked parent. Returns whether a parent was emailed.
+     */
+    private boolean publishReminder(Assignment assignment, User student, Instant due, boolean email) {
         notifications.notify(student, NotificationType.ASSIGNMENT_DUE_SOON,
                 "Termen aproape: " + assignment.getQuiz().getTitle(),
                 "Tema e de predat până " + AuditText.dateTime(due) + ".", "/quizzes");
+        if (!email) {
+            return false;
+        }
         publisher.publish(OutboxEventTypes.ASSIGNMENT_REMINDER_EMAIL,
                 new AssignmentReminderPayload(assignment.getId(), student.getId()));
         if (remindParents && student.getParent() != null && !student.getParent().isErased()) {

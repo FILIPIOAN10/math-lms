@@ -2,14 +2,14 @@ package ro.mathlms.assignment;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Queues the "homework due soon" emails. Off unless {@code app.notifications.assignment-reminder.enabled=true}, so dev
- * and tests never send mail by accident (the same switch pattern as the "result is ready" email). Each assignment is
- * its own transaction; one failing assignment never stops the others.
+ * The "homework due soon" reminders, ~24 h before the deadline, for the students who have not handed in. Always on:
+ * the reminder always rings the in-app bell; the emails go only with {@code app.notifications.assignment-reminder.enabled=true}
+ * (decided by {@link AssignmentService}, so dev and tests never send mail by accident). Each assignment is its own
+ * transaction; one failing assignment never stops the others.
  */
 @Component
 public class AssignmentReminderJob {
@@ -17,20 +17,14 @@ public class AssignmentReminderJob {
     private static final Logger log = LoggerFactory.getLogger(AssignmentReminderJob.class);
 
     private final AssignmentService service;
-    private final boolean enabled;
 
-    public AssignmentReminderJob(AssignmentService service,
-                                 @Value("${app.notifications.assignment-reminder.enabled:false}") boolean enabled) {
+    public AssignmentReminderJob(AssignmentService service) {
         this.service = service;
-        this.enabled = enabled;
     }
 
     @Scheduled(fixedDelayString = "${app.assignments.reminder-interval-ms:900000}",
             initialDelayString = "${app.assignments.reminder-initial-delay-ms:60000}")
     public void tick() {
-        if (!enabled) {
-            return;
-        }
         try {
             for (Long assignmentId : service.findDueForReminderIds()) {
                 try {

@@ -76,7 +76,7 @@ class AssignmentServiceTest {
     private final SettableClock clock = new SettableClock();
     private final AssignmentService service = new AssignmentService(
             assignmentRepository, overrideRepository, quizRepository, schoolClassRepository, enrollmentRepository,
-            attemptRepository, userRepository, publisher, auditLog, notifications, clock, 24, true);
+            attemptRepository, userRepository, publisher, auditLog, notifications, clock, 24, true, true);
 
     private final SchoolClass ninth = withId(new SchoolClass("Clasa a 9-a", null), 5L);
     private final Quiz quiz = published(withId(new Quiz("Simulare EN", null), 10L));
@@ -521,7 +521,7 @@ class AssignmentServiceTest {
     void parentsAreLeftOutWhenTheSettingIsOff() {
         AssignmentService withoutParents = new AssignmentService(
                 assignmentRepository, overrideRepository, quizRepository, schoolClassRepository, enrollmentRepository,
-                attemptRepository, userRepository, publisher, auditLog, notifications, clock, 24, false);
+                attemptRepository, userRepository, publisher, auditLog, notifications, clock, 24, false, true);
         dueSoonWithRoster(withParent(student(1L, "Ana Pop"), 50L));
 
         withoutParents.queueReminders(1L);
@@ -1266,5 +1266,57 @@ class AssignmentServiceTest {
         verify(notifications, times(1)).notifyMany(eq(List.of(ana)), eq(NotificationType.ASSIGNMENT_NEW),
                 anyString(), anyString(), eq("/quizzes"));
         assertThat(scheduled.getAnnouncedAt()).isEqualTo(clock.now);
+    }
+
+    // --- "termen aproape" without the email switch ---
+
+    private AssignmentService withoutEmails() {
+        return new AssignmentService(
+                assignmentRepository, overrideRepository, quizRepository, schoolClassRepository, enrollmentRepository,
+                attemptRepository, userRepository, publisher, auditLog, notifications, clock, 24, true, false);
+    }
+
+    @Test
+    void withTheEmailsOffTheDueSoonReminderStillRingsTheBellButQueuesNoEmail() {
+        User ana = withParent(student(1L, "Ana Pop"), 50L);
+        Assignment assignment = dueSoonWithRoster(ana);
+
+        withoutEmails().queueReminders(1L);
+
+        verify(notifications).notify(eq(ana), eq(NotificationType.ASSIGNMENT_DUE_SOON), anyString(), anyString(),
+                eq("/quizzes"));
+        verify(publisher, never()).publish(any(), any());
+        assertThat(assignment.getReminderSentAt()).isEqualTo(clock.now); // done: never rung twice
+    }
+
+    @Test
+    void withTheEmailsOffAStudentsOwnDeadlineStillRingsTheBell() {
+        User ana = student(1L, "Ana Pop");
+        Assignment assignment = withId(new Assignment(quiz, ninth, due, clock.now), 1L);
+        AssignmentOverride own = withId(new AssignmentOverride(assignment, ana, clock.now), 9L);
+        own.moveDeadline(clock.now.plus(Duration.ofHours(20)));
+        when(overrideRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(own));
+        when(assignmentRepository.findByIdFetched(1L)).thenReturn(Optional.of(assignment));
+        when(enrollmentRepository.existsByStudentIdAndSchoolClassId(1L, 5L)).thenReturn(true);
+        when(attemptRepository.findForAssignment(eq(10L), any(), any())).thenReturn(List.of());
+
+        withoutEmails().queueOwnDeadlineReminder(9L);
+
+        verify(notifications).notify(eq(ana), eq(NotificationType.ASSIGNMENT_DUE_SOON), anyString(), anyString(),
+                eq("/quizzes"));
+        verify(publisher, never()).publish(any(), any());
+        assertThat(own.getReminderSentAt()).isEqualTo(clock.now);
+    }
+
+    @Test
+    void theTeachersManualReminderStillEmailsWithTheAutomaticEmailsOff() {
+        User ana = student(1L, "Ana Pop");
+        dueSoonWithRoster(ana);
+
+        withoutEmails().remindNow(1L);
+
+        verify(publisher).publish(OutboxEventTypes.ASSIGNMENT_REMINDER_EMAIL, new AssignmentReminderPayload(1L, 1L));
+        verify(notifications).notify(eq(ana), eq(NotificationType.ASSIGNMENT_DUE_SOON), anyString(), anyString(),
+                eq("/quizzes"));
     }
 }

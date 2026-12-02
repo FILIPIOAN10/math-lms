@@ -154,8 +154,9 @@ app:
   notifications:
     result-ready:
       enabled: ${NOTIFY_RESULT_READY:false}
-    # "Homework due soon" reminder (E7): one email per student who has not handed in, once per assignment, queued
-    # ~24 h before the deadline. OFF by default for the same reason; set NOTIFY_ASSIGNMENT_REMINDER=true where SMTP is real.
+    # "Homework due soon" reminder (E7): ~24 h before the deadline, once per assignment, for each student who has not
+    # handed in. The in-app bell always rings; the EMAIL is OFF by default for the same reason - set
+    # NOTIFY_ASSIGNMENT_REMINDER=true where SMTP is real.
     assignment-reminder:
       enabled: ${NOTIFY_ASSIGNMENT_REMINDER:false}
   # While that reminder is on, a student's linked parent gets their own copy too; false = students only.
