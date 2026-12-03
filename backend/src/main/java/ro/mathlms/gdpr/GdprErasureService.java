@@ -84,6 +84,8 @@ public class GdprErasureService {
     private final NotificationPreferenceRepository pushPreferences;
     private final ConversationRepository conversations;
     private final MessageRepository messages;
+    private final ro.mathlms.formulas.FormulaSheetService formulaSheet;
+    private final ro.mathlms.mistakes.MistakeNotebookService mistakeNotebook;
 
     public GdprErasureService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                               VerificationTokenService tokenService, EmailService emailService,
@@ -97,7 +99,11 @@ public class GdprErasureService {
                               StudentTutorService studentTutor, AuditLog auditLog, EnGoalService goalService,
                               PushSubscriptionRepository pushSubscriptions,
                               NotificationPreferenceRepository pushPreferences,
-                              ConversationRepository conversations, MessageRepository messages) {
+                              ConversationRepository conversations, MessageRepository messages,
+                              ro.mathlms.formulas.FormulaSheetService formulaSheet,
+                              ro.mathlms.mistakes.MistakeNotebookService mistakeNotebook) {
+        this.formulaSheet = formulaSheet;
+        this.mistakeNotebook = mistakeNotebook;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
@@ -195,6 +201,8 @@ public class GdprErasureService {
         goalService.eraseStudent(userId); // the EN target, the estimate day by day and the teacher's pins (V84)
         pushSubscriptions.deleteAllByUserId(userId);
         pushPreferences.deleteAllByUserId(userId);
+        formulaSheet.eraseStudent(userId); // 6.5: their sheet, own formulas and notes
+        mistakeNotebook.eraseStudent(userId); // 6.1: the notebook, with their own notes on each mistake
         List<Conversation> privateConversations = conversations.findAllByParticipantOrSubjectStudent(userId);
         if (!privateConversations.isEmpty()) {
             List<Long> conversationIds = privateConversations.stream().map(Conversation::getId).toList();

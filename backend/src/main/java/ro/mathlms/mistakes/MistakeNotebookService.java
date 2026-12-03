@@ -456,4 +456,10 @@ public class MistakeNotebookService {
                 .filter(u -> u.getRole() == Role.STUDENT)
                 .orElseThrow(() -> new ContentNotFoundException("Nu există un elev cu acest cont."));
     }
+
+    /** GDPR erasure: the account stays as a tombstone, so the notebook (and the student's notes in it) goes explicitly. */
+    @Transactional
+    public void eraseStudent(Long studentId) {
+        jdbc.update("DELETE FROM mistake_entries WHERE student_id = :s", Map.of("s", studentId));
+    }
 }

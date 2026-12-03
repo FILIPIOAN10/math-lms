@@ -68,6 +68,7 @@ public class GdprExportService {
     private final NotificationPreferenceRepository pushPreferences;
     private final ConversationRepository conversations;
     private final MessageRepository messages;
+    private final ro.mathlms.formulas.FormulaSheetService formulaSheet;
 
     public GdprExportService(UserRepository userRepository, EnrollmentRepository enrollmentRepository,
                              QuizAttemptRepository attemptRepository, ItemResponseRepository responseRepository,
@@ -81,7 +82,9 @@ public class GdprExportService {
                              PushSubscriptionRepository pushSubscriptions,
                              NotificationPreferenceRepository pushPreferences,
                              ConversationRepository conversations,
-                             MessageRepository messages) {
+                             MessageRepository messages,
+                             ro.mathlms.formulas.FormulaSheetService formulaSheet) {
+        this.formulaSheet = formulaSheet;
         this.notifications = notifications;
         this.badges = badges;
         this.dailyGoals = dailyGoals;
@@ -182,7 +185,11 @@ public class GdprExportService {
 
         return new GdprExportData.Archive(Instant.now().toString(), profile, enrollments, attempts, reviews, tutorQuestions,
                 explanationRequests, enGoal, estimates, bell, earned, dailyGoal, weeks, devices, preferences,
-                user.getQuietFrom().toString(), user.getQuietTo().toString(), messagesData);
+                user.getQuietFrom().toString(), user.getQuietTo().toString(), messagesData,
+                formulaSheet.export(user.getId()).stream()
+                        .map(e -> new GdprExportData.FormulaEntry(e.chapterCode(), e.name(), e.latex(), e.note(), e.own(),
+                                e.box(), e.dueOn() == null ? null : e.dueOn().toString()))
+                        .toList());
     }
 
     private GdprExportData.Conversation toConversation(Conversation conversation) {

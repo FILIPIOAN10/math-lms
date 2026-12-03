@@ -1,0 +1,178 @@
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ErrorState } from '@/components/ErrorState'
+import { LoadingCards } from '@/components/LoadingCards'
+import { MathContent } from '@/components/MathContent'
+import { PageHeader } from '@/components/PageHeader'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  addFormula, copyClassFormulas, getFormulaSheet, orderFormulas, removeFormula, saveFormulaNote,
+  type FormulaEntry, type FormulaSheet,
+} from '@/lib/api'
+import { errorMessage } from '@/lib/errors'
+import { groupByChapter, moveEntry } from '@/lib/formulaSheet'
+import { toast } from '@/lib/toast'
+import { usePageTitle } from '@/lib/usePageTitle'
+
+/**
+ * Fișa mea de formule (6.5): the formulas saved from the lessons (☆) and the student's own, by EN chapter, in their
+ * order, each with a note. „Tipărește” makes a compact A4; „Repetă” drills them (Știu / Nu știu).
+ */
+export function FormulaSheetPage() {
+  usePageTitle('Fișa mea de formule')
+  const [sheet, setSheet] = useState<FormulaSheet | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+
+  const load = useCallback(() => {
+    getFormulaSheet().then(setSheet).catch((e) => setError(errorMessage(e)))
+  }, [])
+  useEffect(load, [load])
+
+  if (error) return <ErrorState message={error} />
+  if (!sheet) return <LoadingCards />
+
+  async function move(id: number, direction: -1 | 1) {
+    if (!sheet) return
+    const entries = moveEntry(sheet.entries, id, direction)
+    setSheet({ ...sheet, entries })
+    try {
+      await orderFormulas(entries.map((e) => e.id))
+    } catch (e) {
+      toast({ message: errorMessage(e), tone: 'danger' })
+      load()
+    }
+  }
+
+  async function remove(entry: FormulaEntry) {
+    try {
+      await removeFormula(entry.id)
+      load()
+      toast({
+        message: `„${entry.name}” a ieșit din fișă.`,
+        action: {
+          label: 'Anulează',
+          onClick: () => {
+            const again = entry.formulaId !== null
+              ? addFormula({ formulaId: entry.formulaId })
+              : addFormula({ name: entry.name, latex: entry.latex, chapterId: entry.chapterId, note: entry.note })
+            again.then(load).catch(() => undefined)
+          },
+        },
+      })
+    } catch (e) {
+      toast({ message: errorMessage(e), tone: 'danger' })
+    }
+  }
+
+  async function copyClass() {
+    try {
+      const { added } = await copyClassFormulas()
+      toast({ message: added > 0 ? `Am adăugat ${added} din fișa clasei.` : 'Le ai deja pe toate.', tone: 'success' })
+      load()
+    } catch (e) {
+      toast({ message: errorMessage(e), tone: 'danger' })
+    }
+  }
+
+  const groups = groupByChapter(sheet.entries)
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Fișa mea de formule"
+        description="Formulele salvate din lecții (☆) și cele scrise de tine, pe capitole." />
+      <div className="flex flex-wrap gap-2">
+        <Link to="/fisa-formule/repeta" className={buttonVariants()} data-testid="formula-drill-link">
+          Repetă{sheet.dueToday > 0 ? ` (${sheet.dueToday})` : ''}
+        </Link>
+        <Link to="/fisa-formule/tipar" className={buttonVariants({ variant: 'outline' })}>Tipărește</Link>
+        <Button variant="outline" onClick={() => setAdding((a) => !a)}>Scrie o formulă</Button>
+        {sheet.classSheet > 0 && (
+          <Button variant="outline" onClick={copyClass}>Copiază fișa clasei ({sheet.classSheet})</Button>
+        )}
+      </div>
+      {adding && <OwnFormulaForm onSaved={() => { setAdding(false); load() }} />}
+
+      {sheet.entries.length === 0 ? (
+        <Card>
+          <CardContent className="py-6 text-sm text-muted-foreground">
+            Fișa e goală. Deschide lecția unui capitol EN și apasă „☆ Pune în fișa mea” la formulele pe care vrei să le ai la
+            îndemână, sau scrie una a ta.
+          </CardContent>
+        </Card>
+      ) : groups.map((group) => (
+        <section key={group.key} className="space-y-2" data-testid="formula-group">
+          <h2 className="text-lg font-semibold">{group.title}</h2>
+          {group.entries.map((entry) => (
+            <Card key={entry.id} data-testid="formula-entry">
+              <CardContent className="space-y-2 py-3">
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">{entry.name}{entry.own && <span className="text-muted-foreground"> · a mea</span>}</p>
+                    <MathContent>{entry.latex}</MathContent>
+                  </div>
+                  <Button size="icon" variant="ghost" aria-label={`Mută mai sus: ${entry.name}`} onClick={() => move(entry.id, -1)}><ArrowUp /></Button>
+                  <Button size="icon" variant="ghost" aria-label={`Mută mai jos: ${entry.name}`} onClick={() => move(entry.id, 1)}><ArrowDown /></Button>
+                  <Button size="icon" variant="ghost" aria-label={`Scoate din fișă: ${entry.name}`} onClick={() => remove(entry)}><Trash2 /></Button>
+                </div>
+                <NoteField entry={entry} />
+              </CardContent>
+            </Card>
+          ))}
+        </section>
+      ))}
+    </div>
+  )
+}
+
+function NoteField({ entry }: { entry: FormulaEntry }) {
+  const [note, setNote] = useState(entry.note ?? '')
+  async function save() {
+    if (note === (entry.note ?? '')) return
+    try {
+      await saveFormulaNote(entry.id, note)
+      toast({ message: 'Nota e salvată.', tone: 'success' })
+    } catch (e) {
+      toast({ message: errorMessage(e), tone: 'danger' })
+    }
+  }
+  return (
+    <Input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} onBlur={save}
+      placeholder="Nota ta (de ex. „folosesc la arii”)" aria-label={`Nota la ${entry.name}`} />
+  )
+}
+
+function OwnFormulaForm({ onSaved }: { onSaved: () => void }) {
+  const [name, setName] = useState('')
+  const [latex, setLatex] = useState('')
+  const [saving, setSaving] = useState(false)
+  async function save() {
+    setSaving(true)
+    try {
+      await addFormula({ name, latex: latex.includes('$') ? latex : `$${latex}$` })
+      toast({ message: 'Formula e în fișă.', tone: 'success' })
+      onSaved()
+    } catch (e) {
+      toast({ message: errorMessage(e), tone: 'danger' })
+      setSaving(false)
+    }
+  }
+  return (
+    <Card>
+      <CardContent className="space-y-2 py-3">
+        <Input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder="Numele (de ex. „Aria cercului”)" aria-label="Numele formulei" />
+        <Textarea value={latex} maxLength={1000} onChange={(e) => setLatex(e.target.value)} placeholder="Formula, de ex. A = \pi r^2" aria-label="Formula" />
+        {latex.trim() && (
+          <div className="rounded-md bg-muted p-2" aria-label="Previzualizare">
+            <MathContent>{latex.includes('$') ? latex : `$${latex}$`}</MathContent>
+          </div>
+        )}
+        <Button onClick={save} disabled={saving || !name.trim() || !latex.trim()}>Salvează</Button>
+      </CardContent>
+    </Card>
+  )
+}

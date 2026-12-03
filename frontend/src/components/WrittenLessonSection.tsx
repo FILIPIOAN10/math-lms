@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { FormulaStarProvider } from '@/components/formulas/FormulaCard'
 import { MarkdownText } from '@/components/MarkdownText'
 import { HomeSection } from '@/components/home/HomeBits'
 import {
@@ -92,7 +93,9 @@ export function WrittenLessonSection({ chapterId, teacher, photoUrl }: {
   if (!teacher) {
     return (
       <HomeSection title="Lecția">
-        <MarkdownText photoUrl={photoUrl} headingLevel={3}>{lesson.markdown}</MarkdownText>
+        <FormulaStarProvider chapterId={chapterId}>
+          <MarkdownText photoUrl={photoUrl} headingLevel={3}>{lesson.markdown}</MarkdownText>
+        </FormulaStarProvider>
       </HomeSection>
     )
   }

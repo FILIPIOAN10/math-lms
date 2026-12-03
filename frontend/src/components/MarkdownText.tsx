@@ -2,6 +2,8 @@ import { useMemo } from 'react'
 import { MathContent } from '@/components/MathContent'
 import { PhotoCrop } from '@/components/PhotoCrop'
 import { cn } from '@/lib/utils'
+import { splitFormulas } from '@/lib/formulaBlocks'
+import { FormulaCard } from '@/components/formulas/FormulaCard'
 
 /** A run of inline text: plain or bold. Math ($...$) stays inside the text and is drawn by MathContent. */
 export interface InlineRun {
@@ -162,7 +164,26 @@ function Inline({ text }: { text: string }) {
  * Theory written as text in the app: paragraphs and bold labels, tables as tables and formulas typeset, all as React
  * elements (the text is never inserted as HTML, so nothing in it can inject markup).
  */
-export function MarkdownText({ children, className, photoUrl, drawingUrl, headingLevel = 3 }: {
+export function MarkdownText(props: {
+  children: string
+  className?: string
+  photoUrl?: (photoId: number) => string
+  drawingUrl?: (drawingId: number) => string
+  headingLevel?: 2 | 3 | 4 | 5 | 6
+}) {
+  // 6.5: a lesson's :::formula blocks become cards with „☆ Pune în fișa mea”; the text around them reads as before.
+  const segments = useMemo(() => splitFormulas(props.children), [props.children])
+  if (!segments.some((s) => s.kind === 'formula')) return <MarkdownBody {...props} />
+  return (
+    <div className={cn('space-y-3', props.className)}>
+      {segments.map((segment, i) => segment.kind === 'formula'
+        ? <FormulaCard key={i} slug={segment.slug} name={segment.name} latex={segment.latex} />
+        : <MarkdownBody key={i} {...props} className={undefined}>{segment.text}</MarkdownBody>)}
+    </div>
+  )
+}
+
+function MarkdownBody({ children, className, photoUrl, drawingUrl, headingLevel = 3 }: {
   children: string
   className?: string
   /** Where a page photo is served; without it a figure shows only its description. */

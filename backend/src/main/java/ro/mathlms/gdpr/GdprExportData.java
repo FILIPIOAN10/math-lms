@@ -92,6 +92,10 @@ public final class GdprExportData {
     public record MessageEntry(long id, long senderId, String body, List<String> imageFiles,
                                String createdAt, String deletedAt) {}
 
+    /** One formula of „Fișa mea de formule” (6.5); {@code own} = written by the student. */
+    public record FormulaEntry(String chapter, String name, String latex, String note, boolean own, int box,
+                               String dueOn) {}
+
     public record Archive(
             String exportedAt,
             Profile profile,
@@ -110,6 +114,7 @@ public final class GdprExportData {
             List<PushPreference> pushPreferences,
             String pushQuietFrom,
             String pushQuietTo,
-            List<Conversation> conversations
+            List<Conversation> conversations,
+            List<FormulaEntry> formulaSheet
     ) {}
 }

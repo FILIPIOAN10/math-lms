@@ -1,4 +1,4 @@
-import { BookOpen, NotebookPen, CalendarCheck, CalendarDays, ClipboardList, History, House, Library, MessageCircle, PenLine, RotateCcw, ScanText, School, Timer, TrendingUp, Users, type LucideIcon } from 'lucide-react'
+import { BookOpen, NotebookPen, Sigma, CalendarCheck, CalendarDays, ClipboardList, History, House, Library, MessageCircle, PenLine, RotateCcw, ScanText, School, Timer, TrendingUp, Users, type LucideIcon } from 'lucide-react'
 import { type Role } from '@/lib/api'
 
 const LABELS: Record<Role, string> = { ADMIN: 'Administrator', TEACHER: 'Profesor', STUDENT: 'Elev', PARENT: 'Părinte' }
@@ -40,6 +40,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/review', label: 'Recapitulare', icon: RotateCcw },
     { to: '/caiet-greseli', label: 'Caiet de greșeli', short: 'Greșeli', icon: NotebookPen, testId: 'my-mistakes' },
     { to: '/simulare', label: 'Simulare EN', short: 'Simulare', icon: Timer, testId: 'my-simulations' },
+    { to: '/fisa-formule', label: 'Fișa de formule', short: 'Formule', icon: Sigma, testId: 'my-formulas' },
     { to: '/progress', label: 'Progresul meu', short: 'Progres', icon: TrendingUp, testId: 'my-progress' },
     { to: '/plan', label: 'Planul EN', short: 'Plan', icon: CalendarCheck, testId: 'my-plan' },
     { to: '/capitole', label: 'Capitole EN', icon: BookOpen, testId: 'en-chapters' },

@@ -59,6 +59,9 @@ const MistakeNotebookPage = lazy(() => import('@/pages/MistakeNotebookPage').the
 const SimulationIntroPage = lazy(() => import('@/pages/SimulationIntroPage').then((m) => ({ default: m.SimulationIntroPage })))
 const SimulationReportPage = lazy(() => import('@/pages/SimulationReportPage').then((m) => ({ default: m.SimulationReportPage })))
 const SimulationSelfGradePage = lazy(() => import('@/pages/SimulationSelfGradePage').then((m) => ({ default: m.SimulationSelfGradePage })))
+const FormulaSheetPage = lazy(() => import('@/pages/FormulaSheetPage').then((m) => ({ default: m.FormulaSheetPage })))
+const FormulaSheetPrintPage = lazy(() => import('@/pages/FormulaSheetPrintPage').then((m) => ({ default: m.FormulaSheetPrintPage })))
+const FormulaDrillPage = lazy(() => import('@/pages/FormulaDrillPage').then((m) => ({ default: m.FormulaDrillPage })))
 const MistakeNotebookPrintPage = lazy(() => import('@/pages/MistakeNotebookPrintPage').then((m) => ({ default: m.MistakeNotebookPrintPage })))
 const CalendarPage = lazy(() => import('@/pages/CalendarPage').then((m) => ({ default: m.CalendarPage })))
 
@@ -108,6 +111,15 @@ function App() {
             element={
               <RoleRoute role="STUDENT">
                 <MistakeNotebookPrintPage />
+              </RoleRoute>
+            }
+          />
+          {/* 6.5: the formula sheet to print, no app menu on the paper. */}
+          <Route
+            path="/fisa-formule/tipar"
+            element={
+              <RoleRoute role="STUDENT">
+                <FormulaSheetPrintPage />
               </RoleRoute>
             }
           />
@@ -267,6 +279,22 @@ function App() {
               element={
                 <RoleRoute role="STUDENT">
                   <MistakeNotebookPage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/fisa-formule"
+              element={
+                <RoleRoute role="STUDENT">
+                  <FormulaSheetPage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/fisa-formule/repeta"
+              element={
+                <RoleRoute role="STUDENT">
+                  <FormulaDrillPage />
                 </RoleRoute>
               }
             />

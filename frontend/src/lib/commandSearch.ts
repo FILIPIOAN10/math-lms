@@ -33,6 +33,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   '/review': 'repetare grile zilnic',
   '/caiet-greseli': 'greseli gresite caiet reincearca invatat',
   '/simulare': 'simulare examen evaluare nationala en subiect nota cronometru',
+  '/fisa-formule': 'fisa formule formula teorema repeta tipareste',
   '/progress': 'note grafic evolutie',
   '/plan': 'tinta nota evaluare nationala saptamani program',
   '/quizzes': 'note rezultate',
