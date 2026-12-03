@@ -85,6 +85,11 @@ services:
       ACCEPT_LEGACY_LINK_TOKENS: ${ACCEPT_LEGACY_LINK_TOKENS:-true}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:?set FRONTEND_BASE_URL (the public https URL) in .env.prod}
+      # Web Push is opt-in. Keep it disabled until the production VAPID keypair is configured.
+      PUSH_ENABLED: ${PUSH_ENABLED:-false}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
