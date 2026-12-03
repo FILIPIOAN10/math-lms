@@ -7,6 +7,8 @@ import org.springframework.transaction.annotation.Transactional;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 
+import java.time.Instant;
+
 /** The signed-in user's own account: what "Contul meu" shows, and the password change. */
 @Service
 public class AccountService {
@@ -35,7 +37,32 @@ public class AccountService {
     public AccountDto account(String email) {
         User user = requireUser(email);
         return new AccountDto(user.getEmail(), user.getFullName(), user.getRole(),
-                user.getPassword() != null, user.getGoogleId() != null);
+                user.getPassword() != null, user.getGoogleId() != null,
+                user.getTourCompletedAt() != null, user.getChecklistHiddenAt() != null, user.isWeeklyDigestEnabled());
+    }
+
+    /** The guided tour was finished or skipped: it does not start again by itself. */
+    @Transactional
+    public void completeTour(String email) {
+        requireUser(email).completeTour(Instant.now());
+    }
+
+    /** "Arată din nou turul" in Contul meu. */
+    @Transactional
+    public void resetTour(String email) {
+        requireUser(email).resetTour();
+    }
+
+    /** "Ascunde" on "Primii pași". */
+    @Transactional
+    public void hideChecklist(String email) {
+        requireUser(email).hideChecklist(Instant.now());
+    }
+
+    /** The account's notification choices (for now only the Monday summary email). */
+    @Transactional
+    public void setWeeklyDigest(String email, boolean enabled) {
+        requireUser(email).setWeeklyDigestEnabled(enabled);
     }
 
     /**

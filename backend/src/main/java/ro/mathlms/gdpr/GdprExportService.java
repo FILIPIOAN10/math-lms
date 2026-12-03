@@ -55,14 +55,23 @@ public class GdprExportService {
     private final QuizItemPartRepository partRepository;
     private final EnGoalService goalService;
     private final NotificationService notifications;
+    private final ro.mathlms.gamification.BadgeService badges;
+    private final ro.mathlms.gamification.DailyGoalService dailyGoals;
+    private final ro.mathlms.digest.WeeklyDigestService digests;
 
     public GdprExportService(UserRepository userRepository, EnrollmentRepository enrollmentRepository,
                              QuizAttemptRepository attemptRepository, ItemResponseRepository responseRepository,
                              ReviewAnswerRepository reviewAnswerRepository, FileService fileService, ObjectMapper objectMapper,
                              @Value("${app.storage.quiz-photos-dir}") String quizPhotosDir, StudentTutorService studentTutor,
                              ExplanationRequests explanationRequests, QuizItemPartRepository partRepository,
-                             EnGoalService goalService, NotificationService notifications) {
+                             EnGoalService goalService, NotificationService notifications,
+                             ro.mathlms.gamification.BadgeService badges,
+                             ro.mathlms.gamification.DailyGoalService dailyGoals,
+                             ro.mathlms.digest.WeeklyDigestService digests) {
         this.notifications = notifications;
+        this.badges = badges;
+        this.dailyGoals = dailyGoals;
+        this.digests = digests;
         this.userRepository = userRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.attemptRepository = attemptRepository;
@@ -133,8 +142,18 @@ public class GdprExportService {
                         n.readAt() == null ? null : n.readAt().toString()))
                 .toList();
 
+        List<GdprExportData.Badge> earned = badges.badges(user.getId()).stream()
+                .map(b -> new GdprExportData.Badge(b.code(), b.title(), b.detail(), b.earnedAt().toString()))
+                .toList();
+        var goal = dailyGoals.today(user.getId());
+        GdprExportData.DailyGoal dailyGoal = goal == null ? null : new GdprExportData.DailyGoal(goal.kind(), goal.target());
+        List<GdprExportData.WeeklySummary> weeks = digests.all(user.getId()).stream()
+                .map(d -> new GdprExportData.WeeklySummary(d.weekStart().toString(), d.questions(), d.minutes(),
+                        d.testsHandedIn(), d.homeworkMissed()))
+                .toList();
+
         return new GdprExportData.Archive(Instant.now().toString(), profile, enrollments, attempts, reviews, tutorQuestions,
-                explanationRequests, enGoal, estimates, bell);
+                explanationRequests, enGoal, estimates, bell, earned, dailyGoal, weeks);
     }
 
     private GdprExportData.Attempt toAttempt(QuizAttempt attempt) {

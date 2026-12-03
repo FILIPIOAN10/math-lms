@@ -113,6 +113,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/public/gdpr/export/download").permitAll()
                         // The register page asks what an invite link is for before the visitor has an account.
                         .requestMatchers(HttpMethod.GET, "/api/public/invites/preview").permitAll()
+                        // The weekly summary email's "stop these emails" link: the signed token names the account.
+                        .requestMatchers(HttpMethod.POST, "/api/public/digest/unsubscribe").permitAll()
                         // Staff area: each controller narrows it further (ADMIN-only, or TEACHER limited by TeacherScope).
                         .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "TEACHER")
                         // Feature endpoints (content, quiz — Faza 2+) require an approved account.
@@ -122,7 +124,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/classes/**", "/api/books/**",
                                 "/api/chapters/**", "/api/exercises/**", "/api/en-chapters/**").hasAuthority("STATUS_ACTIVE")
                         .requestMatchers("/api/quiz/**", "/api/content/**", "/api/me/**", "/api/parent/**",
-                                "/api/notifications/**").hasAuthority("STATUS_ACTIVE")
+                                "/api/notifications/**", "/api/student/**").hasAuthority("STATUS_ACTIVE")
                         .anyRequest().authenticated()
                 )
                 .oauth2Login(oauth2 -> oauth2

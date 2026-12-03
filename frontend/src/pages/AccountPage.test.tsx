@@ -5,8 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountPage } from '@/pages/AccountPage'
 import { ApiError, type Account, type DeviceSession } from '@/lib/api'
 
-const auth = vi.hoisted(() => ({ logout: vi.fn() }))
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null, loading: false, logout: auth.logout }) }))
+const auth = vi.hoisted(() => ({ logout: vi.fn(), refreshUser: vi.fn() }))
+vi.mock('@/context/AuthContext', () => ({
+  useAuth: () => ({ user: null, loading: false, logout: auth.logout, refreshUser: auth.refreshUser }),
+}))
 
 const api = vi.hoisted(() => ({
   getAccount: vi.fn(),
@@ -16,6 +18,8 @@ const api = vi.hoisted(() => ({
   logoutAll: vi.fn(),
   requestMyData: vi.fn(),
   requestAccountErasure: vi.fn(),
+  resetTour: vi.fn(),
+  setWeeklyDigest: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -57,6 +61,27 @@ describe('AccountPage', () => {
     auth.logout.mockResolvedValue(undefined)
     api.getAccount.mockResolvedValue(account())
     api.listSessions.mockResolvedValue([session('s1', true), session('s2', false, 'Safari pe iPhone')])
+    auth.refreshUser.mockReset().mockResolvedValue(undefined)
+    api.resetTour.mockResolvedValue(undefined)
+    api.setWeeklyDigest.mockResolvedValue(undefined)
+  })
+
+  it('"Arată din nou turul" resets it on the server and reloads the account', async () => {
+    renderPage()
+    const guide = await section('Ghid și rezumat')
+    await userEvent.click(within(guide).getByRole('button', { name: 'Arată din nou turul' }))
+    expect(api.resetTour).toHaveBeenCalledTimes(1)
+    expect(auth.refreshUser).toHaveBeenCalledTimes(1)
+  })
+
+  it('the weekly summary email is on by default and switches off', async () => {
+    api.getAccount.mockResolvedValue(account({ weeklyDigestEnabled: true }))
+    renderPage()
+    const toggle = within(await section('Ghid și rezumat')).getByTestId('digest-email-toggle')
+    expect(toggle).toBeChecked()
+    await userEvent.click(toggle)
+    expect(api.setWeeklyDigest).toHaveBeenCalledWith(false)
+    expect(toggle).not.toBeChecked()
   })
 
   it('names the page and shows who is signed in, with the role in Romanian', async () => {

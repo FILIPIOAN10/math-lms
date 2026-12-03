@@ -90,6 +90,11 @@ public class ParentService {
                 .orElseThrow(() -> new ParentAccessException("Contul de părinte nu există"));
     }
 
+    /** The parent's own child, else the parent API's uniform 403 (for the other packages' parent views). */
+    public User ownChild(String parentEmail, Long studentId) {
+        return requireOwnChild(parentEmail, studentId);
+    }
+
     private User requireOwnChild(String parentEmail, Long studentId) {
         User parent = requireParent(parentEmail);
         return userRepository.findByIdAndParentId(studentId, parent.getId())

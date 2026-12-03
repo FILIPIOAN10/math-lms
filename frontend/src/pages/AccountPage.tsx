@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -18,7 +18,9 @@ import {
   logoutAll,
   requestAccountErasure,
   requestMyData,
+  resetTour,
   revokeSession,
+  setWeeklyDigest,
   type Account,
   type DeviceSession,
   type ExportOutcome,
@@ -83,6 +85,69 @@ function AppearanceSection() {
               </label>
             ))}
           </fieldset>
+        </CardContent>
+      </Card>
+    </HomeSection>
+  )
+}
+
+/**
+ * A + C: the weekly summary email (students and parents; the in-app summary stays either way) and the guided tour
+ * once more.
+ */
+function GuideSection({ account }: { account: Account }) {
+  const { refreshUser } = useAuth()
+  const navigate = useNavigate()
+  const [digest, setDigest] = useState(account.weeklyDigestEnabled !== false)
+  const [error, setError] = useState<string | null>(null)
+  const withDigest = account.role === 'STUDENT' || account.role === 'PARENT'
+
+  async function toggle(on: boolean) {
+    setError(null)
+    setDigest(on)
+    try {
+      await setWeeklyDigest(on)
+    } catch (e) {
+      setDigest(!on)
+      setError(errorMessage(e))
+    }
+  }
+
+  async function tourAgain() {
+    setError(null)
+    try {
+      await resetTour()
+      await refreshUser()
+      navigate('/')
+    } catch (e) {
+      setError(errorMessage(e))
+    }
+  }
+
+  return (
+    <HomeSection title="Ghid și rezumat">
+      <Card>
+        <CardContent className="space-y-3 py-4 text-sm">
+          {withDigest && (
+            <label className="flex min-h-11 cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                className="mt-1 size-4"
+                checked={digest}
+                onChange={(e) => void toggle(e.target.checked)}
+                data-testid="digest-email-toggle"
+              />
+              <span>
+                <span className="block font-medium">Rezumatul săptămânii pe email</span>
+                <span className="text-muted-foreground">Lunea dimineața: ce s-a lucrat în săptămâna dinainte. În aplicație îl vezi oricum.</span>
+              </span>
+            </label>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-muted-foreground">Turul scurt prin meniu, ca la prima intrare.</p>
+            <Button variant="outline" size="sm" onClick={() => void tourAgain()}>Arată din nou turul</Button>
+          </div>
+          {error && <p role="alert" className="text-destructive">{error}</p>}
         </CardContent>
       </Card>
     </HomeSection>
@@ -422,6 +487,7 @@ export function AccountPage() {
           <>
             <Profile account={account} />
             <AppearanceSection />
+            <GuideSection account={account} />
             <PasswordSection account={account} onChanged={() => void reloadSessions()} />
             {(account.role === 'ADMIN' || account.role === 'TEACHER') && <TwoFactorSection />}
             <SessionsSection sessions={sessions} reload={reloadSessions} onLogoutAll={() => void signOutEverywhere()} />

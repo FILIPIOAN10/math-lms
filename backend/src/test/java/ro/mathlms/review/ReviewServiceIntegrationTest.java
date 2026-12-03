@@ -69,6 +69,8 @@ class ReviewServiceIntegrationTest {
     @Autowired private EnChapterRepository enChapterRepository;
 
     @Autowired private TransactionTemplate tx;
+    @Autowired private org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate namedJdbc;
+    @Autowired private ro.mathlms.notification.NotificationService notifications;
 
     /**
      * The service as it is at 10:00 school time on that day. Built by hand to fix the clock, so Spring's
@@ -78,7 +80,7 @@ class ReviewServiceIntegrationTest {
         Clock clock = Clock.fixed(day.atTime(10, 0).atZone(ZONE).toInstant(), ZONE);
         return new At(new ReviewService(userRepository, enrollmentRepository, quizRepository, attemptRepository,
                 itemRepository, optionRepository, responseRepository, reviewAnswerRepository, enChapterLinks, clock,
-                hintRepository));
+                hintRepository, new ro.mathlms.gamification.BadgeService(namedJdbc, notifications, clock)));
     }
 
     private final class At {
@@ -342,6 +344,30 @@ class ReviewServiceIntegrationTest {
         assertThat(at(D1.plusDays(2)).today(ana.getEmail()).streak()).isEqualTo(2);
         assertThat(at(D1.plusDays(3)).today(ana.getEmail()).streak()).isEqualTo(2); // not broken before the day ends
         assertThat(at(D1.plusDays(4)).today(ana.getEmail()).streak()).isZero();
+    }
+
+    @Test
+    void sevenDaysInARowEarnTheStreakBadgeOnceAndRingTheBell() {
+        User ana = student("badge7");
+        Quiz quiz = quiz("Serie badge7", true);
+        QuizItem a = grila(quiz, 0);
+        answer(practice(quiz, ana, D1), a, false);
+        for (int d = 1; d <= 6; d++) {
+            at(D1.plusDays(d)).answer(ana.getEmail(), a.getId(), option(a, false).getId()); // wrong: due again tomorrow
+        }
+        assertThat(badgesOf(ana)).isEmpty();
+
+        at(D1.plusDays(7)).answer(ana.getEmail(), a.getId(), option(a, false).getId());
+        assertThat(badgesOf(ana)).containsExactly("STREAK_7");
+        at(D1.plusDays(8)).answer(ana.getEmail(), a.getId(), option(a, false).getId());
+        assertThat(badgesOf(ana)).containsExactly("STREAK_7");
+        assertThat(namedJdbc.queryForObject("select count(*) from notifications where user_id = :u and type = 'BADGE_EARNED'",
+                java.util.Map.of("u", ana.getId()), Integer.class)).isEqualTo(1);
+    }
+
+    private java.util.List<String> badgesOf(User student) {
+        return namedJdbc.queryForList("select code from student_badges where student_id = :s",
+                java.util.Map.of("s", student.getId()), String.class);
     }
 
     @Test

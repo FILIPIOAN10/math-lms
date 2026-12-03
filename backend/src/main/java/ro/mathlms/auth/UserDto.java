@@ -17,7 +17,11 @@ public record UserDto(
         /** F8: two-step sign-in is on for this account. */
         boolean twoFactorEnabled,
         /** F8: an ADMIN who must set it up before the staff pages open. */
-        boolean twoFactorSetupRequired
+        boolean twoFactorSetupRequired,
+        /** V88: the guided tour was finished or skipped (the SPA starts it once while false). */
+        boolean tourCompleted,
+        /** V88: "Primii pași" was put away on Acasă. */
+        boolean checklistHidden
 ) {
     public static UserDto from(User user) {
         return from(user, false);
@@ -25,6 +29,7 @@ public record UserDto(
 
     public static UserDto from(User user, boolean twoFactorSetupRequired) {
         return new UserDto(user.getEmail(), user.getFullName(), user.getRole(), user.getStatus(),
-                user.isTwoFactorEnabled(), twoFactorSetupRequired);
+                user.isTwoFactorEnabled(), twoFactorSetupRequired,
+                user.getTourCompletedAt() != null, user.getChecklistHiddenAt() != null);
     }
 }

@@ -24,18 +24,30 @@ public class ResultNotifier {
     private final NotificationService notifications;
     private final QuizItemRepository itemRepository;
     private final boolean enabled;
+    private final List<GradedListener> listeners;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public ResultNotifier(OutboxEventPublisher publisher, NotificationService notifications,
                           QuizItemRepository itemRepository,
-                          @Value("${app.notifications.result-ready.enabled:false}") boolean enabled) {
+                          @Value("${app.notifications.result-ready.enabled:false}") boolean enabled,
+                          List<GradedListener> listeners) {
         this.publisher = publisher;
         this.notifications = notifications;
         this.itemRepository = itemRepository;
         this.enabled = enabled;
+        this.listeners = List.copyOf(listeners);
+    }
+
+    /** Without other listeners (the unit tests). */
+    public ResultNotifier(OutboxEventPublisher publisher, NotificationService notifications,
+                          QuizItemRepository itemRepository, boolean enabled) {
+        this(publisher, notifications, itemRepository, enabled, List.of());
     }
 
     public void resultGraded(QuizAttempt attempt) {
         ring(attempt);
+        // The badges of a grade (perfect test, first mock, comeback): same transaction as the grade.
+        listeners.forEach(listener -> listener.attemptGraded(attempt));
         if (!enabled) {
             return;
         }

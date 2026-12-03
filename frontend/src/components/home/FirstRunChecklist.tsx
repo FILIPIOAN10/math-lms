@@ -32,22 +32,43 @@ function store(key: string) {
   }
 }
 
+interface Props {
+  steps: FirstRunStep[]
+  /** Put away on the server already (V88, every device). */
+  hidden?: boolean
+  /** "Ascunde": remembered on the server; the browser remembers it too, so it is gone at once. */
+  onHide?: () => void
+  /** The one-time card once every step is done. */
+  doneText?: string
+  /** Keeps the "seen" / "celebrated" marks of a student and a teacher on the same browser apart. */
+  storageKey?: string
+}
+
 /**
- * T7: the new teacher's first run — ① class → ② students → ③ test → ④ homework — on Acasă while any step is left.
- * Each step ticks itself off from the data; the steps done fold into one green line, the next one carries the button.
- * "Ascunde" puts it away on this browser. Finishing the last step, after having seen the list, earns a one-time "Gata!".
+ * The first run on Acasă while any step is left — the teacher's (T7: class → students → test → homework), the
+ * student's and the parent's (A1). Each step ticks itself off from the data; the steps done fold into one green line,
+ * the next one carries the button. "Ascunde" puts it away. Finishing the last step, after having seen the list, earns
+ * a one-time "Gata!" with confetti.
  */
-export function FirstRunChecklist({ steps }: { steps: FirstRunStep[] }) {
-  const [hidden, setHidden] = useState(() => stored(FIRST_RUN_HIDDEN))
+export function FirstRunChecklist({
+  steps,
+  hidden: hiddenOnServer = false,
+  onHide,
+  doneText = 'Clasa, elevii, testul și tema sunt la locul lor.',
+  storageKey = '',
+}: Props) {
+  const [hidden, setHidden] = useState(() => hiddenOnServer || stored(FIRST_RUN_HIDDEN + storageKey))
   const done = steps.filter((s) => s.done).length
   const allDone = done === steps.length
   // Decided once, on the first render: re-renders must not flip the card on or off.
-  const [celebrate] = useState(() => allDone && stored(FIRST_RUN_SEEN) && !stored(FIRST_RUN_CELEBRATED))
+  const [celebrate] = useState(
+    () => allDone && stored(FIRST_RUN_SEEN + storageKey) && !stored(FIRST_RUN_CELEBRATED + storageKey),
+  )
 
   useEffect(() => {
-    if (allDone && celebrate) store(FIRST_RUN_CELEBRATED)
-    else if (!allDone && !hidden) store(FIRST_RUN_SEEN)
-  }, [allDone, celebrate, hidden])
+    if (allDone && celebrate) store(FIRST_RUN_CELEBRATED + storageKey)
+    else if (!allDone && !hidden) store(FIRST_RUN_SEEN + storageKey)
+  }, [allDone, celebrate, hidden, storageKey])
 
   if (allDone) {
     if (!celebrate) return null
@@ -60,7 +81,7 @@ export function FirstRunChecklist({ steps }: { steps: FirstRunStep[] }) {
           </span>
           <div>
             <p className="font-semibold">Gata! Totul e pregătit 🎉</p>
-            <p className="text-sm text-muted-foreground">Clasa, elevii, testul și tema sunt la locul lor.</p>
+            <p className="text-sm text-muted-foreground">{doneText}</p>
           </div>
         </CardContent>
       </Card>
@@ -80,8 +101,9 @@ export function FirstRunChecklist({ steps }: { steps: FirstRunStep[] }) {
           variant="ghost"
           size="sm"
           onClick={() => {
-            store(FIRST_RUN_HIDDEN)
+            store(FIRST_RUN_HIDDEN + storageKey)
             setHidden(true)
+            onHide?.()
           }}
         >
           Ascunde

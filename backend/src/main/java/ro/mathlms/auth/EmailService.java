@@ -194,6 +194,15 @@ public class EmailService {
         return maxScore == 0 ? "" : " (" + Math.round(score * 100f / maxScore) + "%)";
     }
 
+    /**
+     * Monday's "Săptămâna ta": {@code lines} is the summary already in words; the email adds the page's link and the
+     * link that stops these emails.
+     */
+    public void sendWeeklyDigest(String email, String subject, String lines, String pagePath, String unsubscribeToken) {
+        send(email, subject, lines + "\n\nTot rezumatul aici:\n" + frontendBaseUrl + pagePath
+                + "\n\nNu mai vrei aceste emailuri? " + frontendBaseUrl + "/dezabonare?token=" + unsubscribeToken);
+    }
+
     private void send(String to, String subject, String body) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);

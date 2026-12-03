@@ -5,8 +5,9 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { CommandPalette } from '@/components/CommandPalette'
 import { NotificationBell } from '@/components/NotificationBell'
+import { GuidedTour } from '@/components/GuidedTour'
 import { useAuth } from '@/context/AuthContext'
-import { getMyAttempts, listAttemptsForGrading, listPendingUsers, type Role } from '@/lib/api'
+import { completeTour, getMyAttempts, listAttemptsForGrading, listPendingUsers, type Role } from '@/lib/api'
 import { initials, roCount } from '@/lib/format'
 import {
   hasNavigation,
@@ -21,6 +22,7 @@ import {
 } from '@/lib/roles'
 import { chooseTheme } from '@/lib/theme'
 import { isNewPage } from '@/lib/shell'
+import { tourAllowedOn, tourSteps } from '@/lib/tour'
 import { cn } from '@/lib/utils'
 import { LoadingCards } from '@/components/LoadingCards'
 import { PageRetryContext } from '@/lib/pageRetry'
@@ -145,6 +147,7 @@ function TabBar({ role, counts, pathname }: { role: Role; counts: Counts; pathna
             <Link
               key={item.to}
               to={item.to}
+              data-tour={item.to}
               aria-current={current ? 'page' : undefined}
               className={cn(TAB_CLASS, current ? 'text-primary' : 'text-muted-foreground')}
             >
@@ -246,6 +249,7 @@ function AccountMenu({ fullName, role, onLogout }: { fullName: string; role: Rol
     <Menu.Root>
       <Menu.Trigger
         data-testid="account-menu"
+        data-tour="account"
         aria-label={`Contul meu: ${fullName}`}
         className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left leading-tight outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 data-[popup-open]:bg-muted"
       >
@@ -320,8 +324,12 @@ function usePageEnter(pathname: string) {
  * name; on a phone a top bar and the tab bar at the bottom (TabBar). Ctrl+K (or the search button) opens the search.
  */
 export function AppShell() {
-  const { user, logout } = useAuth()
+  const { user, logout, refreshUser } = useAuth()
   const { pathname } = useLocation()
+  // Finished or skipped in this visit: hidden at once, before the server's answer. Once the server says it is seen the
+  // flag goes back, so "Arată din nou turul" (which resets it there) shows it again.
+  const [tourDismissed, setTourDismissed] = useState(false)
+  if (tourDismissed && user?.tourCompleted) setTourDismissed(false)
   // "Reîncearcă" on a page that could not load: a new key remounts it, and it fetches what it shows again.
   const [retries, setRetries] = useState(0)
   const [searching, setSearching] = useState(false)
@@ -392,6 +400,7 @@ export function AppShell() {
                     key={item.to}
                     to={item.to}
                     data-testid={item.testId}
+                    data-tour={item.to}
                     aria-current={active ? 'page' : undefined}
                     className={cn(SIDE_LINK, active ? SIDE_ACTIVE : SIDE_IDLE)}
                   >
@@ -431,6 +440,7 @@ export function AppShell() {
             <Link
               to="/account"
               title="Contul meu"
+              data-tour="account"
               className="flex items-center gap-2 rounded-lg px-2 py-1 leading-tight outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 lg:hidden"
             >
               <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
@@ -468,6 +478,16 @@ export function AppShell() {
       </main>
       <CommandPalette role={user.role} open={searching} onClose={() => setSearching(false)} />
       {withNav && <TabBar role={user.role} counts={counts} pathname={pathname} />}
+      {/* A4: the first visit's tour, once per account (V88); never over a test being taken. */}
+      {user.tourCompleted === false && !tourDismissed && !user.twoFactorSetupRequired && tourAllowedOn(pathname) && (
+        <GuidedTour
+          steps={tourSteps(user.role)}
+          onDone={() => {
+            setTourDismissed(true)
+            completeTour().then(refreshUser).catch(() => undefined)
+          }}
+        />
+      )}
       {/* The student's AI box ("Nu înțeleg…"): renders nothing while the server has it switched off. */}
       {user.role === 'STUDENT' && !pathname.endsWith('/take') && <StudentTutorBox />}
     </div>

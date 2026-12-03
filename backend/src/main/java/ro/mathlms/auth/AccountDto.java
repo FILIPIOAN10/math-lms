@@ -11,5 +11,15 @@ public record AccountDto(
         String fullName,
         Role role,
         boolean hasPassword,
-        boolean googleLinked
-) {}
+        boolean googleLinked,
+        /** V88: the guided tour was finished or skipped. */
+        boolean tourCompleted,
+        /** V88: "Primii pași" was put away on Acasă. */
+        boolean checklistHidden,
+        /** V88: the Monday summary email is wanted. */
+        boolean weeklyDigestEnabled
+) {
+    public AccountDto(String email, String fullName, Role role, boolean hasPassword, boolean googleLinked) {
+        this(email, fullName, role, hasPassword, googleLinked, false, false, true);
+    }
+}

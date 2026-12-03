@@ -38,6 +38,12 @@ const api = vi.hoisted(() => ({
   getChildAssignments: vi.fn(),
   getChildEnMastery: vi.fn(),
   sendAssignmentReminder: vi.fn(),
+  getGamification: vi.fn(),
+  getMyEnGoal: vi.fn(),
+  getMyLatestDigest: vi.fn(),
+  getChildLatestDigest: vi.fn(),
+  hideChecklist: vi.fn(),
+  markBadgesSeen: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -70,6 +76,13 @@ function renderHome() {
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset())
   localStorage.clear()
+  // B and C are extras the page works without: off unless a test turns them on.
+  api.getGamification.mockRejectedValue(new Error('off'))
+  api.getMyEnGoal.mockRejectedValue(new Error('off'))
+  api.getMyLatestDigest.mockResolvedValue(null)
+  api.getChildLatestDigest.mockResolvedValue(null)
+  api.hideChecklist.mockResolvedValue(undefined)
+  api.markBadgesSeen.mockResolvedValue(undefined)
 })
 
 describe('DashboardPage — student', () => {
@@ -79,6 +92,31 @@ describe('DashboardPage — student', () => {
     api.getMyAttempts.mockResolvedValue([])
     api.getMyProgress.mockResolvedValue([])
     api.getReviewToday.mockResolvedValue({ limit: 10, doneToday: 0, remainingToday: 0, streak: 0, totalCards: 0, mastered: 0, questions: [] })
+  })
+
+  it('a new student gets "Primii pași" from their own data and picks a daily goal there', async () => {
+    api.getGamification.mockResolvedValue({ badges: [], dailyGoal: null })
+    api.getMyEnGoal.mockResolvedValue({ target: 8, examDate: null, daysLeft: null })
+    renderHome()
+
+    const steps = await screen.findByTestId('first-run')
+    expect(within(steps).getByText('Fă primul test')).toBeInTheDocument()
+    expect(within(steps).getByTestId('first-run-done-steps')).toHaveTextContent('Alege-ți ținta la EN')
+    expect(screen.getByTestId('daily-goal')).toHaveTextContent('Alege-ți obiectivul zilnic')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ascunde' }))
+    expect(api.hideChecklist).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('first-run')).not.toBeInTheDocument()
+  })
+
+  it('a new badge shows once, with the daily goal ring', async () => {
+    api.getGamification.mockResolvedValue({
+      badges: [{ code: 'PERFECT_TEST', title: 'Test perfect', detail: 'Fracții', earnedAt: inDays(0), seen: false }],
+      dailyGoal: { kind: 'QUESTIONS', target: 10, done: 4, reached: false },
+    })
+    renderHome()
+    expect(await screen.findByText('Insignă nouă: Test perfect')).toBeInTheDocument()
+    expect(screen.getByTestId('daily-goal')).toHaveTextContent('4 din 10 întrebări azi')
   })
 
   it('greets the student by name', async () => {

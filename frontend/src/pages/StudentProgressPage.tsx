@@ -2,7 +2,20 @@ import { useEffect, useState } from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import { ErrorState } from '@/components/ErrorState'
 import { ProgressChart } from '@/components/ProgressChart'
-import { getMyEnMastery, getMyMastery, getMyProgress, type ChapterMastery, type EnChapterMastery, type ProgressPointDto } from '@/lib/api'
+import {
+  getGamification,
+  getLeaderboard,
+  getMyEnMastery,
+  getMyMastery,
+  getMyProgress,
+  type ChapterMastery,
+  type EnChapterMastery,
+  type Gamification,
+  type Leaderboard,
+  type ProgressPointDto,
+} from '@/lib/api'
+import { BadgeGrid, DailyGoalCard } from '@/components/Gamification'
+import { cn } from '@/lib/utils'
 import { errorMessage } from '@/lib/errors'
 import { PageHeader } from '@/components/PageHeader'
 import { HomeSection } from '@/components/home/HomeBits'
@@ -16,9 +29,14 @@ export function StudentProgressPage() {
   const [mastery, setMastery] = useState<ChapterMastery[] | null>(null)
   const [enMastery, setEnMastery] = useState<EnChapterMastery[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [game, setGame] = useState<Gamification | null>(null)
+  const [board, setBoard] = useState<Leaderboard | null>(null)
 
   useEffect(() => {
     let cancelled = false
+    // B: extras - without them the page still shows the grades.
+    getGamification().then((g) => !cancelled && setGame(g)).catch(() => undefined)
+    getLeaderboard().then((b) => !cancelled && setBoard(b)).catch(() => undefined)
     getMyProgress()
       .then((p) => !cancelled && setPoints(p))
       .catch((e) => !cancelled && setError(errorMessage(e)))
@@ -37,6 +55,34 @@ export function StudentProgressPage() {
     <div className="p-4">
       <div className="mx-auto max-w-4xl space-y-4">
         <PageHeader title="Progresul meu" description="Cât de bine stăpânești fiecare capitol și cum au mers testele notate." />
+
+        {game && (
+          <HomeSection title="Obiectivul zilnic">
+            <DailyGoalCard goal={game.dailyGoal} onChange={(dailyGoal) => setGame({ ...game, dailyGoal })} />
+          </HomeSection>
+        )}
+        {game && (
+          <HomeSection title="Insignele mele">
+            <BadgeGrid badges={game.badges} />
+          </HomeSection>
+        )}
+        {board && (
+          <HomeSection title={`Clasamentul săptămânii · ${board.className}`}>
+            <Card data-testid="leaderboard">
+              <CardContent className="py-2">
+                <p className="pb-2 text-xs text-muted-foreground">Întrebări răspunse de luni. Ceilalți colegi nu au nume aici.</p>
+                <ol className="divide-y">
+                  {board.rows.map((r) => (
+                    <li key={`${r.rank}-${r.name}`} className={cn('flex items-center justify-between gap-3 py-2 text-sm', r.me && 'font-semibold text-primary')}>
+                      <span><span className="inline-block w-7 text-muted-foreground">{r.rank}.</span>{r.name}</span>
+                      <span>{r.questions}</span>
+                    </li>
+                  ))}
+                </ol>
+              </CardContent>
+            </Card>
+          </HomeSection>
+        )}
 
         {mastery && (
           <HomeSection title="Pe capitole">

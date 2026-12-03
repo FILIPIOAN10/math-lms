@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   listMyChildren: vi.fn(),
   getChildMastery: vi.fn(),
   getChildEnMastery: vi.fn(),
+  getChildBadges: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -39,6 +40,7 @@ describe('ParentChildPage', () => {
     api.listMyChildren.mockResolvedValue([{ id: 4, fullName: 'Ana Student', email: 'ana@x.ro' }])
     api.getChildMastery.mockResolvedValue([])
     api.getChildEnMastery.mockResolvedValue([])
+    api.getChildBadges.mockResolvedValue([])
   })
 
   const chapter = (chapterTitle: string, percent: number | null) => ({

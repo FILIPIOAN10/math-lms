@@ -9,18 +9,24 @@ import {
   getChildAssignments,
   getChildAttempts,
   getChildEnMastery,
+  getChildLatestDigest,
   getChildProgress,
+  hideChecklist,
   getChildReview,
   listMyChildren,
   type ChildDto,
   type EnChapterMastery,
   type ProgressPointDto,
   type ReviewStatus,
+  type WeeklyDigest,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { formatDate, roCount } from '@/lib/format'
 import { GradeFigure } from '@/components/GradeFigure'
-import { latestGrade, todoAssignments, weakestChapter, weekSummary, type WeekSummary } from '@/lib/home'
+import { latestGrade, parentFirstRunSteps, todoAssignments, weakestChapter, weekSummary, type WeekSummary } from '@/lib/home'
+import { FirstRunChecklist } from '@/components/home/FirstRunChecklist'
+import { digestWeekLabel, showDigestCard } from '@/lib/gamification'
+import { useAuth } from '@/context/AuthContext'
 import { LoadingCards } from '@/components/LoadingCards'
 import { EnPredictionCard } from '@/components/EnPredictionCard'
 
@@ -37,6 +43,8 @@ interface ChildOverview {
   week: WeekSummary
   /** The EN chapter to revise first; null when none is weak (or the map could not be loaded). */
   weakest: EnChapterMastery | null
+  /** Monday's summary of last week (C); null before the first one (or when it could not be loaded). */
+  digest: WeeklyDigest | null
 }
 
 /** The child's week in one plain sentence each: what was handed in, and what to revise first. */
@@ -64,6 +72,7 @@ function WeekLine({ week, weakest }: { week: WeekSummary; weakest: EnChapterMast
  * chapter to revise first), the daily review, the latest grade and what waits for the teacher.
  */
 export function ParentHome() {
+  const { user } = useAuth()
   const [overviews, setOverviews] = useState<ChildOverview[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -79,9 +88,10 @@ export function ParentHome() {
               getChildAssignments(child.id),
             ])
             // The review and the chapter map are extras: the card still shows without them.
-            const [review, mastery] = await Promise.all([
+            const [review, mastery, digest] = await Promise.all([
               getChildReview(child.id).catch(() => null),
               getChildEnMastery(child.id).catch(() => []),
+              getChildLatestDigest(child.id).catch(() => null),
             ])
             const todo = todoAssignments(homework)
             return {
@@ -93,6 +103,7 @@ export function ParentHome() {
               review,
               week: weekSummary(homework, attempts, Date.now()),
               weakest: weakestChapter(mastery),
+              digest,
             }
           }),
         ),
@@ -107,17 +118,38 @@ export function ParentHome() {
   if (error) return <ErrorState message={error} />
   if (!overviews) return <LoadingCards />
 
+  // A1: the parent's "Primii pași", from the data: linked to a child, the child's first grade, the first summary.
+  const firstRun = parentFirstRunSteps({
+    firstChildId: overviews[0]?.child.id ?? null,
+    gradeSeen: overviews.some((o) => o.latest !== null),
+    digestReady: overviews.some((o) => o.digest !== null),
+  })
+  const checklist = (
+    <FirstRunChecklist
+      steps={firstRun}
+      hidden={user?.checklistHidden === true}
+      onHide={() => hideChecklist().catch(() => undefined)}
+      doneText="Contul e legat, ai văzut prima notă și primul rezumat săptămânal."
+      storageKey=":parent"
+    />
+  )
+
   if (overviews.length === 0) {
     return (
-      <HomeEmpty>
-        Niciun elev nu este legat încă de contul tău. Cere profesorului să te lege de copilul tău.
-      </HomeEmpty>
+      <div className="space-y-3">
+        {checklist}
+        <HomeEmpty>
+          Niciun elev nu este legat încă de contul tău. Cere profesorului să te lege de copilul tău.
+        </HomeEmpty>
+      </div>
     )
   }
 
+  const monday = showDigestCard()
   return (
     <div className="space-y-3">
-      {overviews.map(({ child, latest, awaiting, homeworkToDo, homeworkOverdue, review, week, weakest }) => (
+      {checklist}
+      {overviews.map(({ child, latest, awaiting, homeworkToDo, homeworkOverdue, review, week, weakest, digest }) => (
         <Card key={child.id} data-testid="child-card">
           <CardContent className="space-y-3 py-4">
             <div className="flex items-center justify-between gap-3">
@@ -140,6 +172,12 @@ export function ParentHome() {
             </p>
             <ReviewStatusLine review={review} testId="child-review" />
             <WeekLine week={week} weakest={weakest} />
+            {monday && digest && (
+              <Link data-testid="child-digest" to={`/parent/children/${child.id}/saptamana`}
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                Rezumatul săptămânii {digestWeekLabel(digest.weekStart, digest.weekEnd)}
+              </Link>
+            )}
             <EnPredictionCard childId={child.id} planTo={`/parent/children/${child.id}/plan`} />
             <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
               <div>

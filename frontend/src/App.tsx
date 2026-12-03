@@ -34,6 +34,8 @@ const AdminQuizStatsPage = lazy(() => import('@/pages/AdminQuizStatsPage').then(
 const StudentProgressPage = lazy(() => import('@/pages/StudentProgressPage').then((m) => ({ default: m.StudentProgressPage })))
 const StudyPlanPage = lazy(() => import('@/pages/StudyPlanPage').then((m) => ({ default: m.StudyPlanPage })))
 const ParentStudyPlanPage = lazy(() => import('@/pages/ParentStudyPlanPage').then((m) => ({ default: m.ParentStudyPlanPage })))
+const WeeklyDigestPage = lazy(() => import('@/pages/WeeklyDigestPage').then((m) => ({ default: m.WeeklyDigestPage })))
+const UnsubscribeDigestPage = lazy(() => import('@/pages/UnsubscribeDigestPage').then((m) => ({ default: m.UnsubscribeDigestPage })))
 const ParentChildPage = lazy(() => import('@/pages/ParentChildPage').then((m) => ({ default: m.ParentChildPage })))
 const ReviewPage = lazy(() => import('@/pages/ReviewPage').then((m) => ({ default: m.ReviewPage })))
 const AdminStudentPage = lazy(() => import('@/pages/AdminStudentPage').then((m) => ({ default: m.AdminStudentPage })))
@@ -68,6 +70,7 @@ function App() {
           <Route path="/pending" element={<PendingPage />} />
           {/* From the erasure confirmation email: works without a session (the token is the proof). */}
           <Route path="/erase-account" element={<EraseAccountPage />} />
+          <Route path="/dezabonare" element={<UnsubscribeDigestPage />} />
           {/* Taking a test has no app header: its timer is pinned to the top and nothing should pull the student away. */}
           <Route
             path="/quizzes/:id/take"
@@ -248,6 +251,22 @@ function App() {
               element={
                 <RoleRoute role="PARENT">
                   <ParentChildPage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/parent/children/:childId/saptamana"
+              element={
+                <RoleRoute role="PARENT">
+                  <WeeklyDigestPage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/saptamana"
+              element={
+                <RoleRoute role="STUDENT">
+                  <WeeklyDigestPage />
                 </RoleRoute>
               }
             />

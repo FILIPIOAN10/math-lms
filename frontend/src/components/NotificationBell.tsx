@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Bell, BookOpen, CalendarClock, CheckCheck, FileCheck2, Inbox, Sparkles, UserPlus, type LucideIcon } from 'lucide-react'
+import { Award, Bell, BookOpen, CalendarClock, CalendarRange, CheckCheck, FileCheck2, Inbox, Sparkles, UserPlus, type LucideIcon } from 'lucide-react'
 import { Menu } from '@base-ui/react/menu'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -24,6 +24,8 @@ const ICONS: Record<NotificationType, LucideIcon> = {
   SUBMISSION_RECEIVED: Inbox,
   ACCOUNT_PENDING: UserPlus,
   FOLLOWUP_ASSIGNED: Sparkles,
+  BADGE_EARNED: Award,
+  WEEKLY_DIGEST: CalendarRange,
 }
 
 /**
@@ -109,6 +111,7 @@ export function NotificationBell({ className }: { className?: string }) {
     <Menu.Root onOpenChange={(isOpen) => isOpen && load()}>
       <Menu.Trigger
         data-testid="notification-bell"
+        data-tour="bell"
         aria-label={count > 0 ? `Notificări, ${roCount(count, 'necitită', 'necitite')}` : 'Notificări'}
         title="Notificări"
         className={cn(

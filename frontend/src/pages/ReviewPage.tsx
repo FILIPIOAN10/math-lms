@@ -1,3 +1,4 @@
+import { GoalProgressBar } from '@/components/Gamification'
 import { useCallback, useEffect, useState } from 'react'
 import { Flame } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -13,6 +14,8 @@ import {
   answerReviewExtra,
   getReviewExtra,
   getReviewToday,
+  getGamification,
+  type DailyGoal,
   type Confidence,
   type ReviewQuestion,
   type ReviewResult,
@@ -53,6 +56,12 @@ export function ReviewPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
+  // B4: the daily goal's bar, re-read after each stored answer; absent while none is picked (or it cannot load).
+  const [goal, setGoal] = useState<DailyGoal | null>(null)
+  const refreshGoal = useCallback(() => {
+    getGamification().then((g) => setGoal(g.dailyGoal)).catch(() => undefined)
+  }, [])
+  useEffect(() => refreshGoal(), [refreshGoal])
 
   const load = useCallback(async () => {
     try {
@@ -91,6 +100,7 @@ export function ReviewPage() {
       setResult(extra
         ? await answerReviewExtra(question.itemId, selected)
         : await answerReview(question.itemId, selected, confidence))
+      if (!extra) refreshGoal() // "Încă 5" stores nothing, so it does not count either
     } catch (e) {
       setError(errorMessage(e))
       void load() // the queue changed under us (another tab, a new day): start again from the server's view
@@ -154,6 +164,7 @@ export function ReviewPage() {
         {loadError && <p className="text-sm text-destructive">{loadError}</p>}
         {!today && !loadError && <LoadingCards />}
 
+        {goal && <GoalProgressBar goal={goal} />}
         {today && (
           <p data-testid="review-stats" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
             <span>

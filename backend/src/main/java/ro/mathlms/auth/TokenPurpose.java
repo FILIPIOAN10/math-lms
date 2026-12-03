@@ -7,5 +7,7 @@ public enum TokenPurpose {
     INVITE,
     ERASE_ACCOUNT,
     /** The emailed download link of a GDPR export archive. */
-    GDPR_EXPORT
+    GDPR_EXPORT,
+    /** The "stop the weekly summary" link of its email: reusable, it only switches a setting off. */
+    DIGEST_UNSUBSCRIBE
 }

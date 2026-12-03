@@ -13,5 +13,9 @@ public enum NotificationType {
     /** A new account waits for approval: the admins. */
     ACCOUNT_PENDING,
     /** A "Test asemănător" was made for one student: that student. */
-    FOLLOWUP_ASSIGNED
+    FOLLOWUP_ASSIGNED,
+    /** A badge was earned (V89): the student. */
+    BADGE_EARNED,
+    /** Monday's "Săptămâna ta" summary (V90): the student and their parent. */
+    WEEKLY_DIGEST
 }

@@ -2,7 +2,9 @@ package ro.mathlms.studyplan;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import ro.mathlms.gamification.EnBadges;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import ro.mathlms.user.AccountStatus;
@@ -25,12 +27,20 @@ public class EnPredictionSnapshotJob {
     private final UserRepository userRepository;
     private final StudyPlanService studyPlanService;
     private final boolean enabled;
+    private final EnBadges enBadges;
 
+    @Autowired
     public EnPredictionSnapshotJob(UserRepository userRepository, StudyPlanService studyPlanService,
-                                   @Value("${app.en-snapshots.enabled:false}") boolean enabled) {
+                                   @Value("${app.en-snapshots.enabled:false}") boolean enabled, EnBadges enBadges) {
         this.userRepository = userRepository;
         this.studyPlanService = studyPlanService;
         this.enabled = enabled;
+        this.enBadges = enBadges;
+    }
+
+    /** Without the EN badges (the unit tests). */
+    public EnPredictionSnapshotJob(UserRepository userRepository, StudyPlanService studyPlanService, boolean enabled) {
+        this(userRepository, studyPlanService, enabled, null);
     }
 
     /** At night, Romanian time, by default: the day's answers are in and nobody is waiting on the server. */
@@ -51,6 +61,9 @@ public class EnPredictionSnapshotJob {
                 try {
                     if (studyPlanService.snapshot(student)) {
                         kept++;
+                    }
+                    if (enBadges != null) {
+                        enBadges.check(student); // CHAPTER_MASTERED, GOAL_REACHED
                     }
                 } catch (Exception e) {
                     log.error("Keeping today's EN estimate of student {} failed", student.getId(), e);

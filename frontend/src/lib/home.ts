@@ -36,9 +36,9 @@ export function upcomingDeadlines(
     .slice(0, limit)
 }
 
-/** One step of a new teacher's first run (T7): what to do, where, and whether it is done already. */
+/** One step of a first run (T7 for teachers, A1 for students and parents): what to do, where, whether it is done. */
 export interface FirstRunStep {
-  key: 'class' | 'students' | 'quiz' | 'homework'
+  key: string
   label: string
   hint: string
   to: string
@@ -63,6 +63,38 @@ export function firstRunSteps(counts: { classes: number; students: number; quizz
     {
       key: 'homework', label: 'Dă-l ca temă', hint: 'Teste → Publică, alege clasa și termenul',
       to: '/admin/quizzes', done: counts.assignments > 0,
+    },
+  ]
+}
+
+/**
+ * A new student's first run, each step ticked off by their own data: a test handed in, a review answered, a daily
+ * goal picked, an EN target picked.
+ */
+export function studentFirstRunSteps(d: { handedIn: boolean; reviewed: boolean; dailyGoalSet: boolean; enGoalSet: boolean }): FirstRunStep[] {
+  return [
+    { key: 'test', label: 'Fă primul test', hint: 'Testele mele → o temă sau un test de exersare', to: '/quizzes', done: d.handedIn },
+    {
+      key: 'review', label: 'Fă o recapitulare', hint: 'Câteva întrebări pe zi din ce ai greșit, ca să nu uiți',
+      to: '/review', done: d.reviewed,
+    },
+    { key: 'goal', label: 'Alege-ți obiectivul zilnic', hint: 'Progresul meu → Obiectivul zilnic', to: '/progress', done: d.dailyGoalSet },
+    { key: 'en', label: 'Alege-ți ținta la EN', hint: 'Planul EN → nota pe care o vrei', to: '/plan', done: d.enGoalSet },
+  ]
+}
+
+/**
+ * A new parent's first run: the account linked to a child, the child's first grade (seen on the child page), the
+ * first Monday summary. Without a child every step stays on Acasă, which says how to get linked.
+ */
+export function parentFirstRunSteps(d: { firstChildId: number | null; gradeSeen: boolean; digestReady: boolean }): FirstRunStep[] {
+  const child = d.firstChildId === null ? null : `/parent/children/${d.firstChildId}`
+  return [
+    { key: 'child', label: 'Leagă contul de copil', hint: 'Profesorul te leagă de copilul tău', to: '/', done: child !== null },
+    { key: 'grade', label: 'Vezi prima notă', hint: 'Pagina copilului: teme, note și progres', to: child ?? '/', done: d.gradeSeen },
+    {
+      key: 'digest', label: 'Citește rezumatul săptămânii', hint: 'Vine lunea dimineața: ce a lucrat copilul',
+      to: child ? `${child}/saptamana` : '/', done: d.digestReady,
     },
   ]
 }

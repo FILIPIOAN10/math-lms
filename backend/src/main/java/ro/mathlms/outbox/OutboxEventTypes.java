@@ -10,6 +10,8 @@ public final class OutboxEventTypes {
     public static final String ADMIN_INVITE_USED = "ADMIN_INVITE_USED";
     /** Build one GDPR export archive and email its download link. */
     public static final String GDPR_EXPORT_BUILD = "GDPR_EXPORT_BUILD";
+    /** Monday's "Săptămâna ta" email - one event per recipient (the student, the parent). */
+    public static final String WEEKLY_DIGEST_EMAIL = "WEEKLY_DIGEST_EMAIL";
 
     private OutboxEventTypes() {
     }

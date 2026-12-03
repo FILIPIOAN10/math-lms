@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstRunSteps, latestGrade, todoAssignments, upcomingDeadlines, weakestChapter, weekSummary } from '@/lib/home'
+import { firstRunSteps, parentFirstRunSteps, studentFirstRunSteps, latestGrade, todoAssignments, upcomingDeadlines, weakestChapter, weekSummary } from '@/lib/home'
 import type { AssignmentSummary, EnChapterMastery, MyAttemptDto, ProgressPointDto, StudentAssignment } from '@/lib/api'
 
 const DAY = 86_400_000
@@ -96,5 +96,34 @@ describe('weakestChapter', () => {
   it('finds none when nothing is weak or nothing was met', () => {
     expect(weakestChapter([row(1, 60), row(2, null, 0)])).toBeNull()
     expect(weakestChapter([])).toBeNull()
+  })
+})
+
+describe('studentFirstRunSteps', () => {
+  it('ticks nothing for a brand-new student, each step pointing to its page', () => {
+    const steps = studentFirstRunSteps({ handedIn: false, reviewed: false, dailyGoalSet: false, enGoalSet: false })
+    expect(steps.map((s) => s.key)).toEqual(['test', 'review', 'goal', 'en'])
+    expect(steps.map((s) => s.to)).toEqual(['/quizzes', '/review', '/progress', '/plan'])
+    expect(steps.every((s) => !s.done)).toBe(true)
+  })
+
+  it('ticks off each step from the data alone', () => {
+    const steps = studentFirstRunSteps({ handedIn: true, reviewed: false, dailyGoalSet: true, enGoalSet: true })
+    expect(steps.filter((s) => s.done).map((s) => s.key)).toEqual(['test', 'goal', 'en'])
+  })
+})
+
+describe('parentFirstRunSteps', () => {
+  it('without a linked child only the first step can be done, and the others stay on Acasă', () => {
+    const steps = parentFirstRunSteps({ firstChildId: null, gradeSeen: false, digestReady: false })
+    expect(steps.map((s) => s.key)).toEqual(['child', 'grade', 'digest'])
+    expect(steps.every((s) => !s.done && s.to === '/')).toBe(true)
+  })
+
+  it('with a child the steps open the child pages', () => {
+    const steps = parentFirstRunSteps({ firstChildId: 7, gradeSeen: true, digestReady: false })
+    expect(steps.map((s) => s.done)).toEqual([true, true, false])
+    expect(steps[1].to).toBe('/parent/children/7')
+    expect(steps[2].to).toBe('/parent/children/7/saptamana')
   })
 })

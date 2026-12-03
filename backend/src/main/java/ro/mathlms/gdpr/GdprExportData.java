@@ -70,6 +70,15 @@ public final class GdprExportData {
     /** One notification of the in-app bell (V86); {@code readAt} null = never read. */
     public record Notification(String type, String title, String body, String createdAt, String readAt) {}
 
+    /** A badge earned (V89); {@code detail} = what it was for. */
+    public record Badge(String code, String title, String detail, String earnedAt) {}
+
+    /** The daily goal picked (V89): QUESTIONS or MINUTES, and how many. */
+    public record DailyGoal(String kind, int target) {}
+
+    /** One Monday summary (V90), as kept. */
+    public record WeeklySummary(String weekStart, int questions, int minutes, int testsHandedIn, int homeworkMissed) {}
+
     public record Archive(
             String exportedAt,
             Profile profile,
@@ -80,6 +89,9 @@ public final class GdprExportData {
             List<ExplanationRequest> explanationRequests,
             EnGoal enGoal, // null = no target set
             List<EnEstimate> enEstimateHistory,
-            List<Notification> notifications
+            List<Notification> notifications,
+            List<Badge> badges,
+            DailyGoal dailyGoal, // null = none picked
+            List<WeeklySummary> weeklySummaries
     ) {}
 }

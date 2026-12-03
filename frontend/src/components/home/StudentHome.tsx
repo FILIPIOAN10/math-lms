@@ -6,11 +6,17 @@ import { Card, CardContent } from '@/components/ui/card'
 import { AssignmentsSection } from '@/components/AssignmentsSection'
 import { HomeColumns, HomeEmpty, HomeSection } from '@/components/home/HomeBits'
 import {
+  getGamification,
   getMyAssignments,
   getMyAttempts,
+  getMyEnGoal,
+  getMyLatestDigest,
   getMyProgress,
   getReviewToday,
+  hideChecklist,
+  type Gamification,
   type MyAttemptDto,
+  type WeeklyDigest,
   type ProgressPointDto,
   type ReviewToday,
   type StudentAssignment,
@@ -21,7 +27,11 @@ import { scoreLine } from '@/lib/grades'
 import { EmptyArt, StreakPill } from '@/components/EmptyArt'
 import { GradeFigure } from '@/components/GradeFigure'
 import { NewResultBadge } from '@/components/NewResultBadge'
-import { latestGrade, todoAssignments } from '@/lib/home'
+import { latestGrade, studentFirstRunSteps, todoAssignments } from '@/lib/home'
+import { FirstRunChecklist } from '@/components/home/FirstRunChecklist'
+import { DailyGoalCard, NewBadges } from '@/components/Gamification'
+import { digestWeekLabel, showDigestCard } from '@/lib/gamification'
+import { useAuth } from '@/context/AuthContext'
 import { LoadingCards } from '@/components/LoadingCards'
 import { HeroCard } from '@/components/HeroCard'
 import { ClockLine, ClockPill } from '@/components/TestClock'
@@ -62,6 +72,24 @@ function NewGrades({ results }: { results: MyAttemptDto[] }) {
         <Link to={only ? `/quizzes/attempts/${only.attemptId}/result` : '/quizzes'} className={buttonVariants({ size: 'sm' })}>
           {only ? 'Vezi rezultatul' : 'Vezi notele'}
         </Link>
+      </CardContent>
+    </Card>
+  )
+}
+
+/** Monday and Tuesday: last week's summary is news, one tap away. */
+function DigestCard({ digest }: { digest: WeeklyDigest }) {
+  return (
+    <Card data-testid="home-digest">
+      <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
+        <div className="min-w-0 flex-1 basis-48">
+          <p className="font-medium">Săptămâna ta ({digestWeekLabel(digest.weekStart, digest.weekEnd)})</p>
+          <p className="text-sm text-muted-foreground">
+            {digest.quiet ? 'O săptămână liniștită. Începe azi cu câteva întrebări.'
+              : `${roCount(digest.questions, 'întrebare', 'întrebări')}, ${roCount(digest.testsHandedIn, 'test predat', 'teste predate')}.`}
+          </p>
+        </div>
+        <Link to="/saptamana" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Vezi rezumatul</Link>
       </CardContent>
     </Card>
   )
@@ -136,6 +164,22 @@ export function StudentHome() {
   // Until the review has answered, the big card waits: "Totul e la zi" must not flash before "6 întrebări azi".
   const [reviewSettled, setReviewSettled] = useState(false)
   const now = useNow(CLOCK_TICK_MS)
+  const { user } = useAuth()
+  // B and C: the badges and daily goal, the EN target (for "Primii pași"), last week's summary. All extras: the page
+  // works without them.
+  const [game, setGame] = useState<Gamification | null>(null)
+  const [enGoalSet, setEnGoalSet] = useState<boolean | null>(null)
+  const [digest, setDigest] = useState<WeeklyDigest | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    getGamification().then((g) => !cancelled && setGame(g)).catch(() => undefined)
+    getMyEnGoal().then((g) => !cancelled && setEnGoalSet(g.target !== null)).catch(() => undefined)
+    if (showDigestCard()) getMyLatestDigest().then((d) => !cancelled && setDigest(d)).catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -183,11 +227,29 @@ export function StudentHome() {
   const hero: NextStep | null = !nothingToDo || !reviewSettled ? null
     : review && review.remainingToday > 0 ? 'review'
       : newResults.length > 0 ? 'grade' : 'clear'
+  // A1: "Primii pași", ticked off by the student's own data; shown once everything it needs has answered.
+  const firstRun = game && enGoalSet !== null && reviewSettled ? studentFirstRunSteps({
+    handedIn: data.attempts.some((a) => a.mode === 'TEST' && (a.status === 'SUBMITTED' || a.status === 'GRADED')),
+    reviewed: review !== null && (review.doneToday > 0 || review.streak > 0 || review.mastered > 0),
+    dailyGoalSet: game.dailyGoal !== null,
+    enGoalSet,
+  }) : null
 
   return (
     <HomeColumns
       main={
         <>
+      {game && <NewBadges badges={game.badges} />}
+      {firstRun && (
+        <FirstRunChecklist
+          steps={firstRun}
+          hidden={user?.checklistHidden === true}
+          onHide={() => hideChecklist().catch(() => undefined)}
+          doneText="Ai făcut primul test, prima recapitulare și ți-ai ales obiectivele."
+          storageKey=":student"
+        />
+      )}
+      {digest && <DigestCard digest={digest} />}
       {runningElsewhere.map((a, i) => {
         const left = clocks.get(a.attemptId)!
         const go = (
@@ -268,6 +330,7 @@ export function StudentHome() {
       }
       side={
         <>
+      {game && <DailyGoalCard goal={game.dailyGoal} onChange={(dailyGoal) => setGame({ ...game, dailyGoal })} />}
       <EnPredictionCard />
       {review && review.totalCards > 0 && hero !== 'review' && (
         <HomeSection title="Recapitulare">

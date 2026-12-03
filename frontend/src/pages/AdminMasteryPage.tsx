@@ -1,3 +1,4 @@
+import { LeaderboardSwitch } from '@/components/Gamification'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
@@ -139,6 +140,7 @@ export function AdminMasteryPage() {
             </Button>
           }
         />
+        <LeaderboardSwitch classId={id} />
         {downloadError && <p role="alert" className="text-sm text-destructive">{downloadError}</p>}
         {error && <ErrorState message={error} />}
         {!grid && !error && <LoadingCards />}

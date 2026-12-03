@@ -1,3 +1,4 @@
+import { BadgeGrid } from '@/components/Gamification'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
@@ -13,6 +14,8 @@ import { EnMasteryList } from '@/components/EnMasteryList'
 import {
   getChildAssignments,
   getChildAttempts,
+  getChildBadges,
+  type Badge,
   getChildEnMastery,
   getChildMastery,
   type EnChapterMastery,
@@ -99,10 +102,12 @@ export function ParentChildPage() {
   const [mastery, setMastery] = useState<ChapterMastery[] | null>(null)
   const [enMastery, setEnMastery] = useState<EnChapterMastery[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [badges, setBadges] = useState<Badge[] | null>(null)
 
   useEffect(() => {
     let cancelled = false
     const id = Number(childId)
+    getChildBadges(id).then((b) => !cancelled && setBadges(b)).catch(() => undefined)
     Promise.all([getChildAttempts(id), getChildProgress(id), getChildAssignments(id)])
       .then(([a, p, hw]) => {
         if (!cancelled) {
@@ -136,6 +141,11 @@ export function ParentChildPage() {
         <PageHeader
           title={childName ?? 'Copilul meu'}
           description="Temele, progresul și testele date."
+          actions={
+            <Link to={`/parent/children/${childId}/saptamana`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              Rezumatul săptămânii
+            </Link>
+          }
           breadcrumbs={[{ label: 'Acasă', to: '/' }, { label: childName ?? 'Copilul meu' }]}
         />
 
@@ -165,6 +175,11 @@ export function ParentChildPage() {
                 title="Teme"
                 emptyText="Nicio temă dată clasei copilului."
               />
+            )}
+            {badges && badges.length > 0 && (
+              <HomeSection title="Insigne">
+                <BadgeGrid badges={badges} earnedOnly />
+              </HomeSection>
             )}
             {mastery && (
               <details data-testid="child-chapters" className="space-y-4">

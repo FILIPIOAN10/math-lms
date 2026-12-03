@@ -98,6 +98,18 @@ public class User {
     @Column(name = "extra_time_percent", nullable = false)
     private int extraTimePercent = 0;
 
+    /** V88: the guided tour was finished or skipped; null = show it once. */
+    @Column(name = "tour_completed_at")
+    private Instant tourCompletedAt;
+
+    /** V88: "Primii pași" on Acasă was put away. */
+    @Column(name = "checklist_hidden_at")
+    private Instant checklistHiddenAt;
+
+    /** V88: the Monday summary email; the in-app summary does not depend on it. */
+    @Column(name = "weekly_digest_enabled", nullable = false)
+    private boolean weeklyDigestEnabled = true;
+
     public User(String email, String fullName, Role role) {
         this.email = requireNonBlank(email, "email");
         this.fullName = personName(fullName);
@@ -151,6 +163,36 @@ public class User {
         user.emailVerified = true;
         user.status = AccountStatus.PENDING_APPROVAL;
         return user;
+    }
+
+    /** The tour was finished or skipped; a second call keeps the first moment. */
+    public void completeTour(Instant now) {
+        if (tourCompletedAt == null) tourCompletedAt = Objects.requireNonNull(now, "now");
+    }
+
+    /** "Arată din nou turul": it shows at the next page. */
+    public void resetTour() {
+        tourCompletedAt = null;
+    }
+
+    public void hideChecklist(Instant now) {
+        if (checklistHiddenAt == null) checklistHiddenAt = Objects.requireNonNull(now, "now");
+    }
+
+    public void setWeeklyDigestEnabled(boolean enabled) {
+        this.weeklyDigestEnabled = enabled;
+    }
+
+    public Instant getTourCompletedAt() {
+        return tourCompletedAt;
+    }
+
+    public Instant getChecklistHiddenAt() {
+        return checklistHiddenAt;
+    }
+
+    public boolean isWeeklyDigestEnabled() {
+        return weeklyDigestEnabled;
     }
 
     /** Records the stored invite link a brand-new account registered through. */

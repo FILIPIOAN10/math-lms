@@ -7,6 +7,7 @@ import { ApiError, type ReviewToday } from '@/lib/api'
 
 const api = vi.hoisted(() => ({
   getReviewToday: vi.fn(), answerReview: vi.fn(), getReviewExtra: vi.fn(), answerReviewExtra: vi.fn(),
+  getGamification: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -33,6 +34,22 @@ describe('ReviewPage', () => {
     api.answerReview.mockReset()
     api.getReviewExtra.mockReset()
     api.answerReviewExtra.mockReset()
+    api.getGamification.mockReset().mockRejectedValue(new Error('off'))
+  })
+
+  it('with a daily goal shows its bar and reads it again after a stored answer', async () => {
+    api.getGamification
+      .mockResolvedValueOnce({ badges: [], dailyGoal: { kind: 'QUESTIONS', target: 10, done: 4, reached: false } })
+      .mockResolvedValue({ badges: [], dailyGoal: { kind: 'QUESTIONS', target: 10, done: 5, reached: false } })
+    api.answerReview.mockResolvedValue({
+      correct: true, correctOptionId: 10, solution: null, boxBefore: 1, boxAfter: 2, nextDueOn: '2026-10-14',
+    })
+    renderPage()
+
+    expect(await screen.findByTestId('goal-bar')).toHaveTextContent('4 din 10 întrebări azi')
+    await userEvent.click(await screen.findByLabelText('a) corect'))
+    await userEvent.click(screen.getByRole('button', { name: 'Verifică' }))
+    await waitFor(() => expect(screen.getByTestId('goal-bar')).toHaveTextContent('5 din 10 întrebări azi'))
   })
 
   it('shows today, the streak and the first question with where it is in the boxes', async () => {

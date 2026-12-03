@@ -15,6 +15,10 @@ export interface User {
   twoFactorEnabled?: boolean
   /** F8: an admin who must set it up before the staff pages open. */
   twoFactorSetupRequired?: boolean
+  /** V88: the guided tour was finished or skipped (it starts once while false). */
+  tourCompleted?: boolean
+  /** V88: "Primii pași" was put away on Acasă. */
+  checklistHidden?: boolean
 }
 
 export class ApiError extends Error {
@@ -234,6 +238,29 @@ export interface Account {
   /** Has a password of its own (Google-only accounts do not). */
   hasPassword: boolean
   googleLinked: boolean
+  tourCompleted?: boolean
+  checklistHidden?: boolean
+  /** The Monday summary email (the in-app summary is always there). */
+  weeklyDigestEnabled?: boolean
+}
+
+/** The guided tour was finished or skipped: it does not start again by itself. */
+export async function completeTour(): Promise<void> {
+  await postJson('/me/tour/complete', {})
+}
+
+/** "Arată din nou turul": it starts again at the next page. */
+export async function resetTour(): Promise<void> {
+  await postJson('/me/tour/reset', {})
+}
+
+/** "Ascunde" on "Primii pași", remembered on every device. */
+export async function hideChecklist(): Promise<void> {
+  await postJson('/me/checklist/hide', {})
+}
+
+export async function setWeeklyDigest(weeklyDigestEnabled: boolean): Promise<void> {
+  await putJson('/me/preferences', { weeklyDigestEnabled })
 }
 
 export async function getAccount(): Promise<Account> {
@@ -3304,6 +3331,8 @@ export type NotificationType =
   | 'SUBMISSION_RECEIVED'
   | 'ACCOUNT_PENDING'
   | 'FOLLOWUP_ASSIGNED'
+  | 'BADGE_EARNED'
+  | 'WEEKLY_DIGEST'
 
 export interface AppNotification {
   id: number
@@ -3342,4 +3371,124 @@ export async function markNotificationRead(id: number): Promise<void> {
 
 export async function markAllNotificationsRead(): Promise<void> {
   await apiFetch('/notifications/read-all', { method: 'POST' })
+}
+
+// ---------- B: badges, daily goal, class leaderboard (V89) ----------
+
+export type BadgeCode = 'STREAK_7' | 'STREAK_30' | 'CHAPTER_MASTERED' | 'PERFECT_TEST' | 'FIRST_MOCK' | 'COMEBACK' | 'GOAL_REACHED'
+
+export interface Badge {
+  code: BadgeCode
+  title: string
+  /** What it was for ("Fracții", "Test 3"); null = nothing to add. */
+  detail: string | null
+  earnedAt: string
+  /** The "Insignă nouă" card was shown already. */
+  seen: boolean
+}
+
+export type DailyGoalKind = 'QUESTIONS' | 'MINUTES'
+
+export interface DailyGoal {
+  kind: DailyGoalKind
+  target: number
+  /** Today's count (Bucharest day): questions answered, or estimated minutes. */
+  done: number
+  reached: boolean
+}
+
+export interface Gamification {
+  badges: Badge[]
+  /** null = none picked yet. */
+  dailyGoal: DailyGoal | null
+}
+
+export async function getGamification(): Promise<Gamification> {
+  const response = await apiFetch('/student/gamification')
+  return response.json()
+}
+
+/** 5-50 questions or 5-60 minutes; anything else is a 400 with the reason. */
+export async function setDailyGoal(kind: DailyGoalKind, target: number): Promise<DailyGoal> {
+  const response = await putJson('/student/gamification/daily-goal', { kind, target })
+  return response.json()
+}
+
+export async function markBadgesSeen(): Promise<void> {
+  await postJson('/student/gamification/badges/seen', {})
+}
+
+export async function getChildBadges(childId: number): Promise<Badge[]> {
+  const response = await apiFetch(`/parent/children/${childId}/badges`)
+  return response.json()
+}
+
+export interface LeaderboardRow {
+  rank: number
+  /** The student's own name on their own row, "Elev N" on the others. */
+  name: string
+  questions: number
+  me: boolean
+}
+
+export interface Leaderboard {
+  className: string
+  rows: LeaderboardRow[]
+}
+
+/** null while no class of the student has it on (the server's 404). */
+export async function getLeaderboard(): Promise<Leaderboard | null> {
+  try {
+    const response = await apiFetch('/student/leaderboard')
+    return await response.json()
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null
+    throw e
+  }
+}
+
+export async function getClassLeaderboard(classId: number): Promise<boolean> {
+  const response = await apiFetch(`/admin/classes/${classId}/leaderboard`)
+  return ((await response.json()) as { enabled: boolean }).enabled
+}
+
+export async function setClassLeaderboard(classId: number, enabled: boolean): Promise<boolean> {
+  const response = await putJson(`/admin/classes/${classId}/leaderboard`, { enabled })
+  return ((await response.json()) as { enabled: boolean }).enabled
+}
+
+// ---------- C: "Săptămâna ta", Monday's summary (V90) ----------
+
+export interface WeeklyDigest {
+  /** Monday and Sunday of the week, yyyy-mm-dd. */
+  weekStart: string
+  weekEnd: string
+  studentName: string
+  questions: number
+  /** An estimate: tests from start to hand-in, one minute per review answer. */
+  minutes: number
+  activeDays: number
+  testsHandedIn: number
+  grades: { quizTitle: string; score: number; maxScore: number }[]
+  badges: string[]
+  homeworkMissed: number
+  streak: number
+  /** Nothing done that week. */
+  quiet: boolean
+}
+
+/** The newest summary; null before the first Monday. */
+export async function getMyLatestDigest(): Promise<WeeklyDigest | null> {
+  const response = await apiFetch('/student/digest/latest')
+  return response.status === 204 ? null : response.json()
+}
+
+export async function getChildLatestDigest(childId: number): Promise<WeeklyDigest | null> {
+  const response = await apiFetch(`/parent/children/${childId}/digest/latest`)
+  return response.status === 204 ? null : response.json()
+}
+
+/** The email's "stop these emails" link (no session); a bad link is a 400 with the reason. */
+export async function unsubscribeDigest(token: string): Promise<void> {
+  await apiFetch(`/public/digest/unsubscribe?token=${encodeURIComponent(token)}`, { method: 'POST' })
 }

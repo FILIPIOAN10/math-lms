@@ -1,5 +1,8 @@
 package ro.mathlms.review;
 
+import ro.mathlms.gamification.BadgeCode;
+import ro.mathlms.gamification.BadgeService;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ro.mathlms.content.ContentNotFoundException;
@@ -83,12 +86,15 @@ public class ReviewService {
     private final EnChapterLinks enChapterLinks;
     private final Clock clock;
     private final AnswerKeys answerKeys;
+    private final BadgeService badges;
 
     public ReviewService(UserRepository userRepository, EnrollmentRepository enrollmentRepository,
                          QuizRepository quizRepository, QuizAttemptRepository attemptRepository,
                          QuizItemRepository itemRepository, QuizOptionRepository optionRepository,
                          ItemResponseRepository responseRepository, ReviewAnswerRepository reviewAnswerRepository,
-                         EnChapterLinks enChapterLinks, Clock clock, QuizItemHintRepository hintRepository) {
+                         EnChapterLinks enChapterLinks, Clock clock, QuizItemHintRepository hintRepository,
+                         BadgeService badges) {
+        this.badges = badges;
         this.practiceQuestions = new PracticeQuestions(optionRepository, hintRepository);
         this.userRepository = userRepository;
         this.enrollmentRepository = enrollmentRepository;
@@ -138,6 +144,7 @@ public class ReviewService {
                 .orElseThrow(() -> new InvalidReviewException("Varianta nu aparține acestei întrebări."));
         Instant now = Instant.now(clock);
         reviewAnswerRepository.save(new ReviewAnswer(student, item, chosen, chosen.isCorrect(), now, confidence));
+        awardStreak(student, state);
 
         Card before = state.cards().get(itemId);
         // The same rule the replay applies to the stored answer, so this reply and tomorrow's queue cannot disagree.
@@ -366,6 +373,23 @@ public class ReviewService {
             day = day.minusDays(1);
         }
         return streak;
+    }
+
+    /** The streak with today's answer counted: STREAK_7 / STREAK_30, in the answer's transaction. */
+    private void awardStreak(User student, State before) {
+        LocalDate today = today();
+        LocalDate last = before.lastReviewOn();
+        int streak = today.equals(last) ? before.streak()
+                : today.minusDays(1).equals(last) ? before.streak() + 1 : 1;
+        if (badges == null) {
+            return;
+        }
+        if (streak >= 7) {
+            badges.award(student, BadgeCode.STREAK_7, null, "7 zile la rând cu recapitularea");
+        }
+        if (streak >= 30) {
+            badges.award(student, BadgeCode.STREAK_30, null, "30 de zile la rând cu recapitularea");
+        }
     }
 
     private LocalDate today() {

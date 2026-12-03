@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   getClassMastery: vi.fn(), listClasses: vi.fn(), getClassReview: vi.fn(), listQuizzes: vi.fn(), listAssignments: vi.fn(),
   createCatchUpAssignment: vi.fn(), downloadClassGrades: vi.fn(),
   getClassTutorQuestions: vi.fn(() => Promise.resolve([])),
+  getClassLeaderboard: vi.fn(() => Promise.resolve(false)), setClassLeaderboard: vi.fn(() => Promise.resolve(true)),
   getClassEnGoals: vi.fn((): Promise<ClassGoalRow[]> => Promise.resolve([])),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
