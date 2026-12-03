@@ -39,6 +39,11 @@ export function errorMessage(e: unknown): string {
   if (body && body.length > 0 && body.length < 600 && !body.startsWith('{') && !body.trimStart().startsWith('<')) {
     return body
   }
+  // A failure in the browser before any request (lib/image, lib/inkDraft: „Imaginea nu poate fi deschisă…”) is thrown
+  // as a plain Error with a sentence for the user: shown as is. The browser's own (DOMException, RangeError, …) are not.
+  if (status === undefined && e instanceof Error && e.constructor === Error && e.message && e.message.length < 300) {
+    return e.message
+  }
   return 'Operația a eșuat. Reîncearcă.'
 }
 

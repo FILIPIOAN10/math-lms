@@ -38,6 +38,16 @@ describe('errorMessage', () => {
     expect(errorMessage(new ApiError(400, '{"status":400}'))).toBe('Operația a eșuat. Reîncearcă.')
   })
 
+  it("shows the app's own sentence when the browser itself failed (a photo it could not open), never a generic line", () => {
+    expect(errorMessage(new Error('Imaginea nu poate fi deschisă. Salveaz-o ca JPG sau PNG și încearcă din nou.')))
+      .toBe('Imaginea nu poate fi deschisă. Salveaz-o ca JPG sau PNG și încearcă din nou.')
+  })
+
+  it("still hides the browser's own technical errors", () => {
+    expect(errorMessage(new DOMException('The operation is insecure.', 'SecurityError'))).toBe('Operația a eșuat. Reîncearcă.')
+    expect(errorMessage(new RangeError('Invalid array length'))).toBe('Operația a eșuat. Reîncearcă.')
+  })
+
   it('says it plainly when the server could not be reached', () => {
     expect(errorMessage(new TypeError('Failed to fetch'))).toBe(CONNECTION_MESSAGE)
   })
