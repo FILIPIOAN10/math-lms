@@ -90,6 +90,20 @@ public class FormulaSheetService {
                 : "UPDATE en_formulas SET retired = TRUE WHERE chapter_id = :c AND slug NOT IN (:slugs)", params);
     }
 
+    /**
+     * Syncs every approved lesson again (at start, see {@link FormulaLessonSync}): the lessons approved before a rule
+     * existed get their formulas without a new approval. Idempotent; a draft or flagged lesson is never read.
+     */
+    @Transactional
+    public int syncApprovedLessons() {
+        List<Map<String, Object>> lessons = jdbc.queryForList(
+                "SELECT chapter_id, markdown FROM en_chapter_lessons WHERE status = 'approved'", Map.of());
+        for (Map<String, Object> lesson : lessons) {
+            syncLesson(((Number) lesson.get("chapter_id")).longValue(), (String) lesson.get("markdown"));
+        }
+        return lessons.size();
+    }
+
     /** Every formula still in a lesson, in EN order (the teacher's picker). */
     @Transactional(readOnly = true)
     public List<FormulaDto> formulas() {

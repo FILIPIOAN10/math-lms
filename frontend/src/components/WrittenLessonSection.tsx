@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { FormulaStarProvider } from '@/components/formulas/FormulaCard'
@@ -14,6 +14,7 @@ import {
   type WrittenLessonSource,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { FORMULAS_SECTION, splitFormulas } from '@/lib/formulaBlocks'
 import { cn } from '@/lib/utils'
 
 const COLOUR_CLASS: Record<WrittenLessonClaim['colour'], string> = {
@@ -77,6 +78,9 @@ export function WrittenLessonSection({ chapterId, teacher, photoUrl }: {
   const [editing, setEditing] = useState<string | null>(null)
   const [readYellow, setReadYellow] = useState(false)
   const [busy, setBusy] = useState(false)
+  const editor = useRef<HTMLTextAreaElement>(null)
+  // Where „Adaugă o formulă” puts the block: the caret the teacher chose, else the end of the formulas section.
+  const place = useRef<number | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -144,7 +148,10 @@ export function WrittenLessonSection({ chapterId, teacher, photoUrl }: {
         <Button size="sm" variant="outline" aria-expanded={reviewing} onClick={() => setReviewing((r) => !r)}>
           {reviewing ? 'Arată lecția' : 'Revizuiește afirmațiile'}
         </Button>
-        <Button size="sm" variant="outline" onClick={() => setEditing(editing === null ? lesson.markdown ?? '' : null)}>
+        <Button size="sm" variant="outline" onClick={() => {
+          place.current = null
+          setEditing(editing === null ? lesson.markdown ?? '' : null)
+        }}>
           {editing === null ? 'Corectează textul' : 'Renunță la corectură'}
         </Button>
         {!approved && !edited && yellow > 0 && (
@@ -164,8 +171,26 @@ export function WrittenLessonSection({ chapterId, teacher, photoUrl }: {
       {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
       {editing !== null && (
         <div className="space-y-2">
-          <Textarea aria-label="Textul lecției" className="min-h-96 font-mono text-xs" value={editing}
-            onChange={(e) => setEditing(e.target.value)} />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => {
+              const next = withFormulaBlock(editing, place.current)
+              place.current = next.end
+              setEditing(next.text)
+              requestAnimationFrame(() => {
+                editor.current?.focus()
+                editor.current?.setSelectionRange(next.cursor, next.cursor)
+              })
+            }}>
+              Adaugă o formulă
+            </Button>
+            <p className="text-xs text-muted-foreground">{formulaCount(editing)} Se adaugă singure și rândurile cu
+              $…$ din secțiunea „Formule și proprietăți”.</p>
+          </div>
+          <Textarea ref={editor} aria-label="Textul lecției" className="min-h-96 font-mono text-xs" value={editing}
+            onChange={(e) => setEditing(e.target.value)}
+            onSelect={(e) => {
+              place.current = e.currentTarget.selectionStart
+            }} />
           <Button size="sm" disabled={busy || !editing.trim()} onClick={() => run(() => editWrittenLesson(chapterId, editing))}>
             Salvează
           </Button>
@@ -188,4 +213,42 @@ export function WrittenLessonSection({ chapterId, teacher, photoUrl }: {
       )}
     </HomeSection>
   )
+}
+
+function formulaCount(markdown: string): string {
+  const n = splitFormulas(markdown).filter((s) => s.kind === 'formula').length
+  return n === 1 ? 'Elevii pot salva 1 formulă din lecție.' : `Elevii pot salva ${n} formule din lecție.`
+}
+
+/**
+ * A `:::formula` block with an id not used yet, on its own lines: after the line of `caret` (and after the block the
+ * caret is in), or, with no caret chosen, at the end of the formulas section (else of the lesson). The cursor goes
+ * between the `$`; `end` is right after the block, so a second press adds the next one below it.
+ */
+function withFormulaBlock(text: string, caret: number | null): { text: string; cursor: number; end: number } {
+  const used = new Set(splitFormulas(text).flatMap((s) => (s.kind === 'formula' ? [s.slug] : [])))
+  let id = 'formula-noua'
+  for (let n = 2; used.has(id); n++) id = `formula-noua-${n}`
+  const at = caret === null ? sectionEnd(text) : lineEnd(text, Math.min(caret, text.length))
+  const head = text.slice(0, at)
+  const lead = head === '' || head.endsWith('\n') ? '' : '\n'
+  const opening = `${lead}:::formula id=${id} name="Formulă nouă"\n$`
+  const block = `${opening} $\n:::\n`
+  return { text: head + block + text.slice(at), cursor: at + opening.length, end: at + block.length }
+}
+
+/** Just after the line holding `at`; past a closing `:::` right below, so a block is never split. */
+function lineEnd(text: string, at: number): number {
+  if (at > 0 && text[at - 1] === '\n') return at
+  const nl = text.indexOf('\n', at)
+  const end = nl < 0 ? text.length : nl + 1
+  return text.slice(end).startsWith(':::\n') || text.slice(end) === ':::' ? Math.min(text.length, end + 4) : end
+}
+
+function sectionEnd(text: string): number {
+  const lines = text.split('\n')
+  const start = lines.findIndex((l) => l.trim() === FORMULAS_SECTION)
+  if (start < 0) return text.length
+  const next = lines.findIndex((l, i) => i > start && l.trim().startsWith('#'))
+  return next < 0 ? text.length : lines.slice(0, next).join('\n').length + 1
 }

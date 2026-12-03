@@ -190,4 +190,33 @@ class FormulaSheetIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.classSheet").value(2));
     }
+
+    @Test
+    void theStartSyncGivesTheLessonsApprovedBeforeTheirFormulasAndLeavesTheDraftsAlone() {
+        String stamp = String.valueOf(System.nanoTime());
+        Long approved = lesson("F" + stamp.substring(stamp.length() - 7) + "A", "approved");
+        Long draft = lesson("F" + stamp.substring(stamp.length() - 7) + "D", "draft");
+        try {
+            service.syncApprovedLessons();
+            service.syncApprovedLessons(); // twice: the same rows
+            assertThat(jdbc.queryForList("SELECT slug FROM en_formulas WHERE chapter_id = :c AND NOT retired ORDER BY position",
+                    Map.of("c", approved), String.class)).containsExactly("teorema-bisectoarei", "formula-2");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM en_formulas WHERE chapter_id = :c", Map.of("c", draft),
+                    Integer.class)).isZero();
+        } finally {
+            jdbc.update("DELETE FROM en_chapters WHERE id IN (:ids)", Map.of("ids", List.of(approved, draft)));
+        }
+    }
+
+    private Long lesson(String code, String status) {
+        Long id = jdbc.queryForObject("INSERT INTO en_chapters (code, title, area, position) VALUES (:code, 'Lecție', "
+                + "'ALGEBRA', 999) RETURNING id", Map.of("code", code), Long.class);
+        jdbc.update("INSERT INTO en_chapter_lessons (chapter_id, markdown, claims_json, sources_json, status) "
+                        + "VALUES (:c, :m, '[]', '[]', :s)",
+                Map.of("c", id, "s", status, "m", String.join("\n",
+                        "## Formule și proprietăți",
+                        "- **Teorema bisectoarei:** $\\frac{AB}{AC} = \\frac{BD}{DC}$",
+                        "- $a^2 + b^2 = c^2$")));
+        return id;
+    }
 }

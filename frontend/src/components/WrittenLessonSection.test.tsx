@@ -90,4 +90,37 @@ describe('WrittenLessonSection', () => {
     expect(await screen.findByText(/Textul e corectat de tine/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Aprobă lecția' })).toBeEnabled()
   })
+
+  it('in the editor, „Adaugă o formulă” puts a formula block at the cursor and the count says what students can save', async () => {
+    api.getWrittenLesson.mockResolvedValue(review({
+      markdown: '## Formule și proprietăți\n\n- **Pitagora:** $a^2+b^2=c^2$\n\nSfârșit.' }))
+    render(<WrittenLessonSection chapterId={1} teacher />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Corectează textul' }))
+    expect(screen.getByText(/Elevii pot salva 1 formulă/)).toBeInTheDocument()
+    const box = screen.getByRole('textbox', { name: 'Textul lecției' }) as HTMLTextAreaElement
+    const end = box.value.length - 'Sfârșit.'.length
+    box.setSelectionRange(end, end)
+    fireEvent.select(box)
+    fireEvent.click(screen.getByRole('button', { name: 'Adaugă o formulă' }))
+
+    expect(box.value).toContain(':::formula id=formula-noua name="Formulă nouă"\n$ $\n:::\nSfârșit.')
+    expect(screen.getByText(/Elevii pot salva 2 formule/)).toBeInTheDocument()
+  })
+
+  it('without a place chosen in the text, the formula block goes at the end of the formulas section', async () => {
+    api.getWrittenLesson.mockResolvedValue(review({
+      markdown: '## Ideea pe scurt\n\nText.\n\n## Formule și proprietăți\n\n- $a = b$\n\n## Greșeli frecvente\n\n- Una.' }))
+    render(<WrittenLessonSection chapterId={1} teacher />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Corectează textul' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Adaugă o formulă' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Adaugă o formulă' }))
+
+    expect((screen.getByRole('textbox', { name: 'Textul lecției' }) as HTMLTextAreaElement).value).toBe(
+      '## Ideea pe scurt\n\nText.\n\n## Formule și proprietăți\n\n- $a = b$\n\n'
+      + ':::formula id=formula-noua name="Formulă nouă"\n$ $\n:::\n'
+      + ':::formula id=formula-noua-2 name="Formulă nouă"\n$ $\n:::\n'
+      + '## Greșeli frecvente\n\n- Una.')
+  })
 })
