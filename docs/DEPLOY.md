@@ -219,11 +219,11 @@ conturile deschise după 2 martie 2026, de aceea folosim un cont de serviciu, nu
 4. Billing → Budgets & alerts: un buget (ex. 50$) cu alertă pe email.
 
 **Pe server** (cheia stă lângă `docker-compose.prod.yml`, în `secrets/`, montat read-only în container la `/app/secrets`; utilizatorul
-din containerul backend are `uid=100 gid=101`, deci fișierul îi aparține lui):
+din containerul backend are `uid=101 gid=102` (fixat în `backend/Dockerfile`), deci fișierul îi aparține lui):
 
 ```bash
 scp -i ~/.ssh/math-lms-aws.pem ~/.ssh/math-lms-vertex.json ubuntu@SERVER:~/gcp-vertex.json
-ssh -i ~/.ssh/math-lms-aws.pem ubuntu@SERVER "sudo mkdir -p /opt/math-lms/secrets && sudo mv ~/gcp-vertex.json /opt/math-lms/secrets/gcp-vertex.json && sudo chown 100:101 /opt/math-lms/secrets/gcp-vertex.json && sudo chmod 400 /opt/math-lms/secrets/gcp-vertex.json"
+ssh -i ~/.ssh/math-lms-aws.pem ubuntu@SERVER "sudo mkdir -p /opt/math-lms/secrets && sudo mv ~/gcp-vertex.json /opt/math-lms/secrets/gcp-vertex.json && sudo chown 101:102 /opt/math-lms/secrets/gcp-vertex.json && sudo chmod 400 /opt/math-lms/secrets/gcp-vertex.json"
 ```
 
 În `/opt/math-lms/.env.prod` (editat pe server, `sudo nano`): `AI_IMPORT_ENABLED=true`, `AI_PROVIDER=gemini`,

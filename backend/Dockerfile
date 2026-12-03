@@ -15,7 +15,9 @@ FROM eclipse-temurin:21-jre-alpine
 # Changes on every release build (build-push.yml), so this layer is never served stale from the build cache.
 ARG APK_CACHE_BUST=local
 RUN echo "apk cache bust: $APK_CACHE_BUST" && apk upgrade --no-cache
-RUN addgroup -S app && adduser -S app -G app \
+# A fixed uid/gid: the uploads volume and secrets/gcp-vertex.json on the server belong to it. Left to adduser, a newer
+# base that adds its own system user (klogd took 100 in 0.16.0) moves "app" and it can no longer write its own files.
+RUN addgroup -S -g 102 app && adduser -S -u 101 -G app app \
     && mkdir -p /app/uploads && chown -R app:app /app
 WORKDIR /app
 COPY --from=build /build/app.jar app.jar
