@@ -89,6 +89,26 @@ public class QuizAttempt {
     @Column(name = "shuffle_options", nullable = false)
     private boolean shuffleOptions;
 
+    /** 6.3 (V101): an EN simulation generated for this student, and the seed that picked its questions. */
+    @Column(name = "simulation", nullable = false)
+    private boolean simulation;
+
+    @Column(name = "simulation_seed")
+    private Long simulationSeed;
+
+    /** SUBIECTUL III was graded by the student against the barem (counts less than a teacher's grade). */
+    @Column(name = "simulation_self_graded", nullable = false)
+    private boolean simulationSelfGraded;
+
+    public void markSimulation(long seed) {
+        this.simulation = true;
+        this.simulationSeed = seed;
+    }
+
+    public void markSelfGraded() {
+        this.simulationSelfGraded = true;
+    }
+
     public QuizAttempt(Quiz quiz, User student) {
         this(quiz, student, Instant.now());
     }

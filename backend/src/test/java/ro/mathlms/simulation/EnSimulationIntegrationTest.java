@@ -1,0 +1,264 @@
+package ro.mathlms.simulation;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import ro.mathlms.TestcontainersConfiguration;
+import ro.mathlms.content.Enrollment;
+import ro.mathlms.content.EnrollmentRepository;
+import ro.mathlms.content.SchoolClass;
+import ro.mathlms.content.SchoolClassRepository;
+import ro.mathlms.enchapter.EnArea;
+import ro.mathlms.enchapter.EnChapter;
+import ro.mathlms.enchapter.EnChapterRepository;
+import ro.mathlms.quiz.QuizAttempt;
+import ro.mathlms.quiz.QuizAttemptRepository;
+import ro.mathlms.quiz.QuizAttemptService;
+import ro.mathlms.quiz.QuizAttemptStatus;
+import ro.mathlms.quiz.Quiz;
+import ro.mathlms.quiz.QuizItem;
+import ro.mathlms.quiz.QuizItemPart;
+import ro.mathlms.quiz.QuizItemPartRepository;
+import ro.mathlms.quiz.QuizItemRepository;
+import ro.mathlms.quiz.QuizItemType;
+import ro.mathlms.quiz.QuizOption;
+import ro.mathlms.quiz.QuizOptionRepository;
+import ro.mathlms.quiz.QuizRepository;
+import ro.mathlms.user.Role;
+import ro.mathlms.user.User;
+import ro.mathlms.user.UserRepository;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** Simulare EN (6.3) on real Postgres: start, weekly limit, a short bank, time cap, self-grading, the grade. */
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest(properties = {"app.quiz.expiry-job.initial-delay-ms=3600000", "app.quiz.expiry-job.interval-ms=3600000"})
+@AutoConfigureMockMvc
+class EnSimulationIntegrationTest {
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private UserRepository userRepository;
+    @Autowired private SchoolClassRepository classRepository;
+    @Autowired private EnrollmentRepository enrollmentRepository;
+    @Autowired private EnChapterRepository chapterRepository;
+    @Autowired private QuizRepository quizRepository;
+    @Autowired private QuizItemRepository itemRepository;
+    @Autowired private QuizOptionRepository optionRepository;
+    @Autowired private QuizItemPartRepository partRepository;
+    @Autowired private QuizAttemptRepository attemptRepository;
+    @Autowired private QuizAttemptService attemptService;
+    @Autowired private JdbcTemplate jdbc;
+
+    private String stamp;
+    private User prof;
+    private User ana;
+    private User ion;
+    private SchoolClass schoolClass;
+    private final List<EnChapter> chapters = new ArrayList<>();
+
+    @BeforeEach
+    void setUp() {
+        stamp = String.valueOf(System.nanoTime());
+        prof = active("prof", Role.TEACHER);
+        ana = active("ana", Role.STUDENT);
+        ion = active("ion", Role.STUDENT);
+        schoolClass = new SchoolClass("Clasa " + stamp, null);
+        schoolClass.assignTeacher(prof.getId());
+        schoolClass = classRepository.save(schoolClass);
+        enrollmentRepository.save(new Enrollment(ana, schoolClass));
+        enrollmentRepository.save(new Enrollment(ion, schoolClass));
+        chapters.clear();
+        for (int i = 0; i < 8; i++) {
+            String base36 = "0000000" + Long.toString(System.nanoTime() / 100, 36).toUpperCase();
+            chapters.add(chapterRepository.save(new EnChapter("S" + base36.substring(base36.length() - 7),
+                    "Capitol " + i, EnArea.ALGEBRA, 970 + i, null)));
+        }
+    }
+
+    private User active(String who, Role role) {
+        User user = User.registerLocal(who + "." + stamp + "@scoala.ro", "Nume " + who, "HASH", role);
+        user.verifyEmail();
+        user.approve(role);
+        return userRepository.save(user);
+    }
+
+    private RequestPostProcessor as(User u) {
+        String role = "ROLE_" + u.getRole().name();
+        return user(u.getEmail()).authorities(() -> role, () -> "STATUS_ACTIVE");
+    }
+
+    /** The teacher's bank: {@code problems} problems with two requirements each, eight grile, eight numbers. */
+    private void bank(int problems) {
+        Quiz quiz = new Quiz("Banca " + stamp, null);
+        quiz.ownedBy(prof.getId());
+        quiz = quizRepository.save(quiz);
+        int position = 0;
+        for (int i = 0; i < 8; i++) {
+            QuizItem g = new QuizItem(quiz, position++, QuizItemType.SINGLE_CHOICE, "Grila " + i + " " + stamp, 5, "r");
+            g.pointToEnChapter(chapters.get(i));
+            g = itemRepository.save(g);
+            optionRepository.save(new QuizOption(g, 0, "da", true));
+            optionRepository.save(new QuizOption(g, 1, "nu", false));
+            QuizItem n = new QuizItem(quiz, position++, QuizItemType.NUMERIC, "Numar " + i + " " + stamp, 5, "r");
+            n.expectNumber("4");
+            n.pointToEnChapter(chapters.get(i));
+            itemRepository.save(n);
+        }
+        for (int i = 0; i < problems; i++) {
+            QuizItem p = new QuizItem(quiz, position++, QuizItemType.OPEN, "Problema " + i + " " + stamp, 5, "barem");
+            p.pointToEnChapter(chapters.get(i));
+            p = itemRepository.save(p);
+            partRepository.save(new QuizItemPart(p, 0, "a)", 2, "2p"));
+            partRepository.save(new QuizItemPart(p, 1, "b)", 3, "3p"));
+        }
+    }
+
+    private long start(User student) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/student/simulations").with(csrf()).with(as(student)))
+                .andExpect(status().isOk()).andReturn();
+        Matcher m = Pattern.compile("\"attemptId\":(\\d+)").matcher(result.getResponse().getContentAsString());
+        assertThat(m.find()).isTrue();
+        return Long.parseLong(m.group(1));
+    }
+
+    @Test
+    void theGradeIsPointsPlusTenOverTen() {
+        assertThat(EnSimulationService.grade(62, 90)).isEqualTo(7.20);
+        assertThat(EnSimulationService.grade(90, 90)).isEqualTo(10.00);
+        assertThat(EnSimulationService.grade(0, 90)).isEqualTo(1.00);
+        assertThat(EnSimulationService.grade(31, 45)).isEqualTo(7.20); // scaled to 90
+    }
+
+    @Test
+    void aSimulationIsSixSixSixUnderTheEnHeadingsTimedAndHiddenFromClassmates() throws Exception {
+        bank(6);
+        long attemptId = start(ana);
+
+        QuizAttempt attempt = attemptRepository.findById(attemptId).orElseThrow();
+        assertThat(attempt.isSimulation()).isTrue();
+        assertThat(attempt.getDeadlineAt()).isNotNull();
+        List<QuizItem> items = itemRepository.findByQuizIdOrderByPosition(attempt.getQuiz().getId());
+        assertThat(items).hasSize(18);
+        assertThat(items.stream().filter(i -> "SUBIECTUL I".equals(i.getSection()))).hasSize(6)
+                .allMatch(i -> i.getType() == QuizItemType.SINGLE_CHOICE);
+        assertThat(items.stream().filter(i -> "SUBIECTUL al III-lea".equals(i.getSection()))).hasSize(6)
+                .allMatch(i -> i.getType() == QuizItemType.OPEN);
+        assertThat(attemptService.listPublished(ion.getEmail())).noneMatch(q -> q.getId().equals(attempt.getQuiz().getId()));
+        assertThat(attemptService.listPublished(ana.getEmail())).anyMatch(q -> q.getId().equals(attempt.getQuiz().getId()));
+
+        // asking again while it runs resumes it
+        assertThat(start(ana)).isEqualTo(attemptId);
+    }
+
+    @Test
+    void overTheWeeklyLimitIsA409() throws Exception {
+        bank(6);
+        jdbc.update("UPDATE school_classes SET simulations_per_week = 1 WHERE id = ?", schoolClass.getId());
+        long first = start(ana);
+        attemptService.submit(first, ana.getEmail());
+
+        mockMvc.perform(post("/api/student/simulations").with(csrf()).with(as(ana)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void aBankShortOfProblemsIsAClearRefusalAndTheTeacherIsTold() throws Exception {
+        bank(3);
+        mockMvc.perform(post("/api/student/simulations").with(csrf()).with(as(ana)))
+                .andExpect(status().isConflict())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string(org.hamcrest.Matchers.containsString("SUBIECTUL al III-lea")));
+        Integer told = jdbc.queryForObject(
+                "SELECT count(*) FROM notifications WHERE user_id = ? AND type = 'SIMULATION_BANK_SHORT'",
+                Integer.class, prof.getId());
+        assertThat(told).isEqualTo(1);
+    }
+
+    @Test
+    void timeSentAboveTheRealTimeIsCapped() throws Exception {
+        bank(6);
+        long attemptId = start(ana);
+        Long itemId = itemRepository.findByQuizIdOrderByPosition(
+                attemptRepository.findById(attemptId).orElseThrow().getQuiz().getId()).get(0).getId();
+
+        mockMvc.perform(put("/api/quiz/attempts/" + attemptId + "/time").with(csrf()).with(as(ana))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"" + itemId + "\": 3000}"))
+                .andExpect(status().isOk());
+
+        Integer stored = jdbc.queryForObject("SELECT seconds FROM item_time_spent WHERE attempt_id = ?", Integer.class,
+                attemptId);
+        assertThat(stored).isLessThanOrEqualTo(120); // seconds since the start + one minute for the network
+    }
+
+    @Test
+    void selfGradingCannotGiveMoreThanARequirementIsWorthThenGradesThePaper() throws Exception {
+        bank(6);
+        long attemptId = start(ana);
+        attemptService.submit(attemptId, ana.getEmail());
+        QuizAttempt attempt = attemptRepository.findById(attemptId).orElseThrow();
+        assertThat(attempt.getStatus()).isEqualTo(QuizAttemptStatus.SUBMITTED);
+        List<QuizItem> open = itemRepository.findByQuizIdOrderByPosition(attempt.getQuiz().getId()).stream()
+                .filter(i -> i.getType() == QuizItemType.OPEN).toList();
+        StringBuilder tooMuch = new StringBuilder("{\"partPoints\":{");
+        StringBuilder fine = new StringBuilder("{\"partPoints\":{");
+        for (QuizItem item : open) {
+            for (QuizItemPart part : partRepository.findByItemIdOrderByPosition(item.getId())) {
+                tooMuch.append('"').append(part.getId()).append("\":").append(part.getPoints() + 1).append(',');
+                fine.append('"').append(part.getId()).append("\":").append(part.getPoints()).append(',');
+            }
+        }
+        tooMuch.setLength(tooMuch.length() - 1);
+        fine.setLength(fine.length() - 1);
+
+        mockMvc.perform(post("/api/student/simulations/" + attemptId + "/self-grade").with(csrf()).with(as(ana))
+                        .contentType(MediaType.APPLICATION_JSON).content(tooMuch + "}}"))
+                .andExpect(status().isConflict());
+        mockMvc.perform(post("/api/student/simulations/" + attemptId + "/self-grade").with(csrf()).with(as(ana))
+                        .contentType(MediaType.APPLICATION_JSON).content(fine + "}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("GRADED"))
+                .andExpect(jsonPath("$.selfGraded").value(true))
+                .andExpect(jsonPath("$.score").value(30)); // III full, I and II unanswered
+    }
+
+    @Test
+    void aTeacherGradedClassSendsTheProblemsToTheQueueNotToTheStudent() throws Exception {
+        bank(6);
+        jdbc.update("UPDATE school_classes SET simulation_grading = 'TEACHER' WHERE id = ?", schoolClass.getId());
+        long attemptId = start(ana);
+        attemptService.submit(attemptId, ana.getEmail());
+
+        mockMvc.perform(get("/api/student/simulations/" + attemptId + "/self-grade").with(as(ana)))
+                .andExpect(status().isConflict());
+        assertThat(attemptService.listForGrading(QuizAttemptStatus.SUBMITTED))
+                .anyMatch(a -> a.attemptId().equals(attemptId));
+    }
+
+    @Test
+    void aClassmateCannotReadAnotherStudentsReport() throws Exception {
+        bank(6);
+        long attemptId = start(ana);
+        mockMvc.perform(get("/api/student/simulations/" + attemptId + "/report").with(as(ion)))
+                .andExpect(status().isNotFound());
+    }
+}

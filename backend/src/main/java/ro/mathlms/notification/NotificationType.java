@@ -21,5 +21,7 @@ public enum NotificationType {
     /** A teacher's announcement to a class (V92): its students and, unless switched off, their parents. */
     ANNOUNCEMENT,
     /** A new message in a teacher/student/parent conversation. */
-    MESSAGE_RECEIVED
+    MESSAGE_RECEIVED,
+    /** 6.3: a student asked for an EN simulation the bank cannot fill: their teacher (the admins without one). */
+    SIMULATION_BANK_SHORT
 }

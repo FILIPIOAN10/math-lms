@@ -162,7 +162,10 @@ public class QuizAttemptService {
         List<Quiz> visible = classIds.isEmpty()
                 ? quizRepository.findByStatusAndSchoolClassIsNullOrderByTitle(QuizStatus.PUBLISHED)
                 : quizRepository.findVisibleToClasses(QuizStatus.PUBLISHED, classIds);
-        return visible.stream().filter(quiz -> !notYet.contains(quiz.getId())).toList();
+        // 6.3: another student's EN simulation is on the class, but it is theirs alone.
+        Set<Long> othersSimulations = new HashSet<>(attemptRepository.findOthersSimulationQuizIds(student.getId()));
+        return visible.stream().filter(quiz -> !notYet.contains(quiz.getId()))
+                .filter(quiz -> !othersSimulations.contains(quiz.getId())).toList();
     }
 
     /**

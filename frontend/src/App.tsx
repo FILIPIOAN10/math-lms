@@ -56,6 +56,9 @@ const AdminQuestionBankPage = lazy(() => import('@/pages/AdminQuestionBankPage')
 const AdminAiImportPage = lazy(() => import('@/pages/AdminAiImportPage').then((m) => ({ default: m.AdminAiImportPage })))
 const MessagesPage = lazy(() => import('@/pages/MessagesPage').then((m) => ({ default: m.MessagesPage })))
 const MistakeNotebookPage = lazy(() => import('@/pages/MistakeNotebookPage').then((m) => ({ default: m.MistakeNotebookPage })))
+const SimulationIntroPage = lazy(() => import('@/pages/SimulationIntroPage').then((m) => ({ default: m.SimulationIntroPage })))
+const SimulationReportPage = lazy(() => import('@/pages/SimulationReportPage').then((m) => ({ default: m.SimulationReportPage })))
+const SimulationSelfGradePage = lazy(() => import('@/pages/SimulationSelfGradePage').then((m) => ({ default: m.SimulationSelfGradePage })))
 const MistakeNotebookPrintPage = lazy(() => import('@/pages/MistakeNotebookPrintPage').then((m) => ({ default: m.MistakeNotebookPrintPage })))
 const CalendarPage = lazy(() => import('@/pages/CalendarPage').then((m) => ({ default: m.CalendarPage })))
 
@@ -264,6 +267,30 @@ function App() {
               element={
                 <RoleRoute role="STUDENT">
                   <MistakeNotebookPage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/simulare"
+              element={
+                <RoleRoute role="STUDENT">
+                  <SimulationIntroPage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/simulare/:attemptId/raport"
+              element={
+                <RoleRoute role="STUDENT">
+                  <SimulationReportPage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/simulare/:attemptId/autoevaluare"
+              element={
+                <RoleRoute role="STUDENT">
+                  <SimulationSelfGradePage />
                 </RoleRoute>
               }
             />

@@ -96,6 +96,21 @@ function MistakesCard({ line }: { line: string }) {
   )
 }
 
+/** 6.3: a whole EN paper with the clock running, one tap away. */
+function SimulationCard() {
+  return (
+    <Card data-testid="home-simulation">
+      <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
+        <div className="min-w-0 flex-1 basis-48">
+          <p className="font-medium">Simulare EN</p>
+          <p className="text-sm text-muted-foreground">Un subiect întreg în 120 de minute, cu nota ca la examen.</p>
+        </div>
+        <Link to="/simulare" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Vezi simularea</Link>
+      </CardContent>
+    </Card>
+  )
+}
+
 /** Monday and Tuesday: last week's summary is news, one tap away. */
 function DigestCard({ digest }: { digest: WeeklyDigest }) {
   return (
@@ -273,6 +288,7 @@ export function StudentHome() {
       )}
       {digest && <DigestCard digest={digest} />}
       {mistakesLine && <MistakesCard line={mistakesLine} />}
+      <SimulationCard />
       {runningElsewhere.map((a, i) => {
         const left = clocks.get(a.attemptId)!
         const go = (

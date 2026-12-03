@@ -49,6 +49,7 @@ import { storedPending } from '@/lib/answerQueue'
 import { useAnswerSync } from '@/lib/useAnswerSync'
 import { readOnePerScreen, saveOnePerScreen, startsInSideScroller, swipeDirection } from '@/lib/onePerScreen'
 import { toast } from '@/lib/toast'
+import { useItemTimer } from '@/lib/useItemTimer'
 import { cn } from '@/lib/utils'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { optionRadioClass, optionRowClass, readingTextClass } from '@/lib/formClasses'
@@ -177,6 +178,10 @@ export function TakeQuizPage() {
   const practice = mode === 'PRACTICE'
   // S4 "Exersează doar ce ai greșit": a practice may show just some questions (never a test, which is graded whole).
   const only = practice ? parseOnly(searchParams.get('only')) : null
+  // 6.3 Simulare EN: time per question is counted, and handing in leads to the simulation's report.
+  const simulation = !practice && searchParams.get('simulare') === '1'
+  const resultPath = (attemptId: number) =>
+    simulation ? `/simulare/${attemptId}/raport` : `/quizzes/attempts/${attemptId}/result`
 
   const [attempt, setAttempt] = useState<StartedAttemptDto | null>(null)
   const [selected, setSelected] = useState<Record<number, number>>({})
@@ -305,16 +310,17 @@ export function TakeQuizPage() {
     try {
       commitTypedNumbers()
       await sync.flush(5000) // the server still takes answers for a few seconds after the clock (grace period)
+      await flushItemTime()
       await submitQuizAttempt(attempt.attemptId)
       sync.clear()
       clearFlags(attempt.attemptId)
-      navigate(`/quizzes/attempts/${attempt.attemptId}/result`, { replace: true })
+      navigate(resultPath(attempt.attemptId), { replace: true })
     } catch (e) {
       if (e instanceof ApiError && e.status === 400) {
         sync.clear()
       clearFlags(attempt.attemptId)
         // "no longer in progress": the server already handed it in when the time ran out — just show the result.
-        navigate(`/quizzes/attempts/${attempt.attemptId}/result`, { replace: true })
+        navigate(resultPath(attempt.attemptId), { replace: true })
         return
       }
       setError(`${errorMessage(e)} Apasă „Trimite lucrarea” ca să încerci din nou.`)
@@ -331,6 +337,8 @@ export function TakeQuizPage() {
   // apart from "answered", so a student always knows where they are; null until the first scroll means the first one.
   // The last card(s) of a test can never scroll up into that band, so at the very bottom of the page the last one wins.
   const [currentItem, setCurrentItem] = useState<number | null>(null)
+  const flushItemTime = useItemTimer(simulation && testRunning ? attempt.attemptId : null,
+    currentItem ?? attempt?.quiz.items[0]?.id ?? null)
   // "O întrebare pe ecran" (lib/onePerScreen): only the current question is drawn, Înainte / Înapoi and a swipe move.
   const [onePerScreen, setOnePerScreen] = useState(readOnePerScreen)
   // The question whose heading takes the focus once it is drawn (after a move in one-per-screen, or a switch of mode).
@@ -717,10 +725,11 @@ export function TakeQuizPage() {
     setUnsent(null)
     setSubmitting(true)
     try {
+      await flushItemTime()
       await submitQuizAttempt(attempt.attemptId)
       sync.clear()
       clearFlags(attempt.attemptId)
-      navigate(`/quizzes/attempts/${attempt.attemptId}/result`, { replace: true })
+      navigate(resultPath(attempt.attemptId), { replace: true })
     } catch (e) {
       if (!noteSessionLost(e, true)) setError(errorMessage(e))
       setSubmitting(false)

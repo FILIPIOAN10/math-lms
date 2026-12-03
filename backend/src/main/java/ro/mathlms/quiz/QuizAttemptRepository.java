@@ -226,4 +226,8 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
 
         Long getMaxScore();
     }
+
+    /** 6.3: the tests that are someone else's EN simulation (generated for one student, assigned to the class). */
+    @Query("select distinct a.quiz.id from QuizAttempt a where a.simulation = true and a.student.id <> :studentId")
+    List<Long> findOthersSimulationQuizIds(@Param("studentId") Long studentId);
 }
