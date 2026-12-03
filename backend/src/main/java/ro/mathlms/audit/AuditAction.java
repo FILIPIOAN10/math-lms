@@ -51,6 +51,8 @@ public enum AuditAction {
     QUESTION_ADDED(AuditCategory.QUIZ),
     QUESTION_UPDATED(AuditCategory.QUIZ),
     QUESTION_DELETED(AuditCategory.QUIZ),
+    /** A deleted question brought back with "Anulează" (within 10 minutes). */
+    QUESTION_RESTORED(AuditCategory.QUIZ),
     QUESTION_IMAGE_SET(AuditCategory.QUIZ),
     QUESTION_IMAGE_REMOVED(AuditCategory.QUIZ),
     /** A draft quiz made from photographed textbook pages (Faza 3); the quiz's own QUIZ_CREATED row comes with it. */
@@ -59,6 +61,8 @@ public enum AuditAction {
     QUIZ_FROM_RECAP(AuditCategory.QUIZ),
     /** „Test asemănător” (V85) for one student, from their graded paper; QUIZ_CREATED and the homework come with it. */
     QUIZ_FOLLOW_UP(AuditCategory.QUIZ),
+    /** 4.1: a test kept as a template („Salvează ca șablon”). */
+    QUIZ_TEMPLATE_SAVED(AuditCategory.QUIZ),
     RECAP_REVIEWED(AuditCategory.CONTENT),
     RECAP_EDITED(AuditCategory.CONTENT),
     /** A question's right answer changed after the fact, every paper marked again. */
@@ -71,6 +75,8 @@ public enum AuditAction {
     PAPER_REOPENED(AuditCategory.GRADING),
     /** One more graded attempt at a test for one student ("+1 încercare"), the limit unchanged for the rest. */
     ATTEMPT_GRANTED(AuditCategory.GRADING),
+    /** The class gradebook downloaded (Excel, PDF or CSV); the details say which file and which days. */
+    GRADEBOOK_EXPORTED(AuditCategory.GRADING),
 
     HOMEWORK_ASSIGNED(AuditCategory.HOMEWORK),
     HOMEWORK_RESCHEDULED(AuditCategory.HOMEWORK),
@@ -84,6 +90,10 @@ public enum AuditAction {
     /** A chapter put first into one student's study plan (V84), or taken out again. */
     STUDY_PLAN_PINNED(AuditCategory.HOMEWORK),
     STUDY_PLAN_UNPINNED(AuditCategory.HOMEWORK),
+    /** A class announcement (V92) posted, changed or deleted; the label is the class, never the text. */
+    ANNOUNCEMENT_POSTED(AuditCategory.HOMEWORK),
+    ANNOUNCEMENT_UPDATED(AuditCategory.HOMEWORK),
+    ANNOUNCEMENT_DELETED(AuditCategory.HOMEWORK),
 
     ACCOUNT_APPROVED(AuditCategory.PEOPLE),
     ACCOUNT_REJECTED(AuditCategory.PEOPLE),

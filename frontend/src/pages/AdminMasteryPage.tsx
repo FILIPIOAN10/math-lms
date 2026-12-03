@@ -1,4 +1,5 @@
 import { LeaderboardSwitch } from '@/components/Gamification'
+import { ClassAnnouncements } from '@/components/Announcements'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
@@ -10,7 +11,7 @@ import { ClassAverageCell } from '@/components/ClassAverageCell'
 import { PageHeader } from '@/components/PageHeader'
 import { HomeSection } from '@/components/home/HomeBits'
 import {
-  createCatchUpAssignment, createRecapCatchUp, getRecapChapters, downloadClassGrades, getClassEnGoals, getClassEnMastery, getClassMastery, getClassReview, listAssignments, listClasses, listQuizzes,
+  createCatchUpAssignment, createRecapCatchUp, getRecapChapters, getClassEnGoals, getClassEnMastery, getClassMastery, getClassReview, listAssignments, listClasses, listQuizzes,
   type AssignmentSummary, type ClassGoalRow, type ClassMastery, type EnClassMastery, type QuizSummary, type StudentReviewStatus,
 } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -19,7 +20,7 @@ import { RecapCatchUpDialog } from '@/components/RecapCatchUpDialog'
 import { weakStudentIds } from '@/lib/catchUp'
 import { formatDate, roCount } from '@/lib/format'
 import { errorMessage } from '@/lib/errors'
-import { saveBlob } from '@/lib/download'
+import { GradebookExportDialog } from '@/components/GradebookExportDialog'
 import { classAverage, MASTERY_LABELS, MASTERY_TONES, masteryLevel } from '@/lib/mastery'
 import { LoadingCards } from '@/components/LoadingCards'
 import { TutorQuestionsSection } from '@/components/TutorQuestionsSection'
@@ -67,21 +68,8 @@ export function AdminMasteryPage() {
   const [givenQuizIds, setGivenQuizIds] = useState<number[]>([])
   const [catchUpError, setCatchUpError] = useState<string | null>(null)
   const [given, setGiven] = useState<AssignmentSummary | null>(null)
-  // "Descarcă notele (CSV)": a one-off action, so its state stays here.
-  const [downloading, setDownloading] = useState(false)
-  const [downloadError, setDownloadError] = useState<string | null>(null)
-
-  async function downloadGrades() {
-    setDownloading(true)
-    setDownloadError(null)
-    try {
-      saveBlob(await downloadClassGrades(id), `note-${className ?? `clasa-${id}`}.csv`)
-    } catch (e) {
-      setDownloadError(errorMessage(e))
-    } finally {
-      setDownloading(false)
-    }
-  }
+  // "Descarcă notele": the dialog picks the period and the file.
+  const [exportOpen, setExportOpen] = useState(false)
 
   function openCatchUp(column: number) {
     setGiven(null)
@@ -135,13 +123,16 @@ export function AdminMasteryPage() {
           description="Nivelul fiecărui elev pe fiecare capitol: ultimul răspuns la fiecare întrebare legată de capitol, din teste și din exersare."
           breadcrumbs={[{ label: 'Clase', to: '/admin/content' }, { label: className ?? 'Clasă' }, { label: 'Pe capitole' }]}
           actions={
-            <Button type="button" variant="outline" size="sm" onClick={() => void downloadGrades()} disabled={downloading}>
-              {downloading ? 'Se descarcă...' : 'Descarcă notele (CSV)'}
+            <Button type="button" variant="outline" size="sm" onClick={() => setExportOpen(true)}>
+              Descarcă notele
             </Button>
           }
         />
         <LeaderboardSwitch classId={id} />
-        {downloadError && <p role="alert" className="text-sm text-destructive">{downloadError}</p>}
+        <ClassAnnouncements classId={id} />
+        {exportOpen && (
+          <GradebookExportDialog open onClose={() => setExportOpen(false)} classId={id} className={className} />
+        )}
         {error && <ErrorState message={error} />}
         {!grid && !error && <LoadingCards />}
 

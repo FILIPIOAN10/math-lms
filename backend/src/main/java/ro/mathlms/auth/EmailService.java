@@ -203,6 +203,13 @@ public class EmailService {
                 + "\n\nNu mai vrei aceste emailuri? " + frontendBaseUrl + "/dezabonare?token=" + unsubscribeToken);
     }
 
+    /** 4.4: a teacher's announcement to the class, as written (LaTeX left as typed: the page shows it properly). */
+    public void sendAnnouncement(String email, String className, String authorName, String body) {
+        send(email, "Anunț nou · " + className,
+                (authorName == null ? "" : authorName + " a scris clasei " + className + ":\n\n") + body
+                        + "\n\nVezi anunțurile aici:\n" + frontendBaseUrl + "/anunturi");
+    }
+
     private void send(String to, String subject, String body) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);

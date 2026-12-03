@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/lib/api'
-import { CONNECTION_MESSAGE, errorMessage, NOT_FOUND_MESSAGE, TOO_LARGE_MESSAGE } from '@/lib/errors'
+import { CONNECTION_MESSAGE, errorKind, errorMessage, kindOfMessage, NOT_FOUND_MESSAGE, TOO_LARGE_MESSAGE } from '@/lib/errors'
 
 describe('errorMessage', () => {
   it("shows the server's Romanian sentence as is", () => {
@@ -50,5 +50,22 @@ describe('errorMessage', () => {
 
   it('keeps a sentence the server wrote itself on a 503', () => {
     expect(errorMessage(new ApiError(503, 'Tutorul nu răspunde acum.'))).toBe('Tutorul nu răspunde acum.')
+  })
+})
+
+describe('errorKind', () => {
+  it('no answer is offline, 403 forbidden, 404 not found, the rest a server error', () => {
+    expect(errorKind(new TypeError('Failed to fetch'))).toBe('offline')
+    expect(errorKind(new ApiError(0, ''))).toBe('offline')
+    expect(errorKind(new ApiError(502, '<html>bad gateway</html>'))).toBe('offline')
+    expect(errorKind(new ApiError(403, 'Nu ai acces.'))).toBe('forbidden')
+    expect(errorKind(new ApiError(404, 'No Quiz with id 5'))).toBe('notFound')
+    expect(errorKind(new ApiError(500, ''))).toBe('server')
+  })
+
+  it('reads the kind back from the words errorMessage wrote', () => {
+    expect(kindOfMessage(CONNECTION_MESSAGE)).toBe('offline')
+    expect(kindOfMessage(NOT_FOUND_MESSAGE)).toBe('notFound')
+    expect(kindOfMessage('Testul nu s-a încărcat.')).toBe('server')
   })
 })

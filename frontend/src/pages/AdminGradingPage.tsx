@@ -1,7 +1,10 @@
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { EmptyState } from '@/components/EmptyState'
+import { EMPTY } from '@/lib/emptyStates'
 import { Dialog } from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/progress'
-import { GRADING_KEYS, gradingKey, neighbourPaper } from '@/lib/gradingKeys'
+import { activePicker, givePoints, GRADING_KEY_GROUPS, gradingKey, neighbourPaper, stepPicker } from '@/lib/gradingKeys'
+import { toast } from '@/lib/toast'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
@@ -495,12 +498,37 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
   // The page's keys (lib/gradingKeys), read through a ref so the listener always sees this render's paper and list.
   const onGradingKey = useRef<(e: KeyboardEvent) => void>(() => undefined)
   onGradingKey.current = (e) => {
-    if (!detail || byItem) return
+    if (!detail && !byItem) return
     const key = gradingKey(e, document.querySelector('[role="dialog"]') !== null)
     if (!key) return
-    e.preventDefault()
+    if (typeof key === 'object') {
+      // A digit with no question being graded: the points go to the active one (lib/gradingKeys) and focus moves on.
+      const picker = activePicker(document, document.activeElement)
+      if (!picker) return
+      e.preventDefault()
+      if (givePoints(document, picker, key.value) === 'too-high') {
+        toast({ message: `Întrebarea are maxim ${picker.querySelectorAll('[role="radio"]').length - 1}p.`, tone: 'warning', key: 'points-max' })
+      }
+      return
+    }
+    if (key === 'itemNext' || key === 'itemPrev') {
+      if (stepPicker(document, document.activeElement, key === 'itemNext' ? 1 : -1)) e.preventDefault()
+      return
+    }
     if (key === 'help') {
+      e.preventDefault()
       setShowKeys(true)
+      return
+    }
+    if (byItem || !detail) return // N / P / C / Enter: one paper at a time only
+    e.preventDefault()
+    if (key === 'finish') {
+      if (finalizing || detail.status !== 'SUBMITTED') return
+      if (!allOpenGraded) {
+        toast({ message: 'Mai sunt întrebări fără punctaj.', tone: 'warning', key: 'points-missing' })
+        return
+      }
+      void finish(othersWaiting > 0 ? 'next' : 'list')
     } else if (key === 'comment') {
       const box = document.querySelector<HTMLTextAreaElement>('[data-grading-comment]')
       box?.scrollIntoView?.({ block: 'center' })
@@ -627,6 +655,12 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
         )}
 
         {byItem ? (
+          <>
+          <div className="flex justify-end">
+            <Button variant="ghost" size="sm" onClick={() => setShowKeys(true)} aria-keyshortcuts="?">
+              Scurtături <kbd className="rounded border px-1 font-mono text-xs">?</kbd>
+            </Button>
+          </div>
           <GradeByItem
             bank={bank}
             aiOn={aiOn}
@@ -637,6 +671,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
               void reloadList()
             }}
           />
+          </>
         ) : detail ? (
           /* ----- One attempt ----- */
           <div className="space-y-4">
@@ -664,6 +699,13 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
                 <div>
                   <p className="font-medium">{detail.studentName}</p>
                   <p className="text-sm text-muted-foreground">Trimis: {formatDate(detail.submittedAt)}</p>
+                  {detail.focusLostCount != null && (
+                    <p data-testid="focus-lost-count" className="text-sm text-muted-foreground">
+                      {detail.focusLostCount === 0
+                        ? 'Nu a ieșit din test cât a lucrat.'
+                        : `A ieșit din test ${detail.focusLostCount === 1 ? 'o dată' : `de ${detail.focusLostCount} ori`} cât a lucrat.`}
+                    </p>
+                  )}
                   {detail.attemptsAllowed !== null && (
                     <p data-testid="attempts-line" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                       Încercări: {detail.attemptsUsed} din {detail.attemptsAllowed}
@@ -909,9 +951,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
               </section>
             )}
             {!loading && !loadError && attempts.length === 0 && (
-              <p className="text-muted-foreground">
-                {filter === 'SUBMITTED' ? 'Nicio lucrare de corectat. 🎉' : 'Nicio lucrare notată încă.'}
-              </p>
+              <EmptyState text={filter === 'SUBMITTED' ? EMPTY.teacher.nothingToGrade : EMPTY.teacher.nothingGraded} />
             )}
             <div className="space-y-2">
               {visibleAttempts.map((a) => (
@@ -943,16 +983,23 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
       </div>
       {confirmDialog}
       <Dialog open={showKeys} onOpenChange={setShowKeys} title="Scurtături de tastatură">
-        <dl data-testid="grading-keys" className="space-y-2 text-sm">
-          {GRADING_KEYS.map(({ keys, what }) => (
-            <div key={what} className="flex items-baseline gap-3">
-              <dt className="flex w-16 shrink-0 gap-1">
-                {keys.map((k) => <kbd key={k} className="rounded border bg-muted px-1.5 font-mono text-xs">{k}</kbd>)}
-              </dt>
-              <dd className="text-muted-foreground">{what}</dd>
-            </div>
+        <div data-testid="grading-keys" className="space-y-4 text-sm">
+          {GRADING_KEY_GROUPS.map((group) => (
+            <section key={group.title}>
+              <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{group.title}</h3>
+              <dl className="space-y-2">
+                {group.keys.filter((k) => !byItem || !k.paperOnly).map(({ keys, what }) => (
+                  <div key={what} className="flex items-baseline gap-3">
+                    <dt className="flex w-20 shrink-0 gap-1">
+                      {keys.map((k) => <kbd key={k} className="rounded border bg-muted px-1.5 font-mono text-xs">{k}</kbd>)}
+                    </dt>
+                    <dd className="text-muted-foreground">{what}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
           ))}
-        </dl>
+        </div>
         <div className="mt-5 flex justify-end">
           <Button variant="outline" onClick={() => setShowKeys(false)}>Închide</Button>
         </div>

@@ -326,7 +326,7 @@ public class QuizAttemptService {
                 ? revealedHints(responses)
                 : List.of();
         return new StartedAttemptDto(attempt.getId(), attempt.getStatus(), studentQuiz(quiz, attempt), answers,
-                attempt.getDeadlineAt(), Instant.now(clock), attempt.getMode(), revealedHints);
+                attempt.getDeadlineAt(), Instant.now(clock), attempt.getMode(), revealedHints, focusTracked(attempt));
     }
 
     /** The student's own attempts, newest first — the "Încercările mele" list. */
@@ -1249,7 +1249,28 @@ public class QuizAttemptService {
         return new AdminAttemptDetailDto(attempt.getId(), attempt.getQuiz().getTitle(),
                 attempt.getStudent().getFullName(), attempt.getStatus(), attempt.getSubmittedAt(),
                 attempt.getScore(), maxScore, reviews, attempt.getTeacherComment(),
-                allowance.maxAttempts(), allowance.used());
+                allowance.maxAttempts(), allowance.used(),
+                focusTracked(attempt) ? attempt.getFocusLostCount() : null);
+    }
+
+    /** A graded test of a quiz that counts how often it is left (V91); a practice never counts. */
+    private static boolean focusTracked(QuizAttempt attempt) {
+        return attempt.getMode() == AttemptMode.TEST && attempt.getQuiz().isTrackFocusLoss();
+    }
+
+    /**
+     * 3.4: the student left the running test (another tab or app). Counted only where the quiz tracks it; otherwise a
+     * no-op, so the page can always say it. Returns the count so far (0 when not counted).
+     */
+    @Transactional
+    public int focusLost(Long attemptId, String studentEmail) {
+        QuizAttempt attempt = requireOwnedInProgress(attemptId, studentEmail);
+        if (!focusTracked(attempt)) {
+            return 0;
+        }
+        int count = attempt.loseFocus();
+        attemptRepository.save(attempt);
+        return count;
     }
 
     /**

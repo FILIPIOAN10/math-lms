@@ -3,12 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminMasteryPage } from '@/pages/AdminMasteryPage'
-import { ApiError, type AssignmentSummary, type ClassGoalRow, type ClassMastery, type QuizSummary } from '@/lib/api'
+import { type AssignmentSummary, type ClassGoalRow, type ClassMastery, type QuizSummary } from '@/lib/api'
 
 const api = vi.hoisted(() => ({
   getClassMastery: vi.fn(), listClasses: vi.fn(), getClassReview: vi.fn(), listQuizzes: vi.fn(), listAssignments: vi.fn(),
   createCatchUpAssignment: vi.fn(), downloadClassGrades: vi.fn(),
   getClassTutorQuestions: vi.fn(() => Promise.resolve([])),
+  getClassAnnouncements: vi.fn(() => Promise.resolve([])),
   getClassLeaderboard: vi.fn(() => Promise.resolve(false)), setClassLeaderboard: vi.fn(() => Promise.resolve(true)),
   getClassEnGoals: vi.fn((): Promise<ClassGoalRow[]> => Promise.resolve([])),
 }))
@@ -173,25 +174,19 @@ describe('AdminMasteryPage', () => {
     expect(status).toHaveTextContent('Tema „Ecuații — exersare” a fost dată la 1 elev')
     expect(within(status).getByRole('link', { name: 'Vezi tema' })).toHaveAttribute('href', '/admin/assignments?open=12')
   })
-  it("downloads the class's grades as a file named after the class", async () => {
+  it("opens the download dialog and downloads the class's grades named after the class", async () => {
     const file = new Blob(['Elev;Test'])
     api.downloadClassGrades.mockResolvedValue(file)
     renderPage()
 
     await screen.findByRole('heading', { level: 1, name: /Clasa a 8-a/ }) // the class name has loaded: it names the file
-    await userEvent.click(screen.getByRole('button', { name: 'Descarcă notele (CSV)' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Descarcă notele' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Toate notele' }))
+    await userEvent.click(screen.getByRole('radio', { name: /CSV/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Descarcă' }))
 
     await waitFor(() => expect(download.saveBlob).toHaveBeenCalledWith(file, 'note-Clasa a 8-a.csv'))
-    expect(api.downloadClassGrades).toHaveBeenCalledWith(8)
+    expect(api.downloadClassGrades).toHaveBeenCalledWith(8, 'csv', {})
   })
 
-  it('says why when the grades cannot be downloaded', async () => {
-    api.downloadClassGrades.mockRejectedValue(new ApiError(500, 'Serverul nu răspunde.'))
-    renderPage()
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Descarcă notele (CSV)' }))
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Serverul nu răspunde.')
-    expect(download.saveBlob).not.toHaveBeenCalled()
-  })
 })

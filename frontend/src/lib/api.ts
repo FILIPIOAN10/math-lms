@@ -981,12 +981,23 @@ export async function getClassReview(classId: number): Promise<StudentReviewStat
   return response.json()
 }
 
+export type GradebookFormat = 'xlsx' | 'pdf' | 'csv'
+
 /**
- * The class gradebook as a CSV file (students down, graded tests across), as bytes: fetched through apiFetch so an
- * expired session is renewed first, then handed to the browser's download by saveBlob().
+ * The class gradebook as a file (students down, graded tests across; Excel and PDF add each test's date and the
+ * averages), as bytes: fetched through apiFetch so an expired session is renewed first, then handed to the browser's
+ * download by saveBlob(). `from`/`to` (YYYY-MM-DD, both included) keep only the papers handed in on those days.
  */
-export async function downloadClassGrades(classId: number): Promise<Blob> {
-  const response = await apiFetch(`/admin/classes/${classId}/grades.csv`)
+export async function downloadClassGrades(
+  classId: number,
+  format: GradebookFormat = 'csv',
+  period: { from?: string; to?: string } = {},
+): Promise<Blob> {
+  const query = new URLSearchParams()
+  if (period.from) query.set('from', period.from)
+  if (period.to) query.set('to', period.to)
+  const qs = query.toString()
+  const response = await apiFetch(`/admin/classes/${classId}/grades.${format}${qs ? `?${qs}` : ''}`)
   return response.blob()
 }
 
@@ -1319,6 +1330,17 @@ export async function setShuffle(quizId: number, settings: ShuffleSettings): Pro
   return response.json()
 }
 
+/** 3.4: whether a test counts how often a student leaves it while it runs (meant for the EN mocks). */
+export async function getFocusTracking(quizId: number): Promise<boolean> {
+  const response = await apiFetch(`/admin/quizzes/${quizId}/focus-tracking`)
+  return ((await response.json()) as { enabled: boolean }).enabled
+}
+
+export async function setFocusTracking(quizId: number, enabled: boolean): Promise<boolean> {
+  const response = await putJson(`/admin/quizzes/${quizId}/focus-tracking`, { enabled })
+  return ((await response.json()) as { enabled: boolean }).enabled
+}
+
 export async function getAiGradingSettings(): Promise<AiGradingSettings> {
   const response = await apiFetch('/admin/ai-grading/settings')
   return response.json()
@@ -1473,6 +1495,42 @@ export async function copyQuiz(id: number): Promise<QuizSummary> {
   return response.json()
 }
 
+/** 4.1: a template in "Din șablon" - the teacher's own (`id`) or a built-in one (`key`, settings only). */
+export interface QuizTemplate {
+  id: number | null
+  key: string | null
+  title: string
+  description: string | null
+  questions: number
+  timeLimitMinutes: number | null
+  builtIn: boolean
+}
+
+export async function listQuizTemplates(): Promise<QuizTemplate[]> {
+  const response = await apiFetch('/admin/quizzes/templates')
+  return response.json()
+}
+
+/** "Salvează ca șablon": a copy kept as a template; the test itself is untouched. */
+export async function saveQuizAsTemplate(id: number): Promise<QuizSummary> {
+  const response = await postJson(`/admin/quizzes/${id}/template`, {})
+  return response.json()
+}
+
+/** A draft test from a template: the teacher's own keeps its questions and class; a built-in one needs the class. */
+export async function createQuizFromTemplate(
+  template: QuizTemplate,
+  input: { title?: string; schoolClassId?: number | null },
+): Promise<QuizSummary> {
+  const path = template.builtIn ? `/admin/quizzes/from-preset/${template.key}` : `/admin/quizzes/from-template/${template.id}`
+  const response = await postJson(path, input)
+  return response.json()
+}
+
+export async function deleteQuizTemplate(id: number): Promise<void> {
+  await del(`/admin/quizzes/templates/${id}`)
+}
+
 export async function setQuizPublished(id: number, published: boolean): Promise<QuizSummary> {
   const response = await postJson(`/admin/quizzes/${id}/${published ? 'publish' : 'unpublish'}`, {})
   return response.json()
@@ -1507,6 +1565,11 @@ export async function updateQuizItem(itemId: number, input: ItemInput): Promise<
 
 export async function deleteQuizItem(itemId: number): Promise<void> {
   await del(`/admin/quiz-items/${itemId}`)
+}
+
+/** "Anulează" after deleting a question: back with its options, within 10 minutes (409 later or once the test is taken). */
+export async function restoreQuizItem(itemId: number): Promise<void> {
+  await postJson(`/admin/quiz-items/${itemId}/restore`, {})
 }
 
 // ---------- Student quiz (Q5–Q9) ----------
@@ -1604,6 +1667,8 @@ export interface StartedAttemptDto {
   mode: AttemptMode
   /** Practice only; empty in a graded test. */
   revealedHints: RevealedHintsDto[]
+  /** 3.4: the teacher sees how often this test was left (an EN mock). */
+  focusTracked?: boolean
 }
 
 export interface SubmitResultDto {
@@ -1930,6 +1995,11 @@ export function submitKey(attemptId: number): string {
   }
 }
 
+/** 3.4: the student left the running test (another tab or app); counted only where the teacher asked for it. */
+export async function reportFocusLost(attemptId: number): Promise<void> {
+  await postJson(`/quiz/attempts/${attemptId}/focus-lost`, {})
+}
+
 export async function submitQuizAttempt(attemptId: number): Promise<SubmitResultDto> {
   const response = await apiFetch(`/quiz/attempts/${attemptId}/submit`, {
     method: 'POST',
@@ -2013,6 +2083,8 @@ export interface AdminAttemptDetail {
   attemptsAllowed: number | null
   /** The handed-in tests that count against it. */
   attemptsUsed: number
+  /** 3.4: how often the student left the running test; null = the test does not count it. */
+  focusLostCount?: number | null
 }
 
 /** "+1 încercare": one more graded attempt for the student of this paper; answers with their new limit. */
@@ -2386,10 +2458,11 @@ export type AuditAction =
   | 'EN_CHAPTER_LESSON_SHOWN' | 'EN_CHAPTER_LESSON_HIDDEN' | 'EN_CHAPTER_LESSON_PAGE_REVIEWED' | 'EN_LESSON_EDITED' | 'EN_LESSON_APPROVED'
   | 'EN_EXAMPLE_ADDED' | 'EN_EXAMPLE_UPDATED' | 'EN_EXAMPLE_DELETED' | 'EN_CHAPTER_SLOTS_UPDATED' | 'EN_EXAM_DATE_SET'
   | 'QUIZ_CREATED' | 'QUIZ_UPDATED' | 'QUIZ_COPIED' | 'QUIZ_PUBLISHED' | 'QUIZ_UNPUBLISHED' | 'QUIZ_DELETED'
-  | 'QUESTION_ADDED' | 'QUESTION_UPDATED' | 'QUESTION_DELETED' | 'QUESTION_IMAGE_SET' | 'QUESTION_IMAGE_REMOVED' | 'QUIZ_FROM_PHOTOS' | 'QUIZ_FROM_RECAP' | 'QUIZ_FOLLOW_UP' | 'RECAP_REVIEWED' | 'RECAP_EDITED'
-  | 'ANSWER_GRADED' | 'PAPER_COMMENTED' | 'PAPER_GRADED' | 'PAPER_REOPENED' | 'ATTEMPT_GRANTED' | 'ANSWER_KEY_CORRECTED'
+  | 'QUESTION_ADDED' | 'QUESTION_UPDATED' | 'QUESTION_DELETED' | 'QUESTION_RESTORED' | 'QUESTION_IMAGE_SET' | 'QUESTION_IMAGE_REMOVED' | 'QUIZ_FROM_PHOTOS' | 'QUIZ_FROM_RECAP' | 'QUIZ_FOLLOW_UP' | 'QUIZ_TEMPLATE_SAVED' | 'RECAP_REVIEWED' | 'RECAP_EDITED'
+  | 'ANSWER_GRADED' | 'PAPER_COMMENTED' | 'PAPER_GRADED' | 'PAPER_REOPENED' | 'ATTEMPT_GRANTED' | 'GRADEBOOK_EXPORTED' | 'ANSWER_KEY_CORRECTED'
   | 'HOMEWORK_ASSIGNED' | 'HOMEWORK_RESCHEDULED' | 'HOMEWORK_DELETED' | 'HOMEWORK_OVERRIDE_SET' | 'HOMEWORK_OVERRIDE_REMOVED'
   | 'HOMEWORK_REMINDER_SENT' | 'STUDY_PLAN_PINNED' | 'STUDY_PLAN_UNPINNED'
+  | 'ANNOUNCEMENT_POSTED' | 'ANNOUNCEMENT_UPDATED' | 'ANNOUNCEMENT_DELETED'
   | 'ACCOUNT_APPROVED' | 'ACCOUNT_REJECTED' | 'PARENT_LINKED' | 'EXTRA_TIME_CHANGED' | 'STUDENT_ENROLLED' | 'STUDENT_UNENROLLED'
   | 'INVITE_LINK_CREATED' | 'INVITE_LINK_REVOKED' | 'JOINED_BY_INVITE' | 'STUDENT_REMOVED'
   | 'LOGIN_FAILED' | 'LOGIN_CHALLENGE_STARTED' | 'LOGIN_SUCCEEDED'
@@ -3333,6 +3406,7 @@ export type NotificationType =
   | 'FOLLOWUP_ASSIGNED'
   | 'BADGE_EARNED'
   | 'WEEKLY_DIGEST'
+  | 'ANNOUNCEMENT'
 
 export interface AppNotification {
   id: number
@@ -3491,4 +3565,135 @@ export async function getChildLatestDigest(childId: number): Promise<WeeklyDiges
 /** The email's "stop these emails" link (no session); a bad link is a 400 with the reason. */
 export async function unsubscribeDigest(token: string): Promise<void> {
   await apiFetch(`/public/digest/unsubscribe?token=${encodeURIComponent(token)}`, { method: 'POST' })
+}
+
+// ---- 4.4 Class announcements ----
+
+/** One announcement as a student or parent sees it. */
+export interface Announcement {
+  id: number
+  classId: number
+  className: string
+  authorName: string | null
+  /** Markdown + LaTeX, shown with MathContent. */
+  body: string
+  pinned: boolean
+  expiresAt: string | null
+  createdAt: string
+  read: boolean
+}
+
+/** One announcement as its teacher sees it, with how many of its readers pressed "Am citit". */
+export interface TeacherAnnouncement {
+  id: number
+  body: string
+  pinned: boolean
+  visibleToParents: boolean
+  expiresAt: string | null
+  createdAt: string
+  updatedAt: string | null
+  expired: boolean
+  readCount: number
+  audienceCount: number
+}
+
+export interface AnnouncementRequest {
+  body: string
+  pinned: boolean
+  visibleToParents: boolean
+  expiresAt: string | null
+  /** On create only: an email to each reader too. */
+  sendEmail: boolean
+}
+
+export async function getMyAnnouncements(role: 'STUDENT' | 'PARENT'): Promise<Announcement[]> {
+  const response = await apiFetch(role === 'PARENT' ? '/parent/announcements' : '/student/announcements')
+  return response.json()
+}
+
+export async function markAnnouncementRead(role: 'STUDENT' | 'PARENT', id: number): Promise<void> {
+  await postJson(`/${role === 'PARENT' ? 'parent' : 'student'}/announcements/${id}/read`, {})
+}
+
+export async function getClassAnnouncements(classId: number): Promise<TeacherAnnouncement[]> {
+  const response = await apiFetch(`/admin/classes/${classId}/announcements`)
+  return response.json()
+}
+
+export async function createAnnouncement(classId: number, request: AnnouncementRequest): Promise<TeacherAnnouncement> {
+  const response = await postJson(`/admin/classes/${classId}/announcements`, request)
+  return response.json()
+}
+
+export async function updateAnnouncement(id: number, request: AnnouncementRequest): Promise<TeacherAnnouncement> {
+  const response = await putJson(`/admin/announcements/${id}`, request)
+  return response.json()
+}
+
+export async function deleteAnnouncement(id: number): Promise<void> {
+  await apiFetch(`/admin/announcements/${id}`, { method: 'DELETE' })
+}
+
+// ---------- 4.2 Question bank ----------
+
+export type BankDifficulty = 'NEW' | 'EASY' | 'MEDIUM' | 'HARD'
+
+export interface BankItem {
+  itemId: number
+  quizId: number
+  quizTitle: string
+  template: boolean
+  statement: string
+  type: QuizItemType
+  points: number
+  enChapterCode: string | null
+  enChapterTitle: string | null
+  /** Points earned out of points possible over the graded answers; null = none yet. */
+  successPercent: number | null
+  answers: number
+  difficulty: BankDifficulty
+  difficultyOverridden: boolean
+  lastAnsweredAt: string | null
+}
+
+export interface BankPage {
+  items: BankItem[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+export interface BankFilter {
+  q?: string
+  enChapter?: number | null
+  type?: QuizItemType | ''
+  difficulty?: BankDifficulty | ''
+  maxSuccess?: number | null
+  unused?: boolean
+  page?: number
+}
+
+export async function searchQuestionBank(filter: BankFilter): Promise<BankPage> {
+  const query = new URLSearchParams()
+  if (filter.q?.trim()) query.set('q', filter.q.trim())
+  if (filter.enChapter) query.set('enChapter', String(filter.enChapter))
+  if (filter.type) query.set('type', filter.type)
+  if (filter.difficulty) query.set('difficulty', filter.difficulty)
+  if (filter.maxSuccess != null) query.set('maxSuccess', String(filter.maxSuccess))
+  if (filter.unused) query.set('unused', 'true')
+  if (filter.page) query.set('page', String(filter.page))
+  const qs = query.toString()
+  const response = await apiFetch(`/admin/question-bank${qs ? `?${qs}` : ''}`)
+  return response.json()
+}
+
+/** Copies of the picked questions at the end of the test (with options, hints and pictures). */
+export async function importBankItems(quizId: number, itemIds: number[]): Promise<{ added: number }> {
+  const response = await postJson(`/admin/quizzes/${quizId}/items/import`, { itemIds })
+  return response.json()
+}
+
+/** The teacher's say on a question's difficulty; null = back to what the answers say. */
+export async function setItemDifficulty(itemId: number, difficulty: Exclude<BankDifficulty, 'NEW'> | null): Promise<void> {
+  await putJson(`/admin/quiz-items/${itemId}/difficulty`, { difficulty })
 }

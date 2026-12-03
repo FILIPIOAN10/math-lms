@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AnnouncementsStrip } from '@/components/Announcements'
 import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
@@ -239,6 +240,7 @@ export function StudentHome() {
     <HomeColumns
       main={
         <>
+      <AnnouncementsStrip role="STUDENT" />
       {game && <NewBadges badges={game.badges} />}
       {firstRun && (
         <FirstRunChecklist

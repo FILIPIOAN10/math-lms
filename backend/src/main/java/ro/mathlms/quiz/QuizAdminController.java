@@ -78,6 +78,22 @@ public class QuizAdminController {
         return new ShuffleDto(quiz.isShuffleItems(), quiz.isShuffleOptions());
     }
 
+    /** 3.4: count how often a student leaves the running test (shown at grading; never changes a grade). */
+    public record FocusTrackingDto(boolean enabled) {
+    }
+
+    @GetMapping("/api/admin/quizzes/{id}/focus-tracking")
+    public FocusTrackingDto focusTracking(@PathVariable Long id) {
+        scope.requireQuiz(id);
+        return new FocusTrackingDto(service.getQuiz(id).isTrackFocusLoss());
+    }
+
+    @PutMapping("/api/admin/quizzes/{id}/focus-tracking")
+    public FocusTrackingDto setFocusTracking(@PathVariable Long id, @RequestBody FocusTrackingDto request) {
+        scope.requireQuiz(id);
+        return new FocusTrackingDto(service.setFocusTracking(id, request.enabled()).isTrackFocusLoss());
+    }
+
     @PostMapping("/api/admin/quizzes")
     public ResponseEntity<QuizSummaryDto> create(@Valid @RequestBody QuizRequest request) {
         Quiz created = service.createQuiz(request.title(), request.description(), request.schoolClassId(),
@@ -93,6 +109,64 @@ public class QuizAdminController {
                 service.updateQuiz(id, request.title(), request.description(), request.schoolClassId(),
                         request.timeLimitMinutes(), Boolean.TRUE.equals(request.practiceAllowed()), request.chapterId(),
                         request.maxAttempts()));
+    }
+
+    // --- 4.1 templates ---
+
+    /** A template in the "Test nou" dialog: the teacher's own (id) or a built-in one (key). */
+    public record TemplateDto(Long id, String key, String title, String description, long questions,
+                              Integer timeLimitMinutes, boolean builtIn) {
+    }
+
+    public record FromTemplateRequest(@jakarta.validation.constraints.Size(max = 200) String title, Long schoolClassId) {
+    }
+
+    @GetMapping("/api/admin/quizzes/templates")
+    public List<TemplateDto> templates() {
+        List<TemplateDto> list = new java.util.ArrayList<>();
+        for (QuizAdminService.BuiltInTemplate preset : QuizAdminService.BuiltInTemplate.values()) {
+            list.add(new TemplateDto(null, preset.name(), preset.title, preset.description, 0, preset.timeLimitMinutes, true));
+        }
+        for (Quiz template : service.listTemplates(scope.currentUserId(), !scope.restricted())) {
+            list.add(new TemplateDto(template.getId(), null, template.getTitle(), template.getDescription(),
+                    service.countItems(template.getId()), template.getTimeLimitMinutes(), false));
+        }
+        return list;
+    }
+
+    /** "Salvează ca șablon" on a test: the test stays as it is. */
+    @PostMapping("/api/admin/quizzes/{id}/template")
+    public ResponseEntity<QuizSummaryDto> saveAsTemplate(@PathVariable Long id) {
+        scope.requireQuiz(id);
+        return ResponseEntity.status(HttpStatus.CREATED).body(QuizSummaryDto.from(service.saveAsTemplate(id)));
+    }
+
+    @PostMapping("/api/admin/quizzes/from-template/{id}")
+    public ResponseEntity<QuizSummaryDto> fromTemplate(@PathVariable Long id,
+                                                       @Valid @RequestBody(required = false) FromTemplateRequest request) {
+        scope.requireQuiz(id);
+        return ResponseEntity.status(HttpStatus.CREATED).body(QuizSummaryDto.from(
+                service.createFromTemplate(id, request == null ? null : request.title())));
+    }
+
+    @PostMapping("/api/admin/quizzes/from-preset/{key}")
+    public ResponseEntity<QuizSummaryDto> fromPreset(@PathVariable String key,
+                                                     @Valid @RequestBody(required = false) FromTemplateRequest request) {
+        QuizAdminService.BuiltInTemplate preset;
+        try {
+            preset = QuizAdminService.BuiltInTemplate.valueOf(key);
+        } catch (IllegalArgumentException e) {
+            throw new QuizNotFoundException("QuizTemplate", null);
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(QuizSummaryDto.from(service.createFromBuiltIn(preset,
+                request == null ? null : request.title(), request == null ? null : request.schoolClassId())));
+    }
+
+    @DeleteMapping("/api/admin/quizzes/templates/{id}")
+    public ResponseEntity<Void> deleteTemplate(@PathVariable Long id) {
+        scope.requireQuiz(id);
+        service.deleteTemplate(id);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/api/admin/quizzes/{id}/copy")
@@ -188,6 +262,14 @@ public class QuizAdminController {
     public ResponseEntity<Void> deleteItem(@PathVariable Long itemId) {
         scope.requireQuizItem(itemId);
         service.deleteItem(itemId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** "Anulează" right after deleting a question: 409 once the 10 minutes are over or students started the test. */
+    @PostMapping("/api/admin/quiz-items/{itemId}/restore")
+    public ResponseEntity<Void> restoreItem(@PathVariable Long itemId) {
+        scope.requireQuiz(service.quizIdOfDeletedItem(itemId));
+        service.restoreItem(itemId);
         return ResponseEntity.noContent().build();
     }
 }

@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
+import { AnnouncementsStrip } from '@/components/Announcements'
+import { EmptyState } from '@/components/EmptyState'
+import { EMPTY } from '@/lib/emptyStates'
 import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
 import { Card, CardContent } from '@/components/ui/card'
-import { HomeEmpty } from '@/components/home/HomeBits'
 import { ReviewStatusLine } from '@/components/ReviewStatusLine'
 import {
   getChildAssignments,
@@ -138,9 +140,7 @@ export function ParentHome() {
     return (
       <div className="space-y-3">
         {checklist}
-        <HomeEmpty>
-          Niciun elev nu este legat încă de contul tău. Cere profesorului să te lege de copilul tău.
-        </HomeEmpty>
+        <EmptyState text={EMPTY.parent.noChildren} />
       </div>
     )
   }
@@ -148,6 +148,7 @@ export function ParentHome() {
   const monday = showDigestCard()
   return (
     <div className="space-y-3">
+      <AnnouncementsStrip role="PARENT" />
       {checklist}
       {overviews.map(({ child, latest, awaiting, homeworkToDo, homeworkOverdue, review, week, weakest, digest }) => (
         <Card key={child.id} data-testid="child-card">

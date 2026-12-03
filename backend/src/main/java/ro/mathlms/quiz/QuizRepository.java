@@ -142,11 +142,11 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
      */
     @Query(nativeQuery = true, value = """
             select q.id as quizId,
-                   (select count(*) from quiz_items i where i.quiz_id = q.id) as questions,
+                   (select count(*) from quiz_items i where i.quiz_id = q.id and i.deleted_at is null) as questions,
                    (select count(*) from quiz_attempts a
                      where a.quiz_id = q.id and a.mode = 'TEST' and a.status <> 'IN_PROGRESS') as papers,
                    (select avg(1 + 9.0 * best.score
-                               / nullif((select sum(i.points) from quiz_items i where i.quiz_id = q.id), 0))
+                               / nullif((select sum(i.points) from quiz_items i where i.quiz_id = q.id and i.deleted_at is null), 0))
                       from (select max(a.score) as score
                               from quiz_attempts a
                              where a.quiz_id = q.id and a.mode = 'TEST' and a.status = 'GRADED' and a.score is not null

@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react'
+import { EmptyState } from '@/components/EmptyState'
+import { EMPTY } from '@/lib/emptyStates'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
@@ -15,6 +17,8 @@ import { QuestionImage } from '@/components/QuestionImage'
 import { PageHeader } from '@/components/PageHeader'
 import { FilterBar, FilterSelect, NoMatches } from '@/components/FilterBar'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
+import { TemplatePickerDialog } from '@/components/TemplatePickerDialog'
+import { BankImportDialog } from '@/components/BankImportDialog'
 import { TestsTabs } from '@/components/TestsTabs'
 import { PublishDialog } from '@/components/PublishDialog'
 import { SectionHeadingView } from '@/components/SectionHeadingView'
@@ -27,9 +31,11 @@ import { useConfirm } from '@/components/useConfirm'
 import {
   addQuizItem,
   copyQuiz,
+  saveQuizAsTemplate,
   createQuiz,
   deleteQuiz,
   deleteQuizItem,
+  restoreQuizItem,
   duplicateQuizItem,
   getAiImportSettings,
   getAiGradingSettings,
@@ -67,6 +73,8 @@ import { BaremDialog } from '@/components/BaremDialog'
 import { attemptsLabel } from '@/lib/attempts'
 import { formatDate, optionLetter, roCount } from '@/lib/format'
 import { errorMessage } from '@/lib/errors'
+import { undoToast } from '@/lib/undo'
+import { toast } from '@/lib/toast'
 import { formatGrade, GRADE_TEXT, gradeBand } from '@/lib/grades'
 import { FILTER_FROM, matchesQuery } from '@/lib/search'
 import { shrinkImage } from '@/lib/image'
@@ -981,6 +989,8 @@ export function AdminQuizzesPage() {
   // What just happened, said in words: "published and given as homework to Clasa a 8-a, due …".
   // It can also come with the page: "Creează și dă ca temă" on the AI import lands here with what it did.
   const location = useLocation()
+  const [pickingTemplate, setPickingTemplate] = useState(false)
+  const [bankOpen, setBankOpen] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(() => (location.state as { notice?: Notice } | null)?.notice ?? null)
   useEffect(() => {
     // said once: a reload or coming back later does not say it again
@@ -1121,6 +1131,17 @@ export function AdminQuizzesPage() {
     }
   }
 
+  /** 4.1: a copy kept as a template; the test stays as it is. */
+  async function keepAsTemplate(q: { id: number; title: string }) {
+    setError(null)
+    try {
+      await saveQuizAsTemplate(q.id)
+      toast({ message: `„${q.title}” e salvat ca șablon. Îl găsești la „Din șablon”.`, tone: 'success' })
+    } catch (e) {
+      setError(errorMessage(e))
+    }
+  }
+
   async function removeQuiz(q: QuizSummary) {
     const yes = await confirm({
       title: `Ștergi testul „${q.title}”?`,
@@ -1162,17 +1183,24 @@ export function AdminQuizzesPage() {
     }
   }
 
+  /** 3.6: no question asked - gone at once, with "Anulează" for 8 seconds (the server keeps it 10 minutes). */
   async function removeItem(item: QuizItemDto, number: string) {
     if (!quiz) return
-    const yes = await confirm({ title: `Ștergi întrebarea ${number}?`, confirmLabel: 'Șterge', destructive: true })
-    if (!yes) return
+    const quizId = quiz.id
     setError(null)
+    setQuiz((q) => (q && q.id === quizId ? { ...q, items: q.items.filter((i) => i.id !== item.id) } : q))
     try {
       await deleteQuizItem(item.id)
-      await reloadQuiz(quiz.id)
     } catch (e) {
       setError(errorMessage(e))
+      await reloadQuiz(quizId).catch(() => undefined)
+      return
     }
+    undoToast(`Întrebarea ${number} a fost ștearsă.`, async () => {
+      await restoreQuizItem(item.id)
+      await reloadQuiz(quizId)
+    }, `item-deleted-${item.id}`)
+    await reloadQuiz(quizId).catch(() => undefined)
   }
 
   async function moveItem(item: QuizItemDto, up: boolean) {
@@ -1241,6 +1269,7 @@ export function AdminQuizzesPage() {
                       <Button size="sm" variant="outline" onClick={() => setImporting(true)} disabled={quiz.taken}>Importă din text</Button>
                     )}
                     {aiTools.length > 0 && <RowMenu label="Instrumente AI" text="Instrumente AI" items={aiTools} />}
+                    <Button size="sm" variant="outline" onClick={() => setBankOpen(true)} disabled={quiz.taken}>Din bancă</Button>
                     <Button size="sm" onClick={() => setItemDialog({ item: null })} disabled={quiz.taken}>Adaugă întrebare</Button>
                     {/* Depublică interrupts students: never the first button, and it asks before doing anything. */}
                     <RowMenu
@@ -1287,7 +1316,7 @@ export function AdminQuizzesPage() {
               {error && <p className="text-sm text-destructive">{error}</p>}
 
               {quiz.items.length === 0 ? (
-                <p className="text-muted-foreground">Nicio întrebare încă. Adaug-o pe prima.</p>
+                <EmptyState text={EMPTY.teacher.noQuestions} />
               ) : (
                 <div className="space-y-2">
                   {numberItems(quiz.items).map(({ item, label, local, heading }, index) => (
@@ -1392,6 +1421,7 @@ export function AdminQuizzesPage() {
                       Din poze (AI)
                     </Link>
                   )}
+                  <Button size="sm" variant="outline" onClick={() => setPickingTemplate(true)}>Din șablon</Button>
                   <Button size="sm" onClick={() => setQuizDialog({ item: null })}>Adaugă test</Button>
                 </>
               }
@@ -1401,7 +1431,7 @@ export function AdminQuizzesPage() {
             {listError && <ErrorState message={listError} />}
             {error && <p className="text-sm text-destructive">{error}</p>}
             {loading && <LoadingCards />}
-            {!loading && !listError && quizzes.length === 0 && <p className="text-muted-foreground">Niciun test. Adaugă primul.</p>}
+            {!loading && !listError && quizzes.length === 0 && <EmptyState text={EMPTY.teacher.noQuizzes} />}
             {quizzes.length >= FILTER_FROM && (
               <FilterBar
                 label="Caută test sau clasă"
@@ -1483,6 +1513,7 @@ export function AdminQuizzesPage() {
                         items={[
                           { label: 'Editează detaliile', onClick: () => setQuizDialog({ item: q }) },
                           { label: 'Copiază', onClick: () => void duplicate(q) },
+                          { label: 'Salvează ca șablon', onClick: () => void keepAsTemplate(q) },
                           ...(q.status === 'PUBLISHED' ? [{ label: 'Depublică', onClick: () => void unpublish(q) }] : []),
                           { label: 'Șterge', onClick: () => void removeQuiz(q), destructive: true },
                         ]}
@@ -1497,6 +1528,31 @@ export function AdminQuizzesPage() {
       </div>
 
       {confirmDialog}
+
+      {bankOpen && quiz && (
+        <BankImportDialog
+          open
+          onClose={() => setBankOpen(false)}
+          quizId={quiz.id}
+          onAdded={async (added) => {
+            toast({ message: added === 1 ? 'O întrebare adăugată din bancă.' : `${added} întrebări adăugate din bancă.`, tone: 'success' })
+            await reloadQuiz(quiz.id)
+          }}
+        />
+      )}
+
+      {pickingTemplate && (
+        <TemplatePickerDialog
+          open
+          onClose={() => setPickingTemplate(false)}
+          classes={classes}
+          onCreated={(created) => {
+            setPickingTemplate(false)
+            void reloadList()
+            openBuilder(created.id)
+          }}
+        />
+      )}
 
       {quizDialog && (
         <QuizDialog
@@ -1538,6 +1594,21 @@ export function AdminQuizzesPage() {
                   homework: true,
                 }
               : { text: `„${publishing.title}” e publicat — elevii îl văd la „Testele mele”.`, homework: false })
+            if (!assigned) {
+              // 3.6: a publish without homework can be taken back while nobody has started it.
+              const published = publishing
+              undoToast(`„${published.title}” e publicat.`, async () => {
+                const activity = await getQuizActivity(published.id)
+                if (activity.studentsWriting > 0) {
+                  toast({ message: 'Un elev a început deja testul: nu mai poate fi anulat. Folosește „Depublică”.', tone: 'warning' })
+                  return
+                }
+                await setQuizPublished(published.id, false)
+                setNotice(null)
+                await reloadList()
+                if (quiz && quiz.id === published.id) await reloadQuiz(published.id)
+              }, `published-${published.id}`)
+            }
             await reloadList()
             if (quiz && quiz.id === publishing.id) await reloadQuiz(quiz.id)
           }}

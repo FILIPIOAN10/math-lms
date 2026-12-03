@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   publishAndAssign as publishAndAssignRequest,
+  setFocusTracking as setFocusTrackingRequest,
   setQuizPublished as setQuizPublishedRequest,
   type AssignmentSummary,
   type SchoolClass,
@@ -26,6 +27,7 @@ interface Props {
   /** Injected in tests; default to the real API calls. */
   publishAndAssign?: typeof publishAndAssignRequest
   setQuizPublished?: typeof setQuizPublishedRequest
+  setFocusTracking?: typeof setFocusTrackingRequest
 }
 
 /**
@@ -42,7 +44,9 @@ export function PublishDialog({
   onPublished,
   publishAndAssign = publishAndAssignRequest,
   setQuizPublished = setQuizPublishedRequest,
+  setFocusTracking = setFocusTrackingRequest,
 }: Props) {
+  const [trackFocus, setTrackFocus] = useState(false)
   const [assign, setAssign] = useState(classes.length > 0)
   const [classId, setClassId] = useState(quizClassId !== null ? String(quizClassId) : '')
   const [due, setDue] = useState(() => defaultHomeworkDue(Date.now()))
@@ -76,6 +80,7 @@ export function PublishDialog({
       } else {
         await setQuizPublished(quiz.id, true)
       }
+      if (trackFocus) await setFocusTracking(quiz.id, true)
       await onPublished(assigned)
       onClose()
     } catch (err) {
@@ -128,6 +133,23 @@ export function PublishDialog({
             <ReleaseField id="publish-release" value={release} onChange={setRelease} testHidden />
           </>
         )}
+
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={trackFocus}
+            onChange={(e) => setTrackFocus(e.target.checked)}
+            data-testid="publish-track-focus"
+          />
+          <span>
+            <span className="font-medium">Numără ieșirile din test</span>
+            <span className="block text-muted-foreground">
+              Pentru simulări EN: vezi la corectare de câte ori a ieșit elevul din test (alt tab sau altă aplicație). Nu
+              schimbă nota.
+            </span>
+          </span>
+        </label>
 
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <div className="flex justify-end gap-2">

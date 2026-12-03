@@ -33,12 +33,53 @@ public final class NumericAnswer {
         if (text == null || text.length() > MAX_LENGTH) {
             return Optional.empty();
         }
-        String written = text.strip().replace('−', '-').replace('–', '-').replace('.', ',').replace(':', '/');
+        String written = fromLatex(text).strip().replace('−', '-').replace('–', '-').replace('.', ',').replace(':', '/');
         boolean negative = written.startsWith("-");
         if (negative || written.startsWith("+")) {
             written = written.substring(1).strip();
         }
         return unsigned(written).map(value -> negative ? value.negated() : value);
+    }
+
+    private static final Pattern LATEX_FRACTION = Pattern.compile("\\\\[dt]?frac\\{\\s*(-?)([^{}]*)\\}\\{([^{}]*)\\}");
+    // MathLive writes one-digit fractions without braces (for example \frac34).
+    private static final Pattern LATEX_COMPACT_FRACTION = Pattern.compile("\\\\[dt]?frac(\\d)(\\d)");
+
+    /**
+     * 3.2: the LaTeX the math keyboard writes, as a student would type it: a LaTeX fraction of 6 over 8 = 6/8, a whole
+     * number before one = a mixed number (1 1/2), {@code 0{,}5} = 0,5, a bracketed period = (3), thin spaces dropped. A
+     * minus inside the fraction moves in front. Anything else (a root, pi, a letter) stays and is no number.
+     */
+    static String fromLatex(String text) {
+        if (text.indexOf('\\') < 0 && text.indexOf('{') < 0) {
+            return text;
+        }
+        String s = text.replace("{,}", ",").replace("{.}", ".")
+                .replace("\\left(", "(").replace("\\right)", ")")
+                .replace("\\,", "").replace("\\;", "").replace("\\!", "").replace("\\ ", "");
+        Matcher fraction = LATEX_FRACTION.matcher(s);
+        StringBuilder out = new StringBuilder();
+        while (fraction.find()) {
+            String before = s.substring(0, fraction.start());
+            boolean mixed = !before.isEmpty() && Character.isDigit(before.charAt(before.length() - 1));
+            String value = fraction.group(2).strip() + "/" + fraction.group(3).strip();
+            fraction.appendReplacement(out, Matcher.quoteReplacement(
+                    (fraction.group(1).isEmpty() ? "" : "-") + (mixed ? " " : "") + value));
+        }
+        fraction.appendTail(out);
+        String result = out.toString();
+        Matcher compact = LATEX_COMPACT_FRACTION.matcher(result);
+        StringBuilder compactOut = new StringBuilder();
+        while (compact.find()) {
+            String before = result.substring(0, compact.start());
+            boolean mixed = !before.isEmpty() && Character.isDigit(before.charAt(before.length() - 1));
+            String value = compact.group(1) + "/" + compact.group(2);
+            compact.appendReplacement(compactOut, Matcher.quoteReplacement((mixed ? " " : "") + value));
+        }
+        compact.appendTail(compactOut);
+        result = compactOut.toString();
+        // "-" moved out of a fraction that already had one in front: "--3/4" is "3/4"
+        return result.startsWith("--") ? result.substring(2) : result;
     }
 
     /** Whether two texts are the same number; what is not a number equals nothing. */

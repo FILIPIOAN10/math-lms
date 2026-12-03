@@ -61,7 +61,7 @@ public class ExplanationRequests {
         Map<Long, Integer> counts = new HashMap<>();
         jdbc.query("""
                         SELECT r.option_id, count(*) AS n FROM mistake_explanation_requests r
-                        JOIN quiz_options o ON o.id = r.option_id JOIN quiz_items i ON i.id = o.item_id
+                        JOIN quiz_options o ON o.id = r.option_id JOIN quiz_items i ON i.id = o.item_id AND i.deleted_at IS NULL
                         WHERE i.quiz_id = ? GROUP BY r.option_id""",
                 rs -> {
                     counts.put(rs.getLong("option_id"), rs.getInt("n"));
@@ -75,7 +75,7 @@ public class ExplanationRequests {
                         SELECT q.id, q.title, count(DISTINCT r.option_id) AS options,
                                count(DISTINCT r.student_id) AS students, min(r.requested_at) AS oldest
                         FROM mistake_explanation_requests r
-                        JOIN quiz_options o ON o.id = r.option_id JOIN quiz_items i ON i.id = o.item_id
+                        JOIN quiz_options o ON o.id = r.option_id JOIN quiz_items i ON i.id = o.item_id AND i.deleted_at IS NULL
                         JOIN quizzes q ON q.id = i.quiz_id
                         WHERE (?::bigint IS NULL OR q.teacher_id = ?)
                         GROUP BY q.id, q.title ORDER BY min(r.requested_at)""",
@@ -98,7 +98,7 @@ public class ExplanationRequests {
     public List<OwnRequest> ofStudent(Long studentId) {
         return jdbc.query("""
                         SELECT i.statement, o.text, r.requested_at FROM mistake_explanation_requests r
-                        JOIN quiz_options o ON o.id = r.option_id JOIN quiz_items i ON i.id = o.item_id
+                        JOIN quiz_options o ON o.id = r.option_id JOIN quiz_items i ON i.id = o.item_id AND i.deleted_at IS NULL
                         WHERE r.student_id = ? ORDER BY r.requested_at DESC""",
                 (rs, n) -> new OwnRequest(rs.getString("statement"), rs.getString("text"),
                         rs.getTimestamp("requested_at").toInstant()),

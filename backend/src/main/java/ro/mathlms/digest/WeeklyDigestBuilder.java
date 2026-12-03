@@ -63,7 +63,7 @@ public class WeeklyDigestBuilder {
                 """, p, Integer.class);
         List<WeeklyDigestDto.Grade> grades = jdbc.query("""
                 SELECT q.title, a.score,
-                       (SELECT coalesce(sum(i.points), 0) FROM quiz_items i WHERE i.quiz_id = q.id) AS max_score
+                       (SELECT coalesce(sum(i.points), 0) FROM quiz_items i WHERE i.quiz_id = q.id AND i.deleted_at IS NULL) AS max_score
                   FROM quiz_attempts a JOIN quizzes q ON q.id = a.quiz_id
                  WHERE a.student_id = :s AND a.mode = 'TEST' AND a.status = 'GRADED'
                    AND a.submitted_at >= :from AND a.submitted_at < :to

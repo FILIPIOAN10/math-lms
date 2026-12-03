@@ -161,6 +161,13 @@
   html {
     @apply font-sans;
     }
+  /* "Contul meu" → Aspect → Text (src/lib/textSize.ts): everything in rem/em grows with the root size. */
+  html[data-text-size='large'] {
+    font-size: 112.5%;
+  }
+  html[data-text-size='xlarge'] {
+    font-size: 125%;
+  }
   /* The grile and the builder's checkboxes in the theme's colour, not the browser's default blue. */
   input[type='radio'], input[type='checkbox'] {
     accent-color: var(--primary);

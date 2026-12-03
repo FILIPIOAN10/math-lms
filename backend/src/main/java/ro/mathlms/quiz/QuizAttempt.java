@@ -82,6 +82,10 @@ public class QuizAttempt {
     @Column(name = "shuffle_items", nullable = false)
     private boolean shuffleItems;
 
+    /** 3.4 (V91): how often the student left the running test; counted only when the quiz tracks it. */
+    @Column(name = "focus_lost_count", nullable = false)
+    private int focusLostCount;
+
     @Column(name = "shuffle_options", nullable = false)
     private boolean shuffleOptions;
 
@@ -116,6 +120,14 @@ public class QuizAttempt {
     /** True once {@code now} is past the deadline plus {@code grace} (network latency); never for an untimed attempt. */
     public boolean isOverdue(Instant now, Duration grace) {
         return deadlineAt != null && now.isAfter(deadlineAt.plus(grace));
+    }
+
+    public int getFocusLostCount() {
+        return focusLostCount;
+    }
+
+    public int loseFocus() {
+        return ++focusLostCount;
     }
 
     /** Hands the attempt in for grading. Only valid while still in progress. */

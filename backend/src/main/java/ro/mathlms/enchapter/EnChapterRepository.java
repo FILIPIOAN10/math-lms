@@ -16,8 +16,9 @@ public interface EnChapterRepository extends JpaRepository<EnChapter, Long> {
      * The questions and requirements of every test that the teacher pointed at this chapter themselves. Native: the
      * quiz tables belong to the quiz package, which already depends on this one.
      */
-    @Query(value = "select (select count(*) from quiz_items where en_chapter_id = :id)"
-            + " + (select count(*) from quiz_item_parts where en_chapter_id = :id)", nativeQuery = true)
+    @Query(value = "select (select count(*) from quiz_items where en_chapter_id = :id and deleted_at is null)"
+            + " + (select count(*) from quiz_item_parts p join quiz_items i on i.id = p.item_id"
+            + " where p.en_chapter_id = :id and i.deleted_at is null)", nativeQuery = true)
     long countChosenBy(@org.springframework.data.repository.query.Param("id") Long id);
 
     /** Where a new chapter goes: after the last one. */

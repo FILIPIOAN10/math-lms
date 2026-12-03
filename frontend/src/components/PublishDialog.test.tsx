@@ -29,6 +29,22 @@ function renderDialog(over: {
 }
 
 describe('PublishDialog', () => {
+  it('3.4: "Numără ieșirile din test" switches the count on for this test once it is published', async () => {
+    const user = userEvent.setup()
+    const setFocusTracking = vi.fn(() => Promise.resolve(true))
+    const setQuizPublished = vi.fn(() => Promise.resolve({} as QuizSummary))
+    render(
+      <PublishDialog
+        open onClose={vi.fn()} quiz={{ id: 7, title: 'Simulare EN' }} quizClassId={null} classes={[]}
+        onPublished={vi.fn()} setQuizPublished={setQuizPublished} setFocusTracking={setFocusTracking}
+      />,
+    )
+    await user.click(screen.getByTestId('publish-track-focus'))
+    await user.click(screen.getByRole('button', { name: 'Publică' }))
+    expect(setQuizPublished).toHaveBeenCalledWith(7, true)
+    expect(setFocusTracking).toHaveBeenCalledWith(7, true)
+  })
+
   it('publishes and gives the homework in one step, with a deadline a week away pre-filled', async () => {
     const user = userEvent.setup()
     const { publishAndAssign, setQuizPublished, onPublished, onClose } = renderDialog()

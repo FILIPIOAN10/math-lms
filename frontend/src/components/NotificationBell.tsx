@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Award, Bell, BookOpen, CalendarClock, CalendarRange, CheckCheck, FileCheck2, Inbox, Sparkles, UserPlus, type LucideIcon } from 'lucide-react'
+import { Award, Bell, BookOpen, CalendarClock, CalendarRange, CheckCheck, FileCheck2, Inbox, Megaphone, Sparkles, UserPlus, type LucideIcon } from 'lucide-react'
 import { Menu } from '@base-ui/react/menu'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -26,6 +26,7 @@ const ICONS: Record<NotificationType, LucideIcon> = {
   FOLLOWUP_ASSIGNED: Sparkles,
   BADGE_EARNED: Award,
   WEEKLY_DIGEST: CalendarRange,
+  ANNOUNCEMENT: Megaphone,
 }
 
 /**

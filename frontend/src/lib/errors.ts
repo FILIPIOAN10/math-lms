@@ -41,3 +41,26 @@ export function errorMessage(e: unknown): string {
   }
   return 'Operația a eșuat. Reîncearcă.'
 }
+
+/** What kind of failure a page shows (components/ErrorState): each has its own picture, words and way forward. */
+export type ErrorKind = 'offline' | 'forbidden' | 'notFound' | 'server'
+
+/** The kind of a failed API call, by what came back: nothing at all → offline, 403, 404, anything else → server. */
+export function errorKind(e: unknown): ErrorKind {
+  const { body, status } = (e ?? {}) as { body?: string; status?: number }
+  const gateway = status === 502 || status === 503 || status === 504
+  if (e instanceof TypeError || status === 0 || (gateway && (!body || body.trimStart().startsWith('<')))) return 'offline'
+  if (status === 403) return 'forbidden'
+  if (status === 404) return 'notFound'
+  return 'server'
+}
+
+/**
+ * The kind behind a message a page already turned into words (most pages keep only `errorMessage(e)`): the two
+ * sentences errorMessage writes itself say which; a browser that knows it is offline is offline whatever the words.
+ */
+export function kindOfMessage(message: string): ErrorKind {
+  if (message === CONNECTION_MESSAGE || (typeof navigator !== 'undefined' && navigator.onLine === false)) return 'offline'
+  if (message === NOT_FOUND_MESSAGE) return 'notFound'
+  return 'server'
+}

@@ -4,6 +4,7 @@ import { AuthProvider } from '@/context/AuthContext'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { AdminRoute } from '@/components/AdminRoute'
 import { AppShell } from '@/components/AppShell'
+import { useAuth } from '@/context/AuthContext'
 import { IdleSessionGuard } from '@/components/IdleSessionGuard'
 import { LoginRoute } from '@/components/LoginRoute'
 import { ReturnAfterSignIn } from '@/components/ReturnAfterSignIn'
@@ -51,7 +52,21 @@ const AdminEnChaptersPage = lazy(() => import('@/pages/AdminEnChaptersPage').the
 const AdminEnChapterSlotsPage = lazy(() => import('@/pages/AdminEnChapterSlotsPage').then((m) => ({ default: m.AdminEnChapterSlotsPage })))
 const AdminEnChapterPage = lazy(() => import('@/pages/AdminEnChapterPage').then((m) => ({ default: m.AdminEnChapterPage })))
 const AdminRecapPage = lazy(() => import('@/pages/AdminRecapPage').then((m) => ({ default: m.AdminRecapPage })))
+const AdminQuestionBankPage = lazy(() => import('@/pages/AdminQuestionBankPage').then((m) => ({ default: m.AdminQuestionBankPage })))
 const AdminAiImportPage = lazy(() => import('@/pages/AdminAiImportPage').then((m) => ({ default: m.AdminAiImportPage })))
+
+const AnnouncementsPage = lazy(() => import('@/components/Announcements').then((m) => ({ default: m.AnnouncementsPage })))
+
+/** 4.4: /anunturi is the student's and the parent's, each with their own list. */
+function AnnouncementsRoute() {
+  const { user } = useAuth()
+  const role = user?.role === 'PARENT' ? 'PARENT' : 'STUDENT'
+  return (
+    <RoleRoute role={role}>
+      <AnnouncementsPage role={role} />
+    </RoleRoute>
+  )
+}
 
 function App() {
   return (
@@ -145,6 +160,14 @@ function App() {
               element={
                 <AdminRoute>
                   <AdminRecapPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin/question-bank"
+              element={
+                <AdminRoute>
+                  <AdminQuestionBankPage />
                 </AdminRoute>
               }
             />
@@ -262,6 +285,7 @@ function App() {
                 </RoleRoute>
               }
             />
+            <Route path="/anunturi" element={<AnnouncementsRoute />} />
             <Route
               path="/saptamana"
               element={

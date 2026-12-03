@@ -81,9 +81,17 @@ public class Quiz {
     @Column(name = "shuffle_items", nullable = false)
     private boolean shuffleItems;
 
+    /** 3.4 (V91): count how often a student leaves the running test (the teacher sees it at grading). */
+    @Column(name = "track_focus_loss", nullable = false)
+    private boolean trackFocusLoss;
+
     /** Each attempt gets the options of each grilă in an order of its own (V65). */
     @Column(name = "shuffle_options", nullable = false)
     private boolean shuffleOptions;
+
+    /** 4.1 (V94): a template to start tests from - out of the test list, never published. */
+    @Column(name = "is_template", nullable = false)
+    private boolean template;
 
     public static final int MAX_ATTEMPTS = 20;
 
@@ -140,6 +148,14 @@ public class Quiz {
         this.maxAttempts = attempts;
     }
 
+    public boolean isTrackFocusLoss() {
+        return trackFocusLoss;
+    }
+
+    public void trackFocusLoss(boolean on) {
+        this.trackFocusLoss = on;
+    }
+
     /** Decides only attempts started from now on: an open one keeps the order it began with. */
     public void shuffle(boolean items, boolean options) {
         this.shuffleItems = items;
@@ -179,5 +195,9 @@ public class Quiz {
             throw new IllegalArgumentException(field + " must not be blank");
         }
         return value;
+    }
+
+    public void markTemplate(boolean template) {
+        this.template = template;
     }
 }

@@ -9,4 +9,11 @@
   } catch (e) {
     // Storage blocked: stay light.
   }
+  try {
+    // Text size (src/lib/textSize.ts): "large" / "xlarge" saved under "mathlms-text-size", normal otherwise.
+    var size = localStorage.getItem('mathlms-text-size')
+    if (size === 'large' || size === 'xlarge') document.documentElement.setAttribute('data-text-size', size)
+  } catch {
+    // Storage blocked: normal size.
+  }
 })()

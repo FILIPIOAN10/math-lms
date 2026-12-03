@@ -1,6 +1,7 @@
 package ro.mathlms.quiz;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -8,6 +9,38 @@ import java.util.Collection;
 import java.util.List;
 
 public interface QuizItemRepository extends JpaRepository<QuizItem, Long> {
+
+    // --- deleted questions (V93): native, the entity's restriction hides them from every JPQL query ---
+
+    /** A question deleted a moment ago, for "Anulează"; empty if it was never deleted (or is gone for good). */
+    @Query(value = "select * from quiz_items where id = :id and deleted_at is not null", nativeQuery = true)
+    java.util.Optional<QuizItem> findDeleted(@Param("id") Long id);
+
+    @Query(value = "select id from quiz_items where deleted_at is not null and deleted_at < :before", nativeQuery = true)
+    List<Long> findDeletedBefore(@Param("before") java.time.Instant before);
+
+    @Query(value = "select id from quiz_items where quiz_id = :quizId and deleted_at is not null", nativeQuery = true)
+    List<Long> findDeletedOfQuiz(@Param("quizId") Long quizId);
+
+    @Query(value = "select image_key from quiz_items where id in :ids and image_key is not null", nativeQuery = true)
+    List<String> imageKeysOf(@Param("ids") Collection<Long> ids);
+
+    @Modifying
+    @Query(value = "delete from quiz_options where item_id in :ids", nativeQuery = true)
+    int purgeOptions(@Param("ids") Collection<Long> ids);
+
+    @Modifying
+    @Query(value = "delete from quiz_item_hints where item_id in :ids", nativeQuery = true)
+    int purgeHints(@Param("ids") Collection<Long> ids);
+
+    @Modifying
+    @Query(value = "delete from quiz_item_parts where item_id in :ids", nativeQuery = true)
+    int purgeParts(@Param("ids") Collection<Long> ids);
+
+    /** Only rows already marked deleted: a live question can never go this way. */
+    @Modifying
+    @Query(value = "delete from quiz_items where id in :ids and deleted_at is not null", nativeQuery = true)
+    int purgeItems(@Param("ids") Collection<Long> ids);
 
     long countByQuizId(Long quizId);
 

@@ -1,4 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { EmptyState } from '@/components/EmptyState'
+import { EMPTY } from '@/lib/emptyStates'
 import { MathContent } from '@/components/MathContent'
 import { ErrorState } from '@/components/ErrorState'
 import { Link, useNavigate } from 'react-router-dom'
@@ -297,7 +299,7 @@ function EnrollDialog({ open, onClose, schoolClass }: { open: boolean; onClose: 
         {error && <p className="text-sm text-destructive">{error}</p>}
 
         {roster.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Niciun elev înscris.</p>
+          <EmptyState text={EMPTY.teacher.noStudents} inline />
         ) : (
           <ul className="divide-y divide-border rounded-lg border border-border">
             {roster.map((r) => (
@@ -527,7 +529,7 @@ export function AdminContentPage() {
           </Card>
         )}
         {!loading && chapter && (
-          exercises.length === 0 ? <p className="text-muted-foreground">Niciun exercițiu. Adaugă exerciții, apoi poți face un test din ele.</p> : (
+          exercises.length === 0 ? <EmptyState text={EMPTY.teacher.noExercises} /> : (
             <div className="space-y-2">
               {exercises.map((ex, i) => (
                 <Card key={ex.id}>
@@ -554,7 +556,7 @@ export function AdminContentPage() {
 
         {/* Chapters level */}
         {!loading && book && !chapter && (
-          chapters.length === 0 ? <p className="text-muted-foreground">Niciun capitol.</p> : (
+          chapters.length === 0 ? <EmptyState text={EMPTY.teacher.noChapters} /> : (
             <RowList
               rows={chapters.map((c, i) => ({
                 id: c.id, title: c.title, description: c.description,
@@ -570,7 +572,7 @@ export function AdminContentPage() {
 
         {/* Books level */}
         {!loading && cls && !book && (
-          books.length === 0 ? <p className="text-muted-foreground">Nicio carte.</p> : (
+          books.length === 0 ? <EmptyState text={EMPTY.teacher.noBooks} /> : (
             <RowList
               rows={books.map((b) => ({
                 id: b.id, title: b.title, description: b.description,
@@ -584,7 +586,7 @@ export function AdminContentPage() {
 
         {/* Classes level */}
         {!loading && !cls && (
-          classes.length === 0 ? <p className="text-muted-foreground">Nicio clasă. Adaugă prima.</p> : (
+          classes.length === 0 ? <EmptyState text={EMPTY.teacher.noClasses} /> : (
             <div className="space-y-2">
               {classes.map((c) => (
                 <ClassCard

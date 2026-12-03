@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { EmptyState } from '@/components/EmptyState'
+import { EMPTY } from '@/lib/emptyStates'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
-import { EmptyArt } from '@/components/EmptyArt'
 import { ErrorState } from '@/components/ErrorState'
 import { Card, CardContent } from '@/components/ui/card'
 import { AttemptModeBadge } from '@/components/AttemptModeBadge'
@@ -278,11 +279,10 @@ export function StudentQuizListPage() {
             <section className="space-y-2" data-testid="quizzes-todo">
               <h2 className="font-medium">De făcut</h2>
               {todo.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  {done.length === 0
-                    ? 'Niciun test publicat momentan. Revino după ce profesorul publică unul.'
-                    : 'Nimic de făcut acum.'}
-                </p>
+                <EmptyState
+                  text={EMPTY.student.noTests}
+                  title={done.length === 0 ? undefined : 'Nimic de făcut acum.'}
+                />
               ) : (
                 todo.map((card) => (
                   <QuizCardView key={card.quizId} card={card} now={loadedAt} showClass={showClass} clock={openTestClock(card)} />
@@ -317,10 +317,7 @@ export function StudentQuizListPage() {
               )}
               {done.length > 0 && shownDone.length === 0 && <NoMatches onClear={clearDoneFilters} />}
               {done.length === 0 ? (
-                <div className="flex items-center gap-3 rounded-xl border border-dashed bg-background p-4">
-                  <EmptyArt symbol="π" />
-                  <p className="text-sm text-muted-foreground">Nu ai dat încă niciun test.</p>
-                </div>
+                <EmptyState text={EMPTY.student.noAttempts} symbol="π" />
               ) : (
                 shownDone.map((card) => (
                   <QuizCardView key={card.quizId} card={card} now={loadedAt} showClass={showClass} clock={openTestClock(card)} />

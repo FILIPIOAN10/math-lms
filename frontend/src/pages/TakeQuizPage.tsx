@@ -18,7 +18,7 @@ import { PartsView } from '@/components/PartsView'
 import { parseOnly } from '@/lib/mistakes'
 import { numberItems, parseSection } from '@/lib/sections'
 import { clearFlags, loadFlags, saveFlags, toggled } from '@/lib/flags'
-import { Check, ChevronLeft, ChevronRight, CloudOff, Flag, GalleryHorizontal, LoaderCircle } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, CloudOff, EyeOff, Flag, GalleryHorizontal, LoaderCircle, Maximize } from 'lucide-react'
 import {
   ApiError,
   getMyAssignments,
@@ -26,6 +26,7 @@ import {
   ownPhotoUrl,
   revealQuizHint,
   saveQuizAnswer,
+  reportFocusLost,
   startQuizAttempt,
   submitQuizAttempt,
   uploadQuizPhoto,
@@ -245,6 +246,33 @@ export function TakeQuizPage() {
       cancelled = true
     }
   }, [quizId, practice])
+
+  // 3.4 Focus mode. While a graded test runs: closing or reloading the tab asks first (the answers are saved, but the
+  // clock keeps running), and leaving it for another tab or app is counted - shown to the student as a plain fact,
+  // and to the teacher only where they asked for it (an EN mock; the server ignores it otherwise). Never a penalty.
+  const testRunning = attempt !== null && !practice && attempt.status === 'IN_PROGRESS'
+  const [timesLeft, setTimesLeft] = useState(0)
+  const runningAttempt = useRef<number | null>(null)
+  runningAttempt.current = testRunning ? attempt.attemptId : null
+  useEffect(() => {
+    if (!testRunning) return
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = '' // older browsers need it set to show their own "Leave site?" question
+    }
+    const onVisibility = () => {
+      const id = runningAttempt.current
+      if (document.visibilityState !== 'hidden' || id === null) return
+      setTimesLeft((n) => n + 1)
+      reportFocusLost(id).catch(() => undefined) // a lost count is no reason to bother the student
+    }
+    window.addEventListener('beforeunload', warn)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('beforeunload', warn)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [testRunning])
 
   const deadlineAt = attempt?.deadlineAt ?? null
   useEffect(() => {
@@ -474,7 +502,8 @@ export function TakeQuizPage() {
       sentPartResults.current = Object.fromEntries(
         Object.entries(restoredPartResults).map(([itemId, typed]) => [itemId, partResultsKey(typed)]))
       // Answers this browser made but never got onto the server (a reload while offline): shown, and sent again.
-      for (const waiting of storedPending(data.attemptId)) {
+      const waitingHere = storedPending(data.attemptId)
+      for (const waiting of waitingHere) {
         if (waiting.partValues) restoredPartResults[waiting.itemId] = { ...waiting.partValues }
         else if (waiting.optionId !== null) restoredChoices[waiting.itemId] = waiting.optionId
         else restoredNumbers[waiting.itemId] = waiting.value ?? ''
@@ -488,6 +517,23 @@ export function TakeQuizPage() {
       setReceivedAt(Date.now())
       setNow(Date.now())
       setAttempt(data)
+      // Back after a reload or a closed tab: say plainly that nothing was lost, and that a timed test did not wait.
+      if (data.answers.length > 0 || waitingHere.length > 0) {
+        toast({
+          message: `Am recuperat răspunsurile tale.${data.deadlineAt ? ' Timpul a continuat să curgă.' : ''}`,
+          tone: 'success',
+          key: 'quiz-restored',
+        })
+      }
+      if (waitingHere.length > 0) {
+        toast({
+          message: waitingHere.length === 1
+            ? '1 răspuns se va trimite când revine internetul.'
+            : `${roCount(waitingHere.length, 'răspuns', 'răspunsuri')} se vor trimite când revine internetul.`,
+          tone: 'warning',
+          key: 'quiz-restored-pending',
+        })
+      }
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -891,6 +937,31 @@ export function TakeQuizPage() {
               <GalleryHorizontal aria-hidden="true" />
               O întrebare pe ecran
             </Button>
+          )}
+          {/* Fullscreen only when asked (and where the browser has it: not on an iPhone). */}
+          {!practice && typeof document !== 'undefined' && document.fullscreenEnabled && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-2 ml-2"
+              data-testid="fullscreen"
+              onClick={() => {
+                if (document.fullscreenElement) void document.exitFullscreen?.()
+                else void document.documentElement.requestFullscreen?.().catch(() => undefined)
+              }}
+            >
+              <Maximize aria-hidden="true" />
+              Ecran complet
+            </Button>
+          )}
+          {timesLeft > 0 && testRunning && (
+            <p data-testid="focus-lost" role="status" className="mt-2 flex items-center gap-2 rounded-lg bg-background px-3 py-2 text-sm text-muted-foreground">
+              <EyeOff aria-hidden="true" className="size-4 shrink-0" />
+              <span>
+                Ai ieșit din test {timesLeft === 1 ? 'o dată' : `de ${timesLeft} ori`}.
+                {attempt.focusTracked ? ' Profesorul vede câte ieșiri au fost la acest test.' : ' Răspunsurile rămân salvate.'}
+              </span>
+            </p>
           )}
           {filtered && (
             <p data-testid="practice-only" className="mt-1 text-sm">

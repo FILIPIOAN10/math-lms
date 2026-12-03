@@ -64,6 +64,7 @@ class ClassGradebookIntegrationTest {
     @Autowired private QuizItemRepository itemRepository;
     @Autowired private QuizAttemptRepository attemptRepository;
     @Autowired private AssignmentRepository assignmentRepository;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private User student(String name, String tag, SchoolClass schoolClass) {
         User user = userRepository.save(new User(name.toLowerCase() + "." + tag + "@scoala.ro", name + " " + tag, Role.STUDENT));
@@ -164,5 +165,103 @@ class ClassGradebookIntegrationTest {
         mockMvc.perform(get(url).with(as(stranger.getEmail(), "TEACHER"))).andExpect(status().isNotFound());
         mockMvc.perform(get(url).with(as(ana.getEmail(), "STUDENT"))).andExpect(status().isForbidden());
         mockMvc.perform(get(url)).andExpect(status().isUnauthorized());
+    }
+    /** A test worth 9 points: score s gives the grade 1 + s, a whole number. */
+    private Quiz nine(String title, SchoolClass schoolClass) {
+        Quiz quiz = new Quiz(title, null);
+        quiz.assignToClass(schoolClass);
+        quiz.publish();
+        quiz = quizRepository.save(quiz);
+        itemRepository.save(new QuizItem(quiz, 0, QuizItemType.OPEN, "Rezolvă.", 9, null));
+        return quiz;
+    }
+
+    /** A graded paper handed in at {@code at} (Bucharest wall time). */
+    private void gradedOn(Quiz quiz, User who, int score, String at) {
+        QuizAttempt attempt = new QuizAttempt(quiz, who, T0, AttemptMode.TEST);
+        attempt.submit();
+        attempt.markGraded(score);
+        attempt = attemptRepository.save(attempt);
+        jdbc.update("update quiz_attempts set submitted_at = ? where id = ?",
+                java.sql.Timestamp.from(java.time.LocalDateTime.parse(at).atZone(ClassGradebookService.SCHOOL_ZONE).toInstant()),
+                attempt.getId());
+    }
+
+    @Test
+    void aPeriodKeepsOnlyThePapersHandedInOnItsDaysAndAveragesThem() {
+        SchoolClass cls = classRepository.save(new SchoolClass("Clasa g4", null));
+        User ana = student("Ana", "g4", cls);
+        User bob = student("Bob", "g4", cls);
+        Quiz first = nine("Fracții g4", cls);
+        Quiz second = nine("Ecuații g4", cls);
+        Quiz later = nine("Geometrie g4", cls);
+        gradedOn(first, ana, 7, "2026-10-05T10:00");   // 8
+        gradedOn(second, ana, 8, "2027-01-31T23:30");  // 9, the last evening of the semester (UTC: still the 31st)
+        gradedOn(first, bob, 5, "2026-10-06T10:00");   // 6
+        gradedOn(later, ana, 9, "2027-02-01T00:30");   // the second semester: not in the first
+
+        ClassGradebookService.Period semester = ClassGradebookService.Period.of(
+                java.time.LocalDate.of(2026, 9, 1), java.time.LocalDate.of(2027, 1, 31));
+        Gradebook book = service.forClass(cls.getId(), semester);
+
+        assertThat(semester.label()).isEqualTo("Semestrul I · 2026–2027");
+        assertThat(book.tests()).extracting(TestColumn::title).containsExactly("Fracții g4", "Ecuații g4");
+        assertThat(book.tests()).extracting(TestColumn::date)
+                .containsExactly(java.time.LocalDate.of(2026, 10, 6), java.time.LocalDate.of(2027, 1, 31));
+        assertThat(ClassGradebookService.studentAverage(book.students().get(0))).isEqualByComparingTo("8.50");
+        assertThat(ClassGradebookService.studentAverage(book.students().get(1))).isEqualByComparingTo("6.00");
+        assertThat(ClassGradebookService.testAverage(book, 0)).isEqualByComparingTo("7.00");
+        assertThat(ClassGradebookService.testAverage(book, 1)).isEqualByComparingTo("9.00");
+        assertThat(ClassGradebookService.Period.of(java.time.LocalDate.of(2027, 2, 1), java.time.LocalDate.of(2027, 8, 31)).label())
+                .isEqualTo("Semestrul II · 2026–2027");
+    }
+
+    @Test
+    void excelAndPdfDownloadsAreRealFilesAndJournalled() throws Exception {
+        User owner = userRepository.save(new User("prof.g5@scoala.ro", "Prof g5", Role.TEACHER));
+        SchoolClass cls = new SchoolClass("Clasa g5", null);
+        cls.assignTeacher(owner.getId());
+        cls = classRepository.save(cls);
+        User ana = student("Ana", "g5", cls);
+        User bob = student("Ștefan", "g5", cls);
+        Quiz quiz = nine("Fracții g5", cls);
+        gradedOn(quiz, ana, 7, "2026-10-05T10:00");
+        gradedOn(quiz, bob, 8, "2026-10-05T11:00");
+        gradedOn(nine("Vechi g5", cls), ana, 1, "2025-10-05T10:00"); // last year: outside the period
+        String base = "/api/admin/classes/" + cls.getId() + "/grades.";
+        String days = "?from=2026-09-01&to=2027-01-31";
+
+        byte[] xlsx = mockMvc.perform(get(base + "xlsx" + days).with(as(owner.getEmail(), "TEACHER")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", containsString("spreadsheetml")))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andReturn().getResponse().getContentAsByteArray();
+        String sheet = null;
+        try (var zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(xlsx))) {
+            for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+                if (entry.getName().equals("xl/worksheets/sheet1.xml")) {
+                    sheet = new String(zip.readAllBytes(), StandardCharsets.UTF_8);
+                }
+            }
+        }
+        assertThat(sheet).isNotNull().contains("Fracții g5").contains("Ștefan G5").contains("Semestrul I · 2026–2027")
+                .doesNotContain("Vechi g5");
+        // title, period, header (row 4), 2 students, the averages row
+        assertThat(sheet.split("<row ", -1)).hasSize(1 + 6);
+
+        byte[] pdf = mockMvc.perform(get(base + "pdf" + days).with(as(owner.getEmail(), "TEACHER")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "application/pdf"))
+                .andReturn().getResponse().getContentAsByteArray();
+        try (var doc = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(doc);
+            assertThat(doc.getNumberOfPages()).isEqualTo(1);
+            assertThat(text).contains("Clasa g5").contains("Ștefan G5").contains("8,50").doesNotContain("Vechi g5");
+        }
+
+        mockMvc.perform(get(base + "pdf?from=2027-01-31&to=2026-09-01").with(as(owner.getEmail(), "TEACHER")))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select count(*) from admin_audit_log where action = 'GRADEBOOK_EXPORTED' and entity_id = ?",
+                Long.class, cls.getId())).isEqualTo(2L);
     }
 }

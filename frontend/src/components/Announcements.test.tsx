@@ -1,0 +1,72 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AnnouncementsStrip, ClassAnnouncements } from '@/components/Announcements'
+import type { Announcement, TeacherAnnouncement } from '@/lib/api'
+
+const api = vi.hoisted(() => ({
+  getMyAnnouncements: vi.fn(),
+  markAnnouncementRead: vi.fn(),
+  getClassAnnouncements: vi.fn(),
+  createAnnouncement: vi.fn(),
+  updateAnnouncement: vi.fn(),
+  deleteAnnouncement: vi.fn(),
+}))
+vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
+
+const reader = (over: Partial<Announcement> = {}): Announcement => ({
+  id: 1, classId: 3, className: '8B', authorName: 'Prof Ana', body: 'Joi avem test.', pinned: false,
+  expiresAt: null, createdAt: '2026-12-03T09:00:00Z', read: false, ...over,
+})
+
+const sent = (over: Partial<TeacherAnnouncement> = {}): TeacherAnnouncement => ({
+  id: 9, body: 'Joi avem test.', pinned: false, visibleToParents: true, expiresAt: null,
+  createdAt: '2026-12-03T09:00:00Z', updatedAt: null, expired: false, readCount: 18, audienceCount: 24, ...over,
+})
+
+beforeEach(() => {
+  Object.values(api).forEach((fn) => fn.mockReset())
+  api.markAnnouncementRead.mockResolvedValue(undefined)
+})
+
+describe('AnnouncementsStrip', () => {
+  it('shows what is unread or pinned on Acasă; "Am citit" marks it read (a pinned one stays, marked)', async () => {
+    api.getMyAnnouncements.mockResolvedValue([reader({ pinned: true }), reader({ id: 2, body: 'Vechi', read: true })])
+    render(<MemoryRouter><AnnouncementsStrip role="STUDENT" /></MemoryRouter>)
+
+    const card = await screen.findByTestId('announcement')
+    expect(card).toHaveTextContent('Joi avem test.')
+    expect(screen.queryByText('Vechi')).not.toBeInTheDocument() // read and not pinned: only on /anunturi
+    await userEvent.click(within(card).getByRole('button', { name: 'Am citit' }))
+    expect(api.markAnnouncementRead).toHaveBeenCalledWith('STUDENT', 1)
+    expect(card).toHaveTextContent('Citit ✓')
+    expect(screen.getByRole('link', { name: 'Toate anunțurile (2)' })).toHaveAttribute('href', '/anunturi')
+  })
+
+  it('shows nothing when there is nothing to read', async () => {
+    api.getMyAnnouncements.mockResolvedValue([reader({ read: true })])
+    const { container } = render(<MemoryRouter><AnnouncementsStrip role="PARENT" /></MemoryRouter>)
+    await vi.waitFor(() => expect(api.getMyAnnouncements).toHaveBeenCalledWith('PARENT'))
+    expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('ClassAnnouncements', () => {
+  it('lists what was sent with "citit de X din Y" and sends a new one', async () => {
+    api.getClassAnnouncements.mockResolvedValue([sent()])
+    api.createAnnouncement.mockResolvedValue(sent({ id: 10, body: 'Nou', readCount: 0 }))
+    render(<ClassAnnouncements classId={3} />)
+
+    expect(await screen.findByTestId('read-count')).toHaveTextContent('citit de 18 din 24')
+    await userEvent.click(screen.getByRole('button', { name: 'Anunț nou' }))
+    await userEvent.type(screen.getByLabelText('Textul anunțului'), 'Nou')
+    await userEvent.click(screen.getByLabelText('Trimite și pe email'))
+    await userEvent.click(screen.getByRole('button', { name: 'Trimite anunțul' }))
+
+    expect(api.createAnnouncement).toHaveBeenCalledWith(3, {
+      body: 'Nou', pinned: false, visibleToParents: true, expiresAt: null, sendEmail: true,
+    })
+    expect(await screen.findAllByTestId('teacher-announcement')).toHaveLength(2)
+  })
+})

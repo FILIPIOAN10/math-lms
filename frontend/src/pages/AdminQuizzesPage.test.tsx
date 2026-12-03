@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { clearToasts, readToasts } from '@/lib/toast'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminQuizzesPage } from '@/pages/AdminQuizzesPage'
 import type { QuizDetail, QuizSummary } from '@/lib/api'
@@ -15,6 +16,7 @@ const api = vi.hoisted(() => ({
   copyQuiz: vi.fn(),
   deleteQuiz: vi.fn(),
   deleteQuizItem: vi.fn(),
+  restoreQuizItem: vi.fn(),
   moveQuizItem: vi.fn(),
   duplicateQuizItem: vi.fn(),
   listChapterOptions: vi.fn(),
@@ -418,6 +420,33 @@ describe('AdminQuizzesPage', () => {
     expect(within(draft).queryByRole('link', { name: 'Dă ca temă' })).not.toBeInTheDocument()
   })
 
+  it('"Anulează" right after publishing takes the test back, unless a student already started it', async () => {
+    clearToasts()
+    renderAt('/admin/quizzes')
+    const draft = await row('Ciornă nouă')
+    await userEvent.click(within(draft).getByRole('button', { name: 'Publică' }))
+    const dialog = await screen.findByRole('dialog')
+    const homework = within(dialog).getByRole('checkbox', { name: 'Dă-l și ca temă' })
+    if ((homework as HTMLInputElement).checked) await userEvent.click(homework) // only a plain publish offers "Anulează"
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Publică' }))
+
+    const published = await waitFor(() => {
+      const t = readToasts().find((x) => x.message === '„Ciornă nouă” e publicat.')
+      expect(t).toBeDefined()
+      return t!
+    })
+    const draftId = api.setQuizPublished.mock.calls[0][0]
+    expect(api.setQuizPublished).toHaveBeenCalledWith(draftId, true)
+
+    api.getQuizActivity.mockResolvedValueOnce({ studentsWriting: 1, homeworkClasses: 0 })
+    published.action?.onClick()
+    await waitFor(() => expect(readToasts().some((t) => t.message.startsWith('Un elev a început deja testul'))).toBe(true))
+    expect(api.setQuizPublished).not.toHaveBeenCalledWith(draftId, false)
+
+    published.action?.onClick()
+    await waitFor(() => expect(api.setQuizPublished).toHaveBeenCalledWith(draftId, false))
+  })
+
   it('shows the numbers on each row and a visible link to the statistics of a published test', async () => {
     api.listQuizSummaries.mockResolvedValue([
       { quizId: 7, questions: 18, papers: 24, average: 7.42, dueAt: '2026-11-02T18:00:00Z', toCheck: 0 },
@@ -491,7 +520,7 @@ describe('AdminQuizzesPage', () => {
     await userEvent.click(within(await row('Simulare EN')).getByRole('button', { name: 'Mai multe acțiuni pentru Simulare EN' }))
 
     const items = (await screen.findAllByRole('menuitem')).map((i) => i.textContent)
-    expect(items).toEqual(['Editează detaliile', 'Copiază', 'Depublică', 'Șterge'])
+    expect(items).toEqual(['Editează detaliile', 'Copiază', 'Salvează ca șablon', 'Depublică', 'Șterge'])
   })
 
   it('offers to try again when the list could not load', async () => {
@@ -580,17 +609,26 @@ describe('AdminQuizzesPage', () => {
     expect(screen.getByRole('link', { name: 'Înapoi la teste' })).toHaveAttribute('href', '/admin/quizzes')
   })
 
-  it('asks in a dialog before deleting an item', async () => {
+  it('deletes an item at once and "Anulează" brings it back', async () => {
     api.deleteQuizItem.mockResolvedValue(undefined)
+    api.restoreQuizItem.mockResolvedValue(undefined)
+    clearToasts()
     renderAt('/admin/quizzes/7')
     await screen.findByText('Cât face 2+2?')
 
     expect(screen.queryByRole('button', { name: 'Șterge întrebarea 1' })).not.toBeInTheDocument() // not next to Editează
     await userEvent.click(screen.getByRole('button', { name: 'Mai multe acțiuni pentru întrebarea 1' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Șterge întrebarea' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Ștergi întrebarea 1?' })).getByRole('button', { name: 'Șterge' }))
 
+    expect(screen.queryByRole('dialog', { name: /Ștergi întrebarea/ })).not.toBeInTheDocument()
     await waitFor(() => expect(api.deleteQuizItem).toHaveBeenCalledWith(70))
+    const shown = await waitFor(() => {
+      const t = readToasts().find((x) => x.message === 'Întrebarea 1 a fost ștearsă.')
+      expect(t).toBeDefined()
+      return t!
+    })
+    shown.action?.onClick()
+    await waitFor(() => expect(api.restoreQuizItem).toHaveBeenCalledWith(70))
   })
 })
 

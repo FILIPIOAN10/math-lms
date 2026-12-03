@@ -1,4 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { EmptyState } from '@/components/EmptyState'
+import { EMPTY } from '@/lib/emptyStates'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
@@ -408,7 +410,7 @@ export function AdminAssignmentsPage() {
         {error && <p className="text-sm text-destructive">{error}</p>}
         {loading && <LoadingCards />}
         {!loading && assignments.length === 0 && (
-          <p className="text-sm text-muted-foreground">Nicio temă încă. Apasă „Dă o temă”.</p>
+          <EmptyState text={EMPTY.teacher.noAssignments} />
         )}
         {assignments.length >= FILTER_FROM && (
           <FilterBar

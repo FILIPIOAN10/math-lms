@@ -1,3 +1,4 @@
+import { readToasts } from '@/lib/toast'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
@@ -512,6 +513,19 @@ describe('AdminGradingPage', () => {
       await userEvent.keyboard('nap')
       expect(box).toHaveValue('nap')
       expect(screen.getByRole('heading', { name: 'Ana — Simulare EN' })).toBeInTheDocument()
+    })
+
+    it('a digit pressed with nothing focused grades the first open question; above its points it says so', async () => {
+      renderPage('/admin/grading?attempt=50')
+      await screen.findByRole('heading', { name: 'Ana — Simulare EN' })
+      ;(document.activeElement as HTMLElement | null)?.blur()
+
+      await userEvent.keyboard('9')
+      expect(readToasts().map((t) => t.message)).toContain('Întrebarea are maxim 4p.')
+      await userEvent.keyboard('2')
+      const group = screen.getByRole('radiogroup', { name: 'Puncte acordate' })
+      await waitFor(() => expect(within(group).getByRole('radio', { name: '2' })).toHaveAttribute('aria-checked', 'true'))
+      await waitFor(() => expect(api.gradeOpenItem).toHaveBeenCalled())
     })
 
     it('lists the keys on "?"', async () => {

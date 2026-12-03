@@ -139,6 +139,13 @@ public class QuizAttemptController {
      * retry), a repeat after a dropped connection replays the first result instead of answering "already handed in";
      * the same key from another account is refused (422), never replayed.
      */
+    /** 3.4: the student left the running test; counted where the teacher asked for it, a no-op otherwise. */
+    @PostMapping("/api/quiz/attempts/{attemptId}/focus-lost")
+    public ResponseEntity<Void> focusLost(@PathVariable Long attemptId, Authentication auth) {
+        service.focusLost(attemptId, auth.getName());
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/api/quiz/attempts/{attemptId}/submit")
     public AttemptResultDto submit(@PathVariable Long attemptId,
                                    @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,

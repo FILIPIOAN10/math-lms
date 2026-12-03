@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
   uploadQuizPhoto: vi.fn(),
   deleteQuizPhoto: vi.fn(),
   submitQuizAttempt: vi.fn(),
+  reportFocusLost: vi.fn(),
   revealQuizHint: vi.fn(),
   getStudentQuizzes: vi.fn(),
   getQuizPreview: vi.fn(),
@@ -488,6 +489,47 @@ describe('TakeQuizPage', () => {
   })
 
   describe('graded test (default)', () => {
+    it('3.4: back after a reload, says the answers were recovered and the clock kept running', async () => {
+      clearToasts()
+      api.startQuizAttempt.mockResolvedValue({
+        ...started('TEST', [{ itemId: 100, selectedOptionId: 1000, photoUploaded: false, feedback: null, photoIds: [] }]),
+        deadlineAt: '2026-10-04T12:30:00Z',
+      })
+      renderPage('')
+      await userEvent.click(await screen.findByRole('button', { name: /Începe testul|Continuă/ }))
+      await screen.findByText('Alege varianta corecta')
+      expect(readToasts().map((t) => t.message)).toContain('Am recuperat răspunsurile tale. Timpul a continuat să curgă.')
+    })
+
+    it('3.4: leaving the tab is counted, said to the student, and reported to the server', async () => {
+      api.reportFocusLost.mockResolvedValue(undefined)
+      api.startQuizAttempt.mockResolvedValue({ ...started('TEST'), focusTracked: true })
+      renderPage('')
+      await begin('Începe testul')
+
+      const hide = (state: 'hidden' | 'visible') => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+        document.dispatchEvent(new Event('visibilitychange'))
+      }
+      hide('hidden')
+      hide('visible')
+      hide('hidden')
+      hide('visible')
+
+      expect(await screen.findByTestId('focus-lost')).toHaveTextContent('Ai ieșit din test de 2 ori. Profesorul vede')
+      expect(api.reportFocusLost).toHaveBeenCalledTimes(2)
+      expect(api.reportFocusLost).toHaveBeenCalledWith(50)
+    })
+
+    it('3.4: a running test asks before the tab is closed', async () => {
+      api.startQuizAttempt.mockResolvedValue(started('TEST'))
+      renderPage('')
+      await begin('Începe testul')
+      const leave = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(leave)
+      expect(leave.defaultPrevented).toBe(true)
+    })
+
     it('shows a conflict on an untimed test instead of handing the paper in', async () => {
       api.startQuizAttempt.mockResolvedValue(started('TEST'))
       api.saveQuizAnswer.mockRejectedValue(new ApiError(409, 'Elementul e încă folosit sau intră în conflict cu unul existent.'))

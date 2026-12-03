@@ -55,6 +55,20 @@ describe('AccountPage', () => {
     localStorage.clear()
   })
 
+  it('makes the text bigger from "Aspect" and remembers it in this browser', async () => {
+    renderPage()
+    const aspect = await section('Aspect')
+    expect(within(aspect).getByRole('radio', { name: 'Text Normal' })).toBeChecked()
+
+    await userEvent.click(within(aspect).getByRole('radio', { name: 'Text Foarte mare' }))
+    expect(document.documentElement.dataset.textSize).toBe('xlarge')
+    expect(localStorage.getItem('mathlms-text-size')).toBe('xlarge')
+
+    await userEvent.click(within(aspect).getByRole('radio', { name: 'Text Normal' }))
+    expect(document.documentElement.hasAttribute('data-text-size')).toBe(false)
+    localStorage.clear()
+  })
+
   beforeEach(() => {
     Object.values(api).forEach((fn) => fn.mockReset())
     auth.logout.mockReset()

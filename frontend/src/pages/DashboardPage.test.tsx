@@ -39,6 +39,8 @@ const api = vi.hoisted(() => ({
   getChildEnMastery: vi.fn(),
   sendAssignmentReminder: vi.fn(),
   getGamification: vi.fn(),
+  getMyAnnouncements: vi.fn(),
+  markAnnouncementRead: vi.fn(),
   getMyEnGoal: vi.fn(),
   getMyLatestDigest: vi.fn(),
   getChildLatestDigest: vi.fn(),
@@ -83,6 +85,8 @@ beforeEach(() => {
   api.getChildLatestDigest.mockResolvedValue(null)
   api.hideChecklist.mockResolvedValue(undefined)
   api.markBadgesSeen.mockResolvedValue(undefined)
+  api.getMyAnnouncements.mockResolvedValue([])
+  api.markAnnouncementRead.mockResolvedValue(undefined)
 })
 
 describe('DashboardPage — student', () => {

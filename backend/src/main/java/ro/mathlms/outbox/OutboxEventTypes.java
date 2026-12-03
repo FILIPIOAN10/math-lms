@@ -12,6 +12,8 @@ public final class OutboxEventTypes {
     public static final String GDPR_EXPORT_BUILD = "GDPR_EXPORT_BUILD";
     /** Monday's "Săptămâna ta" email - one event per recipient (the student, the parent). */
     public static final String WEEKLY_DIGEST_EMAIL = "WEEKLY_DIGEST_EMAIL";
+    /** 4.4: one class announcement to one reader, when the teacher asked for emails. */
+    public static final String ANNOUNCEMENT_EMAIL = "ANNOUNCEMENT_EMAIL";
 
     private OutboxEventTypes() {
     }

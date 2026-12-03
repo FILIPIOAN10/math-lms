@@ -17,5 +17,7 @@ public enum NotificationType {
     /** A badge was earned (V89): the student. */
     BADGE_EARNED,
     /** Monday's "Săptămâna ta" summary (V90): the student and their parent. */
-    WEEKLY_DIGEST
+    WEEKLY_DIGEST,
+    /** A teacher's announcement to a class (V92): its students and, unless switched off, their parents. */
+    ANNOUNCEMENT
 }

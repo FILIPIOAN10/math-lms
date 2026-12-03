@@ -49,6 +49,8 @@ public class QuizAdminService {
     private final EnChapterLinks enChapterLinks;
     private final UnfinishedAttempts unfinishedAttempts;
     private final TeacherScope scope;
+    private final DeletedQuestionPurger purger;
+    private final java.time.Clock clock;
 
     public QuizAdminService(QuizRepository quizRepository, QuizItemRepository itemRepository,
                             QuizOptionRepository optionRepository, QuizItemHintRepository hintRepository,
@@ -56,7 +58,9 @@ public class QuizAdminService {
                             ExerciseRepository exerciseRepository, AfterCommitCacheEvictor cacheEvictor,
                             QuestionImageService imageService, AuditLog auditLog, QuizItemPartRepository partRepository,
                             EnChapterLinks enChapterLinks, UnfinishedAttempts unfinishedAttempts,
-                            TeacherScope scope) {
+                            TeacherScope scope, DeletedQuestionPurger purger, java.time.Clock clock) {
+        this.purger = purger;
+        this.clock = clock;
         this.enChapterLinks = enChapterLinks;
         this.unfinishedAttempts = unfinishedAttempts;
         this.scope = scope;
@@ -82,12 +86,94 @@ public class QuizAdminService {
     // --- quiz-level ---
 
     public List<Quiz> listQuizzes() {
-        return quizRepository.findAll();
+        return quizRepository.findAll().stream().filter(q -> !q.isTemplate()).toList();
     }
 
     /** Only this teacher's tests, filtered by the database (audit 2026-11-05 L2: it was findAll, then kept in memory). */
     public List<Quiz> listQuizzesOwnedBy(Long teacherId) {
-        return teacherId == null ? List.of() : quizRepository.findByTeacherId(teacherId);
+        return teacherId == null ? List.of()
+                : quizRepository.findByTeacherId(teacherId).stream().filter(q -> !q.isTemplate()).toList();
+    }
+
+    // --- 4.1 templates ---
+
+    /** The templates every teacher starts with: only settings, the questions are theirs to add. */
+    public enum BuiltInTemplate {
+        EN_MOCK("Simulare EN completă", "120 de minute, o singură încercare, ieșirile din test numărate.", 120, 1, true),
+        SHORT_TEST("Test de 20 de minute", "20 de minute, o singură încercare.", 20, 1, false),
+        PRACTICE("Exersare liberă", "Fără timp, încercări nelimitate, se poate exersa.", null, null, false);
+
+        public final String title;
+        public final String description;
+        public final Integer timeLimitMinutes;
+        public final Integer maxAttempts;
+        public final boolean trackFocusLoss;
+
+        BuiltInTemplate(String title, String description, Integer timeLimitMinutes, Integer maxAttempts,
+                        boolean trackFocusLoss) {
+            this.title = title;
+            this.description = description;
+            this.timeLimitMinutes = timeLimitMinutes;
+            this.maxAttempts = maxAttempts;
+            this.trackFocusLoss = trackFocusLoss;
+        }
+    }
+
+    public long countItems(Long quizId) {
+        return itemRepository.countByQuizId(quizId);
+    }
+
+    /** The teacher's own templates (an ADMIN sees every one), newest first. */
+    public List<Quiz> listTemplates(Long teacherId, boolean everyone) {
+        List<Quiz> all = everyone ? quizRepository.findAll()
+                : teacherId == null ? List.<Quiz>of() : quizRepository.findByTeacherId(teacherId);
+        return all.stream().filter(Quiz::isTemplate)
+                .sorted(java.util.Comparator.comparing(Quiz::getId).reversed()).toList();
+    }
+
+    /** "Salvează ca șablon": a copy of the test (questions and settings) kept as a template; the test is untouched. */
+    @Transactional
+    public Quiz saveAsTemplate(Long id) {
+        Quiz source = getQuiz(id);
+        if (source.isTemplate()) {
+            throw new InvalidQuizException("Acesta e deja un șablon.");
+        }
+        Quiz template = copyOf(source, source.getTitle(), true);
+        auditLog.record(AuditEvent.of(AuditAction.QUIZ_TEMPLATE_SAVED, template.getId(), template.getTitle())
+                .details("după testul „" + source.getTitle() + "”"));
+        return template;
+    }
+
+    /** "Test nou → Din șablon": a draft test with the template's questions and settings. */
+    @Transactional
+    public Quiz createFromTemplate(Long templateId, String title) {
+        Quiz template = getQuiz(templateId);
+        if (!template.isTemplate()) {
+            throw new QuizNotFoundException("QuizTemplate", templateId);
+        }
+        Quiz created = copyOf(template, title == null || title.isBlank() ? template.getTitle() : title.strip(), false);
+        auditLog.record(AuditEvent.of(AuditAction.QUIZ_CREATED, created.getId(), created.getTitle())
+                .details("din șablonul „" + template.getTitle() + "”"));
+        return created;
+    }
+
+    /** "Test nou → Din șablon" with a built-in one: an empty draft with its settings. */
+    @Transactional
+    public Quiz createFromBuiltIn(BuiltInTemplate preset, String title, Long schoolClassId) {
+        Quiz quiz = createQuiz(title == null || title.isBlank() ? preset.title : title.strip(), null, schoolClassId,
+                preset.timeLimitMinutes, preset.timeLimitMinutes == null, null, preset.maxAttempts);
+        quiz.trackFocusLoss(preset.trackFocusLoss);
+        return quizRepository.save(quiz);
+    }
+
+    /** Deletes one of the teacher's templates (nobody ever took it: templates are never published). */
+    @Transactional
+    public void deleteTemplate(Long id) {
+        Quiz template = getQuiz(id);
+        if (!template.isTemplate()) {
+            throw new QuizNotFoundException("QuizTemplate", id);
+        }
+        deleteQuiz(id);
     }
 
     /**
@@ -142,6 +228,14 @@ public class QuizAdminService {
     public Quiz setShuffle(Long id, boolean items, boolean options) {
         Quiz quiz = getQuiz(id);
         quiz.shuffle(items, options);
+        return quizRepository.save(quiz);
+    }
+
+    /** 3.4: whether the test counts how often a student leaves it while it runs (EN mocks). */
+    @Transactional
+    public Quiz setFocusTracking(Long id, boolean on) {
+        Quiz quiz = getQuiz(id);
+        quiz.trackFocusLoss(on);
         return quizRepository.save(quiz);
     }
 
@@ -304,6 +398,9 @@ public class QuizAdminService {
         Quiz quiz = getQuiz(id);
         QuizStatus before = quiz.getStatus();
         if (published) {
+            if (quiz.isTemplate()) {
+                throw new InvalidQuizException("Un șablon nu se publică: fă din el un test („Test nou → Din șablon”).");
+            }
             if (itemRepository.countByQuizId(id) == 0) {
                 throw new InvalidQuizException("Adaugă cel puțin o întrebare înainte să publici testul.");
             }
@@ -343,20 +440,29 @@ public class QuizAdminService {
     @Transactional
     public Quiz copyQuiz(Long id) {
         Quiz source = getQuiz(id);
-        Quiz copy = new Quiz(copyTitle(source.getTitle()), source.getDescription());
+        Quiz saved = copyOf(source, copyTitle(source.getTitle()), source.isTemplate());
+        auditLog.record(AuditEvent.of(AuditAction.QUIZ_COPIED, saved.getId(), saved.getTitle())
+                .details("copie după „" + source.getTitle() + "”"));
+        return saved;
+    }
+
+    /** The test's settings and every question, as a new draft (a template when {@code template}). */
+    private Quiz copyOf(Quiz source, String title, boolean template) {
+        Long id = source.getId();
+        Quiz copy = new Quiz(title, source.getDescription());
         copy.assignToClass(source.getSchoolClass());
         copy.changeTimeLimit(source.getTimeLimitMinutes());
         copy.allowPractice(source.isPracticeAllowed());
         copy.limitAttempts(source.getMaxAttempts());
         copy.shuffle(source.isShuffleItems(), source.isShuffleOptions());
+        copy.trackFocusLoss(source.isTrackFocusLoss());
         copy.tagChapter(source.getChapter());
         copy.ownedBy(scope.currentUserId()); // the copy belongs to whoever made it
+        copy.markTemplate(template);
         Quiz saved = quizRepository.save(copy);
         for (QuizItem item : itemRepository.findByQuizIdOrderByPosition(id)) {
             copyItem(item, saved, item.getPosition());
         }
-        auditLog.record(AuditEvent.of(AuditAction.QUIZ_COPIED, saved.getId(), saved.getTitle())
-                .details("copie după „" + source.getTitle() + "”"));
         return saved;
     }
 
@@ -371,6 +477,30 @@ public class QuizAdminService {
         QuizItem copy = copyItem(getItem(itemId), target, position);
         dropScoreCaches();
         return copy;
+    }
+
+    /**
+     * 4.2 "Adaugă în test" from the question bank: copies of the picked questions (with options, hints, parts and
+     * picture), at the end of the test, in the order given. The originals stay where they are.
+     */
+    @Transactional
+    public int importItems(Long quizId, List<Long> itemIds) {
+        Quiz target = getQuiz(quizId);
+        requireNotTaken(target, "nu mai poți adăuga întrebări");
+        List<QuizItem> existing = itemRepository.findByQuizIdOrderByPosition(quizId);
+        int position = existing.isEmpty() ? 0 : existing.get(existing.size() - 1).getPosition() + 1;
+        int added = 0;
+        for (Long itemId : new java.util.LinkedHashSet<>(itemIds)) {
+            QuizItem copy = copyItem(getItem(itemId), target, position++);
+            added++;
+            if (seenByStudents(target)) {
+                recordQuestion(AuditAction.QUESTION_ADDED, copy,
+                        QuestionNumbers.of(copy, itemRepository.findByQuizIdOrderByPosition(quizId)),
+                        copy.getPoints() + " p, din banca de întrebări");
+            }
+        }
+        dropScoreCaches();
+        return added;
     }
 
     /** A question with everything it holds, as a new one in {@code target}. */
@@ -538,6 +668,7 @@ public class QuizAdminService {
             imageService.deleteAfterCommit(item.getImageKey());
         }
         itemRepository.deleteAll(itemRepository.findByQuizIdOrderByPosition(id));
+        purger.purgeOfQuiz(id); // questions deleted a moment ago still hold the test's row
         quizRepository.delete(quiz);
         dropScoreCaches();
         AuditEvent deleted = AuditEvent.of(AuditAction.QUIZ_DELETED, id, quiz.getTitle());
@@ -907,12 +1038,44 @@ public class QuizAdminService {
                     QuestionNumbers.of(item, itemRepository.findByQuizIdOrderByPosition(quiz.getId())),
                     AuditText.snippet(item.getStatement(), 80));
         }
-        optionRepository.deleteByItemId(itemId);
-        hintRepository.deleteByItemId(itemId);
-        partRepository.deleteByItemId(itemId);
-        imageService.deleteAfterCommit(item.getImageKey());
-        itemRepository.delete(item);
+        // Only marked: "Anulează" can bring it back for RESTORE_WINDOW; the nightly purge removes it for good.
+        item.softDelete(clock.instant(), scope.currentUserId());
+        itemRepository.save(item);
         dropScoreCaches();
+    }
+
+    /** How long after deleting a question "Anulează" still works. */
+    public static final java.time.Duration RESTORE_WINDOW = java.time.Duration.ofMinutes(10);
+
+    /**
+     * "Anulează" after deleting a question: back in its place with its options, hints and picture - within
+     * {@link #RESTORE_WINDOW}, and only while the test is still not taken (a student starting it meanwhile froze it).
+     * Too late is a 409 with the reason.
+     */
+    @Transactional
+    public void restoreItem(Long itemId) {
+        QuizItem item = itemRepository.findDeleted(itemId)
+                .orElseThrow(() -> new QuizNotFoundException("QuizItem", itemId));
+        Quiz quiz = item.getQuiz();
+        if (item.getDeletedAt().plus(RESTORE_WINDOW).isBefore(clock.instant())) {
+            throw new QuizInUseException("Întrebarea a fost ștearsă acum mai mult de "
+                    + RESTORE_WINDOW.toMinutes() + " minute și nu mai poate fi adusă înapoi.");
+        }
+        requireNotTaken(quiz, "întrebarea ștearsă nu mai poate fi adusă înapoi");
+        item.restore();
+        itemRepository.save(item);
+        dropScoreCaches();
+        if (seenByStudents(quiz)) {
+            List<QuizItem> items = itemRepository.findByQuizIdOrderByPosition(quiz.getId());
+            recordQuestion(AuditAction.QUESTION_RESTORED, item, QuestionNumbers.of(item, items),
+                    AuditText.snippet(item.getStatement(), 80));
+        }
+    }
+
+    /** The test a deleted question belongs to, for the owner check before "Anulează". */
+    public Long quizIdOfDeletedItem(Long itemId) {
+        return itemRepository.findDeleted(itemId).map(item -> item.getQuiz().getId())
+                .orElseThrow(() -> new QuizNotFoundException("QuizItem", itemId));
     }
 
     /**

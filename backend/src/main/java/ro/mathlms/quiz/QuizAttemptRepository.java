@@ -82,6 +82,35 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
     List<CountedGradeRow> findCountedGrades(@Param("quizIds") Collection<Long> quizIds,
                                             @Param("studentIds") Collection<Long> studentIds);
 
+    /**
+     * {@link #findCountedGrades} limited to the papers handed in between {@code from} (inclusive) and {@code to}
+     * (exclusive): the gradebook of a period (a semester). The highest grade counts within the period, and each row
+     * carries when that paper was handed in.
+     */
+    @Query(nativeQuery = true, value = """
+            select distinct on (a.quiz_id, a.student_id)
+                   a.quiz_id as quizId, a.student_id as studentId, a.score as score, a.submitted_at as submittedAt
+              from quiz_attempts a
+             where a.quiz_id in (:quizIds) and a.student_id in (:studentIds)
+               and a.status = 'GRADED' and a.mode = 'TEST' and a.score is not null
+               and a.submitted_at >= :from and a.submitted_at < :to
+             order by a.quiz_id, a.student_id, a.score desc, a.id
+            """)
+    List<DatedGradeRow> findCountedGradesBetween(@Param("quizIds") Collection<Long> quizIds,
+                                                   @Param("studentIds") Collection<Long> studentIds,
+                                                   @Param("from") java.time.Instant from,
+                                                   @Param("to") java.time.Instant to);
+
+    interface DatedGradeRow {
+        Long getQuizId();
+
+        Long getStudentId();
+
+        Integer getScore();
+
+        java.time.Instant getSubmittedAt();
+    }
+
     interface CountedGradeRow {
         Long getQuizId();
 
@@ -184,7 +213,7 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
                    a.student_id as studentId, a.score as score, m.total as maxScore
               from quiz_attempts a
               join users u on u.id = a.student_id and u.erased = false
-              join (select quiz_id, sum(points) as total from quiz_items group by quiz_id) m on m.quiz_id = a.quiz_id
+              join (select quiz_id, sum(points) as total from quiz_items where deleted_at is null group by quiz_id) m on m.quiz_id = a.quiz_id
              where a.status = 'GRADED' and a.mode = 'TEST' and a.score is not null and m.total > 0
              order by a.student_id, a.submitted_at desc nulls last, a.id desc
             """)

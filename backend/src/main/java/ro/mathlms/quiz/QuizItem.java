@@ -13,6 +13,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.SQLRestriction;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -27,6 +28,7 @@ import java.util.Objects;
  */
 @Entity
 @Table(name = "quiz_items")
+@SQLRestriction("deleted_at is null")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class QuizItem {
@@ -41,6 +43,13 @@ public class QuizItem {
 
     @Column(nullable = false)
     private int position;
+
+    /** Set = deleted, still restorable for a while ("Anulează"); every read of the app skips it (V93). */
+    @Column(name = "deleted_at")
+    private java.time.Instant deletedAt;
+
+    @Column(name = "deleted_by")
+    private Long deletedBy;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -199,5 +208,16 @@ public class QuizItem {
             throw new IllegalArgumentException(field + " must not be blank");
         }
         return value;
+    }
+
+    /** Out of every list and every score, but the row and its options stay until the purge. */
+    public void softDelete(java.time.Instant at, Long by) {
+        this.deletedAt = at;
+        this.deletedBy = by;
+    }
+
+    public void restore() {
+        this.deletedAt = null;
+        this.deletedBy = null;
     }
 }

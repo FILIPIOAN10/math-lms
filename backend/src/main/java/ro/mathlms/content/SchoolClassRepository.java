@@ -63,7 +63,7 @@ public interface SchoolClassRepository extends JpaRepository<SchoolClass, Long> 
                              where q.school_class_id = c.id and a.status = 'GRADED' and a.mode = 'TEST'
                                and a.score is not null
                              group by a.quiz_id, a.student_id) best
-                      join (select quiz_id, sum(points) as total from quiz_items group by quiz_id) m on m.quiz_id = best.quiz_id
+                      join (select quiz_id, sum(points) as total from quiz_items where deleted_at is null group by quiz_id) m on m.quiz_id = best.quiz_id
                      where m.total > 0) as average
               from school_classes c
             """)

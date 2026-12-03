@@ -196,8 +196,13 @@ public final class StudentQuizDtos {
                                     Instant deadlineAt, // null = untimed
                                     Instant serverNow,  // the server's clock, so the browser can show the right countdown despite a skewed own clock
                                     AttemptMode mode,
-                                    List<RevealedHintsDto> revealedHints // practice only; empty in a graded test
+                                    List<RevealedHintsDto> revealedHints, // practice only; empty in a graded test
+                                    boolean focusTracked // 3.4: the teacher sees how often this test was left
     ) {
+        public StartedAttemptDto(Long attemptId, QuizAttemptStatus status, StudentQuizDto quiz, List<SavedAnswerDto> answers,
+                                 Instant deadlineAt, Instant serverNow, AttemptMode mode, List<RevealedHintsDto> revealedHints) {
+            this(attemptId, status, quiz, answers, deadlineAt, serverNow, mode, revealedHints, false);
+        }
     }
 
     /** One point of the progress chart: how a graded attempt went, as points and as a percent of the quiz's max. */

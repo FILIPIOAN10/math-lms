@@ -45,7 +45,8 @@ class QuizAdminServiceTest {
             new QuizAdminService(quizRepository, itemRepository, optionRepository, hintRepository, schoolClassRepository,
                     chapterRepository, exerciseRepository, cacheEvictor, mock(QuestionImageService.class), auditLog,
                     mock(QuizItemPartRepository.class), NoEnChapterLinks.create(),
-                    unfinishedAttempts, new TeacherScope(null, org.mockito.Mockito.mock(ro.mathlms.audit.SecurityAuditLog.class)));
+                    unfinishedAttempts, new TeacherScope(null, org.mockito.Mockito.mock(ro.mathlms.audit.SecurityAuditLog.class)),
+                    mock(DeletedQuestionPurger.class), java.time.Clock.fixed(java.time.Instant.parse("2026-12-03T10:00:00Z"), java.time.ZoneOffset.UTC));
 
     private final Quiz quiz = new Quiz("Simulare EN", null);
     private final SchoolClass ninth = new SchoolClass("Clasa a 9-a", null);
@@ -304,14 +305,16 @@ class QuizAdminServiceTest {
     }
 
     @Test
-    void deleteItemRemovesOptionsThenItem() {
+    void deleteItemOnlyMarksItDeletedSoItCanBeRestored() {
         QuizItem item = new QuizItem(quiz, 1, QuizItemType.SINGLE_CHOICE, "x", 5, null);
         when(itemRepository.findById(9L)).thenReturn(Optional.of(item));
 
         service.deleteItem(9L);
 
-        verify(optionRepository).deleteByItemId(9L);
-        verify(itemRepository).delete(item);
+        assertThat(item.getDeletedAt()).isEqualTo(java.time.Instant.parse("2026-12-03T10:00:00Z"));
+        verify(itemRepository).save(item);
+        verify(optionRepository, org.mockito.Mockito.never()).deleteByItemId(any());
+        verify(itemRepository, org.mockito.Mockito.never()).delete(any());
     }
 
     @Test
@@ -420,18 +423,6 @@ class QuizAdminServiceTest {
 
         verify(hintRepository).deleteByItemId(any());
         assertThat(dto.hints()).containsExactly("nou");
-    }
-
-    @Test
-    void deletingAnItemDeletesItsHintsFirst() {
-        QuizItem existing = new QuizItem(quiz, 1, QuizItemType.OPEN, "deschis", 10, null);
-        when(itemRepository.findById(9L)).thenReturn(Optional.of(existing));
-
-        service.deleteItem(9L);
-
-        org.mockito.InOrder order = org.mockito.Mockito.inOrder(hintRepository, itemRepository);
-        order.verify(hintRepository).deleteByItemId(any());
-        order.verify(itemRepository).delete(existing);
     }
 
     @Test

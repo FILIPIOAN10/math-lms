@@ -37,6 +37,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   '/account': 'parola tema intunecata email date export',
   '/admin/journal': 'audit istoric cine a schimbat',
   '/admin/quizzes/ai-import': 'ai fotografii poze scanare',
+  '/admin/question-bank': 'banca intrebari cautare reutilizare dificultate grila',
   '/admin/culegere': 'culegere teme recapitulative exercitii aprobare',
 }
 

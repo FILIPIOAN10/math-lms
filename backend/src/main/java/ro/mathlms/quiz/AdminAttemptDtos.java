@@ -84,7 +84,14 @@ public final class AdminAttemptDtos {
             List<AdminItemReviewDto> items,
             String teacherComment, // on the whole paper
             Integer attemptsAllowed, // this student's limit at the test, their extra attempts included; null = no limit
-            int attemptsUsed         // the handed-in tests that count against it
+            int attemptsUsed,        // the handed-in tests that count against it
+            Integer focusLostCount   // 3.4: how often the student left the running test; null = the test does not count it
     ) {
+        public AdminAttemptDetailDto(Long attemptId, String quizTitle, String studentName, QuizAttemptStatus status,
+                                     Instant submittedAt, Integer score, int maxScore, List<AdminItemReviewDto> items,
+                                     String teacherComment, Integer attemptsAllowed, int attemptsUsed) {
+            this(attemptId, quizTitle, studentName, status, submittedAt, score, maxScore, items, teacherComment,
+                    attemptsAllowed, attemptsUsed, null);
+        }
     }
 }
