@@ -13,7 +13,12 @@ import { useAuth } from '@/context/AuthContext'
 import {
   ApiError,
   changePassword,
+  deletePushDevice,
   getAccount,
+  getNotificationPreferences,
+  getMessagingSettings,
+  getPushPublicKey,
+  listPushDevices,
   listSessions,
   logoutAll,
   requestAccountErasure,
@@ -21,9 +26,14 @@ import {
   resetTour,
   revokeSession,
   setWeeklyDigest,
+  saveNotificationPreferences,
+  saveMessagingSettings,
   type Account,
   type DeviceSession,
   type ExportOutcome,
+  type PushDevice,
+  type PushPreferences,
+  type MessagingSettings,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
@@ -31,6 +41,8 @@ import { roleLabel } from '@/lib/roles'
 import { chooseTheme, readThemeChoice, type ThemeChoice } from '@/lib/theme'
 import { chooseTextSize, readTextSize, type TextSize } from '@/lib/textSize'
 import { LoadingCards } from '@/components/LoadingCards'
+import { currentPermission, pushSupported, subscribePush } from '@/lib/push'
+import { isAppleMobile, isStandalone } from '@/lib/pwa'
 
 const okText = 'text-sm text-success-foreground'
 
@@ -50,6 +62,183 @@ function signInMethods(account: Account): string {
   if (account.hasPassword && account.googleLinked) return 'Email și parolă, Google'
   if (account.googleLinked) return 'Google'
   return 'Email și parolă'
+}
+
+const PUSH_LABELS: Record<string, string> = {
+  RESULT_READY: 'Rezultate corectate',
+  ASSIGNMENT_NEW: 'Teme noi',
+  ASSIGNMENT_DUE_SOON: 'Termene apropiate',
+  SUBMISSION_RECEIVED: 'Lucrări de corectat',
+  ACCOUNT_PENDING: 'Conturi în așteptarea aprobării',
+  FOLLOWUP_ASSIGNED: 'Exerciții de continuare',
+  BADGE_EARNED: 'Insigne',
+  WEEKLY_DIGEST: 'Rezumatul săptămânii',
+  ANNOUNCEMENT: 'Anunțuri',
+  MESSAGE_RECEIVED: 'Mesaje noi',
+}
+
+function PushSettingsSection() {
+  const [preferences, setPreferences] = useState<PushPreferences | null>(null)
+  const [devices, setDevices] = useState<PushDevice[]>([])
+  const [supported] = useState(() => pushSupported())
+  const [available, setAvailable] = useState(false)
+  const [permission, setPermission] = useState(() => currentPermission())
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const reload = useCallback(async () => {
+    const [prefs, devicesNow] = await Promise.all([getNotificationPreferences(), listPushDevices()])
+    setPreferences(prefs)
+    setDevices(devicesNow)
+  }, [])
+
+  useEffect(() => {
+    void reload().catch(() => setError('Nu am putut încărca setările de notificare.'))
+    getPushPublicKey().then(() => setAvailable(true)).catch(() => setAvailable(false))
+  }, [reload])
+
+  async function activate() {
+    setBusy(true)
+    setError(null)
+    setMessage(null)
+    try {
+      await subscribePush()
+      setPermission(currentPermission())
+      await reload()
+      setMessage('Notificările push sunt active pe acest dispozitiv.')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Nu am putut activa notificările.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function changeType(type: string, value: boolean) {
+    if (!preferences) return
+    setBusy(true)
+    setError(null)
+    try {
+      const updated = await saveNotificationPreferences({ ...preferences, types: { ...preferences.types, [type]: value } })
+      setPreferences(updated)
+    } catch {
+      setError('Nu am putut salva preferința.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveQuietHours(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!preferences) return
+    setBusy(true)
+    setError(null)
+    try {
+      setPreferences(await saveNotificationPreferences(preferences))
+      setMessage('Orele de liniște au fost salvate.')
+    } catch {
+      setError('Nu am putut salva orele de liniște.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function removeDevice(id: number) {
+    setBusy(true)
+    setError(null)
+    try {
+      await deletePushDevice(id)
+      setDevices((old) => old.filter((device) => device.id !== id))
+    } catch {
+      setError('Nu am putut elimina dispozitivul.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <HomeSection title="Notificări">
+      <Card>
+        <CardContent className="space-y-4 py-4 text-sm">
+          {error && <p role="alert" className="text-destructive">{error}</p>}
+          {message && <p role="status" className={okText}>{message}</p>}
+          {!available && <p className="text-muted-foreground">Notificările push nu sunt activate pe această instalare.</p>}
+          {available && devices.length === 0 && supported && permission !== 'denied' && (
+            <Button size="sm" disabled={busy} onClick={() => void activate()}>Activează pe acest dispozitiv</Button>
+          )}
+          {available && isAppleMobile() && !isStandalone() && (
+            <p>Pe iPhone/iPad, instalează mai întâi Math LMS: în Safari apasă <strong>Partajează → Adaugă pe ecranul principal</strong>, apoi activează notificările din aplicația instalată.</p>
+          )}
+          {available && permission === 'denied' && <p className="text-muted-foreground">Permisiunea a fost refuzată în browser. O poți schimba din setările site-ului.</p>}
+          {preferences && (
+            <>
+              <fieldset disabled={busy} className="grid gap-2 sm:grid-cols-2">
+                <legend className="mb-2 font-medium">Primește notificări push pentru</legend>
+                {Object.entries(preferences.types).map(([type, enabled]) => (
+                  <label key={type} className="flex min-h-10 items-center gap-2 rounded-md border px-3">
+                    <input type="checkbox" checked={enabled} onChange={(event) => void changeType(type, event.target.checked)} />
+                    {PUSH_LABELS[type] ?? type}
+                  </label>
+                ))}
+              </fieldset>
+              <form onSubmit={(event) => void saveQuietHours(event)} className="flex flex-wrap items-end gap-3 border-t pt-3">
+                <label className="grid gap-1">Ore de liniște, de la<Input type="time" value={preferences.quietFrom} onChange={(e) => setPreferences({ ...preferences, quietFrom: e.target.value })} /></label>
+                <label className="grid gap-1">până la<Input type="time" value={preferences.quietTo} onChange={(e) => setPreferences({ ...preferences, quietTo: e.target.value })} /></label>
+                <Button type="submit" size="sm" variant="outline" disabled={busy}>Salvează</Button>
+                <span className="text-xs text-muted-foreground">Fus orar: București.</span>
+              </form>
+            </>
+          )}
+          <div className="border-t pt-3">
+            <h3 className="mb-2 font-medium">Dispozitive abonate</h3>
+            {devices.length === 0 && <p className="text-muted-foreground">Nu există dispozitive abonate.</p>}
+            <ul className="space-y-2">
+              {devices.map((device) => (
+                <li key={device.id} className="flex flex-wrap items-center justify-between gap-2">
+                  <span>{device.userAgent?.slice(0, 100) || 'Browser'} · adăugat {formatDate(device.createdAt)}</span>
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => void removeDevice(device.id)}>Elimină</Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </CardContent>
+      </Card>
+    </HomeSection>
+  )
+}
+
+function MessagingSettingsSection() {
+  const [settings, setSettings] = useState<MessagingSettings | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => { getMessagingSettings().then(setSettings).catch(() => setError('Nu am putut încărca setările mesajelor.')) }, [])
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (!settings) return
+    setBusy(true)
+    setError(null)
+    try { setSettings(await saveMessagingSettings(settings)); setMessage('Setările mesajelor au fost salvate.') }
+    catch { setError('Nu am putut salva setările mesajelor.') }
+    finally { setBusy(false) }
+  }
+
+  if (!settings && !error) return null
+  return (
+    <HomeSection title="Mesaje de la părinți">
+      <Card><CardContent className="space-y-3 py-4 text-sm">
+        {error && <p role="alert" className="text-destructive">{error}</p>}
+        {message && <p role="status" className={okText}>{message}</p>}
+        {settings && <form onSubmit={(event) => void save(event)} className="space-y-3">
+          <label className="flex items-start gap-2"><input type="checkbox" checked={settings.messagesFromParents} onChange={(event) => setSettings({ ...settings, messagesFromParents: event.target.checked })} /><span><span className="block font-medium">Primește mesaje de la părinți</span><span className="text-muted-foreground">Părinții copiilor din clasele tale pot începe conversații.</span></span></label>
+          <label className="flex items-start gap-2"><input type="checkbox" checked={settings.parentsOfficeHoursOnly} disabled={!settings.messagesFromParents} onChange={(event) => setSettings({ ...settings, parentsOfficeHoursOnly: event.target.checked })} /><span><span className="block font-medium">Doar în zilele lucrătoare, 08:00–18:00</span><span className="text-muted-foreground">În afara programului, părinții pot citi conversațiile, dar nu pot trimite mesaje.</span></span></label>
+          <label className="grid gap-1"><span className="font-medium">Notă pentru caseta de mesaje</span><Input maxLength={120} value={settings.officeHoursNote ?? ''} placeholder="Răspund în zilele lucrătoare, 8–18" onChange={(event) => setSettings({ ...settings, officeHoursNote: event.target.value })} /></label>
+          <Button type="submit" size="sm" variant="outline" disabled={busy}>Salvează</Button>
+        </form>}
+      </CardContent></Card>
+    </HomeSection>
+  )
 }
 
 const THEMES: { value: ThemeChoice; label: string; hint: string }[] = [
@@ -521,6 +710,8 @@ export function AccountPage() {
             <Profile account={account} />
             <AppearanceSection />
             <GuideSection account={account} />
+            <PushSettingsSection />
+            {(account.role === 'TEACHER' || account.role === 'ADMIN') && <MessagingSettingsSection />}
             <PasswordSection account={account} onChanged={() => void reloadSessions()} />
             {(account.role === 'ADMIN' || account.role === 'TEACHER') && <TwoFactorSection />}
             <SessionsSection sessions={sessions} reload={reloadSessions} onLogoutAll={() => void signOutEverywhere()} />

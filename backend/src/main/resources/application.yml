@@ -136,6 +136,12 @@ app:
   # Base URL of the frontend; verification / reset email links point here.
   frontend:
     base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
+  # Web Push is opt-in. No VAPID keys are required for an installation that leaves it off.
+  push:
+    enabled: ${PUSH_ENABLED:false}
+    public-key: ${VAPID_PUBLIC_KEY:}
+    private-key: ${VAPID_PRIVATE_KEY:}
+    subject: ${VAPID_SUBJECT:mailto:admin@example.invalid}
   # Bearer token Prometheus presents to scrape /actuator/prometheus. EMPTY = the endpoint is locked for everyone.
   metrics:
     token: ${METRICS_TOKEN:}

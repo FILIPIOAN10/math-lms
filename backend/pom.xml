@@ -102,6 +102,23 @@
 			<artifactId>bcprov-jdk18on</artifactId>
 			<version>1.86</version>
 		</dependency>
+		<!-- VAPID + encrypted Web Push delivery (5.1.2 is the current upstream Java release). -->
+		<dependency>
+			<groupId>nl.martijndwars</groupId>
+			<artifactId>web-push</artifactId>
+			<version>5.1.2</version>
+		</dependency>
+		<!-- PushService in web-push 5.x uses Apache HttpComponents 4 for its synchronous delivery API. -->
+		<dependency>
+			<groupId>org.apache.httpcomponents</groupId>
+			<artifactId>httpasyncclient</artifactId>
+			<version>4.1.5</version>
+		</dependency>
+		<dependency>
+			<groupId>org.bitbucket.b_c</groupId>
+			<artifactId>jose4j</artifactId>
+			<version>0.9.6</version>
+		</dependency>
 		<!-- Security override (Trivy, 2026-10-30): minio 9.0.3 brings guava 33.6.0 (CVE-2026-102554) and snappy-java
 		     1.1.10.8 (CVE-2026-93451, CVE-2026-108106), all HIGH. Drop once minio ships newer ones. -->
 		<dependency>

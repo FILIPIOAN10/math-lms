@@ -54,6 +54,8 @@ const AdminEnChapterPage = lazy(() => import('@/pages/AdminEnChapterPage').then(
 const AdminRecapPage = lazy(() => import('@/pages/AdminRecapPage').then((m) => ({ default: m.AdminRecapPage })))
 const AdminQuestionBankPage = lazy(() => import('@/pages/AdminQuestionBankPage').then((m) => ({ default: m.AdminQuestionBankPage })))
 const AdminAiImportPage = lazy(() => import('@/pages/AdminAiImportPage').then((m) => ({ default: m.AdminAiImportPage })))
+const MessagesPage = lazy(() => import('@/pages/MessagesPage').then((m) => ({ default: m.MessagesPage })))
+const CalendarPage = lazy(() => import('@/pages/CalendarPage').then((m) => ({ default: m.CalendarPage })))
 
 const AnnouncementsPage = lazy(() => import('@/components/Announcements').then((m) => ({ default: m.AnnouncementsPage })))
 
@@ -96,6 +98,9 @@ function App() {
             }
           />
           <Route element={<AppShell />}>
+            <Route path="/mesaje" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
+            <Route path="/mesaje/:id" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
+            <Route path="/calendar" element={<ProtectedRoute><CalendarPage /></ProtectedRoute>} />
             <Route
               path="/admin/students"
               element={

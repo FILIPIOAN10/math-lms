@@ -41,6 +41,7 @@ import { useNow } from '@/lib/useNow'
 import { cn } from '@/lib/utils'
 import { WeakSpotsSection } from '@/components/WeakSpotsSection'
 import { EnPredictionCard } from '@/components/EnPredictionCard'
+import { UpcomingCalendarCard } from '@/components/calendar/UpcomingCalendarCard'
 
 interface StudentData {
   assignments: StudentAssignment[]
@@ -333,6 +334,7 @@ export function StudentHome() {
       side={
         <>
       {game && <DailyGoalCard goal={game.dailyGoal} onChange={(dailyGoal) => setGame({ ...game, dailyGoal })} />}
+      <UpcomingCalendarCard />
       <EnPredictionCard />
       {review && review.totalCards > 0 && hero !== 'review' && (
         <HomeSection title="Recapitulare">

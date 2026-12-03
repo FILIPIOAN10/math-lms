@@ -17,7 +17,8 @@ public final class AnnouncementDtos {
             boolean pinned,
             Boolean visibleToParents,
             Instant expiresAt,
-            boolean sendEmail
+            boolean sendEmail,
+            Instant eventAt
     ) {
         public boolean parents() {
             return visibleToParents == null || visibleToParents;
@@ -26,12 +27,12 @@ public final class AnnouncementDtos {
 
     /** One announcement as its reader sees it. */
     public record AnnouncementDto(Long id, Long classId, String className, String authorName, String body,
-                                  boolean pinned, Instant expiresAt, Instant createdAt, boolean read) {
+                                  boolean pinned, Instant expiresAt, Instant eventAt, Instant createdAt, boolean read) {
     }
 
     /** One announcement as the teacher sees it: how many of its readers pressed "Am citit". */
     public record TeacherAnnouncementDto(Long id, String body, boolean pinned, boolean visibleToParents,
-                                         Instant expiresAt, Instant createdAt, Instant updatedAt, boolean expired,
+                                         Instant expiresAt, Instant eventAt, Instant createdAt, Instant updatedAt, boolean expired,
                                          int readCount, int audienceCount) {
     }
 }

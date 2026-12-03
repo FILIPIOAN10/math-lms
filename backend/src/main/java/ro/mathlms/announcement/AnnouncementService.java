@@ -77,11 +77,12 @@ public class AnnouncementService {
         String className = className(classId);
         GeneratedKeyHolder keys = new GeneratedKeyHolder();
         jdbc.update("""
-                INSERT INTO class_announcements (school_class_id, author_id, body, pinned, visible_to_parents, expires_at)
-                VALUES (:c, :a, :b, :p, :v, :e)
+                INSERT INTO class_announcements (school_class_id, author_id, body, pinned, visible_to_parents, expires_at, event_at)
+                VALUES (:c, :a, :b, :p, :v, :e, :event)
                 """, new MapSqlParameterSource("c", classId).addValue("a", scope.currentUserId())
                 .addValue("b", request.body().strip()).addValue("p", request.pinned())
-                .addValue("v", request.parents()).addValue("e", ts(request.expiresAt())), keys, new String[]{"id"});
+                .addValue("v", request.parents()).addValue("e", ts(request.expiresAt()))
+                .addValue("event", ts(request.eventAt())), keys, new String[]{"id"});
         Long id = keys.getKey().longValue();
 
         List<User> readers = readers(classId, request.parents());
@@ -103,10 +104,12 @@ public class AnnouncementService {
         scope.requireClass(classId);
         jdbc.update("""
                 UPDATE class_announcements SET body = :b, pinned = :p, visible_to_parents = :v, expires_at = :e,
+                       event_at = :event,
                        updated_at = :now WHERE id = :id
                 """, new MapSqlParameterSource("id", id).addValue("b", request.body().strip())
                 .addValue("p", request.pinned()).addValue("v", request.parents())
-                .addValue("e", ts(request.expiresAt())).addValue("now", Timestamp.from(clock.instant())));
+                .addValue("e", ts(request.expiresAt())).addValue("event", ts(request.eventAt()))
+                .addValue("now", Timestamp.from(clock.instant())));
         audit.record(AuditEvent.of(AuditAction.ANNOUNCEMENT_UPDATED, id, className(classId)));
         return teacherView(id);
     }
@@ -187,8 +190,8 @@ public class AnnouncementService {
     // ---- helpers ----
 
     private static final String READER_SQL = """
-            SELECT a.id, a.school_class_id, c.name AS class_name, u.full_name AS author_name, a.body, a.pinned,
-                   a.expires_at, a.created_at,
+        SELECT a.id, a.school_class_id, c.name AS class_name, u.full_name AS author_name, a.body, a.pinned,
+               a.expires_at, a.event_at, a.created_at,
                    EXISTS (SELECT 1 FROM announcement_reads r WHERE r.announcement_id = a.id AND r.user_id = :uid) AS read
               FROM class_announcements a
               JOIN school_classes c ON c.id = a.school_class_id
@@ -196,7 +199,7 @@ public class AnnouncementService {
             """;
 
     private static final String TEACHER_SQL = """
-            SELECT a.id, a.body, a.pinned, a.visible_to_parents, a.expires_at, a.created_at, a.updated_at,
+        SELECT a.id, a.body, a.pinned, a.visible_to_parents, a.expires_at, a.event_at, a.created_at, a.updated_at,
                    (a.expires_at IS NOT NULL AND a.expires_at <= :now) AS expired,
                    (SELECT count(*) FROM announcement_reads r WHERE r.announcement_id = a.id) AS read_count,
                    (SELECT count(*) FROM enrollments e WHERE e.school_class_id = a.school_class_id)
@@ -214,12 +217,12 @@ public class AnnouncementService {
     private AnnouncementDto readerRow(ResultSet rs, int n) throws SQLException {
         return new AnnouncementDto(rs.getLong("id"), rs.getLong("school_class_id"), rs.getString("class_name"),
                 rs.getString("author_name"), rs.getString("body"), rs.getBoolean("pinned"),
-                instant(rs, "expires_at"), instant(rs, "created_at"), rs.getBoolean("read"));
+                instant(rs, "expires_at"), instant(rs, "event_at"), instant(rs, "created_at"), rs.getBoolean("read"));
     }
 
     private TeacherAnnouncementDto teacherRow(ResultSet rs, int n) throws SQLException {
         return new TeacherAnnouncementDto(rs.getLong("id"), rs.getString("body"), rs.getBoolean("pinned"),
-                rs.getBoolean("visible_to_parents"), instant(rs, "expires_at"), instant(rs, "created_at"),
+                rs.getBoolean("visible_to_parents"), instant(rs, "expires_at"), instant(rs, "event_at"), instant(rs, "created_at"),
                 instant(rs, "updated_at"), rs.getBoolean("expired"), rs.getInt("read_count"),
                 rs.getInt("audience_count"));
     }

@@ -44,6 +44,8 @@ public class OutboxProcessor {
             try {
                 registry.handlerFor(event.getEventType()).handle(event.getPayload());
                 event.markDone();
+            } catch (OutboxDeferredException deferred) {
+                event.deferUntil(deferred.retryAt());
             } catch (Exception e) {
                 event.recordFailure(e, maxAttempts, baseBackoff);
                 if (event.getStatus() == OutboxStatus.DEAD) {

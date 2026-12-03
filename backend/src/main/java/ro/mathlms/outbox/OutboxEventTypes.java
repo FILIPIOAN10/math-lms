@@ -14,6 +14,8 @@ public final class OutboxEventTypes {
     public static final String WEEKLY_DIGEST_EMAIL = "WEEKLY_DIGEST_EMAIL";
     /** 4.4: one class announcement to one reader, when the teacher asked for emails. */
     public static final String ANNOUNCEMENT_EMAIL = "ANNOUNCEMENT_EMAIL";
+    /** A browser push corresponding to one persisted in-app notification. */
+    public static final String PUSH_NOTIFICATION = "PUSH_NOTIFICATION";
 
     private OutboxEventTypes() {
     }

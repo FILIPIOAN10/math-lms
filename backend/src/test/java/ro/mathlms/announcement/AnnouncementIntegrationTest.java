@@ -84,7 +84,7 @@ class AnnouncementIntegrationTest {
 
     private long announce(String body, boolean parents, Instant expires) throws Exception {
         String request = objectMapper.writeValueAsString(new AnnouncementDtos.AnnouncementRequest(
-                body, true, parents, expires, false));
+                body, true, parents, expires, false, null));
         JsonNode created = objectMapper.readTree(mockMvc.perform(
                         org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                                 .post("/api/admin/classes/" + klass.getId() + "/announcements")

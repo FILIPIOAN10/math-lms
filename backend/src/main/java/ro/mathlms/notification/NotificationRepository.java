@@ -19,6 +19,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     long countByUserIdAndReadAtIsNull(Long userId);
 
+    boolean existsByUserIdAndTypeAndLinkAndReadAtIsNull(Long userId, NotificationType type, String link);
+
     /** The user's own notification - someone else's is "not found", the same as a missing one. */
     Optional<Notification> findByIdAndUserId(Long id, Long userId);
 

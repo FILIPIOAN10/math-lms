@@ -11,11 +11,11 @@ const chapter = (id: number, title: string, parentId: number | null = null) =>
 describe('commandSearch', () => {
   it("lists a teacher's pages once each, with the rare ones, homework, the collection and the account", () => {
     const labels = pageEntries('TEACHER').map((e) => e.label)
-    expect(labels).toEqual(['Acasă', 'Clase', 'Teste', 'Corectură', 'Elevi', 'Capitole EN', 'Banca de întrebări', 'Import din poze', 'Teme', 'Culegere', 'Contul meu'])
+    expect(labels).toEqual(['Acasă', 'Clase', 'Teste', 'Corectură', 'Elevi', 'Mesaje', 'Calendar', 'Capitole EN', 'Banca de întrebări', 'Import din poze', 'Teme', 'Culegere', 'Contul meu'])
   })
 
-  it('gives a parent only their home and account', () => {
-    expect(pageEntries('PARENT').map((e) => e.to)).toEqual(['/', '/account'])
+  it('gives a parent their home, messages, calendar and account', () => {
+    expect(pageEntries('PARENT').map((e) => e.to)).toEqual(['/', '/mesaje', '/calendar', '/account'])
   })
 
   it('shows the pages while nothing is typed, never the long lists', () => {

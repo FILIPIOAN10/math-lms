@@ -45,6 +45,7 @@ export function AnnouncementCard({
           {a.pinned && <span className="sr-only">(fixat)</span>}
         </p>
         <MathContent className="text-sm">{a.body}</MathContent>
+        {a.eventAt && <p className="text-xs text-primary">În calendar: {formatDate(a.eventAt)}</p>}
         {onRead && (
           a.read ? (
             <p className="text-xs text-muted-foreground">Citit ✓</p>
@@ -119,10 +120,11 @@ interface Draft {
   pinned: boolean
   visibleToParents: boolean
   expires: string // datetime-local, '' = never
+  eventAt: string // datetime-local, '' = no calendar event
   sendEmail: boolean
 }
 
-const EMPTY_DRAFT: Draft = { body: '', pinned: false, visibleToParents: true, expires: '', sendEmail: false }
+const EMPTY_DRAFT: Draft = { body: '', pinned: false, visibleToParents: true, expires: '', eventAt: '', sendEmail: false }
 
 function isoToLocalInput(iso: string | null): string {
   if (!iso) return ''
@@ -155,7 +157,8 @@ export function ClassAnnouncements({ classId }: { classId: number }) {
     setError(null)
     setEditing(a ? a.id : 'new')
     setDraft(a ? {
-      body: a.body, pinned: a.pinned, visibleToParents: a.visibleToParents, expires: isoToLocalInput(a.expiresAt), sendEmail: false,
+      body: a.body, pinned: a.pinned, visibleToParents: a.visibleToParents, expires: isoToLocalInput(a.expiresAt),
+      eventAt: isoToLocalInput(a.eventAt ?? null), sendEmail: false,
     } : EMPTY_DRAFT)
   }
 
@@ -166,6 +169,7 @@ export function ClassAnnouncements({ classId }: { classId: number }) {
       return
     }
     const expiresAt = draft.expires ? localInputToIso(draft.expires) : null
+    const eventAt = draft.eventAt ? localInputToIso(draft.eventAt) : null
     if (expiresAt && Date.parse(expiresAt) <= Date.now()) {
       setError('Data de expirare trebuie să fie în viitor.')
       return
@@ -173,7 +177,8 @@ export function ClassAnnouncements({ classId }: { classId: number }) {
     setBusy(true)
     setError(null)
     try {
-      const request = { body: draft.body, pinned: draft.pinned, visibleToParents: draft.visibleToParents, expiresAt, sendEmail: draft.sendEmail }
+      const request = { body: draft.body, pinned: draft.pinned, visibleToParents: draft.visibleToParents,
+        expiresAt, eventAt, sendEmail: draft.sendEmail }
       if (editing === 'new') {
         const created = await createAnnouncement(classId, request)
         setList((l) => [created, ...(l ?? [])])
@@ -236,6 +241,12 @@ export function ClassAnnouncements({ classId }: { classId: number }) {
                 )}
               </div>
               <div className="space-y-1.5">
+                <Label htmlFor={`${ids}-event`}>Data evenimentului (opțional)</Label>
+                <Input id={`${ids}-event`} type="datetime-local" value={draft.eventAt}
+                  onChange={(e) => setDraft({ ...draft, eventAt: e.target.value })} className="max-w-60" />
+                <p className="text-xs text-muted-foreground">Dacă anunțul anunță un test sau o întâlnire, apare și în calendar.</p>
+              </div>
+              <div className="space-y-1.5">
                 <Label htmlFor={`${ids}-exp`}>Dispare după (opțional)</Label>
                 <Input id={`${ids}-exp`} type="datetime-local" value={draft.expires} onChange={(e) => setDraft({ ...draft, expires: e.target.value })} className="max-w-60" />
               </div>
@@ -261,6 +272,7 @@ export function ClassAnnouncements({ classId }: { classId: number }) {
               <span>{formatDate(a.createdAt)}</span>
               {a.pinned && <span>fixat</span>}
               {!a.visibleToParents && <span>doar elevii</span>}
+              {a.eventAt && <span>în calendar: {formatDate(a.eventAt)}</span>}
               {a.expired ? <span>expirat</span> : a.expiresAt && <span>până la {formatDate(a.expiresAt)}</span>}
               <span data-testid="read-count">citit de {a.readCount} din {a.audienceCount}</span>
             </p>

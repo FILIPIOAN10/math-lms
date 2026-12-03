@@ -8,7 +8,7 @@
  * The file name never changes and nginx serves it with Cache-Control: no-cache, so the browser checks it on every visit.
  * Changing anything below? Bump VERSION so the old caches are dropped.
  */
-const VERSION = 'v1'
+const VERSION = 'v2'
 const SHELL_CACHE = `math-lms-shell-${VERSION}`
 const ASSET_CACHE = `math-lms-assets-${VERSION}`
 const OFFLINE_URL = '/offline.html'
@@ -29,6 +29,68 @@ self.addEventListener('activate', (event) => {
       .then(() => self.clients.claim()),
   )
 })
+
+self.addEventListener('push', (event) => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    data = { body: event.data?.text() ?? '' }
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'Math LMS', {
+      body: data.body || '',
+      tag: data.tag,
+      data: { link: data.link || '/' },
+      icon: '/icon-192.png',
+      badge: '/favicon-32.png',
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const link = event.notification.data?.link || '/'
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const current = windows.find((client) => new URL(client.url).origin === self.location.origin)
+      if (current) return current.focus().then(() => current.navigate(link))
+      return self.clients.openWindow(link)
+    }),
+  )
+})
+
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil((async () => {
+    // cookieStore is not implemented by every browser. In that case the next visit to Account can re-subscribe.
+    const csrf = await self.cookieStore?.get('XSRF-TOKEN')
+    if (!csrf?.value) return
+    const keyResponse = await fetch('/api/push/public-key', { credentials: 'same-origin' })
+    if (!keyResponse.ok) return
+    const { publicKey } = await keyResponse.json()
+    const registration = self.registration
+    const subscription = event.newSubscription || await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: decodeKey(publicKey),
+    })
+    const json = subscription.toJSON()
+    if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) return
+    await fetch('/api/push/subscriptions', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrf.value },
+      body: JSON.stringify({ endpoint: json.endpoint, keys: json.keys }),
+    })
+  })())
+})
+
+function decodeKey(value) {
+  const padded = value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (value.length % 4)) % 4)
+  const raw = atob(padded)
+  const bytes = new Uint8Array(raw.length)
+  for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i)
+  return bytes
+}
 
 self.addEventListener('fetch', (event) => {
   const request = event.request

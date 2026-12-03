@@ -20,6 +20,13 @@ const api = vi.hoisted(() => ({
   requestAccountErasure: vi.fn(),
   resetTour: vi.fn(),
   setWeeklyDigest: vi.fn(),
+  getNotificationPreferences: vi.fn(),
+  listPushDevices: vi.fn(),
+  saveNotificationPreferences: vi.fn(),
+  deletePushDevice: vi.fn(),
+  getPushPublicKey: vi.fn(),
+  getMessagingSettings: vi.fn(),
+  saveMessagingSettings: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -78,6 +85,13 @@ describe('AccountPage', () => {
     auth.refreshUser.mockReset().mockResolvedValue(undefined)
     api.resetTour.mockResolvedValue(undefined)
     api.setWeeklyDigest.mockResolvedValue(undefined)
+    api.getNotificationPreferences.mockResolvedValue({ types: {}, quietFrom: '22:00', quietTo: '07:00' })
+    api.listPushDevices.mockResolvedValue([])
+    api.getPushPublicKey.mockRejectedValue(new ApiError(404, ''))
+    api.saveNotificationPreferences.mockResolvedValue({ types: {}, quietFrom: '22:00', quietTo: '07:00' })
+    api.deletePushDevice.mockResolvedValue(undefined)
+    api.getMessagingSettings.mockResolvedValue({ messagesFromParents: true, parentsOfficeHoursOnly: false, officeHoursNote: null })
+    api.saveMessagingSettings.mockResolvedValue({ messagesFromParents: true, parentsOfficeHoursOnly: false, officeHoursNote: null })
   })
 
   it('"Arată din nou turul" resets it on the server and reloads the account', async () => {

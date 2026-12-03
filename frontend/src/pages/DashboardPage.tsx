@@ -7,6 +7,7 @@ import { InstallBanner } from '@/components/InstallApp'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
 import { greeting } from '@/lib/home'
+import { PushOptInCard } from '@/components/PushOptInCard'
 
 const SUBTITLES = {
   STUDENT: 'Iată ce ai de făcut.',
@@ -45,6 +46,7 @@ export function DashboardPage() {
           <p className="text-sm text-muted-foreground">{SUBTITLES[user.role]}</p>
         </div>
         <InstallBanner />
+        <PushOptInCard />
         {user.role === 'STUDENT' && <StudentHome />}
         {/* F8: Acasă is not behind the staff gate, so it shows the same card instead of the server's 403s. */}
         {(user.role === 'ADMIN' || user.role === 'TEACHER') &&

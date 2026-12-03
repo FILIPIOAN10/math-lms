@@ -117,7 +117,7 @@ describe('service worker (public/sw.js)', () => {
 
     await sw.lifecycle('activate')
 
-    expect([...sw.stores.keys()].sort()).toEqual(['math-lms-assets-v1', 'math-lms-shell-v1'])
+    expect([...sw.stores.keys()].sort()).toEqual(['math-lms-assets-v2', 'math-lms-shell-v2'])
     expect(sw.self.clients.claim).toHaveBeenCalled()
   })
 })

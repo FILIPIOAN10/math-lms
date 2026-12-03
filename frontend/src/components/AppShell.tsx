@@ -7,7 +7,7 @@ import { CommandPalette } from '@/components/CommandPalette'
 import { NotificationBell } from '@/components/NotificationBell'
 import { GuidedTour } from '@/components/GuidedTour'
 import { useAuth } from '@/context/AuthContext'
-import { completeTour, getMyAttempts, listAttemptsForGrading, listPendingUsers, type Role } from '@/lib/api'
+import { completeTour, getMessageUnreadCount, getMyAttempts, listAttemptsForGrading, listPendingUsers, type Role } from '@/lib/api'
 import { initials, roCount } from '@/lib/format'
 import {
   hasNavigation,
@@ -36,7 +36,7 @@ type Counts = Record<NavCount, number | null>
  * or the student opens the result. Only hints: if a call fails the link simply shows no number.
  */
 function useNavCounts(role: Role | null, pathname: string): Counts {
-  const [counts, setCounts] = useState<Counts>({ grading: null, pending: null, newResults: null })
+  const [counts, setCounts] = useState<Counts>({ grading: null, pending: null, newResults: null, messages: null })
   const [changed, setChanged] = useState(0)
 
   useEffect(() => {
@@ -52,6 +52,7 @@ function useNavCounts(role: Role | null, pathname: string): Counts {
         .then((list) => !cancelled && setCounts((c) => ({ ...c, grading: list.length })))
         .catch(() => undefined)
     }
+    if (role) getMessageUnreadCount().then((count) => !cancelled && setCounts((c) => ({ ...c, messages: count }))).catch(() => undefined)
     if (role === 'ADMIN') {
       // Approving accounts is an admin's job: a teacher has no such count.
       listPendingUsers()
@@ -74,6 +75,7 @@ const COUNT_WORDS: Record<NavCount, (n: number) => string> = {
   grading: (n) => `${roCount(n, 'lucrare', 'lucrări')} de corectat`,
   pending: (n) => `${roCount(n, 'cont', 'conturi')} de aprobat`,
   newResults: (n) => roCount(n, 'notă nouă', 'note noi'),
+  messages: (n) => roCount(n, 'mesaj necitit', 'mesaje necitite'),
 }
 
 /** The number on a link: seen as a badge, heard as words ("Corectură, 3 lucrări de corectat"). */

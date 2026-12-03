@@ -26,6 +26,12 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
 
     boolean existsByStudentIdAndSchoolClassId(Long studentId, Long schoolClassId);
 
+    @Query("select count(e) > 0 from Enrollment e where e.student.id = :studentId and e.schoolClass.teacherId = :teacherId")
+    boolean studentHasTeacher(@Param("studentId") Long studentId, @Param("teacherId") Long teacherId);
+
+    @Query("select count(e) > 0 from Enrollment e where e.student.parent.id = :parentId and e.schoolClass.teacherId = :teacherId")
+    boolean childHasTeacher(@Param("parentId") Long parentId, @Param("teacherId") Long teacherId);
+
     /** Is any student linked to this parent enrolled in the class? (the parent's right to read it) */
     boolean existsByStudentParentIdAndSchoolClassId(Long parentId, Long schoolClassId);
 

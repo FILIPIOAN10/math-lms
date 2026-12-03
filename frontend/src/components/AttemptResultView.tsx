@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { MessageCircle } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { AttemptModeBadge } from '@/components/AttemptModeBadge'
@@ -10,7 +11,7 @@ import { QuestionImage } from '@/components/QuestionImage'
 import { PartsView } from '@/components/PartsView'
 import { SectionHeadingView } from '@/components/SectionHeadingView'
 import { numberItems } from '@/lib/sections'
-import { ownPhotoUrl, type AttemptResultViewDto, type ItemResultDto } from '@/lib/api'
+import { ownPhotoUrl, startConversation, type AttemptResultViewDto, type ItemResultDto } from '@/lib/api'
 import { roCount } from '@/lib/format'
 import { readingTextClass } from '@/lib/formClasses'
 import { cn } from '@/lib/utils'
@@ -141,6 +142,7 @@ function ItemResult({
   title,
   audience,
   attemptId,
+  canAsk,
   keyHidden = false,
 }: {
   item: ItemResultDto
@@ -150,10 +152,14 @@ function ItemResult({
   title: string
   audience: ResultAudience
   attemptId: number
+  canAsk: boolean
   /** Retakes are left: no answer key yet, so nothing to ask about either. */
   keyHidden?: boolean
 }) {
   const [showBarem, setShowBarem] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const [askError, setAskError] = useState<string | null>(null)
+  const navigate = useNavigate()
   const own = audience === 'student'
   const exercises = missed(item) ? item.chapter ?? null : null
   // An unanswered grilă has no response row at all, so null there means 0 — only OPEN waits for the teacher.
@@ -239,6 +245,22 @@ function ItemResult({
           <WhyWrongButton attemptId={attemptId} itemId={item.itemId} requested={item.explanationRequested ?? false} />
         )}
         {own && missed(item) && <SimilarPractice itemId={item.itemId} />}
+
+        {canAsk && (
+          <div className="space-y-1">
+            <Button size="sm" variant="outline" disabled={asking} onClick={() => {
+              setAsking(true)
+              setAskError(null)
+              startConversation({ attemptId, itemId: item.itemId })
+                .then((conversation) => navigate(`/mesaje/${conversation.id}`))
+                .catch(() => setAskError('Nu am putut deschide conversația cu profesorul.'))
+                .finally(() => setAsking(false))
+            }}>
+              <MessageCircle aria-hidden="true" className="mr-1 size-4" />Întreabă profesorul despre această întrebare
+            </Button>
+            {askError && <p role="alert" className="text-xs text-destructive">{askError}</p>}
+          </div>
+        )}
 
         {(revisionLinks(item).length > 0 || exercises) && (
           <div className="space-y-3" data-testid="revision-links">
@@ -352,6 +374,7 @@ export function AttemptResultView({ result, audience = 'student' }: { result: At
             title={label.includes('.') ? `${local}.` : `Întrebarea ${label}`}
             audience={audience}
             attemptId={result.attemptId}
+            canAsk={audience === 'student' && !practice}
             keyHidden={result.answerKeyHidden ?? false}
           />
         </Fragment>

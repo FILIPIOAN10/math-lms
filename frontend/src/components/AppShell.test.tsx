@@ -89,16 +89,16 @@ describe('AppShell', () => {
     auth.value.user = user({})
     renderShell('/quizzes')
 
-    expect(navLabels()).toEqual(['Acasă', 'Testele mele', 'Recapitulare', 'Progresul meu', 'Planul EN', 'Capitole EN', 'Conținut'])
+    expect(navLabels()).toEqual(['Acasă', 'Testele mele', 'Mesaje', 'Calendar', 'Recapitulare', 'Progresul meu', 'Planul EN', 'Capitole EN', 'Conținut'])
     expect(within(nav()).getByRole('link', { name: 'Testele mele' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav()).getByRole('link', { name: 'Acasă' })).not.toHaveAttribute('aria-current')
     expect(screen.getByText('pagina teste')).toBeInTheDocument()
   })
 
-  it('gives a parent no menu: Acasă (the logo) is their only page', () => {
+  it('gives a parent links to Acasă, Mesaje and Calendar', () => {
     auth.value.user = user({ role: 'PARENT', fullName: 'Maria Parinte' })
     renderShell()
-    expect(screen.queryByRole('navigation', { name: 'Navigare principală' })).not.toBeInTheDocument()
+    expect(navLabels()).toEqual(['Acasă', 'Mesaje', 'Calendar'])
     expect(screen.getByRole('link', { name: 'Math LMS' })).toHaveAttribute('href', '/')
   })
 
@@ -133,10 +133,10 @@ describe('AppShell', () => {
     expect(api.listAttemptsForGrading).toHaveBeenCalledWith('SUBMITTED')
   })
 
-  it('gives the teacher five links', () => {
+  it('gives staff links to classes, work, messages and the calendar', () => {
     auth.value.user = user({ role: 'ADMIN' })
     renderShell()
-    expect(navLabels()).toEqual(['Acasă', 'Clase', 'Teste', 'Corectură', 'Elevi'])
+    expect(navLabels()).toEqual(['Acasă', 'Clase', 'Teste', 'Corectură', 'Elevi', 'Mesaje', 'Calendar'])
   })
 
   it("keeps the teacher's area lit on the pages it groups", () => {
@@ -211,11 +211,11 @@ describe('AppShell', () => {
   })
 
   describe('on a phone: the tab bar at the bottom', () => {
-    it("keeps the student's four main pages one tap away and the rest under \"Mai mult\"", async () => {
+    it("keeps the student's main pages one tap away and the rest under \"Mai mult\"", async () => {
       auth.value.user = user({})
       renderShell()
 
-      expect(tabLabels()).toEqual(['Acasă', 'Teste', 'Recapitulare', 'Progres'])
+      expect(tabLabels()).toEqual(['Acasă', 'Teste', 'Mesaje', 'Calendar'])
       const more = within(tabBar()).getByRole('button', { name: 'Mai mult' })
       expect(more).toHaveAttribute('aria-expanded', 'false')
       expect(within(tabBar()).queryByRole('link', { name: 'Capitole EN' })).not.toBeInTheDocument()
@@ -223,7 +223,7 @@ describe('AppShell', () => {
       await userEvent.click(more)
       expect(more).toHaveAttribute('aria-expanded', 'true')
       const menu = screen.getByRole('list', { name: 'Mai mult' })
-      expect(within(menu).getAllByRole('link').map((l) => l.textContent)).toEqual(['Planul EN', 'Capitole EN', 'Conținut'])
+      expect(within(menu).getAllByRole('link').map((l) => l.textContent)).toEqual(['Recapitulare', 'Progresul meu', 'Planul EN', 'Capitole EN', 'Conținut'])
     })
 
     it('closes "Mai mult" on Escape and after a page is picked from it', async () => {
@@ -260,17 +260,19 @@ describe('AppShell', () => {
       expect(within(tabBar()).getByRole('button', { name: 'Mai mult' })).not.toHaveAttribute('data-current')
     })
 
-    it('fits all five teacher links, so there is no "Mai mult"', () => {
+    it('puts staff links beyond the first four under "Mai mult"', async () => {
       auth.value.user = user({ role: 'ADMIN' })
       renderShell()
-      expect(tabLabels()).toEqual(['Acasă', 'Clase', 'Teste', 'Corectură', 'Elevi'])
-      expect(within(tabBar()).queryByRole('button', { name: 'Mai mult' })).not.toBeInTheDocument()
+      expect(tabLabels()).toEqual(['Acasă', 'Clase', 'Teste', 'Corectură'])
+      await userEvent.click(within(tabBar()).getByRole('button', { name: 'Mai mult' }))
+      expect(within(screen.getByRole('list', { name: 'Mai mult' })).getAllByRole('link').map((l) => l.textContent))
+        .toEqual(['Elevi', 'Mesaje', 'Calendar'])
     })
 
-    it('shows a parent no tab bar', () => {
+    it('shows the parent links in the tab bar', () => {
       auth.value.user = user({ role: 'PARENT' })
       renderShell()
-      expect(screen.queryByRole('navigation', { name: 'Meniu principal' })).not.toBeInTheDocument()
+      expect(tabLabels()).toEqual(['Acasă', 'Mesaje', 'Calendar'])
     })
 
     it('carries the same counts as the desktop links', async () => {

@@ -27,6 +27,11 @@ import ro.mathlms.quiz.ResponsePhotoRepository;
 import ro.mathlms.storage.FileService;
 import ro.mathlms.studyplan.EnGoalService;
 import ro.mathlms.tutor.StudentTutorService;
+import ro.mathlms.messaging.Conversation;
+import ro.mathlms.messaging.ConversationRepository;
+import ro.mathlms.messaging.MessageRepository;
+import ro.mathlms.push.NotificationPreferenceRepository;
+import ro.mathlms.push.PushSubscriptionRepository;
 import ro.mathlms.user.AccountStatus;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
@@ -75,6 +80,10 @@ public class GdprErasureService {
     private final StudentTutorService studentTutor;
     private final AuditLog auditLog;
     private final EnGoalService goalService;
+    private final PushSubscriptionRepository pushSubscriptions;
+    private final NotificationPreferenceRepository pushPreferences;
+    private final ConversationRepository conversations;
+    private final MessageRepository messages;
 
     public GdprErasureService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                               VerificationTokenService tokenService, EmailService emailService,
@@ -85,7 +94,10 @@ public class GdprErasureService {
                               InviteLinkRepository inviteLinkRepository, Clock clock,
                               SchoolClassRepository schoolClassRepository, QuizRepository quizRepository,
                               GdprExportRepository exportRepository, TotpRecoveryCodeRepository recoveryCodeRepository,
-                              StudentTutorService studentTutor, AuditLog auditLog, EnGoalService goalService) {
+                              StudentTutorService studentTutor, AuditLog auditLog, EnGoalService goalService,
+                              PushSubscriptionRepository pushSubscriptions,
+                              NotificationPreferenceRepository pushPreferences,
+                              ConversationRepository conversations, MessageRepository messages) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
@@ -106,6 +118,10 @@ public class GdprErasureService {
         this.studentTutor = studentTutor;
         this.auditLog = auditLog;
         this.goalService = goalService;
+        this.pushSubscriptions = pushSubscriptions;
+        this.pushPreferences = pushPreferences;
+        this.conversations = conversations;
+        this.messages = messages;
     }
 
     /**
@@ -177,6 +193,16 @@ public class GdprErasureService {
         recoveryCodeRepository.deleteByUserId(userId); // a credential like the password (User.erase drops the secret)
         studentTutor.eraseStudent(userId); // the AI box's unanswered questions (their own words) and its day counters
         goalService.eraseStudent(userId); // the EN target, the estimate day by day and the teacher's pins (V84)
+        pushSubscriptions.deleteAllByUserId(userId);
+        pushPreferences.deleteAllByUserId(userId);
+        List<Conversation> privateConversations = conversations.findAllByParticipantOrSubjectStudent(userId);
+        if (!privateConversations.isEmpty()) {
+            List<Long> conversationIds = privateConversations.stream().map(Conversation::getId).toList();
+            List<String> messageImages = messages.findAllByConversationIdInOrderByCreatedAtAscIdAsc(conversationIds).stream()
+                    .flatMap(message -> java.util.Arrays.stream(message.getImages())).distinct().toList();
+            conversations.deleteAll(privateConversations); // messages and reads cascade in Postgres
+            deleteMessageFilesAfterCommit(messageImages);
+        }
         // A parent's children are unlinked (not left on a tombstone, which would also block a new parent link), and a
         // student's unused parent links stop working (nobody may become the parent of an erased account).
         userRepository.unlinkChildrenOf(userId);
@@ -227,6 +253,19 @@ public class GdprErasureService {
             }
         });
         AfterTransaction.afterCommit(() -> delete.run());
+    }
+
+    /** Message photos live outside the database; remove them only after the erasure transaction commits. */
+    private void deleteMessageFilesAfterCommit(List<String> keys) {
+        if (keys.isEmpty()) return;
+        Runnable delete = () -> keys.forEach(key -> {
+            try {
+                fileService.deleteImage("messages", key);
+            } catch (IOException e) {
+                log.warn("Erased message photo {} could not be deleted: {}", key, e.toString());
+            }
+        });
+        AfterTransaction.afterCommit(delete);
     }
 
     /** Deterministic, non-reversible handle so retained rows still cluster without revealing who. */

@@ -12,6 +12,8 @@ import ro.mathlms.content.RoCount;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.List;
 import java.util.Optional;
 
@@ -107,8 +109,21 @@ public class RateLimitFilter extends OncePerRequestFilter {
             if (user != null && !user.isBlank()) {
                 identity = "user:" + user;
             }
+        } else if (rule.keyType() == RateLimitKeyType.TOKEN) {
+            String path = request.getRequestURI();
+            String token = path.substring(path.lastIndexOf('/') + 1).replaceFirst("\\.ics$", "");
+            if (!token.isBlank()) identity = "token:" + hashToken(token);
         }
         return "rate_limit:" + rule.name() + ":" + identity;
+    }
+
+    private static String hashToken(String token) {
+        try {
+            return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(token.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
     }
 
     /** X-Forwarded-For is honoured only when told to: otherwise any client could pick its own bucket. */

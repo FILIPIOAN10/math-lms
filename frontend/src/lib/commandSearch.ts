@@ -39,6 +39,8 @@ const PAGE_KEYWORDS: Record<string, string> = {
   '/admin/quizzes/ai-import': 'ai fotografii poze scanare',
   '/admin/question-bank': 'banca intrebari cautare reutilizare dificultate grila',
   '/admin/culegere': 'culegere teme recapitulative exercitii aprobare',
+  '/mesaje': 'mesaje conversatii profesor elev parinte intreaba',
+  '/calendar': 'calendar teme teste evaluare nationala program',
 }
 
 /** The role's pages: the main links, the rarer ones, homework for the staff, and the account. */

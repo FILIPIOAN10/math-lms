@@ -16,6 +16,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
+import java.time.LocalTime;
 import java.util.Objects;
 
 @Entity
@@ -110,6 +111,28 @@ public class User {
     @Column(name = "weekly_digest_enabled", nullable = false)
     private boolean weeklyDigestEnabled = true;
 
+    /** V97: push quiet hours in Europe/Bucharest. */
+    @Column(name = "quiet_from", nullable = false)
+    private LocalTime quietFrom = LocalTime.of(22, 0);
+
+    @Column(name = "quiet_to", nullable = false)
+    private LocalTime quietTo = LocalTime.of(7, 0);
+
+    /** V98: teachers may stop parent-initiated conversations. */
+    @Column(name = "messages_from_parents", nullable = false)
+    private boolean messagesFromParents = true;
+
+    /** V98: parents may write only on workdays 08:00–18:00 in Bucharest. */
+    @Column(name = "parents_office_hours_only", nullable = false)
+    private boolean parentsOfficeHoursOnly;
+
+    @Column(name = "office_hours_note", length = 120)
+    private String officeHoursNote;
+
+    /** V99: SHA-256 of the revocable private calendar feed token; the bearer token itself is never stored. */
+    @Column(name = "calendar_token_hash", length = 64)
+    private String calendarTokenHash;
+
     public User(String email, String fullName, Role role) {
         this.email = requireNonBlank(email, "email");
         this.fullName = personName(fullName);
@@ -195,6 +218,25 @@ public class User {
         return weeklyDigestEnabled;
     }
 
+    public LocalTime getQuietFrom() { return quietFrom; }
+
+    public LocalTime getQuietTo() { return quietTo; }
+
+    public void setQuietHours(LocalTime from, LocalTime to) {
+        this.quietFrom = Objects.requireNonNull(from, "from");
+        this.quietTo = Objects.requireNonNull(to, "to");
+    }
+
+    public boolean isMessagesFromParents() { return messagesFromParents; }
+    public boolean isParentsOfficeHoursOnly() { return parentsOfficeHoursOnly; }
+    public String getOfficeHoursNote() { return officeHoursNote; }
+
+    public void setMessagingPreferences(boolean fromParents, boolean officeHoursOnly, String note) {
+        this.messagesFromParents = fromParents;
+        this.parentsOfficeHoursOnly = officeHoursOnly;
+        this.officeHoursNote = note == null || note.isBlank() ? null : note.strip().substring(0, Math.min(120, note.strip().length()));
+    }
+
     /** Records the stored invite link a brand-new account registered through. */
     public void joinedThrough(Long inviteLinkId) {
         this.inviteLinkId = Objects.requireNonNull(inviteLinkId, "inviteLinkId");
@@ -258,6 +300,12 @@ public class User {
     /** Sets the BCrypt password hash for local login. */
     public void setPassword(String passwordHash) {
         this.password = requireNonBlank(passwordHash, "password");
+        this.calendarTokenHash = null;
+    }
+
+    /** Replaces or revokes the private calendar subscription. */
+    public void setCalendarTokenHash(String hash) {
+        this.calendarTokenHash = hash;
     }
 
     /** Invalidates every access JWT issued before this call. */
@@ -315,6 +363,7 @@ public class User {
         this.email = requireNonBlank(pseudonymEmail, "pseudonymEmail");
         this.fullName = requireNonBlank(pseudonymName, "pseudonymName");
         this.password = null;
+        this.calendarTokenHash = null;
         this.googleId = null;
         disableTwoFactor();
         this.requestedRole = null;

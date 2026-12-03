@@ -79,6 +79,19 @@ public final class GdprExportData {
     /** One Monday summary (V90), as kept. */
     public record WeeklySummary(String weekStart, int questions, int minutes, int testsHandedIn, int homeworkMissed) {}
 
+    /** A registered device/browser for PWA push. */
+    public record PushSubscription(String endpoint, String p256dh, String auth, String userAgent,
+                                   String createdAt, String lastUsedAt) {}
+
+    public record PushPreference(String type, boolean enabled) {}
+
+    /** One private conversation and its messages, including attached message photos in the ZIP. */
+    public record Conversation(long id, Long teacherId, Long otherId, Long studentId, Long attemptId, Long itemId,
+                               String subject, String createdAt, String resolvedAt, List<MessageEntry> messages) {}
+
+    public record MessageEntry(long id, long senderId, String body, List<String> imageFiles,
+                               String createdAt, String deletedAt) {}
+
     public record Archive(
             String exportedAt,
             Profile profile,
@@ -92,6 +105,11 @@ public final class GdprExportData {
             List<Notification> notifications,
             List<Badge> badges,
             DailyGoal dailyGoal, // null = none picked
-            List<WeeklySummary> weeklySummaries
+            List<WeeklySummary> weeklySummaries,
+            List<PushSubscription> pushSubscriptions,
+            List<PushPreference> pushPreferences,
+            String pushQuietFrom,
+            String pushQuietTo,
+            List<Conversation> conversations
     ) {}
 }

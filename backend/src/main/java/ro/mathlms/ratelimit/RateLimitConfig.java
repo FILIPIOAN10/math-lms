@@ -38,6 +38,11 @@ public class RateLimitConfig {
                 new RateLimitRule("refresh", "POST", "/api/auth/refresh", 30, minute, RateLimitKeyType.IP, true),
                 // Guessing the current password from a stolen session, and erasure requests that each send an email.
                 new RateLimitRule("change-password", "POST", "/api/me/password", 5, Duration.ofMinutes(15), RateLimitKeyType.USER),
+                new RateLimitRule("messages-send", "POST", "/api/messages/conversations/*/messages", 30,
+                        Duration.ofMinutes(10), RateLimitKeyType.USER, true),
+                // Calendar clients poll their private feed without a signed-in LMS session.
+                new RateLimitRule("calendar-feed", "GET", "/api/calendar/feed/*.ics", 120,
+                        Duration.ofMinutes(1), RateLimitKeyType.TOKEN),
                 new RateLimitRule("gdpr-erase", "POST", "/api/users/gdpr/erase", 3, Duration.ofHours(1), RateLimitKeyType.USER),
                 // Each one builds a whole account into a ZIP (or emails a link): bounded per person.
                 new RateLimitRule("gdpr-export", "POST", "/api/users/gdpr/export", 5, Duration.ofHours(1), RateLimitKeyType.USER),

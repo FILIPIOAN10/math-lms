@@ -11,6 +11,7 @@ import {
 import { clearAllAnswerQueues } from '@/lib/answerQueue'
 import { forgetActivity } from '@/lib/idleSession'
 import { forgetReturnOnSignOut } from '@/lib/returnTo'
+import { unsubscribePush } from '@/lib/push'
 
 interface AuthContextValue {
   user: User | null
@@ -99,12 +100,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function logout() {
     forgetThisPerson()
+    await unsubscribePush().catch(() => undefined)
     await apiLogout()
     setUser(null)
   }
 
   async function expireSession() {
     forgetThisPerson()
+    await unsubscribePush().catch(() => undefined)
     try {
       await apiLogout()
     } catch {

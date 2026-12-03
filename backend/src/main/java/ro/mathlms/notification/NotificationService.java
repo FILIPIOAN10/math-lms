@@ -11,6 +11,9 @@ import ro.mathlms.user.AccountStatus;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
+import ro.mathlms.outbox.OutboxEventPublisher;
+import ro.mathlms.outbox.OutboxEventTypes;
+import ro.mathlms.push.NotificationPushPayload;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -23,7 +26,7 @@ import java.util.Set;
 /**
  * The in-app bell. Services call {@link #notify} next to the action it reports, like the journal ({@code AuditLog}):
  * it joins the caller's transaction and refuses to run outside one ({@code MANDATORY}), so the action and its
- * notification commit or roll back together. No outbox: nothing leaves the database, there is nothing to retry.
+ * notification commit or roll back together. A push-delivery event is placed in the outbox in the same transaction.
  * Erased accounts get nothing. Reading is per signed-in user; someone else's notification is a 404.
  */
 @Service
@@ -35,11 +38,14 @@ public class NotificationService {
     private final NotificationRepository repository;
     private final UserRepository userRepository;
     private final Clock clock;
+    private final OutboxEventPublisher outboxEventPublisher;
 
-    public NotificationService(NotificationRepository repository, UserRepository userRepository, Clock clock) {
+    public NotificationService(NotificationRepository repository, UserRepository userRepository, Clock clock,
+                               OutboxEventPublisher outboxEventPublisher) {
         this.repository = repository;
         this.userRepository = userRepository;
         this.clock = clock;
+        this.outboxEventPublisher = outboxEventPublisher;
     }
 
     // ---------------------------------------------------------------- writing (inside the caller's transaction)
@@ -49,7 +55,10 @@ public class NotificationService {
         if (recipient == null || recipient.getId() == null || recipient.isErased()) {
             return;
         }
-        repository.save(new Notification(recipient.getId(), type, title, body, link, clock.instant()));
+        Notification notification = repository.save(
+                new Notification(recipient.getId(), type, title, body, link, clock.instant()));
+        outboxEventPublisher.publish(OutboxEventTypes.PUSH_NOTIFICATION,
+                new NotificationPushPayload(notification.getId()));
     }
 
     /** The same notification for each recipient; one named twice gets it once. */

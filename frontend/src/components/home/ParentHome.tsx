@@ -31,6 +31,7 @@ import { digestWeekLabel, showDigestCard } from '@/lib/gamification'
 import { useAuth } from '@/context/AuthContext'
 import { LoadingCards } from '@/components/LoadingCards'
 import { EnPredictionCard } from '@/components/EnPredictionCard'
+import { UpcomingCalendarCard } from '@/components/calendar/UpcomingCalendarCard'
 
 interface ChildOverview {
   child: ChildDto
@@ -149,6 +150,7 @@ export function ParentHome() {
   return (
     <div className="space-y-3">
       <AnnouncementsStrip role="PARENT" />
+      <UpcomingCalendarCard />
       {checklist}
       {overviews.map(({ child, latest, awaiting, homeworkToDo, homeworkOverdue, review, week, weakest, digest }) => (
         <Card key={child.id} data-testid="child-card">

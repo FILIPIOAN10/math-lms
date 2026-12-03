@@ -19,5 +19,7 @@ public enum NotificationType {
     /** Monday's "Săptămâna ta" summary (V90): the student and their parent. */
     WEEKLY_DIGEST,
     /** A teacher's announcement to a class (V92): its students and, unless switched off, their parents. */
-    ANNOUNCEMENT
+    ANNOUNCEMENT,
+    /** A new message in a teacher/student/parent conversation. */
+    MESSAGE_RECEIVED
 }

@@ -1,4 +1,4 @@
-import { BookOpen, CalendarCheck, ClipboardList, History, House, Library, PenLine, RotateCcw, ScanText, School, TrendingUp, Users, type LucideIcon } from 'lucide-react'
+import { BookOpen, CalendarCheck, CalendarDays, ClipboardList, History, House, Library, MessageCircle, PenLine, RotateCcw, ScanText, School, TrendingUp, Users, type LucideIcon } from 'lucide-react'
 import { type Role } from '@/lib/api'
 
 const LABELS: Record<Role, string> = { ADMIN: 'Administrator', TEACHER: 'Profesor', STUDENT: 'Elev', PARENT: 'Părinte' }
@@ -14,7 +14,7 @@ export function roleLabel(role: Role | null): string {
 }
 
 /** Which count a link carries: the teacher's work queue, or the student's new grades (S3). */
-export type NavCount = 'grading' | 'pending' | 'newResults'
+export type NavCount = 'grading' | 'pending' | 'newResults' | 'messages'
 
 /** Fired after something that changes a count (the student opened a new result), so the links re-read them now. */
 export const NAV_COUNTS_CHANGED = 'mathlms:nav-counts-changed'
@@ -35,14 +35,20 @@ const NAV: Record<Role, NavItem[]> = {
   STUDENT: [
     { to: '/', label: 'Acasă', icon: House },
     { to: '/quizzes', label: 'Testele mele', short: 'Teste', icon: ClipboardList, count: 'newResults' },
+    { to: '/mesaje', label: 'Mesaje', short: 'Mesaje', icon: MessageCircle, count: 'messages' },
+    { to: '/calendar', label: 'Calendar', icon: CalendarDays },
     { to: '/review', label: 'Recapitulare', icon: RotateCcw },
     { to: '/progress', label: 'Progresul meu', short: 'Progres', icon: TrendingUp, testId: 'my-progress' },
     { to: '/plan', label: 'Planul EN', short: 'Plan', icon: CalendarCheck, testId: 'my-plan' },
     { to: '/capitole', label: 'Capitole EN', icon: BookOpen, testId: 'en-chapters' },
     { to: '/content', label: 'Conținut', icon: Library },
   ],
-  // A parent needs one page: Acasă lists their children, each opening the child's homework, grades and progress.
-  PARENT: [{ to: '/', label: 'Acasă', icon: House }],
+  // Parents have their own start page plus private messages and a calendar for their children.
+  PARENT: [
+    { to: '/', label: 'Acasă', icon: House },
+    { to: '/mesaje', label: 'Mesaje', short: 'Mesaje', icon: MessageCircle, count: 'messages' },
+    { to: '/calendar', label: 'Calendar', icon: CalendarDays },
+  ],
   // Five links (T6): quizzes and homework are one "Teste" area with tabs; approving, inviting and linking people is
   // one "Elevi" page.
   ADMIN: [
@@ -52,6 +58,8 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/admin/quizzes', label: 'Teste', icon: ClipboardList, also: ['/admin/assignments'], testId: 'admin-tests' },
     { to: '/admin/grading', label: 'Corectură', icon: PenLine, count: 'grading' },
     { to: '/admin/students', label: 'Elevi', icon: Users, count: 'pending', also: ['/admin/pending', '/admin/links'] },
+    { to: '/mesaje', label: 'Mesaje', icon: MessageCircle, count: 'messages' },
+    { to: '/calendar', label: 'Calendar', icon: CalendarDays },
   ],
   // The same pages limited to the teacher's own classes; approving accounts stays with the admins (no count).
   TEACHER: [
@@ -60,6 +68,8 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/admin/quizzes', label: 'Teste', icon: ClipboardList, also: ['/admin/assignments'], testId: 'admin-tests' },
     { to: '/admin/grading', label: 'Corectură', icon: PenLine, count: 'grading' },
     { to: '/admin/students', label: 'Elevi', icon: Users },
+    { to: '/mesaje', label: 'Mesaje', icon: MessageCircle, count: 'messages' },
+    { to: '/calendar', label: 'Calendar', icon: CalendarDays },
   ],
 }
 

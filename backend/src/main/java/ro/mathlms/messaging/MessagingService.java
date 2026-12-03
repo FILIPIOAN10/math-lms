@@ -1,0 +1,325 @@
+package ro.mathlms.messaging;
+
+import org.springframework.http.HttpStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import ro.mathlms.content.Enrollment;
+import ro.mathlms.content.EnrollmentRepository;
+import ro.mathlms.content.SchoolClass;
+import ro.mathlms.content.SchoolClassRepository;
+import ro.mathlms.notification.Notification;
+import ro.mathlms.notification.NotificationRepository;
+import ro.mathlms.notification.NotificationService;
+import ro.mathlms.notification.NotificationType;
+import ro.mathlms.quiz.QuizItemRepository;
+import ro.mathlms.storage.FileService;
+import ro.mathlms.storage.ImageUploadSanitizer;
+import ro.mathlms.common.AfterTransaction;
+import ro.mathlms.user.Role;
+import ro.mathlms.user.User;
+import ro.mathlms.user.UserRepository;
+
+import java.io.IOException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static ro.mathlms.messaging.MessagingDtos.*;
+
+@Service
+public class MessagingService {
+    private static final Logger log = LoggerFactory.getLogger(MessagingService.class);
+    private static final int PAGE_SIZE = 30;
+    private static final Duration DELETE_WINDOW = Duration.ofMinutes(5);
+    private static final String IMAGE_PATH = "messages";
+
+    private final ConversationRepository conversations;
+    private final MessageRepository messages;
+    private final ConversationReadRepository reads;
+    private final NotificationRepository notificationRepository;
+    private final NotificationService notificationService;
+    private final UserRepository users;
+    private final EnrollmentRepository enrollments;
+    private final SchoolClassRepository schoolClasses;
+    private final QuizItemRepository quizItems;
+    private final MessagingAccess access;
+    private final FileService files;
+    private final Clock clock;
+
+    public MessagingService(ConversationRepository conversations, MessageRepository messages,
+                            ConversationReadRepository reads, NotificationRepository notificationRepository,
+                            NotificationService notificationService, UserRepository users,
+                            EnrollmentRepository enrollments, SchoolClassRepository schoolClasses,
+                            QuizItemRepository quizItems, MessagingAccess access, FileService files, Clock clock) {
+        this.conversations = conversations;
+        this.messages = messages;
+        this.reads = reads;
+        this.notificationRepository = notificationRepository;
+        this.notificationService = notificationService;
+        this.users = users;
+        this.enrollments = enrollments;
+        this.schoolClasses = schoolClasses;
+        this.quizItems = quizItems;
+        this.access = access;
+        this.files = files;
+        this.clock = clock;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ContactDto> contacts(String email) {
+        User actor = requireUser(email);
+        Map<String, ContactDto> result = new LinkedHashMap<>();
+        if (actor.getRole() == Role.STUDENT) {
+            for (Enrollment enrollment : enrollments.findByStudentIdFetchClass(actor.getId())) {
+                addTeacher(result, enrollment.getSchoolClass().getTeacherId(), null);
+            }
+        } else if (actor.getRole() == Role.PARENT) {
+            for (User child : users.findByParentIdOrderByFullName(actor.getId())) {
+                for (Enrollment enrollment : enrollments.findByStudentIdFetchClass(child.getId())) {
+                    addTeacher(result, enrollment.getSchoolClass().getTeacherId(), child.getId());
+                }
+            }
+        } else if (isTeacher(actor.getRole())) {
+            for (SchoolClass schoolClass : schoolClasses.findAllByTeacherIdOrderByName(actor.getId())) {
+                for (Enrollment enrollment : enrollments.findBySchoolClassIdFetchStudent(schoolClass.getId())) {
+                    User student = enrollment.getStudent();
+                    addContact(result, student, student.getId(), null);
+                    User parent = student.getParent();
+                    if (parent != null && parent.isMessagesFromParents()) addContact(result, parent, student.getId(), parent.getOfficeHoursNote());
+                }
+            }
+        }
+        return result.values().stream().sorted(Comparator.comparing(ContactDto::fullName, String.CASE_INSENSITIVE_ORDER)).toList();
+    }
+
+    private void addTeacher(Map<String, ContactDto> result, Long teacherId, Long studentId) {
+        if (teacherId == null) return;
+        User teacher = users.findById(teacherId).orElse(null);
+        if (teacher != null && !teacher.isErased() && isTeacher(teacher.getRole())) {
+            addContact(result, teacher, studentId, teacher.getOfficeHoursNote());
+        }
+    }
+
+    private static void addContact(Map<String, ContactDto> result, User user, Long studentId, String note) {
+        result.putIfAbsent(user.getRole() + ":" + user.getId() + ":" + studentId,
+                new ContactDto(user.getId(), user.getFullName(), user.getRole().name(), studentId, note));
+    }
+
+    @Transactional
+    public ConversationDto start(String email, ConversationStartRequest request) {
+        User actor = requireUser(email);
+        MessagingAccess.Target target = access.target(actor, request);
+        Optional<Conversation> found = target.attemptId() == null
+                ? conversations.findByTeacherIdAndOtherIdAndStudentIdAndAttemptIdIsNull(
+                        target.teacherId(), target.otherId(), target.studentId())
+                : conversations.findByOtherIdAndAttemptIdAndItemId(target.otherId(), target.attemptId(), target.itemId());
+        Conversation conversation = found.orElseGet(() -> conversations.save(new Conversation(target.teacherId(),
+                target.otherId(), target.studentId(), target.attemptId(), target.itemId(), target.subject(), clock.instant())));
+        access.requireCanRead(actor, conversation);
+        return summary(actor, conversation);
+    }
+
+    @Transactional(readOnly = true)
+    public ConversationDto conversation(String email, Long conversationId) {
+        User actor = requireUser(email);
+        Conversation conversation = requireConversation(conversationId);
+        access.requireCanRead(actor, conversation);
+        return summary(actor, conversation);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ConversationDto> list(String email, String filter, int page) {
+        User actor = requireUser(email);
+        if (page < 0 || page > 1000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid page");
+        String normalized = filter == null || filter.isBlank() ? "all" : filter;
+        if (!List.of("all", "unread", "students", "parents", "attempts").contains(normalized)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown conversation filter");
+        }
+        List<Conversation> found = isTeacher(actor.getRole())
+                ? conversations.findAllByTeacherIdOrderByLastMessageAtDescIdDesc(actor.getId())
+                : conversations.findAllByOtherIdOrderByLastMessageAtDescIdDesc(actor.getId());
+        List<ConversationDto> selected = found.stream().filter(c -> {
+            try { access.requireCanRead(actor, c); } catch (ResponseStatusException e) { return false; }
+            User other = users.findById(isTeacher(actor.getRole()) ? c.getOtherId() : c.getTeacherId()).orElse(null);
+            long unread = unreadCountFor(actor, c);
+            return switch (normalized) {
+                case "unread" -> unread > 0;
+                case "students" -> isTeacher(actor.getRole()) && other != null && other.getRole() == Role.STUDENT;
+                case "parents" -> isTeacher(actor.getRole()) && other != null && other.getRole() == Role.PARENT;
+                case "attempts" -> c.getAttemptId() != null;
+                default -> true;
+            };
+        }).skip((long) page * PAGE_SIZE).limit(PAGE_SIZE).map(c -> summary(actor, c)).toList();
+        return selected;
+    }
+
+    @Transactional(readOnly = true)
+    public List<MessageDto> thread(String email, Long conversationId, Long beforeId) {
+        User actor = requireUser(email);
+        Conversation conversation = requireConversation(conversationId);
+        access.requireCanRead(actor, conversation);
+        List<Message> rows = beforeId == null
+                ? messages.findTop30ByConversationIdOrderByCreatedAtDescIdDesc(conversationId)
+                : messages.findTop30ByConversationIdAndIdLessThanOrderByCreatedAtDescIdDesc(conversationId, beforeId);
+        java.util.Collections.reverse(rows);
+        Long readerId = actor.getId().equals(conversation.getTeacherId()) ? conversation.getOtherId() : conversation.getTeacherId();
+        Instant otherReadAt = reads.findByConversationIdAndUserId(conversationId, readerId)
+                .map(ConversationRead::getLastReadAt).orElse(Instant.EPOCH);
+        Map<Long, String> senderNames = new LinkedHashMap<>();
+        return rows.stream().map(m -> {
+            String sender = senderNames.computeIfAbsent(m.getSenderId(), id -> users.findById(id).map(User::getFullName).orElse("—"));
+            List<String> imageUrls = m.getDeletedAt() == null ? java.util.Arrays.stream(m.getImages())
+                    .map(name -> "/api/messages/images/" + conversationId + "/" + name).toList() : List.of();
+            return new MessageDto(m.getId(), m.getSenderId(), sender,
+                    m.getDeletedAt() == null ? m.getBody() : "Mesaj șters", imageUrls, m.getCreatedAt(), m.getDeletedAt(),
+                    !m.getCreatedAt().isAfter(otherReadAt), m.getSenderId().equals(actor.getId()));
+        }).toList();
+    }
+
+    @Transactional
+    public void markRead(String email, Long conversationId) {
+        User actor = requireUser(email);
+        Conversation conversation = requireConversation(conversationId);
+        access.requireCanRead(actor, conversation);
+        ConversationRead read = reads.findByConversationIdAndUserId(conversationId, actor.getId())
+                .orElseGet(() -> new ConversationRead(conversationId, actor.getId(), clock.instant()));
+        read.markRead(clock.instant());
+        reads.save(read);
+    }
+
+    @Transactional
+    public MessageDto send(String email, Long conversationId, String body, List<MultipartFile> imagesIn) {
+        User actor = requireUser(email);
+        Conversation conversation = requireConversation(conversationId);
+        access.requireCanSend(actor, conversation);
+        List<MultipartFile> uploads = imagesIn == null ? List.of() : imagesIn.stream().filter(f -> f != null && !f.isEmpty()).toList();
+        if (uploads.size() > 3) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Poți atașa cel mult 3 imagini.");
+        if (body == null || body.isBlank() || body.length() > Message.BODY_MAX) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mesajul trebuie să aibă între 1 și 4000 de caractere.");
+        }
+        Instant now = clock.instant();
+        Message message = messages.save(new Message(conversationId, actor.getId(), body, now));
+        List<String> stored = new ArrayList<>();
+        try {
+            for (MultipartFile upload : uploads) {
+                MultipartFile clean = ImageUploadSanitizer.sanitize(upload, ImageUploadSanitizer.STUDENT_PHOTO_MAX_BYTES);
+                stored.add(files.uploadImage(IMAGE_PATH, clean));
+            }
+            message.setImages(stored.toArray(String[]::new));
+        } catch (RuntimeException | IOException e) {
+            for (String name : stored) {
+                try { files.deleteImage(IMAGE_PATH, name); } catch (IOException cleanup) { e.addSuppressed(cleanup); }
+            }
+            if (e instanceof RuntimeException runtime) throw runtime;
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Imaginea nu a putut fi salvată.", e);
+        }
+        conversation.messageAdded(now);
+        Long recipientId = actor.getId().equals(conversation.getTeacherId()) ? conversation.getOtherId() : conversation.getTeacherId();
+        String link = "/mesaje/" + conversationId;
+        if (!notificationRepository.existsByUserIdAndTypeAndLinkAndReadAtIsNull(recipientId, NotificationType.MESSAGE_RECEIVED, link)) {
+            notificationService.notify(users.findById(recipientId).orElse(null), NotificationType.MESSAGE_RECEIVED,
+                    "Mesaj nou de la " + actor.getFullName(), preview(body), link);
+        }
+        reads.findByConversationIdAndUserId(conversationId, actor.getId()).ifPresent(read -> read.markRead(now));
+        return new MessageDto(message.getId(), actor.getId(), actor.getFullName(), message.getBody(),
+                java.util.Arrays.stream(message.getImages()).map(name -> "/api/messages/images/" + conversationId + "/" + name).toList(),
+                message.getCreatedAt(), null, false, true);
+    }
+
+    @Transactional
+    public void deleteMessage(String email, Long messageId) {
+        User actor = requireUser(email);
+        Message message = messages.findById(messageId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        Conversation conversation = requireConversation(message.getConversationId());
+        access.requireCanRead(actor, conversation);
+        if (!message.getSenderId().equals(actor.getId()) || message.getDeletedAt() != null
+                || clock.instant().isAfter(message.getCreatedAt().plus(DELETE_WINDOW))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Mesajul nu mai poate fi șters.");
+        }
+        List<String> imageNames = java.util.Arrays.asList(message.getImages());
+        message.delete(clock.instant());
+        if (!imageNames.isEmpty()) AfterTransaction.afterCommit(() -> imageNames.forEach(name -> {
+            try {
+                files.deleteImage(IMAGE_PATH, name);
+            } catch (IOException e) {
+                log.warn("Deleted message photo {} could not be removed: {}", name, e.toString());
+            }
+        }));
+    }
+
+    @Transactional
+    public void resolve(String email, Long conversationId) {
+        User actor = requireUser(email);
+        Conversation conversation = requireConversation(conversationId);
+        access.requireCanRead(actor, conversation);
+        if (!actor.getId().equals(conversation.getTeacherId())) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        conversation.resolve(clock.instant());
+    }
+
+    @Transactional(readOnly = true)
+    public long unreadCount(String email) {
+        User actor = requireUser(email);
+        List<Conversation> list = isTeacher(actor.getRole())
+                ? conversations.findAllByTeacherIdOrderByLastMessageAtDescIdDesc(actor.getId())
+                : conversations.findAllByOtherIdOrderByLastMessageAtDescIdDesc(actor.getId());
+        return list.stream().mapToLong(c -> {
+            try { access.requireCanRead(actor, c); return unreadCountFor(actor, c); }
+            catch (ResponseStatusException e) { return 0; }
+        }).sum();
+    }
+
+    @Transactional(readOnly = true)
+    public org.springframework.core.io.Resource image(String email, Long conversationId, String name) throws IOException {
+        User actor = requireUser(email);
+        Conversation conversation = requireConversation(conversationId);
+        access.requireCanRead(actor, conversation);
+        boolean used = messages.imageBelongsToConversation(conversationId, name);
+        if (!used || name.contains("/") || name.contains("\\")) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return files.loadImage(IMAGE_PATH, name);
+    }
+
+    private ConversationDto summary(User actor, Conversation conversation) {
+        Long contactId = actor.getId().equals(conversation.getTeacherId()) ? conversation.getOtherId() : conversation.getTeacherId();
+        User contact = users.findById(contactId).orElse(null);
+        Message latest = messages.findFirstByConversationIdOrderByCreatedAtDescIdDesc(conversation.getId()).orElse(null);
+        String text = latest == null ? "" : latest.getDeletedAt() == null ? preview(latest.getBody()) : "Mesaj șters";
+        long unread = unreadCountFor(actor, conversation);
+        String questionText = conversation.getItemId() == null ? null : quizItems.findById(conversation.getItemId())
+                .map(ro.mathlms.quiz.QuizItem::getStatement).orElse(null);
+        Integer questionPoints = conversation.getItemId() == null ? null : quizItems.findById(conversation.getItemId())
+                .map(ro.mathlms.quiz.QuizItem::getPoints).orElse(null);
+        String officeNote = users.findById(conversation.getTeacherId()).map(User::getOfficeHoursNote).orElse(null);
+        return new ConversationDto(conversation.getId(), conversation.getTeacherId(), conversation.getOtherId(),
+                conversation.getStudentId(), conversation.getAttemptId(), conversation.getItemId(), conversation.getSubject(),
+                conversation.getResolvedAt(), conversation.getLastMessageAt(), contact == null ? "—" : contact.getFullName(),
+                text, unread, conversation.getResolvedAt() != null, questionText, questionPoints, officeNote);
+    }
+
+    private long unreadCountFor(User actor, Conversation conversation) {
+        Instant after = reads.findByConversationIdAndUserId(conversation.getId(), actor.getId())
+                .map(ConversationRead::getLastReadAt).orElse(Instant.EPOCH);
+        return messages.countUnread(conversation.getId(), actor.getId(), after);
+    }
+
+    private Conversation requireConversation(Long id) {
+        return conversations.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    private User requireUser(String email) {
+        return users.findByEmail(email).filter(u -> !u.isErased())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    private static boolean isTeacher(Role role) { return role == Role.TEACHER || role == Role.ADMIN; }
+    private static String preview(String text) { return text == null ? "" : text.length() <= 120 ? text : text.substring(0, 119) + "…"; }
+}

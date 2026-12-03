@@ -65,7 +65,7 @@ describe('ClassAnnouncements', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Trimite anunțul' }))
 
     expect(api.createAnnouncement).toHaveBeenCalledWith(3, {
-      body: 'Nou', pinned: false, visibleToParents: true, expiresAt: null, sendEmail: true,
+      body: 'Nou', pinned: false, visibleToParents: true, expiresAt: null, eventAt: null, sendEmail: true,
     })
     expect(await screen.findAllByTestId('teacher-announcement')).toHaveLength(2)
   })

@@ -23,6 +23,12 @@ import ro.mathlms.storage.FileService;
 import ro.mathlms.tutor.StudentTutorService;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
+import ro.mathlms.push.NotificationPreferenceRepository;
+import ro.mathlms.push.PushSubscriptionRepository;
+import ro.mathlms.messaging.ConversationRepository;
+import ro.mathlms.messaging.MessageRepository;
+import ro.mathlms.messaging.Conversation;
+import ro.mathlms.messaging.Message;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -58,6 +64,10 @@ public class GdprExportService {
     private final ro.mathlms.gamification.BadgeService badges;
     private final ro.mathlms.gamification.DailyGoalService dailyGoals;
     private final ro.mathlms.digest.WeeklyDigestService digests;
+    private final PushSubscriptionRepository pushSubscriptions;
+    private final NotificationPreferenceRepository pushPreferences;
+    private final ConversationRepository conversations;
+    private final MessageRepository messages;
 
     public GdprExportService(UserRepository userRepository, EnrollmentRepository enrollmentRepository,
                              QuizAttemptRepository attemptRepository, ItemResponseRepository responseRepository,
@@ -67,11 +77,19 @@ public class GdprExportService {
                              EnGoalService goalService, NotificationService notifications,
                              ro.mathlms.gamification.BadgeService badges,
                              ro.mathlms.gamification.DailyGoalService dailyGoals,
-                             ro.mathlms.digest.WeeklyDigestService digests) {
+                             ro.mathlms.digest.WeeklyDigestService digests,
+                             PushSubscriptionRepository pushSubscriptions,
+                             NotificationPreferenceRepository pushPreferences,
+                             ConversationRepository conversations,
+                             MessageRepository messages) {
         this.notifications = notifications;
         this.badges = badges;
         this.dailyGoals = dailyGoals;
         this.digests = digests;
+        this.pushSubscriptions = pushSubscriptions;
+        this.pushPreferences = pushPreferences;
+        this.conversations = conversations;
+        this.messages = messages;
         this.userRepository = userRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.attemptRepository = attemptRepository;
@@ -152,8 +170,34 @@ public class GdprExportService {
                         d.testsHandedIn(), d.homeworkMissed()))
                 .toList();
 
+        List<GdprExportData.PushSubscription> devices = pushSubscriptions.findAllByUserId(user.getId()).stream()
+                .map(s -> new GdprExportData.PushSubscription(s.getEndpoint(), s.getP256dh(), s.getAuth(), s.getUserAgent(),
+                        s.getCreatedAt().toString(), Objects.toString(s.getLastUsedAt(), null)))
+                .toList();
+        List<GdprExportData.PushPreference> preferences = pushPreferences.findAllByUserId(user.getId()).stream()
+                .map(p -> new GdprExportData.PushPreference(p.getType().name(), p.isPushEnabled())).toList();
+        List<GdprExportData.Conversation> messagesData = conversations.findAllByParticipantOrSubjectStudent(user.getId()).stream()
+                .map(this::toConversation)
+                .toList();
+
         return new GdprExportData.Archive(Instant.now().toString(), profile, enrollments, attempts, reviews, tutorQuestions,
-                explanationRequests, enGoal, estimates, bell, earned, dailyGoal, weeks);
+                explanationRequests, enGoal, estimates, bell, earned, dailyGoal, weeks, devices, preferences,
+                user.getQuietFrom().toString(), user.getQuietTo().toString(), messagesData);
+    }
+
+    private GdprExportData.Conversation toConversation(Conversation conversation) {
+        List<GdprExportData.MessageEntry> entries = messages.findAllByConversationIdInOrderByCreatedAtAscIdAsc(List.of(conversation.getId()))
+                .stream().map(this::toMessage).toList();
+        return new GdprExportData.Conversation(conversation.getId(), conversation.getTeacherId(), conversation.getOtherId(),
+                conversation.getStudentId(), conversation.getAttemptId(), conversation.getItemId(), conversation.getSubject(),
+                conversation.getCreatedAt().toString(), Objects.toString(conversation.getResolvedAt(), null), entries);
+    }
+
+    private GdprExportData.MessageEntry toMessage(Message message) {
+        boolean deleted = message.getDeletedAt() != null;
+        List<String> imageFiles = deleted ? List.of() : java.util.Arrays.asList(message.getImages());
+        return new GdprExportData.MessageEntry(message.getId(), message.getSenderId(), deleted ? "Mesaj șters" : message.getBody(),
+                imageFiles, message.getCreatedAt().toString(), Objects.toString(message.getDeletedAt(), null));
     }
 
     private GdprExportData.Attempt toAttempt(QuizAttempt attempt) {
@@ -231,5 +275,26 @@ public class GdprExportService {
                 }
             }
         }
+        for (GdprExportData.Conversation conversation : archive.conversations()) {
+            for (GdprExportData.MessageEntry message : conversation.messages()) {
+                for (String key : message.imageFiles()) {
+                    addPhoto(zip, key, "messages/");
+                }
+            }
+        }
+    }
+
+    private void addPhoto(ZipOutputStream zip, String key, String prefix) throws IOException {
+        Resource photo;
+        try {
+            photo = fileService.loadImage(prefix.equals("messages/") ? "messages" : quizPhotosDir, key);
+        } catch (IOException missing) {
+            return;
+        }
+        zip.putNextEntry(new ZipEntry(prefix + key));
+        try (InputStream in = photo.getInputStream()) {
+            in.transferTo(zip);
+        }
+        zip.closeEntry();
     }
 }

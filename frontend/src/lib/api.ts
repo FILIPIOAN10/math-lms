@@ -3407,6 +3407,7 @@ export type NotificationType =
   | 'BADGE_EARNED'
   | 'WEEKLY_DIGEST'
   | 'ANNOUNCEMENT'
+  | 'MESSAGE_RECEIVED'
 
 export interface AppNotification {
   id: number
@@ -3445,6 +3446,166 @@ export async function markNotificationRead(id: number): Promise<void> {
 
 export async function markAllNotificationsRead(): Promise<void> {
   await apiFetch('/notifications/read-all', { method: 'POST' })
+}
+
+// ---------------------------------------------------------------- push notifications (V97)
+
+export interface PushDevice {
+  id: number
+  userAgent: string | null
+  createdAt: string
+  lastUsedAt: string | null
+}
+
+export interface PushPreferences {
+  types: Record<string, boolean>
+  quietFrom: string
+  quietTo: string
+}
+
+export async function getPushPublicKey(): Promise<string> {
+  const response = await apiFetch('/push/public-key')
+  return ((await response.json()) as { publicKey: string }).publicKey
+}
+
+export interface PushSubscriptionPayload {
+  endpoint: string
+  keys: { p256dh: string; auth: string }
+}
+
+export async function savePushSubscription(subscription: PushSubscriptionPayload): Promise<void> {
+  await postJson('/push/subscriptions', subscription)
+}
+
+export async function listPushDevices(): Promise<PushDevice[]> {
+  const response = await apiFetch('/push/subscriptions')
+  return response.json()
+}
+
+export async function deletePushDevice(id: number): Promise<void> {
+  await apiFetch(`/push/subscriptions/${id}`, { method: 'DELETE' })
+}
+
+export async function deleteCurrentPushEndpoint(endpoint: string): Promise<void> {
+  await apiFetch(`/push/subscriptions/current?endpoint=${encodeURIComponent(endpoint)}`, { method: 'DELETE' })
+}
+
+export async function getNotificationPreferences(): Promise<PushPreferences> {
+  const response = await apiFetch('/me/notification-push')
+  return response.json()
+}
+
+export async function saveNotificationPreferences(preferences: PushPreferences): Promise<PushPreferences> {
+  const response = await putJson('/me/notification-push', preferences)
+  return response.json()
+}
+
+// ---------------------------------------------------------------- teacher/student/parent messages (V98)
+
+export interface MessageContact {
+  id: number
+  fullName: string
+  role: Role
+  studentId: number | null
+  officeHoursNote: string | null
+}
+
+export interface ConversationSummary {
+  id: number
+  teacherId: number
+  otherId: number
+  studentId: number
+  attemptId: number | null
+  itemId: number | null
+  subject: string | null
+  resolvedAt: string | null
+  lastMessageAt: string
+  otherName: string
+  preview: string
+  unreadCount: number
+  resolved: boolean
+  questionText: string | null
+  questionPoints: number | null
+  officeHoursNote: string | null
+}
+
+export interface ThreadMessage {
+  id: number
+  senderId: number
+  senderName: string
+  body: string
+  images: string[]
+  createdAt: string
+  deletedAt: string | null
+  readByOther: boolean
+  mine: boolean
+}
+
+export interface MessagingSettings {
+  messagesFromParents: boolean
+  parentsOfficeHoursOnly: boolean
+  officeHoursNote: string | null
+}
+
+export async function listMessageContacts(): Promise<MessageContact[]> {
+  const response = await apiFetch('/messages/contacts')
+  return response.json()
+}
+
+export async function listConversations(filter = 'all', page = 0): Promise<ConversationSummary[]> {
+  const response = await apiFetch(`/messages/conversations?filter=${encodeURIComponent(filter)}&page=${page}`)
+  return response.json()
+}
+
+export async function startConversation(request: { teacherId?: number; otherId?: number; studentId?: number; attemptId?: number; itemId?: number; subject?: string }): Promise<ConversationSummary> {
+  const response = await postJson('/messages/conversations', request)
+  return response.json()
+}
+
+export async function getConversation(id: number): Promise<ConversationSummary> {
+  const response = await apiFetch(`/messages/conversations/${id}`)
+  return response.json()
+}
+
+export async function getConversationMessages(id: number, before?: number): Promise<ThreadMessage[]> {
+  const suffix = before === undefined ? '' : `?before=${before}`
+  const response = await apiFetch(`/messages/conversations/${id}/messages${suffix}`)
+  return response.json()
+}
+
+export async function sendConversationMessage(id: number, body: string, images: File[]): Promise<ThreadMessage> {
+  const form = new FormData()
+  form.set('body', body)
+  images.forEach((image) => form.append('images', image))
+  const response = await apiFetch(`/messages/conversations/${id}/messages`, { method: 'POST', body: form })
+  return response.json()
+}
+
+export async function markConversationRead(id: number): Promise<void> {
+  await postJson(`/messages/conversations/${id}/read`, {})
+}
+
+export async function resolveConversation(id: number): Promise<void> {
+  await postJson(`/messages/conversations/${id}/resolve`, {})
+}
+
+export async function deleteConversationMessage(id: number): Promise<void> {
+  await apiFetch(`/messages/messages/${id}`, { method: 'DELETE' })
+}
+
+export async function getMessageUnreadCount(): Promise<number> {
+  const response = await apiFetch('/messages/unread-count')
+  return ((await response.json()) as { count: number }).count
+}
+
+export async function getMessagingSettings(): Promise<MessagingSettings> {
+  const response = await apiFetch('/me/messaging-settings')
+  return response.json()
+}
+
+export async function saveMessagingSettings(settings: MessagingSettings): Promise<MessagingSettings> {
+  const response = await putJson('/me/messaging-settings', settings)
+  return response.json()
 }
 
 // ---------- B: badges, daily goal, class leaderboard (V89) ----------
@@ -3579,6 +3740,8 @@ export interface Announcement {
   body: string
   pinned: boolean
   expiresAt: string | null
+  /** Optional date for a class event; shown on the calendar. */
+  eventAt?: string | null
   createdAt: string
   read: boolean
 }
@@ -3590,6 +3753,7 @@ export interface TeacherAnnouncement {
   pinned: boolean
   visibleToParents: boolean
   expiresAt: string | null
+  eventAt?: string | null
   createdAt: string
   updatedAt: string | null
   expired: boolean
@@ -3602,6 +3766,7 @@ export interface AnnouncementRequest {
   pinned: boolean
   visibleToParents: boolean
   expiresAt: string | null
+  eventAt?: string | null
   /** On create only: an email to each reader too. */
   sendEmail: boolean
 }
@@ -3632,6 +3797,41 @@ export async function updateAnnouncement(id: number, request: AnnouncementReques
 
 export async function deleteAnnouncement(id: number): Promise<void> {
   await apiFetch(`/admin/announcements/${id}`, { method: 'DELETE' })
+}
+
+// ---- 5.3 Calendar and private iCalendar subscriptions ----
+
+export interface CalendarEvent {
+  id: string
+  title: string
+  description: string
+  type: 'ASSIGNMENT_OPEN' | 'ASSIGNMENT_DUE' | 'ANNOUNCEMENT' | 'EN_EXAM' | 'STUDY_PLAN' | string
+  startsAt: string | null
+  allDayDate: string | null
+  url: string | null
+  className: string | null
+}
+
+export async function getCalendarEvents(from: string, to: string, studentId?: number): Promise<CalendarEvent[]> {
+  const params = new URLSearchParams({ from, to })
+  if (studentId !== undefined) params.set('studentId', String(studentId))
+  const response = await apiFetch(`/calendar/events?${params}`)
+  return response.json()
+}
+
+export async function getCalendarSubscription(): Promise<{ active: boolean }> {
+  const response = await apiFetch('/calendar/subscription')
+  return response.json()
+}
+
+/** Issuing again revokes the previous link; the raw bearer URL is returned once. */
+export async function createCalendarSubscription(): Promise<{ feedUrl: string }> {
+  const response = await postJson('/calendar/subscription', {})
+  return response.json()
+}
+
+export async function revokeCalendarSubscription(): Promise<void> {
+  await del('/calendar/subscription')
 }
 
 // ---------- 4.2 Question bank ----------

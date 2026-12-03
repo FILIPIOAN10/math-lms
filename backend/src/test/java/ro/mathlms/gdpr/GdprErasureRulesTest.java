@@ -56,7 +56,9 @@ class GdprErasureRulesTest {
             mock(QuizAttemptRepository.class), files, mock(RefreshTokenService.class), "quiz-photos",
             links, Clock.systemUTC(), classes, quizzes, mock(GdprExportRepository.class),
             mock(ro.mathlms.auth.TotpRecoveryCodeRepository.class), mock(ro.mathlms.tutor.StudentTutorService.class),
-            mock(ro.mathlms.audit.AuditLog.class), mock(ro.mathlms.studyplan.EnGoalService.class));
+            mock(ro.mathlms.audit.AuditLog.class), mock(ro.mathlms.studyplan.EnGoalService.class),
+            mock(ro.mathlms.push.PushSubscriptionRepository.class), mock(ro.mathlms.push.NotificationPreferenceRepository.class),
+            mock(ro.mathlms.messaging.ConversationRepository.class), mock(ro.mathlms.messaging.MessageRepository.class));
 
     @AfterEach
     void clearSynchronization() {

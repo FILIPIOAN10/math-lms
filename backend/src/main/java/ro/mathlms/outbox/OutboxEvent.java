@@ -74,6 +74,12 @@ public class OutboxEvent {
         this.status = OutboxStatus.DONE;
     }
 
+    /** Defers work without consuming a retry attempt (used for quiet hours). */
+    public void deferUntil(Instant nextAttemptAt) {
+        this.nextAttemptAt = nextAttemptAt;
+        this.lastError = null;
+    }
+
     /**
      * A dispatch attempt failed: count it and either schedule an exponentially backed-off retry
      * ({@code base * 2^(attempt-1)}, capped) or, once {@code maxAttempts} is reached, dead-letter the event.
