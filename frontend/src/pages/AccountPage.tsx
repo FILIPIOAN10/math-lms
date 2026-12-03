@@ -41,6 +41,7 @@ import { roleLabel } from '@/lib/roles'
 import { chooseTheme, readThemeChoice, type ThemeChoice } from '@/lib/theme'
 import { chooseTextSize, readTextSize, type TextSize } from '@/lib/textSize'
 import { LoadingCards } from '@/components/LoadingCards'
+import { SpeechSettingsSection } from '@/components/SpeechSettingsSection'
 import { currentPermission, pushSupported, subscribePush } from '@/lib/push'
 import { isAppleMobile, isStandalone } from '@/lib/pwa'
 
@@ -709,6 +710,7 @@ export function AccountPage() {
           <>
             <Profile account={account} />
             <AppearanceSection />
+            <SpeechSettingsSection />
             <GuideSection account={account} />
             <PushSettingsSection />
             {(account.role === 'TEACHER' || account.role === 'ADMIN') && <MessagingSettingsSection />}

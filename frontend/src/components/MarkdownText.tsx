@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { MathContent } from '@/components/MathContent'
 import { PhotoCrop } from '@/components/PhotoCrop'
 import { cn } from '@/lib/utils'
+import { SpeakButton } from '@/components/SpeakButton'
 import { splitFormulas } from '@/lib/formulaBlocks'
 import { FormulaCard } from '@/components/formulas/FormulaCard'
 
@@ -164,7 +165,25 @@ function Inline({ text }: { text: string }) {
  * Theory written as text in the app: paragraphs and bold labels, tables as tables and formulas typeset, all as React
  * elements (the text is never inserted as HTML, so nothing in it can inject markup).
  */
-export function MarkdownText(props: {
+export function MarkdownText({ speakable = false, ...props }: {
+  children: string
+  className?: string
+  photoUrl?: (photoId: number) => string
+  drawingUrl?: (drawingId: number) => string
+  headingLevel?: 2 | 3 | 4 | 5 | 6
+  /** 6.4: a 🔊 at the top reads the whole text, formulas in words. */
+  speakable?: boolean
+}) {
+  if (!speakable) return <MarkdownSegments {...props} />
+  return (
+    <div className="space-y-2">
+      <div className="flex justify-end"><SpeakButton text={props.children} label="Ascultă lecția" /></div>
+      <MarkdownSegments {...props} />
+    </div>
+  )
+}
+
+function MarkdownSegments(props: {
   children: string
   className?: string
   photoUrl?: (photoId: number) => string

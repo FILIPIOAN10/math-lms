@@ -99,7 +99,7 @@ export function PracticeQuestionCard({
           )}
         </div>
         {(!hideSource || revealed) && <p className="text-xs text-muted-foreground">{question.quizTitle}</p>}
-        <MathContent>{question.statement}</MathContent>
+        <MathContent speakable options={question.options.map((o) => o.text)}>{question.statement}</MathContent>
         <QuestionImage itemId={question.itemId} image={question.image} />
 
         <div className="space-y-2">

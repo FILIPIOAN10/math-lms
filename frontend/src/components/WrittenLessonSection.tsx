@@ -94,7 +94,7 @@ export function WrittenLessonSection({ chapterId, teacher, photoUrl }: {
     return (
       <HomeSection title="Lecția">
         <FormulaStarProvider chapterId={chapterId}>
-          <MarkdownText photoUrl={photoUrl} headingLevel={3}>{lesson.markdown}</MarkdownText>
+          <MarkdownText photoUrl={photoUrl} headingLevel={3} speakable>{lesson.markdown}</MarkdownText>
         </FormulaStarProvider>
       </HomeSection>
     )

@@ -280,7 +280,7 @@ export function EnChapterPage() {
         {pageNotes.trim() !== '' && (
           <Card>
             <CardContent className="py-4">
-              <MarkdownText photoUrl={photoUrl} headingLevel={2}>{pageNotes}</MarkdownText>
+              <MarkdownText photoUrl={photoUrl} headingLevel={2} speakable>{pageNotes}</MarkdownText>
             </CardContent>
           </Card>
         )}

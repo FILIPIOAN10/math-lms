@@ -1039,7 +1039,7 @@ export function TakeQuizPage() {
                   {flagged.has(item.id) ? 'Marcată' : 'Revin la ea'}
                 </Button>
               </div>
-              <MathContent>{item.statement}</MathContent>
+              <MathContent speakable options={item.options.map((o) => o.text)}>{item.statement}</MathContent>
               <QuestionImage itemId={item.id} image={item.image} />
               <PartsView parts={item.parts ?? []} />
               {(item.parts ?? []).some((part) => part.asksResult) && (

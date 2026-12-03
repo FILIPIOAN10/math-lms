@@ -65,7 +65,7 @@ export function MistakeCard({
           <span>{entry.quizTitle}</span>
           <span className={cn('ml-auto font-medium', entry.learned ? 'text-success' : '')}>{streakLine(entry)}</span>
         </div>
-        <MathContent>{entry.statement}</MathContent>
+        <MathContent speakable options={entry.options.map((o) => o.text)}>{entry.statement}</MathContent>
         {entry.image && (
           <img src={questionImageUrl(entry.itemId, entry.image)} alt="Figura întrebării" className="max-h-60" />
         )}

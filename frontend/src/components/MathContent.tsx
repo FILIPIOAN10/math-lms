@@ -1,4 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
+import { SpeakButton } from '@/components/SpeakButton'
+import { cn } from '@/lib/utils'
 import renderMathInElement from 'katex/contrib/auto-render'
 import { splitTables } from '@/lib/textTables'
 
@@ -93,7 +95,25 @@ function delimitBareLatex(text: string): string {
  * The text goes in before the browser paints (a layout effect): with a plain effect the element was briefly empty -
  * a blank flash on screen, and tests looking for the text right after a render found nothing under load.
  */
-export function MathContent({ children, className, inline = false, large = false }: {
+export function MathContent({ speakable = false, options, ...props }: {
+  children: string
+  className?: string
+  inline?: boolean
+  large?: boolean
+  /** 6.4: a 🔊 next to the text reads it with the formulas in words (and then `options`, „Varianta A: …”). */
+  speakable?: boolean
+  options?: string[]
+}) {
+  if (!speakable || props.inline) return <MathContentBody {...props} />
+  return (
+    <div className="flex items-start gap-2">
+      <MathContentBody {...props} className={cn('min-w-0 flex-1', props.className)} />
+      <SpeakButton text={props.children} options={options} />
+    </div>
+  )
+}
+
+function MathContentBody({ children, className, inline = false, large = false }: {
   children: string
   className?: string
   inline?: boolean
