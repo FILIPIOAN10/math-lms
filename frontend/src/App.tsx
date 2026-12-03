@@ -55,6 +55,8 @@ const AdminRecapPage = lazy(() => import('@/pages/AdminRecapPage').then((m) => (
 const AdminQuestionBankPage = lazy(() => import('@/pages/AdminQuestionBankPage').then((m) => ({ default: m.AdminQuestionBankPage })))
 const AdminAiImportPage = lazy(() => import('@/pages/AdminAiImportPage').then((m) => ({ default: m.AdminAiImportPage })))
 const MessagesPage = lazy(() => import('@/pages/MessagesPage').then((m) => ({ default: m.MessagesPage })))
+const MistakeNotebookPage = lazy(() => import('@/pages/MistakeNotebookPage').then((m) => ({ default: m.MistakeNotebookPage })))
+const MistakeNotebookPrintPage = lazy(() => import('@/pages/MistakeNotebookPrintPage').then((m) => ({ default: m.MistakeNotebookPrintPage })))
 const CalendarPage = lazy(() => import('@/pages/CalendarPage').then((m) => ({ default: m.CalendarPage })))
 
 const AnnouncementsPage = lazy(() => import('@/components/Announcements').then((m) => ({ default: m.AnnouncementsPage })))
@@ -94,6 +96,15 @@ function App() {
             element={
               <RoleRoute role="STUDENT">
                 <TakeQuizPage />
+              </RoleRoute>
+            }
+          />
+          {/* The notebook to print: no app menu on the paper. */}
+          <Route
+            path="/caiet-greseli/tipar"
+            element={
+              <RoleRoute role="STUDENT">
+                <MistakeNotebookPrintPage />
               </RoleRoute>
             }
           />
@@ -245,6 +256,14 @@ function App() {
               element={
                 <RoleRoute role="STUDENT">
                   <ReviewPage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/caiet-greseli"
+              element={
+                <RoleRoute role="STUDENT">
+                  <MistakeNotebookPage />
                 </RoleRoute>
               }
             />

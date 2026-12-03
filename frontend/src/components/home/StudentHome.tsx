@@ -35,6 +35,8 @@ import { digestWeekLabel, showDigestCard } from '@/lib/gamification'
 import { useAuth } from '@/context/AuthContext'
 import { LoadingCards } from '@/components/LoadingCards'
 import { HeroCard } from '@/components/HeroCard'
+import { getMistakeNotebook } from '@/lib/api'
+import { homeMistakesLine } from '@/lib/mistakeNotebook'
 import { ClockLine, ClockPill } from '@/components/TestClock'
 import { clockNote, runningClock } from '@/lib/countdown'
 import { useNow } from '@/lib/useNow'
@@ -74,6 +76,21 @@ function NewGrades({ results }: { results: MyAttemptDto[] }) {
         <Link to={only ? `/quizzes/attempts/${only.attemptId}/result` : '/quizzes'} className={buttonVariants({ size: 'sm' })}>
           {only ? 'Vezi rezultatul' : 'Vezi notele'}
         </Link>
+      </CardContent>
+    </Card>
+  )
+}
+
+/** 6.1: open mistakes, one tap from the notebook; only when there are some. */
+function MistakesCard({ line }: { line: string }) {
+  return (
+    <Card data-testid="home-mistakes">
+      <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
+        <div className="min-w-0 flex-1 basis-48">
+          <p className="font-medium">Caietul de greșeli</p>
+          <p className="text-sm text-muted-foreground">{line}</p>
+        </div>
+        <Link to="/caiet-greseli" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Reîncearcă-le</Link>
       </CardContent>
     </Card>
   )
@@ -172,11 +189,13 @@ export function StudentHome() {
   const [game, setGame] = useState<Gamification | null>(null)
   const [enGoalSet, setEnGoalSet] = useState<boolean | null>(null)
   const [digest, setDigest] = useState<WeeklyDigest | null>(null)
+  const [mistakesLine, setMistakesLine] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
     getGamification().then((g) => !cancelled && setGame(g)).catch(() => undefined)
     getMyEnGoal().then((g) => !cancelled && setEnGoalSet(g.target !== null)).catch(() => undefined)
+    getMistakeNotebook('open').then((n) => !cancelled && setMistakesLine(homeMistakesLine(n))).catch(() => undefined)
     if (showDigestCard()) getMyLatestDigest().then((d) => !cancelled && setDigest(d)).catch(() => undefined)
     return () => {
       cancelled = true
@@ -253,6 +272,7 @@ export function StudentHome() {
         />
       )}
       {digest && <DigestCard digest={digest} />}
+      {mistakesLine && <MistakesCard line={mistakesLine} />}
       {runningElsewhere.map((a, i) => {
         const left = clocks.get(a.attemptId)!
         const go = (

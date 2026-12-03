@@ -69,6 +69,7 @@ class ReviewServiceIntegrationTest {
     @Autowired private EnChapterRepository enChapterRepository;
 
     @Autowired private TransactionTemplate tx;
+    @Autowired private ro.mathlms.mistakes.MistakeNotebookService mistakes;
     @Autowired private org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate namedJdbc;
     @Autowired private ro.mathlms.notification.NotificationService notifications;
 
@@ -80,7 +81,7 @@ class ReviewServiceIntegrationTest {
         Clock clock = Clock.fixed(day.atTime(10, 0).atZone(ZONE).toInstant(), ZONE);
         return new At(new ReviewService(userRepository, enrollmentRepository, quizRepository, attemptRepository,
                 itemRepository, optionRepository, responseRepository, reviewAnswerRepository, enChapterLinks, clock,
-                hintRepository, new ro.mathlms.gamification.BadgeService(namedJdbc, notifications, clock)));
+                hintRepository, new ro.mathlms.gamification.BadgeService(namedJdbc, notifications, clock), mistakes));
     }
 
     private final class At {

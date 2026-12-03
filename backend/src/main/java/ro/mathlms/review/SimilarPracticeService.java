@@ -55,6 +55,7 @@ public class SimilarPracticeService {
     }
 
     private final UserRepository userRepository;
+    private final ro.mathlms.mistakes.MistakeNotebookService mistakes;
     private final QuizAttemptRepository attemptRepository;
     private final QuizItemRepository itemRepository;
     private final QuizOptionRepository optionRepository;
@@ -72,7 +73,9 @@ public class SimilarPracticeService {
                                   LessonLinks lessonLinks, JdbcTemplate jdbc, QuizAttemptService quizAttemptService,
                                   QuizRepository quizRepository,
                                   @Value("${app.similar.min-distance:0.02}") double minDistance,
-                                  @Value("${app.similar.max-distance:0.5}") double maxDistance) {
+                                  @Value("${app.similar.max-distance:0.5}") double maxDistance,
+                                  ro.mathlms.mistakes.MistakeNotebookService mistakes) {
+        this.mistakes = mistakes;
         this.userRepository = userRepository;
         this.attemptRepository = attemptRepository;
         this.itemRepository = itemRepository;
@@ -128,7 +131,7 @@ public class SimilarPracticeService {
     }
 
     /** Checks one answer to a grilă the student may practise; any other question is a 409. Nothing is stored. */
-    @Transactional(readOnly = true)
+    @Transactional
     public ChapterPracticeResultDto answer(String studentEmail, Long itemId, Long optionId) {
         User student = requireStudent(studentEmail);
         QuizItem item = itemRepository.findById(itemId)
@@ -140,6 +143,12 @@ public class SimilarPracticeService {
         QuizOption chosen = options.stream().filter(o -> o.getId().equals(optionId)).findFirst()
                 .orElseThrow(() -> new InvalidReviewException("Varianta nu aparține acestei întrebări."));
         Long correctOptionId = options.stream().filter(QuizOption::isCorrect).map(QuizOption::getId).findFirst().orElse(null);
+        // The mistake notebook (6.1): a practice answer moves it like any other.
+        if (chosen.isCorrect()) {
+            mistakes.recordCorrect(student.getId(), item.getId());
+        } else {
+            mistakes.recordWrong(student.getId(), item.getId(), ro.mathlms.mistakes.MistakeSource.PRACTICE, null);
+        }
         return new ChapterPracticeResultDto(chosen.isCorrect(), correctOptionId, item.getSolution(),
                 chosen.isCorrect() ? null : chosen.getMistake());
     }

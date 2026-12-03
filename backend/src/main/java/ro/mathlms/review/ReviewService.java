@@ -87,14 +87,16 @@ public class ReviewService {
     private final Clock clock;
     private final AnswerKeys answerKeys;
     private final BadgeService badges;
+    private final ro.mathlms.mistakes.MistakeNotebookService mistakes;
 
     public ReviewService(UserRepository userRepository, EnrollmentRepository enrollmentRepository,
                          QuizRepository quizRepository, QuizAttemptRepository attemptRepository,
                          QuizItemRepository itemRepository, QuizOptionRepository optionRepository,
                          ItemResponseRepository responseRepository, ReviewAnswerRepository reviewAnswerRepository,
                          EnChapterLinks enChapterLinks, Clock clock, QuizItemHintRepository hintRepository,
-                         BadgeService badges) {
+                         BadgeService badges, ro.mathlms.mistakes.MistakeNotebookService mistakes) {
         this.badges = badges;
+        this.mistakes = mistakes;
         this.practiceQuestions = new PracticeQuestions(optionRepository, hintRepository);
         this.userRepository = userRepository;
         this.enrollmentRepository = enrollmentRepository;
@@ -144,6 +146,12 @@ public class ReviewService {
                 .orElseThrow(() -> new InvalidReviewException("Varianta nu aparține acestei întrebări."));
         Instant now = Instant.now(clock);
         reviewAnswerRepository.save(new ReviewAnswer(student, item, chosen, chosen.isCorrect(), now, confidence));
+        // The mistake notebook (6.1): a wrong review answer goes in; a right one (not a guess) counts towards learned.
+        if (!chosen.isCorrect()) {
+            mistakes.recordWrong(student.getId(), itemId, ro.mathlms.mistakes.MistakeSource.REVIEW, null);
+        } else if (confidence != Confidence.GUESS) {
+            mistakes.recordCorrect(student.getId(), itemId);
+        }
         awardStreak(student, state);
 
         Card before = state.cards().get(itemId);

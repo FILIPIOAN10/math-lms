@@ -1,3 +1,4 @@
+import { ChildMistakesSummary } from '@/components/mistakes/MistakeSummaries'
 import { BadgeGrid } from '@/components/Gamification'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -176,6 +177,7 @@ export function ParentChildPage() {
                 emptyText="Nicio temă dată clasei copilului."
               />
             )}
+            <ChildMistakesSummary childId={Number(childId)} />
             {badges && badges.length > 0 && (
               <HomeSection title="Insigne">
                 <BadgeGrid badges={badges} earnedOnly />

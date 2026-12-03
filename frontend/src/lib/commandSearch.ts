@@ -31,6 +31,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   '/admin/quizzes': 'quiz simulare',
   '/admin/assignments': 'teme termene predare',
   '/review': 'repetare grile zilnic',
+  '/caiet-greseli': 'greseli gresite caiet reincearca invatat',
   '/progress': 'note grafic evolutie',
   '/plan': 'tinta nota evaluare nationala saptamani program',
   '/quizzes': 'note rezultate',

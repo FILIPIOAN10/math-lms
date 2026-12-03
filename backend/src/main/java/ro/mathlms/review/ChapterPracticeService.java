@@ -53,6 +53,7 @@ public class ChapterPracticeService {
     public static final int SIZE = 5;
 
     private final UserRepository userRepository;
+    private final ro.mathlms.mistakes.MistakeNotebookService mistakes;
     private final EnChapterRepository chapterRepository;
     private final QuizAttemptRepository attemptRepository;
     private final QuizItemRepository itemRepository;
@@ -68,7 +69,9 @@ public class ChapterPracticeService {
                                   QuizItemRepository itemRepository, QuizOptionRepository optionRepository,
                                   ItemResponseRepository responseRepository, ReviewAnswerRepository reviewAnswerRepository,
                                   EnChapterLinks enChapterLinks, QuizRepository quizRepository,
-                                  QuizItemHintRepository hintRepository) {
+                                  QuizItemHintRepository hintRepository,
+                                  ro.mathlms.mistakes.MistakeNotebookService mistakes) {
+        this.mistakes = mistakes;
         this.practiceQuestions = new PracticeQuestions(optionRepository, hintRepository);
         this.userRepository = userRepository;
         this.chapterRepository = chapterRepository;
@@ -98,7 +101,7 @@ public class ChapterPracticeService {
     }
 
     /** Checks one answer; a question that is not in this chapter's practice for this student is a 409. */
-    @Transactional(readOnly = true)
+    @Transactional
     public ChapterPracticeResultDto answer(String studentEmail, Long chapterId, Long itemId, Long optionId) {
         User student = requireStudent(studentEmail);
         EnChapter chapter = requireChapter(chapterId);
@@ -112,6 +115,12 @@ public class ChapterPracticeService {
         QuizOption chosen = options.stream().filter(o -> o.getId().equals(optionId)).findFirst()
                 .orElseThrow(() -> new InvalidReviewException("Varianta nu aparține acestei întrebări."));
         Long correctOptionId = options.stream().filter(QuizOption::isCorrect).map(QuizOption::getId).findFirst().orElse(null);
+        // The mistake notebook (6.1): a practice answer moves it like any other.
+        if (chosen.isCorrect()) {
+            mistakes.recordCorrect(student.getId(), item.getId());
+        } else {
+            mistakes.recordWrong(student.getId(), item.getId(), ro.mathlms.mistakes.MistakeSource.PRACTICE, null);
+        }
         return new ChapterPracticeResultDto(chosen.isCorrect(), correctOptionId, item.getSolution(),
                 chosen.isCorrect() ? null : chosen.getMistake());
     }

@@ -1,3 +1,4 @@
+import { StudentMistakesSection } from '@/components/mistakes/MistakeSummaries'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
@@ -192,6 +193,7 @@ export function AdminStudentPage() {
               </div>
             </details>
 
+            <StudentMistakesSection studentId={Number(studentId)} />
             <section className="space-y-2">
               <h2 className="font-medium">Lucrări</h2>
               {data.attempts.length === 0 && (
