@@ -2,9 +2,85 @@ import { useLayoutEffect, useRef } from 'react'
 import renderMathInElement from 'katex/contrib/auto-render'
 import { splitTables } from '@/lib/textTables'
 
+const BARE_MATH_COMMANDS = new Set([
+  'frac', 'dfrac', 'tfrac', 'sqrt', 'pi', 'cdot', 'times', 'le', 'ge', 'left', 'right', 'text', 'mathrm', 'mathbf',
+  'operatorname', 'sin', 'cos', 'tan', 'log', 'ln', 'exp', 'sum', 'int', 'pm', 'mp', 'neq', 'approx', 'infty',
+  'div', 'to', 'mapsto', 'angle', 'overline', 'underline', 'vec',
+])
+
+/** MathLive values (and some hand-entered statements) are bare TeX, while MathContent's usual format is `$…$`. */
+function delimitBareLatex(text: string): string {
+  // Explicit delimiters already identify their math; keep mixed Markdown/LaTeX text on the established path.
+  if (text.includes('$') || /\\[([]/.test(text)) return text
+
+  const firstCommand = /\\([a-zA-Z]+)/.exec(text)
+  if (!firstCommand || !BARE_MATH_COMMANDS.has(firstCommand[1])) return text
+
+  let start = firstCommand.index
+  // Include a directly adjoining number/operator (e.g. `3\cdot 4`) in the formula.
+  while (start > 0 && /[0-9+\-−=<>/·×⋅()[\]^_%]/.test(text[start - 1])) start--
+
+  let end = firstCommand.index
+  let braceDepth = 0
+  while (end < text.length) {
+    const character = text[end]
+    if (braceDepth > 0) {
+      if (character === '{') braceDepth++
+      else if (character === '}') braceDepth--
+      end++
+      continue
+    }
+    if (character === '{') {
+      braceDepth = 1
+      end++
+      continue
+    }
+    if (character === '\\') {
+      const command = /^\\([a-zA-Z]+|[,;! ])/.exec(text.slice(end))
+      if (!command) break
+      const name = command[1]
+      if (name.length > 1 && !BARE_MATH_COMMANDS.has(name)) break
+      end += command[0].length
+      continue
+    }
+    if (/[0-9+\-−=<>/·×⋅()[\]^_%]/.test(character)) {
+      end++
+      continue
+    }
+    if (character === ',' || character === '.') {
+      if (/\d/.test(text[end - 1] ?? '') && /\d/.test(text[end + 1] ?? '')) {
+        end++
+        continue
+      }
+      break
+    }
+    if (/\s/.test(character)) {
+      let next = end
+      while (/\s/.test(text[next] ?? '')) next++
+      if (/[+\-−=<>/·×⋅]/.test(text[next] ?? '') || text[next] === '\\' || /\d/.test(text[next] ?? '')) {
+        end = next
+        continue
+      }
+      break
+    }
+    // Keep an immediately adjoining variable with the expression, but stop before prose after a space.
+    if (/[a-zA-Z]/.test(character) && end > firstCommand.index && !/\s/.test(text[end - 1])
+        && /[0-9+\-−=<>/·×⋅^_]/.test(text[end + 1] ?? '')) {
+      end++
+      continue
+    }
+    break
+  }
+
+  const expression = text.slice(start, end).trim()
+  if (!expression) return text
+  return `${text.slice(0, start)}\\(${expression}\\)${text.slice(end)}`
+}
+
 /**
- * Renders plain text that may contain LaTeX math (KaTeX). Math is written with $…$ /
- * $$…$$ (or \(…\) / \[…\]) delimiters; everything else stays literal text. The text is
+ * Renders plain text that may contain LaTeX math (KaTeX). Delimited math uses $…$ / $$…$$
+ * (or \(…\) / \[…\]); recognized bare MathLive commands such as \frac are auto-wrapped.
+ * Everything else stays literal text. The text is
  * set as a text node (never innerHTML), so untrusted content cannot inject markup —
  * KaTeX only replaces the recognised math spans.
  *
@@ -77,7 +153,7 @@ function MathText({ children, className, inline = false, large = false }: {
     if (!el) {
       return
     }
-    el.textContent = children
+    el.textContent = delimitBareLatex(children)
     renderMathInElement(el, {
       delimiters: [
         { left: '$$', right: '$$', display: true },
