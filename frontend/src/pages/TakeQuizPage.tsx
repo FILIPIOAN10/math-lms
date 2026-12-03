@@ -50,6 +50,8 @@ import { useAnswerSync } from '@/lib/useAnswerSync'
 import { readOnePerScreen, saveOnePerScreen, startsInSideScroller, swipeDirection } from '@/lib/onePerScreen'
 import { toast } from '@/lib/toast'
 import { useItemTimer } from '@/lib/useItemTimer'
+import { InkEditorDialog } from '@/components/ink/InkEditorDialog'
+import { inkDraftKey, inkPageToFile } from '@/lib/inkDraft'
 import { cn } from '@/lib/utils'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { optionRadioClass, optionRowClass, readingTextClass } from '@/lib/formClasses'
@@ -337,6 +339,8 @@ export function TakeQuizPage() {
   // apart from "answered", so a student always knows where they are; null until the first scroll means the first one.
   // The last card(s) of a test can never scroll up into that band, so at the very bottom of the page the last one wins.
   const [currentItem, setCurrentItem] = useState<number | null>(null)
+  // 6.2 „Scrie pe ecran”: the question whose drawing editor is open.
+  const [inkItem, setInkItem] = useState<number | null>(null)
   const flushItemTime = useItemTimer(simulation && testRunning ? attempt.attemptId : null,
     currentItem ?? attempt?.quiz.items[0]?.id ?? null)
   // "O întrebare pe ecran" (lib/onePerScreen): only the current question is drawn, Înainte / Înapoi and a swipe move.
@@ -1233,6 +1237,18 @@ export function TakeQuizPage() {
                         <span aria-hidden="true">🖼️</span>
                         <span>{pagesOf(item.id).length > 0 ? 'Adaugă încă o pagină' : 'Alege o poză din galerie'}</span>
                       </PhotoPicker>
+                      {/* 6.2: write the solution on the screen; each drawn page goes up like a photo. */}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-10 px-4"
+                        data-testid="item-ink"
+                        disabled={saving[item.id] || timeUp}
+                        onClick={() => setInkItem(item.id)}
+                      >
+                        <span aria-hidden="true">✍️</span>
+                        <span>Scrie pe ecran</span>
+                      </Button>
                     </div>
                   ) : (
                     <p className="text-muted-foreground">
@@ -1515,6 +1531,17 @@ export function TakeQuizPage() {
           index={viewingOwn?.index ?? null}
           onIndexChange={(index) => setViewingOwn((v) => (v ? { ...v, index } : v))}
           onClose={() => setViewingOwn(null)}
+        />
+      )}
+      {inkItem !== null && (
+        <InkEditorDialog
+          open
+          draftKey={inkDraftKey(attempt.attemptId, inkItem)}
+          maxPages={Math.max(1, MAX_PHOTOS - pagesOf(inkItem).length)}
+          onDone={async (pages) => {
+            for (const [index, page] of pages.entries()) await upload(inkItem, await inkPageToFile(page, index))
+          }}
+          onClose={() => setInkItem(null)}
         />
       )}
     </div>
