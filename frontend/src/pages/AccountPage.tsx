@@ -76,6 +76,7 @@ const PUSH_LABELS: Record<string, string> = {
   WEEKLY_DIGEST: 'Rezumatul săptămânii',
   ANNOUNCEMENT: 'Anunțuri',
   MESSAGE_RECEIVED: 'Mesaje noi',
+  REPORT_READY: 'Rapoarte pentru ședință',
 }
 
 function PushSettingsSection() {

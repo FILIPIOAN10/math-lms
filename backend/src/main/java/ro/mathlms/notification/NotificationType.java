@@ -23,5 +23,7 @@ public enum NotificationType {
     /** A new message in a teacher/student/parent conversation. */
     MESSAGE_RECEIVED,
     /** 6.3: a student asked for an EN simulation the bank cannot fill: their teacher (the admins without one). */
-    SIMULATION_BANK_SHORT
+    SIMULATION_BANK_SHORT,
+    /** 7.4: the teacher sent the parents the report for the parents' meeting. */
+    REPORT_READY
 }

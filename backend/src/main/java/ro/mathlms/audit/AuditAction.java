@@ -81,6 +81,8 @@ public enum AuditAction {
     ATTEMPT_GRANTED(AuditCategory.GRADING),
     /** The class gradebook downloaded (Excel, PDF or CSV); the details say which file and which days. */
     GRADEBOOK_EXPORTED(AuditCategory.GRADING),
+    /** 7.4: the progress reports of a class sent to the parents (frozen as sent). */
+    REPORTS_SHARED(AuditCategory.GRADING),
 
     HOMEWORK_ASSIGNED(AuditCategory.HOMEWORK),
     HOMEWORK_RESCHEDULED(AuditCategory.HOMEWORK),

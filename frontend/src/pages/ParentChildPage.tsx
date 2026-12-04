@@ -33,6 +33,7 @@ import { formatDate, roCount } from '@/lib/format'
 import { todoAssignments } from '@/lib/home'
 import { chaptersToRevise } from '@/lib/mastery'
 import { PageHeader } from '@/components/PageHeader'
+import { SentReportsSection } from '@/components/reports/SentReportsSection'
 import { LoadingCards } from '@/components/LoadingCards'
 
 /** What a parent came for, in plain words: the homework still to hand in, and the chapters to go back to, by name. */
@@ -159,6 +160,7 @@ export function ParentChildPage() {
             {assignments && mastery && enMastery && (
               <WorkOnNow homework={assignments} chapters={chaptersToRevise(mastery, enMastery)} />
             )}
+            <SentReportsSection childId={Number(childId)} />
             {progress && (
               <Card>
                 <CardContent className="space-y-2 py-4">

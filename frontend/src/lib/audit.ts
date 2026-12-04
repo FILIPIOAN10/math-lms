@@ -65,6 +65,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   PAPER_REOPENED: 'Lucrare redeschisă',
   ATTEMPT_GRANTED: 'O încercare în plus pentru un elev',
   GRADEBOOK_EXPORTED: 'Catalog descărcat',
+  REPORTS_SHARED: 'Rapoarte trimise părinților',
   ANSWER_KEY_CORRECTED: 'Răspuns corect schimbat',
   HOMEWORK_ASSIGNED: 'Temă dată',
   HOMEWORK_RESCHEDULED: 'Termen mutat',

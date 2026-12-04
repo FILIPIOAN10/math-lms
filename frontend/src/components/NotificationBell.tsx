@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Award, Bell, BookOpen, CalendarClock, CalendarRange, CheckCheck, FileCheck2, Inbox, Megaphone, MessageCircle, Sparkles, UserPlus, type LucideIcon } from 'lucide-react'
+import { Award, Bell, BookOpen, CalendarClock, CalendarRange, CheckCheck, FileCheck2, FileText, Inbox, Megaphone, MessageCircle, Sparkles, UserPlus, type LucideIcon } from 'lucide-react'
 import { Menu } from '@base-ui/react/menu'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -28,6 +28,7 @@ const ICONS: Record<NotificationType, LucideIcon> = {
   WEEKLY_DIGEST: CalendarRange,
   ANNOUNCEMENT: Megaphone,
   MESSAGE_RECEIVED: MessageCircle,
+  REPORT_READY: FileText,
 }
 
 /**

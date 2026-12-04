@@ -2461,7 +2461,7 @@ export type AuditAction =
   | 'EN_EXAMPLE_ADDED' | 'EN_EXAMPLE_UPDATED' | 'EN_EXAMPLE_DELETED' | 'EN_CHAPTER_SLOTS_UPDATED' | 'EN_EXAM_DATE_SET'
   | 'QUIZ_CREATED' | 'QUIZ_UPDATED' | 'QUIZ_COPIED' | 'QUIZ_PUBLISHED' | 'QUIZ_UNPUBLISHED' | 'QUIZ_DELETED'
   | 'QUESTION_ADDED' | 'QUESTION_UPDATED' | 'QUESTION_DELETED' | 'QUESTION_RESTORED' | 'QUESTION_IMAGE_SET' | 'QUESTION_IMAGE_REMOVED' | 'QUIZ_FROM_PHOTOS' | 'QUIZ_FROM_RECAP' | 'QUIZ_FOLLOW_UP' | 'QUIZ_TEMPLATE_SAVED' | 'PAPER_PRINTED' | 'PAPER_SCANNED' | 'RECAP_REVIEWED' | 'RECAP_EDITED'
-  | 'ANSWER_GRADED' | 'PAPER_COMMENTED' | 'PAPER_GRADED' | 'PAPER_REOPENED' | 'ATTEMPT_GRANTED' | 'GRADEBOOK_EXPORTED' | 'ANSWER_KEY_CORRECTED'
+  | 'ANSWER_GRADED' | 'PAPER_COMMENTED' | 'PAPER_GRADED' | 'PAPER_REOPENED' | 'ATTEMPT_GRANTED' | 'GRADEBOOK_EXPORTED' | 'REPORTS_SHARED' | 'ANSWER_KEY_CORRECTED'
   | 'HOMEWORK_ASSIGNED' | 'HOMEWORK_RESCHEDULED' | 'HOMEWORK_DELETED' | 'HOMEWORK_OVERRIDE_SET' | 'HOMEWORK_OVERRIDE_REMOVED'
   | 'HOMEWORK_REMINDER_SENT' | 'STUDY_PLAN_PINNED' | 'STUDY_PLAN_UNPINNED'
   | 'ANNOUNCEMENT_POSTED' | 'ANNOUNCEMENT_UPDATED' | 'ANNOUNCEMENT_DELETED'
@@ -3410,6 +3410,7 @@ export type NotificationType =
   | 'WEEKLY_DIGEST'
   | 'ANNOUNCEMENT'
   | 'MESSAGE_RECEIVED'
+  | 'REPORT_READY'
 
 export interface AppNotification {
   id: number
@@ -4380,4 +4381,76 @@ export async function choosePaperOptionAsTeacher(attemptId: number, itemId: numb
 
 export async function submitPaperAsTeacher(attemptId: number): Promise<void> {
   await apiFetch(`/admin/prints/attempts/${attemptId}/submit`, { method: 'POST' })
+}
+
+// --- 7.4 Rapoarte pentru ședința cu părinții ---
+
+export interface ProgressReport {
+  studentId: number
+  studentName: string
+  classId: number
+  className: string
+  teacherName: string | null
+  from: string
+  to: string
+  grades: { title: string; date: string | null; grade: number; classAverage: number | null }[]
+  average: number | null
+  classAverage: number | null
+  chapters: { code: string; title: string; percent: number; questions: number }[]
+  estimate: { grade: number | null; low: number | null; high: number | null; target: number | null; history: { day: string; grade: number }[] }
+  lastSimulation: { date: string; grade: number } | null
+  homework: { total: number; onTime: number; late: number; missing: number }
+  activity: { activeDays: number; longestStreak: number }
+  strengths: string[]
+  toWork: string[]
+  teacherComment: string | null
+  sharedAt: string | null
+}
+
+export interface ReportRow {
+  studentId: number
+  name: string
+  reportId: number | null
+  comment: string | null
+  sharedAt: string | null
+}
+
+export interface SentReport {
+  id: number
+  className: string
+  from: string
+  to: string
+  sharedAt: string
+}
+
+const periodQuery = (from: string, to: string) => `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+
+export async function listClassReports(classId: number, from: string, to: string): Promise<ReportRow[]> {
+  const response = await apiFetch(`/admin/classes/${classId}/reports?${periodQuery(from, to)}`)
+  return response.json()
+}
+
+export async function previewReport(classId: number, studentId: number, from: string, to: string): Promise<ProgressReport> {
+  const response = await apiFetch(`/admin/reports/preview?classId=${classId}&studentId=${studentId}&${periodQuery(from, to)}`)
+  return response.json()
+}
+
+export async function saveReportComment(classId: number, studentId: number, from: string, to: string, comment: string): Promise<void> {
+  await putJson('/admin/reports/comment', { classId, studentId, from, to, comment })
+}
+
+/** Freezes the class's reports for the period and sends them to the parents (the bell). Cannot be taken back. */
+export async function shareReports(classId: number, from: string, to: string): Promise<{ sent: number }> {
+  const response = await postJson(`/admin/classes/${classId}/reports/share`, { from, to })
+  return response.json()
+}
+
+export async function listSentReports(childId: number): Promise<SentReport[]> {
+  const response = await apiFetch(`/parent/children/${childId}/reports`)
+  return response.json()
+}
+
+export async function getSentReport(childId: number, reportId: number): Promise<ProgressReport> {
+  const response = await apiFetch(`/parent/children/${childId}/reports/${reportId}`)
+  return response.json()
 }

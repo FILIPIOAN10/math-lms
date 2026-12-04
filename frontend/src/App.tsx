@@ -66,6 +66,9 @@ const MistakeNotebookPrintPage = lazy(() => import('@/pages/MistakeNotebookPrint
 const PrintTestPage = lazy(() => import('@/pages/PrintTestPage').then((m) => ({ default: m.PrintTestPage })))
 const PaperUploadPage = lazy(() => import('@/pages/PaperUploadPage').then((m) => ({ default: m.PaperUploadPage })))
 const AdminPaperScanPage = lazy(() => import('@/pages/AdminPaperScanPage').then((m) => ({ default: m.AdminPaperScanPage })))
+const AdminReportsPage = lazy(() => import('@/pages/AdminReportsPage').then((m) => ({ default: m.AdminReportsPage })))
+const PrintReportsPage = lazy(() => import('@/pages/PrintReportsPage').then((m) => ({ default: m.PrintReportsPage })))
+const ParentReportPage = lazy(() => import('@/pages/ParentReportPage').then((m) => ({ default: m.ParentReportPage })))
 const CalendarPage = lazy(() => import('@/pages/CalendarPage').then((m) => ({ default: m.CalendarPage })))
 
 const AnnouncementsPage = lazy(() => import('@/components/Announcements').then((m) => ({ default: m.AnnouncementsPage })))
@@ -135,7 +138,11 @@ function App() {
               </AdminRoute>
             }
           />
+          {/* 7.4: the class's meeting reports to print, one page per student. */}
+          <Route path="/admin/classes/:classId/rapoarte/tipar" element={<AdminRoute><PrintReportsPage /></AdminRoute>} />
           <Route element={<AppShell />}>
+            <Route path="/admin/classes/:classId/rapoarte" element={<AdminRoute><AdminReportsPage /></AdminRoute>} />
+            <Route path="/parent/children/:childId/rapoarte/:reportId" element={<RoleRoute role="PARENT"><ParentReportPage /></RoleRoute>} />
             {/* 7.3: the QR code on a printed sheet. */}
             <Route path="/p/:token/:letter" element={<RoleRoute role="STUDENT"><PaperUploadPage /></RoleRoute>} />
             <Route path="/admin/tipar/:printId/scanare" element={<AdminRoute><AdminPaperScanPage /></AdminRoute>} />

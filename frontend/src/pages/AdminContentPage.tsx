@@ -599,6 +599,7 @@ export function AdminContentPage() {
                   menu={[
                     { label: 'Elevii clasei', onClick: () => setDialog({ kind: 'enroll', schoolClass: c }) },
                     { label: 'Pe capitole', to: `/admin/classes/${c.id}/mastery` },
+                    { label: 'Rapoarte pentru ședință', to: `/admin/classes/${c.id}/rapoarte` },
                     ...(isAdmin && teachers.length > 0
                       ? [{ label: 'Schimbă profesorul', onClick: () => setDialog({ kind: 'teacher', schoolClass: c }), testId: `class-teacher-${c.id}` }]
                       : []),
