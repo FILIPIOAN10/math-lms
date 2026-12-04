@@ -46,6 +46,8 @@ public class RateLimitConfig {
                 new RateLimitRule("gdpr-erase", "POST", "/api/users/gdpr/erase", 3, Duration.ofHours(1), RateLimitKeyType.USER),
                 // Each one builds a whole account into a ZIP (or emails a link): bounded per person.
                 new RateLimitRule("gdpr-export", "POST", "/api/users/gdpr/export", 5, Duration.ofHours(1), RateLimitKeyType.USER),
+                // 7.1: a live session's 6-digit code, against guessing one of another class.
+                new RateLimitRule("live-join", "POST", "/api/live/join", 10, minute, RateLimitKeyType.USER, true),
                 // Expensive per-student write: the photo upload (image decoding + disk).
                 new RateLimitRule("photo-upload", "POST", "/api/quiz/attempts/*/responses/*/photo", 20, minute, RateLimitKeyType.USER),
                 // Each one is a paid AI call over a whole test: bounds the provider bill like the import's daily pages.

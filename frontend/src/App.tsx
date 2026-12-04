@@ -16,6 +16,9 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 
 // Every other page is its own chunk, downloaded the first time it is opened:
 // a student on a phone never downloads the admin pages.
+const LivePresenterPage = lazy(() => import('@/pages/LivePresenterPage').then((m) => ({ default: m.LivePresenterPage })))
+const LiveJoinPage = lazy(() => import('@/pages/LivePlayerPage').then((m) => ({ default: m.LiveJoinPage })))
+const LivePlayerPage = lazy(() => import('@/pages/LivePlayerPage').then((m) => ({ default: m.LivePlayerPage })))
 const RegisterPage = lazy(() => import('@/pages/RegisterPage').then((m) => ({ default: m.RegisterPage })))
 const ForgotPasswordPage = lazy(() => import('@/pages/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })))
 const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })))
@@ -141,6 +144,10 @@ function App() {
           />
           {/* 7.4: the class's meeting reports to print, one page per student. */}
           <Route path="/admin/classes/:classId/rapoarte/tipar" element={<AdminRoute><PrintReportsPage /></AdminRoute>} />
+          {/* 7.1: live mode, the projector and the phone, both full screen without the app menu. */}
+          <Route path="/admin/live/:sessionId" element={<AdminRoute><LivePresenterPage /></AdminRoute>} />
+          <Route path="/live" element={<RoleRoute role="STUDENT"><LiveJoinPage /></RoleRoute>} />
+          <Route path="/live/:sessionId" element={<RoleRoute role="STUDENT"><LivePlayerPage /></RoleRoute>} />
           <Route element={<AppShell />}>
             <Route path="/admin/classes/:classId/rapoarte" element={<AdminRoute><AdminReportsPage /></AdminRoute>} />
             <Route path="/admin/teme-diferentiate/:id" element={<AdminRoute><DifferentiatedLevelsPage /></AdminRoute>} />

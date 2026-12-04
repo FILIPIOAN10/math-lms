@@ -1,0 +1,320 @@
+package ro.mathlms.live;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import ro.mathlms.TestcontainersConfiguration;
+import ro.mathlms.content.Enrollment;
+import ro.mathlms.content.EnrollmentRepository;
+import ro.mathlms.content.SchoolClass;
+import ro.mathlms.content.SchoolClassRepository;
+import ro.mathlms.quiz.AttemptMode;
+import ro.mathlms.quiz.ItemResponseRepository;
+import ro.mathlms.quiz.Quiz;
+import ro.mathlms.quiz.QuizAttempt;
+import ro.mathlms.quiz.QuizAttemptRepository;
+import ro.mathlms.quiz.QuizAttemptStatus;
+import ro.mathlms.quiz.QuizItem;
+import ro.mathlms.quiz.QuizItemRepository;
+import ro.mathlms.quiz.QuizItemType;
+import ro.mathlms.quiz.QuizOption;
+import ro.mathlms.quiz.QuizOptionRepository;
+import ro.mathlms.quiz.QuizRepository;
+import ro.mathlms.user.Role;
+import ro.mathlms.user.User;
+import ro.mathlms.user.UserRepository;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 7.1 on real Postgres + Redis over HTTP: a live session only the class's students may join (and a code nobody can
+ * guess by trying), one answer per question accepted only while the question is open, the right answer never sent
+ * before the reveal, and at the end a practice attempt per participant with their answers.
+ */
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest(properties = {"app.quiz.expiry-job.initial-delay-ms=3600000", "app.quiz.expiry-job.interval-ms=3600000",
+        "rate.limit.enabled=true"})
+@AutoConfigureMockMvc
+class LiveSessionIntegrationTest {
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private ObjectMapper objectMapper;
+    @Autowired private UserRepository userRepository;
+    @Autowired private SchoolClassRepository classRepository;
+    @Autowired private EnrollmentRepository enrollmentRepository;
+    @Autowired private QuizRepository quizRepository;
+    @Autowired private QuizItemRepository itemRepository;
+    @Autowired private QuizOptionRepository optionRepository;
+    @Autowired private QuizAttemptRepository attemptRepository;
+    @Autowired private ItemResponseRepository responseRepository;
+    @Autowired private StringRedisTemplate redis;
+    @Autowired private JdbcTemplate jdbc;
+
+    private String stamp;
+    private User prof;
+    private User bogdan;
+    private User ana;
+    private User ion;
+    private User dan;
+    private User eve;  // another class
+    private SchoolClass schoolClass;
+    private Quiz quiz;
+    private QuizItem choice;
+    private QuizOption wrong;
+    private QuizOption right;
+    private QuizItem number;
+
+    @BeforeEach
+    void setUp() {
+        stamp = String.valueOf(System.nanoTime());
+        prof = active("prof", Role.TEACHER);
+        bogdan = active("bogdan", Role.TEACHER);
+        ana = active("ana", Role.STUDENT);
+        ion = active("ion", Role.STUDENT);
+        dan = active("dan", Role.STUDENT);
+        eve = active("eve", Role.STUDENT);
+        schoolClass = new SchoolClass("Clasa l" + stamp, null);
+        schoolClass.assignTeacher(prof.getId());
+        schoolClass = classRepository.save(schoolClass);
+        SchoolClass other = new SchoolClass("Alta l" + stamp, null);
+        other.assignTeacher(bogdan.getId());
+        other = classRepository.save(other);
+        for (User student : List.of(ana, ion, dan)) {
+            enrollmentRepository.save(new Enrollment(student, schoolClass));
+        }
+        enrollmentRepository.save(new Enrollment(eve, other));
+
+        quiz = new Quiz("Live " + stamp, null);
+        quiz.assignToClass(schoolClass);
+        quiz.ownedBy(prof.getId());
+        quiz = quizRepository.save(quiz);
+        choice = itemRepository.save(new QuizItem(quiz, 0, QuizItemType.SINGLE_CHOICE, "Cât face $2+2$?", 2, null));
+        wrong = optionRepository.save(new QuizOption(choice, 0, "3", false));
+        right = optionRepository.save(new QuizOption(choice, 1, "4", true));
+        number = new QuizItem(quiz, 1, QuizItemType.NUMERIC, "Jumătate din 1 este?", 3, null);
+        number.expectNumber("1/2");
+        number = itemRepository.save(number);
+        // an open problem cannot be answered on a phone in a few seconds: it is left out of the session
+        itemRepository.save(new QuizItem(quiz, 2, QuizItemType.OPEN, "Demonstrează.", 5, null));
+    }
+
+    private User active(String who, Role role) {
+        User user = User.registerLocal(who + "." + stamp + "@scoala.ro", "Nume " + who, "HASH", role);
+        user.verifyEmail();
+        user.approve(role);
+        return userRepository.save(user);
+    }
+
+    private static RequestPostProcessor as(User account, String role) {
+        return user(account.getEmail()).authorities(new SimpleGrantedAuthority("ROLE_" + role),
+                new SimpleGrantedAuthority("STATUS_ACTIVE"));
+    }
+
+    private ResultActions postJson(String url, Object body, User who, String role) throws Exception {
+        return mockMvc.perform(post(url).with(as(who, role)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(body)));
+    }
+
+    private ResultActions teacher(String action, long sessionId) throws Exception {
+        return mockMvc.perform(post("/api/admin/live/" + sessionId + "/" + action).with(as(prof, "TEACHER")).with(csrf()));
+    }
+
+    private JsonNode json(ResultActions result) throws Exception {
+        return objectMapper.readTree(result.andReturn().getResponse().getContentAsString());
+    }
+
+    private JsonNode start() throws Exception {
+        return json(postJson("/api/admin/live", Map.of("quizId", quiz.getId(), "classId", schoolClass.getId()), prof,
+                "TEACHER").andExpect(status().isCreated()));
+    }
+
+    private void join(User student, String code) throws Exception {
+        postJson("/api/live/join", Map.of("code", code), student, "STUDENT").andExpect(status().isOk());
+    }
+
+    private ResultActions answer(User student, long sessionId, long itemId, Long optionId, String value) throws Exception {
+        java.util.Map<String, Object> body = new java.util.HashMap<>();
+        body.put("itemId", itemId);
+        body.put("optionId", optionId);
+        body.put("value", value);
+        return postJson("/api/live/" + sessionId + "/answer", body, student, "STUDENT");
+    }
+
+    private JsonNode state(User student, long sessionId) throws Exception {
+        return json(mockMvc.perform(get("/api/live/" + sessionId + "/state").with(as(student, "STUDENT")))
+                .andExpect(status().isOk()));
+    }
+
+    @Test
+    void onlyTheClassTeacherStartsAndOnlyTheClassStudentsJoin() throws Exception {
+        postJson("/api/admin/live", Map.of("quizId", quiz.getId(), "classId", schoolClass.getId()), bogdan, "TEACHER")
+                .andExpect(status().isNotFound());
+        JsonNode started = start();
+        String code = started.get("code").asString();
+        assertThat(code).matches("[0-9]{6}");
+        long id = started.get("sessionId").asLong();
+
+        postJson("/api/live/join", Map.of("code", code), eve, "STUDENT").andExpect(status().isNotFound());
+        JsonNode joined = json(postJson("/api/live/join", Map.of("code", code), ana, "STUDENT").andExpect(status().isOk()));
+        assertThat(joined.get("sessionId").asLong()).isEqualTo(id);
+
+        // a student who did not join, and the other teacher, see nothing of it
+        mockMvc.perform(get("/api/live/" + id + "/state").with(as(eve, "STUDENT"))).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/live/" + id + "/events").with(as(eve, "STUDENT"))).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/admin/live/" + id + "/state").with(as(bogdan, "TEACHER"))).andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/admin/live/" + id + "/next").with(as(bogdan, "TEACHER")).with(csrf()))
+                .andExpect(status().isNotFound());
+
+        // the joined student's event stream opens
+        mockMvc.perform(get("/api/live/" + id + "/events").with(as(ana, "STUDENT"))).andExpect(request().asyncStarted());
+        JsonNode lobby = json(mockMvc.perform(get("/api/admin/live/" + id + "/state").with(as(prof, "TEACHER")))
+                .andExpect(status().isOk()));
+        assertThat(lobby.get("phase").asString()).isEqualTo("LOBBY");
+        assertThat(lobby.get("joined").toString()).contains("Nume Ana");
+        assertThat(lobby.get("total").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    void guessingCodesIsCutOffAfterTen() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            postJson("/api/live/join", Map.of("code", "00000" + i), ion, "STUDENT").andExpect(status().isNotFound());
+        }
+        postJson("/api/live/join", Map.of("code", "000010"), ion, "STUDENT").andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void oneAnswerPerQuestionOnlyWhileItIsOpenAndTheKeyComesWithTheReveal() throws Exception {
+        JsonNode started = start();
+        long id = started.get("sessionId").asLong();
+        String code = started.get("code").asString();
+        join(ana, code);
+        join(ion, code);
+
+        answer(ana, id, choice.getId(), right.getId(), null).andExpect(status().isConflict()); // still in the lobby
+        teacher("next", id).andExpect(status().isOk());
+
+        JsonNode asked = state(ana, id);
+        assertThat(asked.get("phase").asString()).isEqualTo("QUESTION");
+        assertThat(asked.get("question").get("statement").asString()).isEqualTo("Cât face $2+2$?");
+        assertThat(asked.get("question").get("options")).hasSize(2);
+        // nothing in what a student receives says which option is right
+        assertThat(asked.toString()).doesNotContain("correct").doesNotContain("\"4\",\"right\"");
+        asked.get("question").get("options").forEach(o -> assertThat(o.has("correct")).isFalse());
+
+        answer(ana, id, number.getId(), null, "1/2").andExpect(status().isConflict()); // not the current question
+        answer(dan, id, choice.getId(), right.getId(), null).andExpect(status().isNotFound()); // did not join
+        assertThat(json(answer(ana, id, choice.getId(), right.getId(), null).andExpect(status().isOk()))
+                .get("accepted").asBoolean()).isTrue();
+        assertThat(json(answer(ana, id, choice.getId(), wrong.getId(), null).andExpect(status().isOk()))
+                .get("accepted").asBoolean()).isFalse(); // the first answer stays
+        answer(ion, id, choice.getId(), wrong.getId(), null).andExpect(status().isOk());
+
+        JsonNode counting = json(mockMvc.perform(get("/api/admin/live/" + id + "/state").with(as(prof, "TEACHER")))
+                .andExpect(status().isOk()));
+        assertThat(counting.get("answered").asInt()).isEqualTo(2);
+        assertThat(counting.has("reveal") && !counting.get("reveal").isNull()).isFalse();
+
+        teacher("reveal", id).andExpect(status().isOk());
+        answer(ion, id, choice.getId(), right.getId(), null).andExpect(status().isConflict()); // closed
+        JsonNode revealed = state(ana, id);
+        assertThat(revealed.get("correctOptionId").asLong()).isEqualTo(right.getId());
+        assertThat(revealed.get("myAnswer").get("correct").asBoolean()).isTrue();
+        JsonNode teacherReveal = json(mockMvc.perform(get("/api/admin/live/" + id + "/state").with(as(prof, "TEACHER")))
+                .andExpect(status().isOk())).get("reveal");
+        assertThat(teacherReveal.get("correct").asInt()).isEqualTo(1);
+        assertThat(teacherReveal.get("options").toString()).contains("\"count\":1");
+
+        // "Mai discutăm": the question opens again, the answers given stay
+        teacher("reopen", id).andExpect(status().isOk());
+        assertThat(json(answer(ion, id, choice.getId(), right.getId(), null).andExpect(status().isOk()))
+                .get("accepted").asBoolean()).isFalse();
+
+        // past the deadline: refused
+        teacher("next", id).andExpect(status().isOk());
+        redis.opsForHash().put("live:" + id, "deadline", String.valueOf(System.currentTimeMillis() - 5_000));
+        answer(ana, id, number.getId(), null, "1/2").andExpect(status().isConflict());
+    }
+
+    @Test
+    void wrongNumbersAreGroupedByValueWhateverTheWriting() throws Exception {
+        JsonNode started = start();
+        long id = started.get("sessionId").asLong();
+        String code = started.get("code").asString();
+        for (User student : List.of(ana, ion, dan)) {
+            join(student, code);
+        }
+        teacher("next", id).andExpect(status().isOk());
+        teacher("next", id).andExpect(status().isOk()); // the number question
+        answer(ana, id, number.getId(), null, "0,75").andExpect(status().isOk());
+        answer(ion, id, number.getId(), null, "3/4").andExpect(status().isOk());
+        answer(dan, id, number.getId(), null, "0.75").andExpect(status().isOk());
+        teacher("reveal", id).andExpect(status().isOk());
+
+        JsonNode reveal = json(mockMvc.perform(get("/api/admin/live/" + id + "/state").with(as(prof, "TEACHER")))
+                .andExpect(status().isOk())).get("reveal");
+        assertThat(reveal.get("correctValue").asString()).isEqualTo("1/2");
+        assertThat(reveal.get("wrongValues")).hasSize(1);
+        assertThat(reveal.get("wrongValues").get(0).get("count").asInt()).isEqualTo(3);
+        teacher("next", id).andExpect(status().isConflict()); // no question left: end it
+    }
+
+    @Test
+    void atTheEndEachParticipantHasAPracticeAttemptWithTheirAnswersMarked() throws Exception {
+        JsonNode started = start();
+        long id = started.get("sessionId").asLong();
+        String code = started.get("code").asString();
+        join(ana, code);
+        join(ion, code);
+        teacher("next", id).andExpect(status().isOk());
+        answer(ana, id, choice.getId(), right.getId(), null).andExpect(status().isOk());
+        answer(ion, id, choice.getId(), wrong.getId(), null).andExpect(status().isOk());
+        teacher("reveal", id).andExpect(status().isOk());
+        teacher("next", id).andExpect(status().isOk());
+        answer(ana, id, number.getId(), null, "0,5").andExpect(status().isOk());
+        teacher("end", id).andExpect(status().isOk());
+
+        List<QuizAttempt> anas = attemptRepository.findByStudentIdOrderByStartedAtDesc(ana.getId());
+        assertThat(anas).hasSize(1);
+        QuizAttempt attempt = anas.getFirst();
+        assertThat(attempt.getMode()).isEqualTo(AttemptMode.PRACTICE);
+        assertThat(attempt.getStatus()).isEqualTo(QuizAttemptStatus.GRADED);
+        assertThat(jdbc.queryForObject("select live_session_id from quiz_attempts where id = ?", Long.class,
+                attempt.getId())).isEqualTo(id);
+        assertThat(responseRepository.findByAttemptId(attempt.getId()))
+                .extracting(r -> r.getAwardedPoints()).containsExactlyInAnyOrder(2, 3); // both right: full points
+        QuizAttempt ions = attemptRepository.findByStudentIdOrderByStartedAtDesc(ion.getId()).getFirst();
+        assertThat(responseRepository.findByAttemptId(ions.getId()))
+                .singleElement().satisfies(r -> assertThat(r.getAwardedPoints()).isZero());
+
+        JsonNode report = json(mockMvc.perform(get("/api/admin/live/" + id + "/report").with(as(prof, "TEACHER")))
+                .andExpect(status().isOk()));
+        assertThat(report.get("questions").get(0).get("correct").asInt()).isEqualTo(1);
+        assertThat(report.get("questions").get(0).get("answered").asInt()).isEqualTo(2);
+        assertThat(report.get("students").toString()).contains("Nume Ana").contains("Nume Ion");
+
+        // ended: nobody joins or answers any more, and the teacher cannot move it on
+        postJson("/api/live/join", Map.of("code", code), dan, "STUDENT").andExpect(status().isNotFound());
+        teacher("next", id).andExpect(status().isConflict());
+    }
+}

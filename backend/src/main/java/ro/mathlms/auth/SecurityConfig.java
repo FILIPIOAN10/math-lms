@@ -3,6 +3,7 @@ package ro.mathlms.auth;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import jakarta.servlet.DispatcherType;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -98,6 +99,8 @@ public class SecurityConfig {
                         // JwtCookieAuthFilter never runs), so gating it would turn every 403 into a
                         // 401 and hide the real reason a request was refused.
                         .requestMatchers("/error").permitAll()
+                        // 7.1: an event stream (SSE) ends in an async dispatch; the request itself was authorized.
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers("/oauth2/**", "/login/**").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/verify-email", "/api/auth/login",
                                 "/api/auth/forgot-password", "/api/auth/reset-password",
@@ -128,7 +131,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/quiz/**", "/api/content/**", "/api/me/**", "/api/parent/**",
                                 "/api/push/**", "/api/messages/**",
                                 "/api/calendar/**",
-                                "/api/notifications/**", "/api/student/**").hasAuthority("STATUS_ACTIVE")
+                                "/api/notifications/**", "/api/student/**", "/api/live/**").hasAuthority("STATUS_ACTIVE")
                         .anyRequest().authenticated()
                 )
                 .oauth2Login(oauth2 -> oauth2
