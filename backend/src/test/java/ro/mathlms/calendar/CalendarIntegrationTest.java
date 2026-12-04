@@ -78,7 +78,8 @@ class CalendarIntegrationTest {
 
     @Test
     void studentGetsOnlyTheirDatedClassEventsAndTeacherSeesSubmissionCounts() throws Exception {
-        Instant due = Instant.now().plus(5, ChronoUnit.DAYS);
+        // Noon in Bucharest, so the announcement two hours later stays on the same calendar day whenever this runs.
+        Instant due = LocalDate.now(ZONE).plusDays(5).atTime(12, 0).atZone(ZONE).toInstant();
         Quiz quiz = new Quiz("Ecuații " + stamp, null);
         quiz.assignToClass(klass);
         quiz.publish();
