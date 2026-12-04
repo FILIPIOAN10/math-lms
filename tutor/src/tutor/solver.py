@@ -213,12 +213,13 @@ class GeminiAsk:
         return Asked(None, model, tokens_in, tokens_out, "răspuns gol")
 
 
-def ask_with_stand_in(ask: Ask, request: AskRequest, model: str, stand_in: str) -> Asked:
-    """The strong model (two tries); when it gives nothing, the stand-in (three). Both are paid for."""
-    first = ask(request, model, 2)
+def ask_with_stand_in(ask: Ask, request: AskRequest, model: str, stand_in: str,
+                      strong_attempts: int = 2, stand_in_attempts: int = 3) -> Asked:
+    """The strong model (two tries by default); when it gives nothing, the stand-in (three). Both are paid for."""
+    first = ask(request, model, strong_attempts)
     if first.data is not None:
         return first
-    second = ask(request, stand_in, 3)
+    second = ask(request, stand_in, stand_in_attempts)
     return Asked(second.data, second.model, first.input_tokens + second.input_tokens,
                  first.output_tokens + second.output_tokens, second.error)
 
@@ -301,20 +302,22 @@ def strong_cost_usd(input_tokens: int, output_tokens: int, settings: Settings) -
 
 
 class SolveService:
-    def __init__(self, ask: Ask, model: str, stand_in: str):
+    def __init__(self, ask: Ask, model: str, stand_in: str, strong_attempts: int = 2, stand_in_attempts: int = 3):
         self.ask, self.model, self.stand_in = ask, model, stand_in
+        self.strong_attempts, self.stand_in_attempts = strong_attempts, stand_in_attempts
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "SolveService":
         if using_openai(settings):
             raise SolveUnavailable("Rezolvarea exercițiilor merge doar cu LLM_PROVIDER=gemini.")
         return cls(GeminiAsk(settings, settings.solve_max_output_tokens), settings.solve_model,
-                   settings.solve_fallback_model)
+                   settings.solve_fallback_model, settings.solve_strong_attempts, settings.solve_fallback_attempts)
 
     def solve_once(self, statement: str, images: Sequence[bytes], temperature: float) -> Asked:
         text = f"<exercise>\n{_neutralize(clean_statement(statement))}\n</exercise>"
         request = AskRequest(SOLVE_SYSTEM, text, SOLVE_SCHEMA, temperature, tuple(images))
-        return ask_with_stand_in(self.ask, request, self.model, self.stand_in)
+        return ask_with_stand_in(self.ask, request, self.model, self.stand_in, self.strong_attempts,
+                                 self.stand_in_attempts)
 
     def solve(self, statement: str, images: Sequence[bytes] = ()) -> Solved:
         """Two independent solutions, at two temperatures, at the same time."""
@@ -348,7 +351,8 @@ class SimilarService:
                 f"\n\n<answers>\n{_neutralize(final)}\n</answers>\n\nWrite {count} new exercises.")
         system = GENERATE_SYSTEM + (FIGURE_RULES if with_figure else NO_FIGURE_RULE)
         request = AskRequest(system, text, generation_schema(with_figure), 1.0, tuple(images))
-        written = ask_with_stand_in(self.ask, request, self.model, self.stand_in)
+        written = ask_with_stand_in(self.ask, request, self.model, self.stand_in, self.solver.strong_attempts,
+                                    self.solver.stand_in_attempts)
         items = (written.data or {}).get("exercises")
         items = [item for item in items if isinstance(item, dict) and item.get("statement")] \
             if isinstance(items, list) else []

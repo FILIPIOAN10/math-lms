@@ -196,3 +196,22 @@ def test_a_checker_that_never_answers_leaves_the_exercise_unverified():
 def test_the_figure_schema_is_asked_for_only_with_a_figure():
     assert "figure" in generation_schema(True)["properties"]["exercises"]["items"]["required"]
     assert "figure" not in generation_schema(False)["properties"]["exercises"]["items"]["required"]
+
+
+def test_the_tries_per_model_follow_the_settings_and_default_to_two_then_three():
+    ask = FakeAsk(lambda request, model: None if model == MODEL else solution(("", "4", "4")))
+
+    solver(ask).solve("Cât face 2+2?")
+    assert sorted({(model, attempts) for _, model, attempts in ask.calls}) == [(STAND_IN, 3), (MODEL, 2)]
+
+    fewer = FakeAsk(lambda request, model: None if model == MODEL else solution(("", "4", "4")))
+    SolveService(fewer, MODEL, STAND_IN, strong_attempts=1, stand_in_attempts=2).solve("Cât face 2+2?")
+    assert sorted({(model, attempts) for _, model, attempts in fewer.calls}) == [(STAND_IN, 2), (MODEL, 1)]
+
+
+def test_the_settings_reach_the_service(monkeypatch):
+    from tutor.config import Settings
+
+    monkeypatch.setenv("SOLVE_STRONG_ATTEMPTS", "1")
+    settings = Settings()
+    assert settings.solve_strong_attempts == 1 and settings.solve_fallback_attempts == 3

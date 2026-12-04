@@ -72,6 +72,11 @@ class Settings(BaseSettings):
     # The budgets hold the thinking too: a long geometry solution needs them. One call can take minutes.
     solve_model: str = "gemini-3.1-pro-preview"
     solve_fallback_model: str = "gemini-3.8-flash"
+    # Tries per solution: the strong model first, then the stand-in when the strong one gave nothing. Each try is paid
+    # for, and every exercise is solved twice - 2 + 3 means up to 10 calls per exercise. SOLVE_STRONG_ATTEMPTS=1 halves
+    # the strong model's share; compare on ~20 exercises before keeping it.
+    solve_strong_attempts: int = 2
+    solve_fallback_attempts: int = 3
     solve_max_output_tokens: int = 24_000
     generate_max_output_tokens: int = 32_000
     solve_timeout_seconds: int = 240
