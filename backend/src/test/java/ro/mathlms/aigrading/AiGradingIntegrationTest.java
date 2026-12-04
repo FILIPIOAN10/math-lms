@@ -154,6 +154,23 @@ class AiGradingIntegrationTest {
     }
 
     @Test
+    void everyReReadOfTheSameAnswerCountsTowardsTheDailyLimit() throws Exception {
+        long attemptId = handIn();
+        java.time.Instant dayStart = java.time.Instant.EPOCH;
+        long runsBefore = proposalRepository.runsSince(dayStart);
+        service.processNext();
+        for (int again = 0; again < 2; again++) {
+            mockMvc.perform(post("/api/admin/quiz/attempts/" + attemptId + "/responses/" + withBarem.getId() + "/ai-proposal")
+                    .with(asTeacher()).with(csrf())).andExpect(status().isOk());
+            assertThat(service.processNext()).isTrue();
+        }
+
+        // one proposal row, three reads: the limit sees three
+        assertThat(proposalRepository.findByAttemptIdOrderByItemId(attemptId)).hasSize(1);
+        assertThat(proposalRepository.runsSince(dayStart) - runsBefore).isEqualTo(3);
+    }
+
+    @Test
     void theQueueTakesTheSameQuestionsAnswersOneAfterAnother() {
         Quiz paper = quizAdminService.createQuiz("Subiectul III " + System.nanoTime(), null, null, null, false);
         for (int position = 0; position < 2; position++) {

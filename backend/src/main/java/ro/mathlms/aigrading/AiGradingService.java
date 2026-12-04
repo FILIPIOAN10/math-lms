@@ -232,12 +232,17 @@ public class AiGradingService implements SubmissionListener, AiQueue {
      * do now. No transaction is open around the AI call.
      */
     public boolean processNext() {
-        if (repository.countByStartedAtGreaterThanEqual(startOfToday()) >= properties.dailyAnswerLimit()) {
+        // Counted per read, not per proposal row: asking again reuses the row (and clears its start), so counting rows
+        // would let the same answer be re-read without limit.
+        if (repository.runsSince(startOfToday()) >= properties.dailyAnswerLimit()) {
             return false; // the rest waits for tomorrow, still QUEUED
         }
         Optional<Claimed> claimed = tx.execute(status -> repository.claimNext().map(p -> {
-            p.start(clock.instant());
+            Instant now = clock.instant();
+            p.start(now);
             repository.save(p);
+            repository.noteRun(now);
+            repository.purgeRunsBefore(now.minus(java.time.Duration.ofDays(2)));
             return claim(p);
         }));
         if (claimed == null || claimed.isEmpty()) {

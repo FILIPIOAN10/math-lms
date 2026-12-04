@@ -1,7 +1,9 @@
 package ro.mathlms.aigrading;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
@@ -29,7 +31,19 @@ public interface AiGradeProposalRepository extends JpaRepository<AiGradeProposal
     Optional<AiGradeProposal> findByAttemptIdAndItemId(Long attemptId, Long itemId);
 
     /** Answers the AI started on since {@code since}: the daily limit, for the whole app. */
-    long countByStartedAtGreaterThanEqual(Instant since);
+    /** One AI read started now (re-reads included): what the daily limit counts. */
+    @Modifying
+    @Query(value = "INSERT INTO ai_grade_runs (started_at) VALUES (:at)", nativeQuery = true)
+    void noteRun(@Param("at") Instant at);
+
+    /** Every AI read started since then, re-reads included. */
+    @Query(value = "SELECT count(*) FROM ai_grade_runs WHERE started_at >= :since", nativeQuery = true)
+    long runsSince(@Param("since") Instant since);
+
+    /** The runs no limit looks at any more. */
+    @Modifying
+    @Query(value = "DELETE FROM ai_grade_runs WHERE started_at < :before", nativeQuery = true)
+    int purgeRunsBefore(@Param("before") Instant before);
 
     /** Worked on for too long: the app restarted (or hung) mid-call. */
     List<AiGradeProposal> findByStatusAndStartedAtBefore(AiProposalStatus status, Instant before);

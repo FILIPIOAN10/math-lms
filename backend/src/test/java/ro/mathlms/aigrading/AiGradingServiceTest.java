@@ -42,7 +42,7 @@ class AiGradingServiceTest {
     @Test
     void stopsForTheDayOnceTheLimitIsReached() throws Exception {
         // midnight in Bucharest (UTC+2 in late October) is 22:00 UTC the day before
-        when(repository.countByStartedAtGreaterThanEqual(Instant.parse("2026-10-25T22:00:00Z"))).thenReturn(300L);
+        when(repository.runsSince(Instant.parse("2026-10-25T22:00:00Z"))).thenReturn(300L);
 
         assertThat(service(true, 300).processNext()).isFalse();
 
