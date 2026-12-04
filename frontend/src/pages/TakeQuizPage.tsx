@@ -26,11 +26,8 @@ import {
   ownPhotoUrl,
   revealQuizHint,
   saveQuizAnswer,
-  reportFocusLost,
   startQuizAttempt,
   submitQuizAttempt,
-  uploadQuizPhoto,
-  deleteQuizPhoto,
   MAX_PHOTOS,
   type AnswerFeedback,
   type AttemptMode,
@@ -44,9 +41,11 @@ import { formatClock, formatTimeLeft, secondsLeft } from '@/lib/countdown'
 import { errorMessage } from '@/lib/errors'
 import { formatDate, formatMinutes, optionLetter, roCount } from '@/lib/format'
 import { todoAssignments } from '@/lib/home'
-import { shrinkImage } from '@/lib/image'
 import { storedPending } from '@/lib/answerQueue'
 import { useAnswerSync } from '@/lib/useAnswerSync'
+import { useFocusMode } from '@/lib/useFocusMode'
+import { TIMER_ANNOUNCEMENTS, TIMER_CLASSES, useQuizClock } from '@/lib/useQuizClock'
+import { useQuizPhotos } from '@/lib/useQuizPhotos'
 import { readOnePerScreen, saveOnePerScreen, startsInSideScroller, swipeDirection } from '@/lib/onePerScreen'
 import { toast } from '@/lib/toast'
 import { useItemTimer } from '@/lib/useItemTimer'
@@ -55,35 +54,6 @@ import { inkDraftKey, inkPageToFile } from '@/lib/inkDraft'
 import { cn } from '@/lib/utils'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { optionRadioClass, optionRowClass, readingTextClass } from '@/lib/formClasses'
-
-const MAX_UPLOAD_BYTES = 8 * 1024 * 1024 // matches spring.servlet.multipart.max-file-size
-
-type TimerTone = 'normal' | 'warning' | 'danger'
-
-/** Calm, then amber in the last ten minutes (as on the home page's clock), then red in the last one. */
-function timerTone(left: number): TimerTone {
-  if (left <= 60) return 'danger'
-  if (left <= 10 * 60) return 'warning'
-  return 'normal'
-}
-
-const TIMER_CLASSES: Record<TimerTone, string> = {
-  normal: 'bg-background',
-  // Opaque: the bar sits over the questions as they scroll under it. Mixed in OKLab: in OKLCH the hue would travel
-  // from amber toward white's 0° and the bar would turn pink.
-  warning: 'bg-[color-mix(in_oklab,var(--warning)_25%,var(--background))] text-foreground',
-  danger: 'bg-destructive text-white dark:text-neutral-950',
-}
-
-/**
- * Said once to a screen reader when the clock crosses into a new tone (a polite live region is only read when its text
- * changes, so the per-second countdown itself is never read out).
- */
-const TIMER_ANNOUNCEMENTS: Record<TimerTone, string> = {
-  normal: '',
-  warning: 'Mai ai mai puțin de 10 minute.',
-  danger: 'Mai ai mai puțin de un minut.',
-}
 
 const headingId = (itemId: number) => `item-heading-${itemId}`
 
@@ -190,7 +160,6 @@ export function TakeQuizPage() {
   const [numbers, setNumbers] = useState<Record<number, string>>({}) // itemId -> the number typed
   // itemId -> part id -> the final result typed for that requirement of an open problem (V72)
   const [partResults, setPartResults] = useState<Record<number, Record<number, string>>>({})
-  const [photos, setPhotos] = useState<Record<number, number[]>>({}) // itemId -> the pages sent (photo ids), oldest first
   const [feedback, setFeedback] = useState<Record<number, AnswerFeedback | undefined>>({}) // practice only
   const [hints, setHints] = useState<Record<number, string[]>>({}) // itemId -> hints revealed so far (practice only)
   const [hintBusy, setHintBusy] = useState<Record<number, boolean>>({})
@@ -203,7 +172,6 @@ export function TakeQuizPage() {
   const [preview, setPreview] = useState<QuizPreview | null>(null) // shown before start, so nothing is a surprise
   const [homeworkDue, setHomeworkDue] = useState<string | null>(null)
   const [receivedAt, setReceivedAt] = useState(0)
-  const [now, setNow] = useState(() => Date.now())
   const autoSubmitted = useRef(false)
   // The choice the server has for each grilă: where the radio goes back to if the server refuses a newer one.
   const confirmed = useRef<Record<number, number>>({})
@@ -254,44 +222,12 @@ export function TakeQuizPage() {
     }
   }, [quizId, practice])
 
-  // 3.4 Focus mode. While a graded test runs: closing or reloading the tab asks first (the answers are saved, but the
-  // clock keeps running), and leaving it for another tab or app is counted - shown to the student as a plain fact,
-  // and to the teacher only where they asked for it (an EN mock; the server ignores it otherwise). Never a penalty.
+  // 3.4 Focus mode: while a graded test runs, leaving the tab is counted and closing it asks first (lib/useFocusMode).
   const testRunning = attempt !== null && !practice && attempt.status === 'IN_PROGRESS'
-  const [timesLeft, setTimesLeft] = useState(0)
-  const runningAttempt = useRef<number | null>(null)
-  runningAttempt.current = testRunning ? attempt.attemptId : null
-  useEffect(() => {
-    if (!testRunning) return
-    const warn = (e: BeforeUnloadEvent) => {
-      e.preventDefault()
-      e.returnValue = '' // older browsers need it set to show their own "Leave site?" question
-    }
-    const onVisibility = () => {
-      const id = runningAttempt.current
-      if (document.visibilityState !== 'hidden' || id === null) return
-      setTimesLeft((n) => n + 1)
-      reportFocusLost(id).catch(() => undefined) // a lost count is no reason to bother the student
-    }
-    window.addEventListener('beforeunload', warn)
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => {
-      window.removeEventListener('beforeunload', warn)
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
-  }, [testRunning])
+  const timesLeft = useFocusMode(testRunning ? attempt.attemptId : null)
 
-  const deadlineAt = attempt?.deadlineAt ?? null
-  useEffect(() => {
-    if (!deadlineAt) return
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [deadlineAt])
-
-  const timeLeft = attempt && attempt.deadlineAt
-    ? secondsLeft(attempt.deadlineAt, attempt.serverNow, receivedAt, now)
-    : null
-  const timeUp = timeLeft === 0
+  const clock = useQuizClock(attempt?.deadlineAt ?? null, attempt?.serverNow ?? null, receivedAt)
+  const { timeLeft, timeUp } = clock
 
   /**
    * A 409 on an answer means "time is up" only for a timed attempt whose countdown has run out. Any other conflict
@@ -397,17 +333,6 @@ export function TakeQuizPage() {
     heading?.scrollIntoView?.({ block: 'start' })
     heading?.focus({ preventScroll: true })
   }, [currentItem, onePerScreen])
-  // The clock's warnings also as a toast, once per step (10 minutes, 1 minute): seen even while reading a long problem.
-  // Screen readers already hear the timer's own live region, so the toast stays silent for them.
-  const clockTone = timeLeft !== null && !timeUp ? timerTone(timeLeft) : null
-  const lastClockTone = useRef<TimerTone | null>(null)
-  useEffect(() => {
-    if (clockTone === null) return
-    if (clockTone !== 'normal' && clockTone !== lastClockTone.current) {
-      toast({ message: TIMER_ANNOUNCEMENTS[clockTone], tone: clockTone === 'danger' ? 'danger' : 'warning', key: 'quiz-clock', announce: false })
-    }
-    lastClockTone.current = clockTone
-  }, [clockTone])
   // A long test scrolls the bar sideways: keep the current question's button in it.
   useEffect(() => {
     if (currentItem !== null) navButtons.current.get(currentItem)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
@@ -457,8 +382,19 @@ export function TakeQuizPage() {
     setItemErrors((s) => ({ ...s, [itemId]: message }))
   }
 
-  /** The pages already sent for an open question (photo ids, oldest first). */
-  const pagesOf = (itemId: number): number[] => photos[itemId] ?? []
+  // The photographed pages of the open questions (lib/useQuizPhotos).
+  const { photos, setPhotos, pagesOf, upload, removePhoto } = useQuizPhotos(attempt?.attemptId ?? null, {
+    setBusy: setItemBusy,
+    setError: setItemError,
+    setFeedback: (itemId, result) => setFeedback((s) => ({ ...s, [itemId]: result })),
+    failed: (e, uploading) => {
+      const lost = noteSessionLost(e, uploading)
+      if (isTimeUpConflict(e)) void submitBecauseTimeIsUp()
+      return lost && uploading
+        ? 'Sesiunea a expirat: conectează-te din nou, apoi trimite poza încă o dată.'
+        : errorMessage(e)
+    },
+  })
 
   function isAnswered(item: StudentItemDto): boolean {
     if (item.type === 'NUMERIC') return (numbers[item.id] ?? '').trim() !== ''
@@ -527,7 +463,6 @@ export function TakeQuizPage() {
       setFeedback(restoredFeedback)
       setHints(Object.fromEntries(data.revealedHints.map((r) => [r.itemId, r.hints])))
       setReceivedAt(Date.now())
-      setNow(Date.now())
       setAttempt(data)
       // Back after a reload or a closed tab: say plainly that nothing was lost, and that a timed test did not wait.
       if (data.answers.length > 0 || waitingHere.length > 0) {
@@ -633,45 +568,6 @@ export function TakeQuizPage() {
     if (practice) return
     window.clearTimeout(numberTimers.current.get(itemId))
     numberTimers.current.set(itemId, window.setTimeout(() => commitNumber(itemId, value), NUMBER_PAUSE_MS))
-  }
-
-  async function upload(itemId: number, file: File) {
-    if (!attempt) return
-    setItemError(itemId, undefined)
-    setItemBusy(itemId, true)
-    try {
-      const toSend = await shrinkImage(file)
-      if (toSend.size > MAX_UPLOAD_BYTES) {
-        setItemError(itemId, 'Poza e prea mare (maxim 8 MB).')
-        return
-      }
-      const result = await uploadQuizPhoto(attempt.attemptId, itemId, toSend)
-      setPhotos((s) => ({ ...s, [itemId]: result.photoIds }))
-      setFeedback((s) => ({ ...s, [itemId]: result.feedback ?? undefined }))
-    } catch (e) {
-      setItemError(itemId, noteSessionLost(e, true)
-        ? 'Sesiunea a expirat: conectează-te din nou, apoi trimite poza încă o dată.'
-        : errorMessage(e))
-      if (isTimeUpConflict(e)) void submitBecauseTimeIsUp()
-    } finally {
-      setItemBusy(itemId, false)
-    }
-  }
-
-  /** S2: takes one page off an open answer (the attempt is still open, so it can change). */
-  async function removePhoto(itemId: number, photoId: number) {
-    if (!attempt) return
-    setItemError(itemId, undefined)
-    setItemBusy(itemId, true)
-    try {
-      const result = await deleteQuizPhoto(attempt.attemptId, itemId, photoId)
-      setPhotos((s) => ({ ...s, [itemId]: result.photoIds }))
-    } catch (e) {
-      setItemError(itemId, errorMessage(e))
-      if (isTimeUpConflict(e)) void submitBecauseTimeIsUp()
-    } finally {
-      setItemBusy(itemId, false)
-    }
   }
 
   /**
@@ -859,7 +755,7 @@ export function TakeQuizPage() {
   const labelOf = new Map(numbered.map((n) => [n.item.id, n.label]))
   const unanswered = numbered.flatMap((n) => (isAnswered(n.item) ? [] : [{ item: n.item, number: n.label }]))
   const askAboutUnanswered = !practice && !timeUp && unanswered.length > 0
-  const tone = timeLeft !== null ? timerTone(timeLeft) : 'normal'
+  const tone = clock.tone
   const uploading = Object.values(saving).some(Boolean)
   const sending = uploading || items.some((item) => sync.statusOf(item.id) === 'saving')
   // One question on screen: the one moved to, the first one to start with.
