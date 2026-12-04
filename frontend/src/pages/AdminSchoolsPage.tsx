@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useConfirm } from '@/components/useConfirm'
 import { ErrorState } from '@/components/ErrorState'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -30,6 +31,7 @@ export function AdminSchoolsPage() {
   const [name, setName] = useState('')
   const [city, setCity] = useState('')
   const [open, setOpen] = useState<number | null>(null)
+  const [creating, setCreating] = useState(false)
 
   const reload = useCallback(() => {
     listSchools().then(setSchools).catch((e) => setError(errorMessage(e)))
@@ -38,6 +40,8 @@ export function AdminSchoolsPage() {
 
   async function create(e: FormEvent) {
     e.preventDefault()
+    if (creating) return
+    setCreating(true)
     setError(null)
     try {
       await createSchool({ name: name.trim(), city: city.trim() })
@@ -47,6 +51,8 @@ export function AdminSchoolsPage() {
       reload()
     } catch (err) {
       setError(errorMessage(err))
+    } finally {
+      setCreating(false)
     }
   }
 
@@ -66,7 +72,7 @@ export function AdminSchoolsPage() {
           <Label htmlFor="school-city">Localitatea</Label>
           <Input id="school-city" value={city} maxLength={100} onChange={(e) => setCity(e.target.value)} />
         </div>
-        <Button type="submit" disabled={!name.trim()}>Creează</Button>
+        <Button type="submit" disabled={!name.trim() || creating}>Creează</Button>
       </form>
       <div className="space-y-3" data-testid="schools">
         {schools?.map((s) => (
@@ -97,38 +103,50 @@ function SchoolMembers({ school, onChanged }: { school: School; onChanged: () =>
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<'TEACHER' | 'PRINCIPAL'>('TEACHER')
   const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const { confirm, dialog } = useConfirm()
 
   const reload = useCallback(() => {
     listSchoolMembers(school.id).then(setMembers).catch((e) => setError(errorMessage(e)))
   }, [school.id])
   useEffect(reload, [reload])
 
-  async function add(e: FormEvent) {
-    e.preventDefault()
+  async function run(action: () => Promise<unknown>) {
+    if (busy) return
+    setBusy(true)
     setError(null)
     try {
-      await setSchoolMember(school.id, { email: email.trim(), role })
-      setEmail('')
+      await action()
       reload()
       onChanged()
     } catch (err) {
       setError(errorMessage(err))
+    } finally {
+      setBusy(false)
     }
   }
 
+  async function add(e: FormEvent) {
+    e.preventDefault()
+    await run(async () => {
+      await setSchoolMember(school.id, { email: email.trim(), role })
+      setEmail('')
+    })
+  }
+
   async function remove(member: SchoolMember) {
-    setError(null)
-    try {
-      await removeSchoolMember(school.id, member.id)
-      reload()
-      onChanged()
-    } catch (err) {
-      setError(errorMessage(err))
-    }
+    const yes = await confirm({
+      title: `Scoți pe ${member.name} din școală?`,
+      body: 'Nu mai vede datele școlii până nu e pus din nou.',
+      confirmLabel: 'Scoate',
+      destructive: true,
+    })
+    if (yes) await run(() => removeSchoolMember(school.id, member.id))
   }
 
   return (
     <div className="space-y-3">
+      {dialog}
       <ul className="divide-y rounded-md border text-sm">
         {members?.length === 0 && <li className="px-3 py-2 text-muted-foreground">Nimeni încă.</li>}
         {members?.map((m) => (
@@ -137,7 +155,7 @@ function SchoolMembers({ school, onChanged }: { school: School; onChanged: () =>
               <span className="font-medium">{m.name}</span>
               <span className="block text-xs text-muted-foreground">{m.email} · {roleLabel(m.role)}</span>
             </span>
-            <Button size="sm" variant="outline" onClick={() => void remove(m)} aria-label={`Scoate pe ${m.name} din școală`}>Scoate</Button>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => void remove(m)} aria-label={`Scoate pe ${m.name} din școală`}>Scoate</Button>
           </li>
         ))}
       </ul>
@@ -154,7 +172,7 @@ function SchoolMembers({ school, onChanged }: { school: School; onChanged: () =>
             <option value="PRINCIPAL">Director</option>
           </select>
         </div>
-        <Button type="submit" disabled={!email.trim()}>Pune în școală</Button>
+        <Button type="submit" disabled={!email.trim() || busy}>Pune în școală</Button>
       </form>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <p className="text-xs text-muted-foreground">Un cont făcut director trebuie să se reconecteze ca să vadă panoul.</p>

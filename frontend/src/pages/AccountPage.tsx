@@ -478,9 +478,10 @@ function PasswordSection({ account, onChanged }: { account: Account; onChanged: 
 
 // ---------- Sessions ----------
 
-function SessionsSection({ sessions, failed, reload, onLogoutAll }: {
+function SessionsSection({ sessions, failed, signingOut, reload, onLogoutAll }: {
   sessions: DeviceSession[] | null
   failed: boolean
+  signingOut: boolean
   reload: () => Promise<void>
   onLogoutAll: () => void
 }) {
@@ -503,7 +504,7 @@ function SessionsSection({ sessions, failed, reload, onLogoutAll }: {
   return (
     <HomeSection
       title="Dispozitive conectate"
-      action={<Button size="sm" variant="outline" onClick={onLogoutAll}>Deconectează-te de peste tot</Button>}
+      action={<Button size="sm" variant="outline" onClick={onLogoutAll} disabled={signingOut}>Deconectează-te de peste tot</Button>}
     >
       <Card>
         <CardContent className="divide-y py-1">
@@ -690,17 +691,21 @@ export function AccountPage() {
     }
   }, [])
 
+  const [signingOut, setSigningOut] = useState(false)
   async function signOutEverywhere() {
+    if (signingOut) return
     const yes = await confirm({
       title: 'Te deconectezi de peste tot?',
       body: 'Toate dispozitivele, inclusiv acesta, vor trebui să se conecteze din nou.',
       confirmLabel: 'Deconectează-te',
     })
     if (!yes) return
+    setSigningOut(true)
     try {
       await logoutAll()
     } catch (e) {
       setError(errorMessage(e))
+      setSigningOut(false)
       return
     }
     await logout().catch(() => undefined) // the server already ended every session; this clears the app's state
@@ -723,7 +728,7 @@ export function AccountPage() {
             {(account.role === 'TEACHER' || account.role === 'ADMIN') && <MessagingSettingsSection />}
             <PasswordSection account={account} onChanged={() => void reloadSessions()} />
             {(account.role === 'ADMIN' || account.role === 'TEACHER') && <TwoFactorSection />}
-            <SessionsSection sessions={sessions} failed={sessionsFailed} reload={reloadSessions} onLogoutAll={() => void signOutEverywhere()} />
+            <SessionsSection sessions={sessions} failed={sessionsFailed} signingOut={signingOut} reload={reloadSessions} onLogoutAll={() => void signOutEverywhere()} />
             <InstallAppSection />
             <DataSection email={account.email} />
             <EraseSection account={account} confirm={confirm} />

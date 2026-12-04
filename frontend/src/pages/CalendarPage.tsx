@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useConfirm } from '@/components/useConfirm'
 import { LoadFailed } from '@/components/LoadFailed'
 import { CalendarDays, ChevronLeft, ChevronRight, Clipboard, ExternalLink, RotateCw, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -100,6 +101,7 @@ export function CalendarPage() {
   }, [staff])
 
   const [eventsFailed, setEventsFailed] = useState(false)
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const loadEvents = useCallback(() => {
     let cancelled = false
     setEventsFailed(false)
@@ -163,6 +165,13 @@ export function CalendarPage() {
   }
 
   async function revokeLink() {
+    const yes = await confirm({
+      title: 'Revoci linkul de calendar?',
+      body: 'Calendarele în care l-ai adăugat nu mai primesc evenimente. Poți face oricând un link nou.',
+      confirmLabel: 'Revocă',
+      destructive: true,
+    })
+    if (!yes) return
     setBusy(true)
     setError(null)
     try {
@@ -194,6 +203,7 @@ export function CalendarPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4" data-testid="calendar-page">
+      {confirmDialog}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Calendar</h1>

@@ -94,19 +94,33 @@ export function NotificationBell({ className }: { className?: string }) {
       .catch(() => setFailed(true))
   }
 
+  // a failed „read” goes back to how it was: the bell must not hide what the server still counts as unread
   const open = (n: AppNotification) => {
     if (!n.readAt) {
+      const before = { count, items }
       setCount(Math.max(0, count - 1))
       setItems((list) => list?.map((x) => (x.id === n.id ? { ...x, readAt: new Date().toISOString() } : x)) ?? null)
-      markNotificationRead(n.id).then(reload, () => undefined)
+      markNotificationRead(n.id).then(reload, () => {
+        setCount(before.count)
+        setItems(before.items)
+      })
     }
     if (n.link) navigate(n.link)
   }
 
+  const [readingAll, setReadingAll] = useState(false)
   const readAll = () => {
+    if (readingAll) return
+    setReadingAll(true)
+    const before = { count, items }
     setCount(0)
     setItems((list) => list?.map((x) => (x.readAt ? x : { ...x, readAt: new Date().toISOString() })) ?? null)
-    markAllNotificationsRead().then(reload, () => undefined)
+    markAllNotificationsRead()
+      .then(reload, () => {
+        setCount(before.count)
+        setItems(before.items)
+      })
+      .finally(() => setReadingAll(false))
   }
 
   const unread = items?.some((n) => !n.readAt) ?? false
@@ -168,7 +182,7 @@ export function NotificationBell({ className }: { className?: string }) {
             {unread && (
               <>
                 <Menu.Separator className="my-1 h-px bg-border" />
-                <Menu.Item className={cn(ITEM, 'items-center text-primary')} onClick={readAll}>
+                <Menu.Item className={cn(ITEM, 'items-center text-primary')} disabled={readingAll} onClick={readAll}>
                   <CheckCheck aria-hidden="true" className="size-4" />
                   Marchează toate ca citite
                 </Menu.Item>

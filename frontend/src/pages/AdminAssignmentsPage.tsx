@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -313,9 +313,14 @@ export function AdminAssignmentsPage() {
     }
   }
 
+  // one student action at a time: a second click from the menu (e.g. „+1 încercare” twice) is ignored while one runs
+  const acting = useRef(false)
+
   /** One student's exception; the answer is the refreshed hand-in list, and the counts on the card follow. */
   async function setOverride(a: AssignmentSummary, s: AssignmentStudentStatus, dueAt: string | null, excused: boolean,
                              done: string) {
+    if (acting.current) return
+    acting.current = true
     setError(null)
     try {
       setStatus(await setAssignmentOverride(a.id, s.studentId, { dueAt, excused }))
@@ -323,17 +328,22 @@ export function AdminAssignmentsPage() {
       await reload()
     } catch (e) {
       setError(errorMessage(e))
+    } finally {
+      acting.current = false
     }
   }
 
   async function grantOne(s: AssignmentStudentStatus) {
-    if (s.attemptId === null) return
+    if (s.attemptId === null || acting.current) return
+    acting.current = true
     setError(null)
     try {
       const { attemptsAllowed } = await grantExtraAttempt(s.attemptId)
       setNotice(`${s.fullName} poate da testul de ${attemptsAllowed} ori (doar el/ea; restul clasei păstrează limita).`)
     } catch (e) {
       setError(errorMessage(e))
+    } finally {
+      acting.current = false
     }
   }
 

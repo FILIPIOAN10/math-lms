@@ -86,6 +86,18 @@ describe('NotificationBell', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Notificări' })).toBeInTheDocument())
   })
 
+  it('a failed "Marchează toate ca citite" brings the number back', async () => {
+    api.getUnreadNotificationCount.mockResolvedValue(2)
+    api.listNotifications.mockResolvedValue([note({ id: 1 }), note({ id: 2 })])
+    api.markAllNotificationsRead.mockRejectedValue(new Error('down'))
+
+    renderBell()
+    await userEvent.click(await screen.findByRole('button', { name: 'Notificări, 2 necitite' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Marchează toate ca citite' }))
+
+    expect(await screen.findByRole('button', { name: 'Notificări, 2 necitite' })).toBeInTheDocument()
+  })
+
   it('"Marchează toate ca citite" clears the number', async () => {
     api.getUnreadNotificationCount.mockResolvedValueOnce(2).mockResolvedValue(0)
     api.listNotifications.mockResolvedValue([note({ id: 1 }), note({ id: 2 })])

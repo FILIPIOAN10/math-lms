@@ -38,12 +38,17 @@ export function AdminPaperScanPage() {
     reload()
   }, [reload])
 
+  const [starting, setStarting] = useState(false)
   async function start(row: PrintRosterRow, letter: string) {
+    if (starting) return
+    setStarting(true)
     setError(null)
     try {
       setScanning(await scanPaperFor(id, row.studentId, letter))
     } catch (e) {
       setError(errorMessage(e))
+    } finally {
+      setStarting(false)
     }
   }
 
@@ -93,7 +98,7 @@ export function AdminPaperScanPage() {
               ) : (
                 <span className="flex gap-1">
                   {(row.letter ? [row.letter] : info.letters).map((letter) => (
-                    <Button key={letter} size="sm" variant="outline" onClick={() => void start(row, letter)}>
+                    <Button key={letter} size="sm" variant="outline" disabled={starting} onClick={() => void start(row, letter)}>
                       {info.variants > 1 ? `Scanez · ${letter}` : 'Scanez'}
                     </Button>
                   ))}

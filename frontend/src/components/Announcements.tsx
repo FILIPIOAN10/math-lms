@@ -202,7 +202,11 @@ export function ClassAnnouncements({ classId }: { classId: number }) {
     }
   }
 
+  // the ids being deleted: a second click on the same „Șterge” does nothing
+  const [removing, setRemoving] = useState<number[]>([])
   async function remove(a: TeacherAnnouncement) {
+    if (removing.includes(a.id)) return
+    setRemoving((r) => [...r, a.id])
     const before = list
     setList((l) => l?.filter((x) => x.id !== a.id) ?? l)
     try {
@@ -211,6 +215,8 @@ export function ClassAnnouncements({ classId }: { classId: number }) {
     } catch (err) {
       setList(before)
       toast({ message: errorMessage(err), tone: 'danger' })
+    } finally {
+      setRemoving((r) => r.filter((id) => id !== a.id))
     }
   }
 
@@ -284,7 +290,7 @@ export function ClassAnnouncements({ classId }: { classId: number }) {
             </p>
             <div className="flex gap-2">
               <Button size="sm" variant="outline" onClick={() => open(a)}>Modifică</Button>
-              <Button size="sm" variant="ghost" className="text-destructive" onClick={() => void remove(a)}>Șterge</Button>
+              <Button size="sm" variant="ghost" className="text-destructive" disabled={removing.includes(a.id)} onClick={() => void remove(a)}>Șterge</Button>
             </div>
           </CardContent>
         </Card>

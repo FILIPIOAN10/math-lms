@@ -27,6 +27,17 @@ export function FormulaSheetPage() {
   const [sheet, setSheet] = useState<FormulaSheet | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  // one change to the sheet at a time: a double click must not move, remove or copy twice
+  const [busy, setBusy] = useState(false)
+  async function once(action: () => Promise<void>) {
+    if (busy) return
+    setBusy(true)
+    try {
+      await action()
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const load = useCallback(() => {
     getFormulaSheet().then(setSheet).catch((e) => setError(errorMessage(e)))
@@ -36,7 +47,11 @@ export function FormulaSheetPage() {
   if (error) return <ErrorState message={error} />
   if (!sheet) return <LoadingCards />
 
-  async function move(id: number, direction: -1 | 1) {
+  const move = (id: number, direction: -1 | 1) => once(() => moveNow(id, direction))
+  const remove = (entry: FormulaEntry) => once(() => removeNow(entry))
+  const copyClass = () => once(copyClassNow)
+
+  async function moveNow(id: number, direction: -1 | 1) {
     if (!sheet) return
     const entries = moveEntry(sheet.entries, id, direction)
     setSheet({ ...sheet, entries })
@@ -48,7 +63,7 @@ export function FormulaSheetPage() {
     }
   }
 
-  async function remove(entry: FormulaEntry) {
+  async function removeNow(entry: FormulaEntry) {
     try {
       await removeFormula(entry.id)
       load()
@@ -69,7 +84,7 @@ export function FormulaSheetPage() {
     }
   }
 
-  async function copyClass() {
+  async function copyClassNow() {
     try {
       const { added } = await copyClassFormulas()
       toast({ message: added > 0 ? `Am adăugat ${added} din fișa clasei.` : 'Le ai deja pe toate.', tone: 'success' })
@@ -92,7 +107,7 @@ export function FormulaSheetPage() {
         <Link to="/fisa-formule/tipar" className={buttonVariants({ variant: 'outline' })}>Tipărește</Link>
         <Button variant="outline" onClick={() => setAdding((a) => !a)}>Scrie o formulă</Button>
         {sheet.classSheet > 0 && (
-          <Button variant="outline" onClick={copyClass}>Copiază fișa clasei ({sheet.classSheet})</Button>
+          <Button variant="outline" onClick={copyClass} disabled={busy}>Copiază fișa clasei ({sheet.classSheet})</Button>
         )}
       </div>
       {adding && <OwnFormulaForm onSaved={() => { setAdding(false); load() }} />}
@@ -115,9 +130,9 @@ export function FormulaSheetPage() {
                     <p className="text-sm font-medium">{entry.name}{entry.own && <span className="text-muted-foreground"> · a mea</span>}</p>
                     <MathContent>{entry.latex}</MathContent>
                   </div>
-                  <Button size="icon" variant="ghost" aria-label={`Mută mai sus: ${entry.name}`} onClick={() => move(entry.id, -1)}><ArrowUp /></Button>
-                  <Button size="icon" variant="ghost" aria-label={`Mută mai jos: ${entry.name}`} onClick={() => move(entry.id, 1)}><ArrowDown /></Button>
-                  <Button size="icon" variant="ghost" aria-label={`Scoate din fișă: ${entry.name}`} onClick={() => remove(entry)}><Trash2 /></Button>
+                  <Button size="icon" variant="ghost" aria-label={`Mută mai sus: ${entry.name}`} disabled={busy} onClick={() => move(entry.id, -1)}><ArrowUp /></Button>
+                  <Button size="icon" variant="ghost" aria-label={`Mută mai jos: ${entry.name}`} disabled={busy} onClick={() => move(entry.id, 1)}><ArrowDown /></Button>
+                  <Button size="icon" variant="ghost" aria-label={`Scoate din fișă: ${entry.name}`} disabled={busy} onClick={() => remove(entry)}><Trash2 /></Button>
                 </div>
                 <NoteField entry={entry} />
               </CardContent>

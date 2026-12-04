@@ -45,6 +45,7 @@ export function SimulationSelfGradePage() {
     : itemPoints[item.itemId] !== undefined)
 
   async function save() {
+    if (saving) return
     setSaving(true)
     try {
       await submitSelfGrade(attemptId, { itemPoints, partPoints })

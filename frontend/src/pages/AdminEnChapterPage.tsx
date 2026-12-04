@@ -319,7 +319,12 @@ export function AdminEnChapterPage() {
                     busy={busy}
                     onEdit={() => setExampleDialog(example)}
                     onFigure={(file) => run(async () => uploadEnExampleImage(chapterId, example.id, await shrinkImage(file)))}
-                    onRemoveFigure={() => run(() => removeEnExampleImage(chapterId, example.id))}
+                    onRemoveFigure={async () => {
+                      const yes = await confirm({
+                        title: `Scoți figura de la exemplul ${i + 1}?`, confirmLabel: 'Scoate figura', destructive: true,
+                      })
+                      if (yes) await run(() => removeEnExampleImage(chapterId, example.id))
+                    }}
                     onDelete={() => removeExample(example, i + 1)}
                   />
                 ))}

@@ -50,6 +50,8 @@ describe('CalendarPage', () => {
     expect(await screen.findByRole('textbox', { name: 'Adresa calendarului' })).toHaveValue('https://math.example/api/calendar/feed/secret.ics')
     expect(screen.getByRole('link', { name: 'Google Calendar' })).toHaveAttribute('href', expect.stringContaining('calendar.google.com/calendar/render?cid=webcal'))
     await userEvent.click(screen.getByRole('button', { name: 'Revocă linkul' }))
+    expect(state.api.revokeCalendarSubscription).not.toHaveBeenCalled()
+    await userEvent.click(await screen.findByRole('button', { name: 'Revocă' }))
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Adresa calendarului' })).not.toBeInTheDocument())
     expect(state.api.revokeCalendarSubscription).toHaveBeenCalledOnce()
   })

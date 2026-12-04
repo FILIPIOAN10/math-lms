@@ -230,6 +230,7 @@ export function LeaderboardSwitch({ classId }: { classId: number }) {
 
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -249,15 +250,17 @@ export function LeaderboardSwitch({ classId }: { classId: number }) {
         type="checkbox"
         className="mt-0.5 size-4"
         checked={enabled}
+        disabled={saving}
         data-testid="leaderboard-switch"
         onChange={(e) => {
           const on = e.target.checked
           setError(null)
           setEnabled(on)
+          setSaving(true)
           setClassLeaderboard(classId, on).then(setEnabled).catch((err) => {
             setEnabled(!on)
             setError(errorMessage(err))
-          })
+          }).finally(() => setSaving(false))
         }}
       />
       <span>

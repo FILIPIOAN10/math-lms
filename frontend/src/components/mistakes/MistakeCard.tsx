@@ -46,7 +46,10 @@ export function MistakeCard({
   const photoUrls = entry.attemptId === null ? [] : entry.photoIds.map((id) =>
     teacherView ? attemptPhotoUrl(entry.attemptId!, entry.itemId, id) : ownPhotoUrl(entry.attemptId!, entry.itemId, id))
 
+  const [savingNote, setSavingNote] = useState(false)
   async function saveNote() {
+    if (savingNote) return
+    setSavingNote(true)
     try {
       await saveMistakeNote(entry.id, note)
       setSavedNote(note.trim() || null)
@@ -54,6 +57,8 @@ export function MistakeCard({
       toast({ message: 'Nota a fost salvată.', tone: 'success' })
     } catch (e) {
       toast({ message: errorMessage(e), tone: 'danger' })
+    } finally {
+      setSavingNote(false)
     }
   }
 
@@ -144,7 +149,7 @@ export function MistakeCard({
               placeholder="Unde am greșit? (ex.: am uitat să schimb semnul)"
             />
             <div className="flex gap-2">
-              <Button size="sm" onClick={saveNote}>Salvează nota</Button>
+              <Button size="sm" onClick={saveNote} disabled={savingNote}>Salvează nota</Button>
               <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>Renunță</Button>
             </div>
           </div>
