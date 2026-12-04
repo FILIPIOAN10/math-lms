@@ -2462,7 +2462,7 @@ export type AuditAction =
   | 'QUIZ_CREATED' | 'QUIZ_UPDATED' | 'QUIZ_COPIED' | 'QUIZ_PUBLISHED' | 'QUIZ_UNPUBLISHED' | 'QUIZ_DELETED'
   | 'QUESTION_ADDED' | 'QUESTION_UPDATED' | 'QUESTION_DELETED' | 'QUESTION_RESTORED' | 'QUESTION_IMAGE_SET' | 'QUESTION_IMAGE_REMOVED' | 'QUIZ_FROM_PHOTOS' | 'QUIZ_FROM_RECAP' | 'QUIZ_FOLLOW_UP' | 'QUIZ_TEMPLATE_SAVED' | 'PAPER_PRINTED' | 'PAPER_SCANNED' | 'RECAP_REVIEWED' | 'RECAP_EDITED'
   | 'ANSWER_GRADED' | 'PAPER_COMMENTED' | 'PAPER_GRADED' | 'PAPER_REOPENED' | 'ATTEMPT_GRANTED' | 'GRADEBOOK_EXPORTED' | 'REPORTS_SHARED' | 'ANSWER_KEY_CORRECTED'
-  | 'HOMEWORK_ASSIGNED' | 'HOMEWORK_RESCHEDULED' | 'HOMEWORK_DELETED' | 'HOMEWORK_OVERRIDE_SET' | 'HOMEWORK_OVERRIDE_REMOVED'
+  | 'HOMEWORK_ASSIGNED' | 'HOMEWORK_DIFFERENTIATED' | 'HOMEWORK_RESCHEDULED' | 'HOMEWORK_DELETED' | 'HOMEWORK_OVERRIDE_SET' | 'HOMEWORK_OVERRIDE_REMOVED'
   | 'HOMEWORK_REMINDER_SENT' | 'STUDY_PLAN_PINNED' | 'STUDY_PLAN_UNPINNED'
   | 'ANNOUNCEMENT_POSTED' | 'ANNOUNCEMENT_UPDATED' | 'ANNOUNCEMENT_DELETED'
   | 'ACCOUNT_APPROVED' | 'ACCOUNT_REJECTED' | 'PARENT_LINKED' | 'EXTRA_TIME_CHANGED' | 'STUDENT_ENROLLED' | 'STUDENT_UNENROLLED'
@@ -4452,5 +4452,82 @@ export async function listSentReports(childId: number): Promise<SentReport[]> {
 
 export async function getSentReport(childId: number, reportId: number): Promise<ProgressReport> {
   const response = await apiFetch(`/parent/children/${childId}/reports/${reportId}`)
+  return response.json()
+}
+
+// ---------------------------------------------------------------- 7.2 differentiated homework (V105)
+
+export interface LevelOverride { studentId: number; level: number }
+
+export interface DifferentiationStudent {
+  studentId: number
+  name: string
+  level: number
+  overridden: boolean
+  percent: number | null
+  questions: number
+}
+
+export interface DifferentiationLevel {
+  level: number
+  students: number
+  wantEasy: number
+  wantMedium: number
+  wantHard: number
+  haveEasy: number
+  haveMedium: number
+  haveHard: number
+}
+
+export interface DifferentiationPreview {
+  students: DifferentiationStudent[]
+  levels: DifferentiationLevel[]
+  bank: number
+  warnings: string[]
+}
+
+export interface DifferentiatedHomework {
+  id: number
+  title: string
+  classId: number
+  className: string
+  dueAt: string
+  students: number
+  handedIn: number
+  assignmentIds: number[]
+}
+
+export interface DifferentiatedLevels {
+  id: number
+  title: string
+  className: string
+  dueAt: string
+  questionCount: number
+  chapters: string[]
+  levels: {
+    level: number
+    average: number | null
+    students: { studentId: number; name: string; assignmentId: number; quizId: number; overridden: boolean; handedIn: boolean; percent: number | null; suggestUp: boolean }[]
+  }[]
+}
+
+export async function previewDifferentiation(classId: number, input: { chapterIds: number[]; count: number; overrides: LevelOverride[] }): Promise<DifferentiationPreview> {
+  const response = await postJson(`/admin/classes/${classId}/differentiated/preview`, input)
+  return response.json()
+}
+
+/** One test per student at their level, each given to that student alone. */
+export async function createDifferentiated(classId: number, input: { title: string; chapterIds: number[]; count: number; dueAt: string; overrides: LevelOverride[] }): Promise<{ id: number; students: number; questions: number }> {
+  const response = await postJson(`/admin/classes/${classId}/differentiated`, input)
+  return response.json()
+}
+
+export async function listDifferentiated(): Promise<DifferentiatedHomework[]> {
+  const response = await apiFetch('/admin/differentiated')
+  return response.json()
+}
+
+export async function getDifferentiatedLevels(id: number): Promise<DifferentiatedLevels> {
+  const response = await apiFetch(`/admin/differentiated/${id}/levels`)
   return response.json()
 }

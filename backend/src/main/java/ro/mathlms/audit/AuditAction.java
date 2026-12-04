@@ -85,6 +85,8 @@ public enum AuditAction {
     REPORTS_SHARED(AuditCategory.GRADING),
 
     HOMEWORK_ASSIGNED(AuditCategory.HOMEWORK),
+    /** 7.2: a differentiated homework: one test per student, at their level on some EN chapters. */
+    HOMEWORK_DIFFERENTIATED(AuditCategory.HOMEWORK),
     HOMEWORK_RESCHEDULED(AuditCategory.HOMEWORK),
     HOMEWORK_DELETED(AuditCategory.HOMEWORK),
     /** One student given their own deadline or excused from a homework (or the exception changed). */

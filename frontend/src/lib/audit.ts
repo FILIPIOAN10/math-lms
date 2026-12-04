@@ -68,6 +68,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   REPORTS_SHARED: 'Rapoarte trimise părinților',
   ANSWER_KEY_CORRECTED: 'Răspuns corect schimbat',
   HOMEWORK_ASSIGNED: 'Temă dată',
+  HOMEWORK_DIFFERENTIATED: 'Temă diferențiată pe niveluri',
   HOMEWORK_RESCHEDULED: 'Termen mutat',
   HOMEWORK_DELETED: 'Temă ștearsă',
   HOMEWORK_OVERRIDE_SET: 'Excepție la temă pentru un elev',

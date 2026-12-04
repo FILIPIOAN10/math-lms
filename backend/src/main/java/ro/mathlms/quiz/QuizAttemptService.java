@@ -164,6 +164,8 @@ public class QuizAttemptService {
                 : quizRepository.findVisibleToClasses(QuizStatus.PUBLISHED, classIds);
         // 6.3: another student's EN simulation is on the class, but it is theirs alone.
         Set<Long> othersSimulations = new HashSet<>(attemptRepository.findOthersSimulationQuizIds(student.getId()));
+        // 7.2: another student's test of a differentiated homework, likewise.
+        othersSimulations.addAll(quizRepository.findOthersPersonalQuizIds(student.getId()));
         return visible.stream().filter(quiz -> !notYet.contains(quiz.getId()))
                 .filter(quiz -> !othersSimulations.contains(quiz.getId())).toList();
     }
@@ -231,7 +233,8 @@ public class QuizAttemptService {
         boolean inClass = quiz.getSchoolClass() == null
                 || enrollmentRepository.existsByStudentIdAndSchoolClassId(student.getId(), quiz.getSchoolClass().getId());
         return inClass && !notYetReleased(student, enrollmentRepository.findClassIdsByStudentId(student.getId()))
-                .contains(quiz.getId());
+                .contains(quiz.getId())
+                && !quizRepository.isPersonalQuizOfAnother(quiz.getId(), student.getId()); // 7.2: theirs alone
     }
 
     /**

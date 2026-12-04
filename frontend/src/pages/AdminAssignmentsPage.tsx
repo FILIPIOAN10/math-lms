@@ -15,6 +15,7 @@ import {
   grantExtraAttempt,
   listAssignments,
   listClasses,
+  listDifferentiated,
   listQuizzes,
   rescheduleAssignment,
   setAssignmentOverride,
@@ -23,9 +24,12 @@ import {
   type AssignmentState,
   type AssignmentStudentStatus,
   type AssignmentSummary,
+  type DifferentiatedHomework,
   type QuizSummary,
   type SchoolClass,
 } from '@/lib/api'
+import { DifferentiatedHomeworkDialog } from '@/components/DifferentiatedHomeworkDialog'
+import { DifferentiatedSection } from '@/components/DifferentiatedSection'
 import { dueCountdown, isoToLocalInput, localInputToIso, releaseOf } from '@/lib/assignments'
 import { errorMessage } from '@/lib/errors'
 import { formatDate, roCount } from '@/lib/format'
@@ -242,6 +246,8 @@ function ReleaseDialog({ assignment, onClose, onSaved }: {
 export function AdminAssignmentsPage() {
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [assignments, setAssignments] = useState<AssignmentSummary[]>([])
+  const [differentiated, setDifferentiated] = useState<DifferentiatedHomework[]>([]) // 7.2
+  const [differentiating, setDifferentiating] = useState(false)
   const [query, setQuery] = useState('')
   const [stateFilter, setStateFilter] = useState('')
   const [classFilter, setClassFilter] = useState('')
@@ -283,11 +289,13 @@ export function AdminAssignmentsPage() {
       .finally(() => setLoading(false))
     listQuizzes().then(setQuizzes).catch((e) => setLoadError(errorMessage(e)))
     listClasses().then(setClasses).catch((e) => setLoadError(errorMessage(e)))
+    listDifferentiated().then(setDifferentiated).catch((e) => setLoadError(errorMessage(e)))
   }, [linkedId])
 
   const reload = () =>
-    listAssignments().then((list) => {
+    Promise.all([listAssignments(), listDifferentiated()]).then(([list, groups]) => {
       setAssignments(list)
+      setDifferentiated(groups)
       setNow(Date.now())
     })
 
@@ -380,8 +388,11 @@ export function AdminAssignmentsPage() {
   const filtering = query.trim() !== '' || stateFilter !== '' || classFilter !== ''
   const classNames = [...new Set(assignments.map((a) => a.schoolClassName))]
     .sort((a, b) => a.localeCompare(b, 'ro', { numeric: true }))
+  // 7.2: a differentiated homework's per-student homeworks show as its one card (unless opened from a link)
+  const folded = new Set(differentiated.flatMap((h) => h.assignmentIds))
   const visibleAssignments = assignments.filter((a) =>
-    matchesQuery(query, a.quizTitle, a.schoolClassName)
+    (!folded.has(a.id) || a.id === linkedId)
+    && matchesQuery(query, a.quizTitle, a.schoolClassName)
     && (stateFilter === '' || (stateFilter === 'overdue') === a.overdue)
     && (classFilter === '' || a.schoolClassName === classFilter))
   const clearFilters = () => {
@@ -397,7 +408,12 @@ export function AdminAssignmentsPage() {
         <PageHeader
           title="Teme"
           description="Dai un test publicat unei clase, cu un termen. Vezi cine a predat, cine întârzie și cine nu a început."
-          actions={<Button onClick={() => setCreating(true)} data-testid="assignment-new">Dă o temă</Button>}
+          actions={(
+            <>
+              <Button variant="outline" onClick={() => setDifferentiating(true)}>Temă diferențiată</Button>
+              <Button onClick={() => setCreating(true)} data-testid="assignment-new">Dă o temă</Button>
+            </>
+          )}
         />
         <TestsTabs current="assignments" />
 
@@ -438,7 +454,8 @@ export function AdminAssignmentsPage() {
             )}
           </FilterBar>
         )}
-        {assignments.length > 0 && visibleAssignments.length === 0 && <NoMatches onClear={clearFilters} />}
+        <DifferentiatedSection homeworks={differentiated} now={now} />
+        {filtering && assignments.length > 0 && visibleAssignments.length === 0 && <NoMatches onClear={clearFilters} />}
 
         {visibleAssignments.map((a) => (
           <Card key={a.id} id={`assignment-${a.id}`} className="scroll-mt-20">
@@ -548,6 +565,16 @@ export function AdminAssignmentsPage() {
               ? `Tema „${first.quizTitle}” a fost dată clasei ${first.schoolClassName}, termen ${formatDate(first.dueAt)}.`
               : `Tema „${first.quizTitle}” a fost dată claselor ${created.map((a) => a.schoolClassName).join(', ')}, termen ${formatDate(first.dueAt)}.`)
               + appears)
+            await reload()
+          }}
+        />
+      )}
+      {differentiating && (
+        <DifferentiatedHomeworkDialog
+          classes={classes}
+          onClose={() => setDifferentiating(false)}
+          onCreated={async ({ students, title, className }) => {
+            setNotice(`Tema diferențiată „${title}” a fost dată clasei ${className}: câte un test pentru ${roCount(students, 'elev', 'elevi')}.`)
             await reload()
           }}
         />

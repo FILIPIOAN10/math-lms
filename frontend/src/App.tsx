@@ -67,6 +67,7 @@ const PrintTestPage = lazy(() => import('@/pages/PrintTestPage').then((m) => ({ 
 const PaperUploadPage = lazy(() => import('@/pages/PaperUploadPage').then((m) => ({ default: m.PaperUploadPage })))
 const AdminPaperScanPage = lazy(() => import('@/pages/AdminPaperScanPage').then((m) => ({ default: m.AdminPaperScanPage })))
 const AdminReportsPage = lazy(() => import('@/pages/AdminReportsPage').then((m) => ({ default: m.AdminReportsPage })))
+const DifferentiatedLevelsPage = lazy(() => import('@/pages/DifferentiatedLevelsPage').then((m) => ({ default: m.DifferentiatedLevelsPage })))
 const PrintReportsPage = lazy(() => import('@/pages/PrintReportsPage').then((m) => ({ default: m.PrintReportsPage })))
 const ParentReportPage = lazy(() => import('@/pages/ParentReportPage').then((m) => ({ default: m.ParentReportPage })))
 const CalendarPage = lazy(() => import('@/pages/CalendarPage').then((m) => ({ default: m.CalendarPage })))
@@ -142,6 +143,7 @@ function App() {
           <Route path="/admin/classes/:classId/rapoarte/tipar" element={<AdminRoute><PrintReportsPage /></AdminRoute>} />
           <Route element={<AppShell />}>
             <Route path="/admin/classes/:classId/rapoarte" element={<AdminRoute><AdminReportsPage /></AdminRoute>} />
+            <Route path="/admin/teme-diferentiate/:id" element={<AdminRoute><DifferentiatedLevelsPage /></AdminRoute>} />
             <Route path="/parent/children/:childId/rapoarte/:reportId" element={<RoleRoute role="PARENT"><ParentReportPage /></RoleRoute>} />
             {/* 7.3: the QR code on a printed sheet. */}
             <Route path="/p/:token/:letter" element={<RoleRoute role="STUDENT"><PaperUploadPage /></RoleRoute>} />

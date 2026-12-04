@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   setAssignmentOverride: vi.fn(),
   grantExtraAttempt: vi.fn(),
   setAssignmentRelease: vi.fn(),
+  listDifferentiated: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -41,6 +42,7 @@ describe('AdminAssignmentsPage', () => {
     api.listAssignments.mockResolvedValue([summary(1, 'Fracții'), summary(2, 'Ecuații')])
     api.listQuizzes.mockResolvedValue([])
     api.listClasses.mockResolvedValue([])
+    api.listDifferentiated.mockResolvedValue([])
     api.getAssignmentStatus.mockResolvedValue([status(7, 'Radu Marin', 'NOT_STARTED'), status(8, 'Ana', 'GRADED')])
   })
 

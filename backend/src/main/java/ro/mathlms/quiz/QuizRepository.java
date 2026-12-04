@@ -115,6 +115,15 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
     @Query("select distinct a.quiz.id from Assignment a where a.hidesQuiz = true and a.availableFrom > :now")
     List<Long> findQuizIdsHiddenUntilRelease(@Param("now") Instant now);
 
+    /** 7.2: the tests made for another student's differentiated homework - theirs alone (V105). */
+    @Query(nativeQuery = true, value = "select quiz_id from assignment_student_quizzes where student_id <> :studentId")
+    List<Long> findOthersPersonalQuizIds(@Param("studentId") Long studentId);
+
+    /** 7.2: whether this test was made for another student's differentiated homework. */
+    @Query(nativeQuery = true, value = "select exists (select 1 from assignment_student_quizzes"
+            + " where quiz_id = :quizId and student_id <> :studentId)")
+    boolean isPersonalQuizOfAnother(@Param("quizId") Long quizId, @Param("studentId") Long studentId);
+
     /** Classes this quiz is homework for, other than {@code classId}: moving the quiz there would strand them. */
     @Query("select a.schoolClass.name from Assignment a where a.quiz.id = :quizId and a.schoolClass.id <> :classId"
             + " order by a.schoolClass.name")
