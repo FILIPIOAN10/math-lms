@@ -70,6 +70,25 @@ describe('GradeByItem', () => {
   })
 
 
+  it('looks again while the AI still works, also after a failed check', async () => {
+    const running = { itemId: 2, status: 'RUNNING' as const, points: null, parts: [], reason: null, confidence: null, error: null }
+    const done = { itemId: 2, status: 'DONE' as const, points: 4, parts: [], reason: 'Gata.', confidence: 'HIGH' as const, error: null }
+    const getAiProposals = vi.fn()
+      .mockResolvedValueOnce([running])
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue([done])
+    render(
+      <GradeByItem
+        quizTitle="Simulare EN" attemptIds={[50]} onExit={vi.fn()} aiOn aiPollMs={0} getAiProposals={getAiProposals}
+        getAttemptForGrading={(id: number) => Promise.resolve(paper(id, 'Ana'))}
+        attemptPhotoUrl={(a, i, p) => `/photo/${a}/${i}/${p}`}
+      />,
+    )
+
+    expect(await screen.findByText('Propunere AI: 4 / 5 p')).toBeInTheDocument()
+    expect(getAiProposals).toHaveBeenCalledTimes(3)
+  })
+
   it('puts the photo beside the points, for a wide screen, and keeps one column without a photo', async () => {
     setup([paper(50, 'Ana'), paper(51, 'Radu')])
 

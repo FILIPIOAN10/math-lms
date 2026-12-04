@@ -767,6 +767,19 @@ describe('AdminGradingPage', () => {
       expect(api.getAiProposals.mock.calls.length).toBe(calls) // nothing left to wait for: no more asking
     })
 
+    it('keeps looking after a failed check, so a proposal does not stay "în lucru"', async () => {
+      api.getAiProposals
+        .mockResolvedValueOnce([{ itemId: 101, status: 'RUNNING', points: null, parts: [], reason: null, confidence: null, error: null }])
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue([done])
+      render(<MemoryRouter initialEntries={['/admin/grading']}><AdminGradingPage aiPollMs={0} /></MemoryRouter>)
+      api.getAttemptForGrading.mockResolvedValue(enProblem())
+      await userEvent.click(await screen.findByTestId('attempt-open'))
+
+      expect(await screen.findByText('Propunere AI: 4 / 5 p')).toBeInTheDocument()
+      expect(api.getAiProposals.mock.calls.length).toBeGreaterThanOrEqual(3)
+    })
+
     it('says why a proposal failed and asks again', async () => {
       api.getAiProposals.mockResolvedValue([{ itemId: 101, status: 'FAILED', points: null, parts: [], reason: null,
         confidence: null, error: 'Google nu răspunde acum.' }])

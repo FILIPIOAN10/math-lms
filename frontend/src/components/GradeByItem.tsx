@@ -28,6 +28,8 @@ import { EMPTY_BANK, type SnippetBank } from '@/lib/useCommentSnippets'
 import { gradedItem, hasParts, partsPayload, type GradeValue } from '@/lib/grading'
 
 interface Props {
+  /** How often to look again while the AI still works on a proposal (the grading page's interval). */
+  aiPollMs?: number
   quizTitle: string
   /** The quiz's papers waiting for a grade, in queue order. */
   attemptIds: number[]
@@ -67,6 +69,7 @@ export function GradeByItem({
   aiOn = false,
   getAiProposals = getAiProposalsRequest,
   requestAiProposal = requestAiProposalRequest,
+  aiPollMs = 5000,
 }: Props) {
   const [papers, setPapers] = useState<AdminAttemptDetail[] | null>(null)
   // The quiz's open questions with the number students saw (their place in the quiz), fixed at load: papers leave
@@ -122,6 +125,26 @@ export function GradeByItem({
       cancelled = true
     }
   }, [aiOn, shownPaper, proposals, getAiProposals])
+  // While the AI still works on one of this paper's answers, look again every aiPollMs; a failed look re-arms the
+  // timer through pollTick, so a proposal never stays "în lucru" after a lost connection.
+  const waiting = shownPaper !== null
+    && Object.values(proposals[shownPaper] ?? {}).some((p) => p.status === 'QUEUED' || p.status === 'RUNNING')
+  const [pollTick, setPollTick] = useState(0)
+  useEffect(() => {
+    if (!aiOn || shownPaper === null || !waiting) return
+    let cancelled = false
+    const timer = setTimeout(() => {
+      getAiProposals(shownPaper)
+        .then((list) => !cancelled && setProposals((all) => ({
+          ...all, [shownPaper]: Object.fromEntries(list.map((p) => [p.itemId, p])),
+        })))
+        .catch(() => !cancelled && setPollTick((t) => t + 1))
+    }, aiPollMs)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [aiOn, shownPaper, waiting, proposals, pollTick, getAiProposals, aiPollMs])
 
   if (error && !papers) return <ErrorState message={error} />
   if (!papers) return <LoadingCards cards={1} />

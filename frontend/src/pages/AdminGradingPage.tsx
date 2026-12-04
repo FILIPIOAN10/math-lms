@@ -605,20 +605,22 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
       cancelled = true
     }
   }, [aiOn, paperId])
-  // ...then again every aiPollMs while the AI is still working on some (each answer re-arms the timer).
+  // ...then again every aiPollMs while the AI is still working on some (each answer re-arms the timer; a failed poll
+  // re-arms it through pollTick, or the proposals would stay "în lucru" for good).
+  const [pollTick, setPollTick] = useState(0)
   useEffect(() => {
     if (!aiOn || paperId === null || !pending) return
     let cancelled = false
     const timer = setTimeout(() => {
       getAiProposals(paperId)
         .then((list) => !cancelled && setProposals(Object.fromEntries(list.map((p) => [p.itemId, p]))))
-        .catch(() => undefined) // a missed poll is retried by the next one
+        .catch(() => !cancelled && setPollTick((t) => t + 1)) // a missed poll is retried by the next one
     }, aiPollMs)
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [aiOn, paperId, pending, aiPollMs, proposals])
+  }, [aiOn, paperId, pending, aiPollMs, proposals, pollTick])
   async function askAi(itemId: number) {
     if (paperId === null) return
     try {
@@ -679,6 +681,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
           <GradeByItem
             bank={bank}
             aiOn={aiOn}
+            aiPollMs={aiPollMs}
             quizTitle={byItem.quizTitle}
             attemptIds={byItem.attemptIds}
             onExit={() => {
