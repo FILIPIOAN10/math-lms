@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -11,6 +10,7 @@ import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
 import { digestWeekLabel } from '@/lib/gamification'
 import { scoreLine } from '@/lib/grades'
+import { useCached } from '@/lib/useCached'
 
 function Stat({ value, label }: { value: number; label: string }) {
   return (
@@ -29,21 +29,12 @@ function Stat({ value, label }: { value: number; label: string }) {
  */
 export function WeeklyDigestPage() {
   const { childId } = useParams()
-  const [digest, setDigest] = useState<WeeklyDigest | null | undefined>(undefined)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    // another child: drop the old summary at once
-    setDigest(undefined)
-    setError(null)
-    ;(childId ? getChildLatestDigest(Number(childId)) : getMyLatestDigest())
-      .then((d) => !cancelled && setDigest(d))
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-    return () => {
-      cancelled = true
-    }
-  }, [childId])
+  const cached = useCached<{ digest: WeeklyDigest | null }>(
+    `digest:${childId ?? 'me'}`,
+    async () => ({ digest: await (childId ? getChildLatestDigest(Number(childId)) : getMyLatestDigest()) }),
+  )
+  const digest = cached.data ? cached.data.digest : undefined
+  const error = cached.error && !cached.data ? errorMessage(cached.error) : null
 
   const parent = childId !== undefined
   const title = parent ? (digest ? `Săptămâna lui ${digest.studentName}` : 'Săptămâna copilului') : 'Săptămâna ta'

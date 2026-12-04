@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { AnnouncementsStrip, ClassAnnouncements } from '@/components/Announcements'
+import { AnnouncementsList, AnnouncementsStrip, ClassAnnouncements } from '@/components/Announcements'
 import type { Announcement, TeacherAnnouncement } from '@/lib/api'
 
 const api = vi.hoisted(() => ({
@@ -49,6 +49,18 @@ describe('AnnouncementsStrip', () => {
     const { container } = render(<MemoryRouter><AnnouncementsStrip role="PARENT" /></MemoryRouter>)
     await vi.waitFor(() => expect(api.getMyAnnouncements).toHaveBeenCalledWith('PARENT'))
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('shows the last announcements at once when coming back while the refresh is still in flight', async () => {
+    api.getMyAnnouncements.mockResolvedValueOnce([reader()])
+    const first = render(<MemoryRouter><AnnouncementsList role="STUDENT" /></MemoryRouter>)
+    expect(await screen.findByText('Joi avem test.')).toBeInTheDocument()
+    first.unmount()
+
+    api.getMyAnnouncements.mockImplementationOnce(() => new Promise(() => undefined))
+    render(<MemoryRouter><AnnouncementsList role="STUDENT" /></MemoryRouter>)
+    expect(screen.getByText('Joi avem test.')).toBeInTheDocument()
+    expect(screen.queryByText('Se încarcă…')).not.toBeInTheDocument()
   })
 })
 

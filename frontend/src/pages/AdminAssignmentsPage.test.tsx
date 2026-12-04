@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -233,5 +233,25 @@ describe('AdminAssignmentsPage', () => {
 
     expect(api.setAssignmentRelease).toHaveBeenCalledWith(1, null)
     expect(await screen.findByText(/Tema „Fracții” e acum vizibilă pentru/)).toBeInTheDocument()
+  })
+
+  it('a failed request for the differentiated homework still shows the list, with a retry', async () => {
+    api.listDifferentiated.mockRejectedValueOnce(new Error('down')).mockResolvedValue([])
+    renderPage('/admin/assignments')
+    expect(await screen.findByText('Fracții')).toBeInTheDocument()
+    expect(await screen.findByTestId('load-failed')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Reîncearcă' }))
+    await waitFor(() => expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument())
+  })
+
+  it('shows the last homework list at once when coming back while the refresh is still in flight', async () => {
+    const first = renderPage('/admin/assignments')
+    expect(await screen.findByText('Fracții')).toBeInTheDocument()
+    first.unmount()
+
+    api.listAssignments.mockImplementationOnce(() => new Promise(() => undefined))
+    renderPage('/admin/assignments')
+    expect(screen.getByText('Fracții')).toBeInTheDocument()
+    expect(screen.queryByTestId('skeleton-card')).not.toBeInTheDocument()
   })
 })

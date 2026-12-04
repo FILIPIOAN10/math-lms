@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -42,6 +43,13 @@ import { TestsTabs } from '@/components/TestsTabs'
 import { LoadingCards } from '@/components/LoadingCards'
 import { selectClass } from '@/lib/formClasses'
 import { ReleaseField } from '@/components/ReleaseField'
+import { useCached } from '@/lib/useCached'
+
+/** The homework list as last loaded, and when: the „in 3 days” labels count from that moment. */
+interface TeacherAssignmentsData {
+  assignments: AssignmentSummary[]
+  loadedAt: number
+}
 
 const STATE_LABEL: Record<AssignmentState, string> = {
   NOT_STARTED: 'Neînceput',
@@ -176,10 +184,10 @@ export function AssignmentDialog({
               socotește „cu întârziere” abia după termenul de aici.
             </p>
           ) : (
-          <p className="text-xs text-muted-foreground">
-            Termenul e „moale”: elevii pot preda și după el, dar tema apare marcată „cu întârziere”. Cu cel mult 24 de ore
-            înainte, elevii care nu au predat primesc un email de reamintire (dacă notificările sunt pornite).
-          </p>
+            <p className="text-xs text-muted-foreground">
+              Termenul e „moale”: elevii pot preda și după el, dar tema apare marcată „cu întârziere”. Cu cel mult 24 de ore
+              înainte, elevii care nu au predat primesc un email de reamintire (dacă notificările sunt pornite).
+            </p>
           )}
         </div>
         {create && <ReleaseField id="arelease" value={release} onChange={setRelease} />}
@@ -245,15 +253,39 @@ function ReleaseDialog({ assignment, onClose, onSaved }: {
 /** The teacher's homework page: assign a quiz to a class with a deadline, see who handed in, move or remove it. */
 export function AdminAssignmentsPage() {
   const { confirm, dialog: confirmDialog } = useConfirm()
-  const [assignments, setAssignments] = useState<AssignmentSummary[]>([])
+  // Only the homework list is kept between visits (it is what shows empty otherwise). The rest loads on its own, so
+  // one failed request (tests, classes, differentiated) never hides the list.
+  const cached = useCached<TeacherAssignmentsData>('teacher-assignments', async () => ({
+    assignments: await listAssignments(),
+    loadedAt: Date.now(),
+  }))
+  const data = cached.data
+  const list = data?.assignments
+  const assignments = list ?? []
+  const [mountedAt] = useState(() => Date.now())
+  const now = data?.loadedAt ?? mountedAt
+  const loading = !data && !cached.error
+  const loadError = cached.error && !data ? errorMessage(cached.error) : null
+
   const [differentiated, setDifferentiated] = useState<DifferentiatedHomework[]>([]) // 7.2
+  const [quizzes, setQuizzes] = useState<QuizSummary[]>([])
+  const [classes, setClasses] = useState<SchoolClass[]>([])
+  const [extrasError, setExtrasError] = useState<string | null>(null)
+  const loadDifferentiated = useCallback(
+    () => listDifferentiated().then(setDifferentiated).catch((e) => setExtrasError(errorMessage(e))),
+    [],
+  )
+  const loadExtras = useCallback(() => {
+    void loadDifferentiated()
+    listQuizzes().then(setQuizzes).catch((e) => setExtrasError(errorMessage(e)))
+    listClasses().then(setClasses).catch((e) => setExtrasError(errorMessage(e)))
+  }, [loadDifferentiated])
+  useEffect(loadExtras, [loadExtras])
+
   const [differentiating, setDifferentiating] = useState(false)
   const [query, setQuery] = useState('')
   const [stateFilter, setStateFilter] = useState('')
   const [classFilter, setClassFilter] = useState('')
-  const [quizzes, setQuizzes] = useState<QuizSummary[]>([])
-  const [classes, setClasses] = useState<SchoolClass[]>([])
-  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
   const preselectedQuizId = Number(searchParams.get('quizId')) || null // set by "Dă ca temă" on the quiz list
@@ -264,40 +296,27 @@ export function AdminAssignmentsPage() {
   const [movingFor, setMovingFor] = useState<{ assignment: AssignmentSummary; student: AssignmentStudentStatus } | null>(null)
   const [openId, setOpenId] = useState<number | null>(null)
   const [status, setStatus] = useState<AssignmentStudentStatus[] | null>(null)
-  const [now, setNow] = useState(() => Date.now()) // refreshed whenever the list is (re)loaded
   const [notice, setNotice] = useState<string | null>(null) // "✓ Tema … a fost dată …" after a change
-  const [loadError, setLoadError] = useState<string | null>(null)
   const preselectedQuiz = quizzes.find((q) => q.id === preselectedQuizId)
   const linkedId = Number(searchParams.get('open')) || null // a deadline on Acasă opens its hand-in list
+  const openedForRef = useRef<number | null>(null)
 
   useEffect(() => {
-    listAssignments()
-      .then((list) => {
-        setAssignments(list)
-        const linked = list.find((a) => a.id === linkedId)
-        if (!linked) return
-        getAssignmentStatus(linked.id)
-          .then((rows) => {
-            setStatus(rows)
-            setOpenId(linked.id)
-            // A long list would leave the opened homework below the fold.
-            requestAnimationFrame(() => document.getElementById(`assignment-${linked.id}`)?.scrollIntoView?.({ block: 'start' }))
-          })
-          .catch((e) => setLoadError(errorMessage(e)))
+    if (!linkedId || !list || openedForRef.current === linkedId) return
+    const linked = list.find((a) => a.id === linkedId)
+    if (!linked) return
+    openedForRef.current = linkedId
+    getAssignmentStatus(linked.id)
+      .then((rows) => {
+        setStatus(rows)
+        setOpenId(linked.id)
+        // A long list would leave the opened homework below the fold.
+        requestAnimationFrame(() => document.getElementById(`assignment-${linked.id}`)?.scrollIntoView?.({ block: 'start' }))
       })
-      .catch((e) => setLoadError(errorMessage(e)))
-      .finally(() => setLoading(false))
-    listQuizzes().then(setQuizzes).catch((e) => setLoadError(errorMessage(e)))
-    listClasses().then(setClasses).catch((e) => setLoadError(errorMessage(e)))
-    listDifferentiated().then(setDifferentiated).catch((e) => setLoadError(errorMessage(e)))
-  }, [linkedId])
+      .catch((e) => setError(errorMessage(e)))
+  }, [linkedId, list])
 
-  const reload = () =>
-    Promise.all([listAssignments(), listDifferentiated()]).then(([list, groups]) => {
-      setAssignments(list)
-      setDifferentiated(groups)
-      setNow(Date.now())
-    })
+  const reload = () => Promise.all([cached.reload(), loadDifferentiated()])
 
   async function toggleStatus(a: AssignmentSummary) {
     if (openId === a.id) {
@@ -433,9 +452,10 @@ export function AdminAssignmentsPage() {
           </p>
         )}
         {loadError && <ErrorState message={loadError} />}
+        {extrasError && <LoadFailed message={extrasError} onRetry={() => { setExtrasError(null); loadExtras() }} />}
         {error && <p className="text-sm text-destructive">{error}</p>}
         {loading && <LoadingCards />}
-        {!loading && assignments.length === 0 && (
+        {!loading && !loadError && assignments.length === 0 && (
           <EmptyState text={EMPTY.teacher.noAssignments} />
         )}
         {assignments.length >= FILTER_FROM && (

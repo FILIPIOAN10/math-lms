@@ -176,4 +176,17 @@ describe('ParentChildPage', () => {
     renderPage()
     expect(await screen.findByText('Acesta nu e copilul tău.')).toBeInTheDocument()
   })
+
+  it('shows the last child view at once when coming back while the refresh is still in flight', async () => {
+    api.getChildAssignments.mockResolvedValueOnce([homework(1, 'Fracții')])
+    const first = renderPage()
+    expect(await screen.findByText('Fracții')).toBeInTheDocument()
+    first.unmount()
+
+    api.getChildAttempts.mockImplementationOnce(() => new Promise(() => undefined))
+    api.getChildAssignments.mockImplementationOnce(() => new Promise(() => undefined))
+    renderPage()
+    expect(screen.getByText('Fracții')).toBeInTheDocument()
+    expect(screen.queryByTestId('skeleton-card')).not.toBeInTheDocument()
+  })
 })

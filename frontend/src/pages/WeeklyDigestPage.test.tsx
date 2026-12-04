@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { WeeklyDigestPage } from '@/pages/WeeklyDigestPage'
 import type { WeeklyDigest } from '@/lib/api'
-import { clearCached } from '@/lib/useCached'
 
 const api = vi.hoisted(() => ({
   getMyLatestDigest: vi.fn(),
@@ -27,7 +26,6 @@ const digest: WeeklyDigest = {
 }
 
 beforeEach(() => {
-  clearCached()
   api.getMyLatestDigest.mockReset()
   api.getChildLatestDigest.mockReset()
 })
@@ -50,6 +48,6 @@ describe('WeeklyDigestPage', () => {
       </MemoryRouter>,
     )
     expect(screen.getByText('Test fracții')).toBeInTheDocument()
-    expect(screen.queryByTestId('loading-cards')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('skeleton-card')).not.toBeInTheDocument()
   })
 })

@@ -1,7 +1,6 @@
 import { ChildMistakesSummary } from '@/components/mistakes/MistakeSummaries'
 import { LoadFailed } from '@/components/LoadFailed'
 import { BadgeGrid } from '@/components/Gamification'
-import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
@@ -36,6 +35,20 @@ import { chaptersToRevise } from '@/lib/mastery'
 import { PageHeader } from '@/components/PageHeader'
 import { SentReportsSection } from '@/components/reports/SentReportsSection'
 import { LoadingCards } from '@/components/LoadingCards'
+import { useCached } from '@/lib/useCached'
+
+interface ChildCore {
+  attempts: MyAttemptDto[]
+  progress: ProgressPointDto[]
+  assignments: StudentAssignment[]
+  childName: string | null
+}
+
+interface ChildChapters {
+  mastery: ChapterMastery[]
+  enMastery: EnChapterMastery[]
+  badges: Badge[]
+}
 
 /** What a parent came for, in plain words: the homework still to hand in, and the chapters to go back to, by name. */
 function WorkOnNow({ homework, chapters }: { homework: StudentAssignment[]; chapters: string[] }) {
@@ -98,46 +111,36 @@ function ChildAttemptCard({ attempt: a, childId }: { attempt: MyAttemptDto; chil
  */
 export function ParentChildPage() {
   const { childId } = useParams<{ childId: string }>()
-  const [attempts, setAttempts] = useState<MyAttemptDto[] | null>(null)
-  const [progress, setProgress] = useState<ProgressPointDto[] | null>(null)
-  const [assignments, setAssignments] = useState<StudentAssignment[] | null>(null)
-  const [childName, setChildName] = useState<string | null>(null)
-  const [mastery, setMastery] = useState<ChapterMastery[] | null>(null)
-  const [enMastery, setEnMastery] = useState<EnChapterMastery[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [badges, setBadges] = useState<Badge[] | null>(null)
+  const id = Number(childId)
 
-  // the chapter views are extras: a failure says so instead of looking like no data, and can be retried
-  const [extrasFailed, setExtrasFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
+  const core = useCached<ChildCore>(`child:${childId}`, async () => {
+    const [[attempts, progress, assignments], children] = await Promise.all([
+      Promise.all([getChildAttempts(id), getChildProgress(id), getChildAssignments(id)]),
+      listMyChildren().catch(() => null),
+    ])
+    const childName = children?.find((c) => c.id === id)?.fullName ?? null
+    return { attempts, progress, assignments, childName }
+  })
 
-  useEffect(() => {
-    let cancelled = false
-    const id = Number(childId)
-    getChildBadges(id).then((b) => !cancelled && setBadges(b)).catch(() => undefined)
-    Promise.all([getChildAttempts(id), getChildProgress(id), getChildAssignments(id)])
-      .then(([a, p, hw]) => {
-        if (!cancelled) {
-          setAttempts(a)
-          setProgress(p)
-          setAssignments(hw)
-        }
-      })
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-    getChildMastery(id)
-      .then((m) => !cancelled && setMastery(m))
-      .catch(() => !cancelled && setExtrasFailed(true))
-    getChildEnMastery(id)
-      .then((m) => !cancelled && setEnMastery(m))
-      .catch(() => !cancelled && setExtrasFailed(true))
-    // Only for the title: the page still works without the name.
-    listMyChildren()
-      .then((children) => !cancelled && setChildName(children.find((c) => c.id === id)?.fullName ?? null))
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [childId, attempt])
+  const chapters = useCached<ChildChapters>(`child-chapters:${childId}`, async () => {
+    const [mastery, enMastery, badges] = await Promise.all([
+      getChildMastery(id),
+      getChildEnMastery(id),
+      getChildBadges(id).catch(() => [] as Badge[]),
+    ])
+    return { mastery, enMastery, badges }
+  })
+
+  const error = core.error && !core.data ? errorMessage(core.error) : null
+  const attempts = core.data?.attempts ?? null
+  const progress = core.data?.progress ?? null
+  const assignments = core.data?.assignments ?? null
+  const childName = core.data?.childName ?? null
+
+  const mastery = chapters.data?.mastery ?? null
+  const enMastery = chapters.data?.enMastery ?? null
+  const badges = chapters.data?.badges ?? null
+  const extrasFailed = Boolean(chapters.error && !chapters.data)
 
   const tests = attempts?.filter((a) => a.mode !== 'PRACTICE') ?? []
   const practice = attempts?.filter((a) => a.mode === 'PRACTICE') ?? []
@@ -165,7 +168,7 @@ export function ParentChildPage() {
             {assignments && mastery && enMastery && (
               <WorkOnNow homework={assignments} chapters={chaptersToRevise(mastery, enMastery)} />
             )}
-            <SentReportsSection childId={Number(childId)} />
+            <SentReportsSection childId={id} />
             {progress && (
               <Card>
                 <CardContent className="space-y-2 py-4">
@@ -179,18 +182,23 @@ export function ParentChildPage() {
               <AssignmentsSection
                 assignments={assignments}
                 attempts={attempts ?? []}
-                childId={Number(childId)}
+                childId={id}
                 title="Teme"
                 emptyText="Nicio temă dată clasei copilului."
               />
             )}
-            <ChildMistakesSummary childId={Number(childId)} />
+            <ChildMistakesSummary childId={id} />
             {badges && badges.length > 0 && (
               <HomeSection title="Insigne">
                 <BadgeGrid badges={badges} earnedOnly />
               </HomeSection>
             )}
-            {extrasFailed && <LoadFailed message="Statisticile pe capitole nu s-au încărcat." onRetry={() => { setExtrasFailed(false); setAttempt((n) => n + 1) }} />}
+            {extrasFailed && (
+              <LoadFailed
+                message="Statisticile pe capitole nu s-au încărcat."
+                onRetry={() => void chapters.reload()}
+              />
+            )}
             {mastery && (
               <details data-testid="child-chapters" className="space-y-4">
                 <summary className="cursor-pointer font-medium">Pe capitole, în detaliu</summary>

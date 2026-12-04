@@ -22,6 +22,7 @@ import { localInputToIso } from '@/lib/assignments'
 import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
 import { toast } from '@/lib/toast'
+import { useCached } from '@/lib/useCached'
 import { cn } from '@/lib/utils'
 import { LoadingRows } from '@/components/LoadingCards'
 
@@ -62,24 +63,18 @@ export function AnnouncementCard({
 
 /** Loads the reader's announcements and lets them mark one read, the list kept in step. */
 function useAnnouncements(role: Reader) {
-  const [list, setList] = useState<Announcement[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [attempt, setAttempt] = useState(0)
+  const cached = useCached<Announcement[]>(`announcements:${role}`, () => getMyAnnouncements(role))
+  const [override, setOverride] = useState<Announcement[] | null>(null)
   useEffect(() => {
-    let cancelled = false
-    setError(null)
-    getMyAnnouncements(role)
-      .then((l) => !cancelled && setList(l))
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-    return () => {
-      cancelled = true
-    }
-  }, [role, attempt])
-  const retry = () => setAttempt((n) => n + 1)
+    setOverride(null)
+  }, [role, cached.data])
+  const list = override ?? cached.data
+  const error = cached.error && !cached.data ? errorMessage(cached.error) : null
+  const retry = () => void cached.reload()
   const read = (id: number) => {
-    setList((l) => l?.map((a) => (a.id === id ? { ...a, read: true } : a)) ?? l)
+    setOverride((o) => (o ?? cached.data)?.map((a) => (a.id === id ? { ...a, read: true } : a)) ?? null)
     markAnnouncementRead(role, id).catch((e) => {
-      setList((l) => l?.map((a) => (a.id === id ? { ...a, read: false } : a)) ?? l)
+      setOverride((o) => (o ?? cached.data)?.map((a) => (a.id === id ? { ...a, read: false } : a)) ?? null)
       toast({ message: errorMessage(e), tone: 'danger' })
     })
   }
