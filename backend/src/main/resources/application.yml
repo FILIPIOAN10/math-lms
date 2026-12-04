@@ -236,6 +236,10 @@ app:
       # most of the cost of a proposal. Empty = the model's own default. Grading LOW since 2026-11-09 (was MEDIUM, about
       # 5k thinking tokens for a 300-token answer): raise it again if the proposals get noticeably worse.
       grading-thinking-level: ${GEMINI_GRADING_THINKING:LOW}
+      # Two-tier grading: this cheaper model reads first and its proposal is kept only when it says HIGH confidence,
+      # otherwise the strong model reads again (same thinking level). Empty = off: every answer goes straight to the
+      # strong model. Before switching it on, compare both on 30-50 papers the teacher already graded.
+      grading-first-pass-model: ${GEMINI_GRADING_FIRST_PASS_MODEL:}
       barem-thinking-level: ${GEMINI_BAREM_THINKING:LOW}
     # The barem read from photos + the AI's grade proposals on Subiectul III (user's decisions 2026-10-26: Google only,
     # the AI proposes, the teacher confirms). OFF unless AI_GRADING_ENABLED=true. Sends the barem photos, and for a

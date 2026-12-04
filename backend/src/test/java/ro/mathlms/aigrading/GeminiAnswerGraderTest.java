@@ -127,4 +127,89 @@ class GeminiAnswerGraderTest {
                 .getParameters()[3].getAnnotation(org.springframework.beans.factory.annotation.Value.class);
         assertThat(value.value()).isEqualTo("${app.ai.gemini.grading-thinking-level:LOW}");
     }
+
+    // --- Two tiers: the fast model first, the strong one only when the fast one is not sure ---
+
+    private static final String FAST_URL = "https://aiplatform.googleapis.com/v1/projects/proj-1/locations/global"
+            + "/publishers/google/models/gemini-3.8-flash:generateContent";
+
+    private static String reply(String confidence, int points, String model) {
+        String answer = ("{\"points\": %d, \"reason\": \"R.\", \"confidence\": \"%s\", \"readable\": true, \"parts\": []}")
+                .formatted(points, confidence);
+        return """
+                {"candidates": [{"content": {"parts": [{"text": %s}]}, "finishReason": "STOP"}],
+                 "usageMetadata": {"promptTokenCount": 1000, "candidatesTokenCount": 100},
+                 "modelVersion": "%s"}
+                """.formatted(new ObjectMapper().valueToTree(answer).toString(), model);
+    }
+
+    private static Task smallTask() {
+        return new Task("Un teren.", 5, "... 5p", List.of(), null, List.of(new PageImage(new byte[]{1}, "image/jpeg")));
+    }
+
+    @Test
+    void aSureFastAnswerIsKeptWithASingleCall() throws Exception {
+        RestClient.Builder builder = RestClient.builder().baseUrl(GeminiClient.baseUrl("global"));
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        GeminiAnswerGrader grader = new GeminiAnswerGrader(
+                new GeminiClient(builder.build(), () -> "ya29.test", "proj-1", "global", "gemini-3.8-flash"),
+                new ObjectMapper(), "gemini-4-argon", "LOW", "gemini-3.8-flash");
+        server.expect(requestTo(FAST_URL)).andRespond(withSuccess(reply("HIGH", 5, "gemini-3.8-flash"), MediaType.APPLICATION_JSON));
+
+        Proposal proposal = grader.grade(smallTask());
+
+        server.verify();
+        assertThat(proposal.points()).isEqualTo(5);
+        assertThat(proposal.model()).isEqualTo("gemini-3.8-flash");
+    }
+
+    @Test
+    void anUnsureFastAnswerAsksTheStrongModelAndKeepsItsProposal() throws Exception {
+        RestClient.Builder builder = RestClient.builder().baseUrl(GeminiClient.baseUrl("global"));
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        List<String> recorded = new java.util.ArrayList<>();
+        GeminiClient client = new GeminiClient(builder.build(), () -> "ya29.test", "proj-1", "global", "gemini-3.8-flash");
+        client.setUsageRecorder((feature, model, in, out) -> recorded.add(feature + " " + model));
+        GeminiAnswerGrader grader = new GeminiAnswerGrader(client, new ObjectMapper(), "gemini-4-argon", "LOW", "gemini-3.8-flash");
+        server.expect(requestTo(FAST_URL)).andRespond(withSuccess(reply("MEDIUM", 2, "gemini-3.8-flash"), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(URL)).andRespond(withSuccess(reply("HIGH", 3, "gemini-4-argon"), MediaType.APPLICATION_JSON));
+
+        Proposal proposal = grader.grade(smallTask());
+
+        server.verify();
+        assertThat(proposal.points()).isEqualTo(3);
+        assertThat(proposal.model()).isEqualTo("gemini-4-argon");
+        assertThat(recorded).containsExactly("GRADING gemini-3.8-flash", "GRADING gemini-4-argon");
+    }
+
+    @Test
+    void anUnusableFastAnswerFallsBackToTheStrongModel() throws Exception {
+        RestClient.Builder builder = RestClient.builder().baseUrl(GeminiClient.baseUrl("global"));
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        GeminiAnswerGrader grader = new GeminiAnswerGrader(
+                new GeminiClient(builder.build(), () -> "ya29.test", "proj-1", "global", "gemini-3.8-flash"),
+                new ObjectMapper(), "gemini-4-argon", "LOW", "gemini-3.8-flash");
+        server.expect(requestTo(FAST_URL)).andRespond(withSuccess("""
+                {"candidates": [{"content": {"parts": []}, "finishReason": "MAX_TOKENS"}], "usageMetadata": {}}
+                """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(URL)).andRespond(withSuccess(reply("LOW", 1, "gemini-4-argon"), MediaType.APPLICATION_JSON));
+
+        Proposal proposal = grader.grade(smallTask());
+
+        server.verify();
+        assertThat(proposal.points()).isEqualTo(1);
+    }
+
+    @Test
+    void withNoFastModelEveryAnswerGoesStraightToTheStrongOne() throws Exception {
+        RestClient.Builder builder = RestClient.builder().baseUrl(GeminiClient.baseUrl("global"));
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        GeminiAnswerGrader grader = new GeminiAnswerGrader(
+                new GeminiClient(builder.build(), () -> "ya29.test", "proj-1", "global", "gemini-3.8-flash"),
+                new ObjectMapper(), "gemini-4-argon", "LOW", " ");
+        server.expect(requestTo(URL)).andRespond(withSuccess(reply("MEDIUM", 4, "gemini-4-argon"), MediaType.APPLICATION_JSON));
+
+        assertThat(grader.grade(smallTask()).points()).isEqualTo(4);
+        server.verify();
+    }
 }
