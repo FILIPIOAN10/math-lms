@@ -73,8 +73,8 @@ function WeekLine({ week, weakest }: { week: WeekSummary; weakest: EnChapterMast
 }
 
 /**
-- The parent's start page: one card per child with what is due, the week in plain words (homework handed in, the
-- chapter to revise first), the daily review, the latest grade and what waits for the teacher.
+ * The parent's start page: one card per child with what is due, the week in plain words (homework handed in, the
+ * chapter to revise first), the daily review, the latest grade and what waits for the teacher.
  */
 export function ParentHome() {
   const { user } = useAuth()
