@@ -63,4 +63,20 @@ describe('MessagesPage', () => {
     expect(await screen.findByText('Ai terminat?')).toBeInTheDocument()
     await waitFor(() => expect(api.markConversationRead).toHaveBeenCalledTimes(2))
   })
+
+  it('shows the last conversation list at once when coming back while the refresh is still in flight', async () => {
+    const at = () => render(
+      <MemoryRouter initialEntries={['/mesaje']}>
+        <Routes><Route path="/mesaje" element={<MessagesPage />} /></Routes>
+      </MemoryRouter>,
+    )
+    const first = at()
+    expect(await screen.findByText('Prof. Ion')).toBeInTheDocument()
+    first.unmount()
+
+    api.listConversations.mockImplementationOnce(() => new Promise(() => undefined))
+    at()
+    expect(screen.getByText('Prof. Ion')).toBeInTheDocument()
+    expect(screen.queryByTestId('skeleton-row')).not.toBeInTheDocument()
+  })
 })

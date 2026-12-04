@@ -106,4 +106,16 @@ describe('MistakeNotebookPage', () => {
     renderPage()
     expect(await screen.findByTestId('mistakes-empty')).toBeInTheDocument()
   })
+
+  it('shows the last notebook at once when coming back while the refresh is still in flight', async () => {
+    api.getMistakeNotebook.mockResolvedValueOnce(notebook([entry()]))
+    const first = renderPage()
+    expect(await screen.findByText('Atenție la adunare')).toBeInTheDocument()
+    first.unmount()
+
+    api.getMistakeNotebook.mockImplementationOnce(() => new Promise(() => undefined))
+    renderPage()
+    expect(screen.getByText('Atenție la adunare')).toBeInTheDocument()
+    expect(screen.queryByTestId('skeleton-card')).not.toBeInTheDocument()
+  })
 })

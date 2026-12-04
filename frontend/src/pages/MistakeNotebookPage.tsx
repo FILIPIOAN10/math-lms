@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCached } from '@/lib/useCached'
 import { Link, useSearchParams } from 'react-router-dom'
 import { EmptyArt } from '@/components/EmptyArt'
 import { ErrorState } from '@/components/ErrorState'
@@ -36,28 +36,12 @@ export function MistakeNotebookPage() {
   const [params, setParams] = useSearchParams()
   const status = (params.get('status') as MistakeStatus | null) ?? 'open'
   const source = (params.get('source') ?? '') as MistakeSourceName | ''
-  const [notebook, setNotebook] = useState<MistakeNotebook | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  // only the answer for the tab now open counts
-  const latest = useRef(0)
-  const load = useCallback(() => {
-    const mine = ++latest.current
-    getMistakeNotebook(status)
-      .then((n) => {
-        if (latest.current !== mine) return
-        setError(null)
-        setNotebook(n)
-      })
-      .catch((e) => latest.current === mine && setError(errorMessage(e)))
-  }, [status])
-
-  useEffect(() => {
-    // another tab: never show the previous tab's mistakes while this one loads
-    setNotebook(null)
-    setError(null)
-    load()
-  }, [load])
+  // Shown at once on the way back, then refreshed (lib/useCached). One entry per tab: switching tabs never shows the
+  // other tab's mistakes, and a late answer for a tab left behind is dropped.
+  const cached = useCached<MistakeNotebook>(`mistakes:${status}`, () => getMistakeNotebook(status))
+  const notebook = cached.data
+  const error = cached.error && !notebook ? errorMessage(cached.error) : null
+  const load = () => void cached.reload()
 
   function setFilter(key: string, value: string) {
     const next = new URLSearchParams(params)
