@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { MathContent } from '@/components/MathContent'
 import { Button } from '@/components/ui/button'
+import { useConfirm } from '@/components/useConfirm'
 import {
   endLive,
   getLiveReport,
@@ -85,10 +86,26 @@ export function LivePresenterPage() {
     }
   }, [left, state, busy, act])
 
+  const { confirm, dialog } = useConfirm()
+  // while the question is open the keys belong to the dialog, not to the session
+  const confirming = useRef(false)
+  const end = useCallback(async () => {
+    if (confirming.current) return
+    confirming.current = true
+    try {
+      const ok = await confirm({
+        title: 'Închei testul live?', body: 'Elevii nu mai pot răspunde.', confirmLabel: 'Încheie', destructive: true,
+      })
+      if (ok) void act('end')
+    } finally {
+      confirming.current = false
+    }
+  }, [confirm, act])
+
   const last = state ? state.index + 1 >= state.total : false
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!state || busy || state.phase === 'ENDED') return
+      if (!state || busy || confirming.current || state.phase === 'ENDED') return
       if (e.key === ' ') {
         e.preventDefault()
         if (state.phase === 'QUESTION') void act('reveal')
@@ -96,12 +113,12 @@ export function LivePresenterPage() {
       } else if ((e.key === 'r' || e.key === 'R') && state.phase === 'REVEAL') {
         void act('reopen')
       } else if (e.key === 'Escape') {
-        void act('end')
+        void end()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [state, busy, last, act])
+  }, [state, busy, last, act, end])
 
   if (!state) {
     return <main className="grid min-h-dvh place-items-center bg-neutral-950 text-white">{error ?? 'Se încarcă…'}</main>
@@ -109,6 +126,7 @@ export function LivePresenterPage() {
 
   return (
     <main className="flex min-h-dvh flex-col bg-neutral-950 p-6 text-white" data-testid="live-presenter">
+      {dialog}
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3 text-neutral-300">
         <p className="text-lg">{state.quizTitle} · {state.className}</p>
         {state.phase !== 'LOBBY' && state.phase !== 'ENDED' && (
@@ -217,7 +235,7 @@ export function LivePresenterPage() {
           {(state.phase === 'LOBBY' || state.phase === 'REVEAL') && !last && (
             <Button size="lg" onClick={() => act('next')} disabled={busy}>{state.phase === 'LOBBY' ? 'Prima întrebare (Space)' : 'Următoarea (Space)'}</Button>
           )}
-          <Button size="lg" variant="destructive" onClick={() => act('end')} disabled={busy}>Încheie (Esc)</Button>
+          <Button size="lg" variant="destructive" onClick={() => void end()} disabled={busy}>Încheie (Esc)</Button>
         </footer>
       )}
     </main>

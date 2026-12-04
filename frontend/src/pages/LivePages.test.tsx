@@ -214,6 +214,18 @@ describe('7.1 teacher', () => {
     expect(await screen.findByText('Întrebarea 2 din 3')).toBeInTheDocument()
   })
 
+  it('asks before ending the session on Escape', async () => {
+    const user = userEvent.setup()
+    api.getLiveTeacherState.mockResolvedValue(teacher({ phase: 'REVEAL', index: 0, question }))
+    renderAt('/admin/live/9', <Route path="/admin/live/:sessionId" element={<LivePresenterPage />} />)
+    await screen.findByTestId('live-presenter')
+    await user.keyboard('{Escape}')
+    expect(await screen.findByText('Închei testul live?')).toBeInTheDocument()
+    expect(api.endLive).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: /Anulează|Renunță/ }))
+    expect(api.endLive).not.toHaveBeenCalled()
+  })
+
   it('ends with a report per question and per student', async () => {
     const user = userEvent.setup()
     api.getLiveTeacherState.mockResolvedValueOnce(teacher({ phase: 'REVEAL', index: 2, question })).mockResolvedValue(teacher({ phase: 'ENDED', code: null }))
@@ -226,7 +238,8 @@ describe('7.1 teacher', () => {
     api.getLiveReport.mockResolvedValue(report)
     renderAt('/admin/live/9', <Route path="/admin/live/:sessionId" element={<LivePresenterPage />} />)
     expect(screen.queryByRole('button', { name: /Următoarea/ })).not.toBeInTheDocument()
-    await user.click(await screen.findByRole('button', { name: /Încheie/ }))
+    await user.click(await screen.findByRole('button', { name: /Încheie \(Esc\)/ }))
+    await user.click(await screen.findByRole('button', { name: 'Încheie' }))
     expect(await screen.findByTestId('live-report')).toHaveTextContent('Ana Pop')
     expect(screen.getByTestId('live-report')).toHaveTextContent('1/2 corecte')
   })
