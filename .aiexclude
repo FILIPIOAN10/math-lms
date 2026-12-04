@@ -1,0 +1,7 @@
+frontend/package-lock.json
+tutor/uv.lock
+frontend/public/mathlive/
+docs/screenshots/
+**/dist/
+**/target/
+**/node_modules/

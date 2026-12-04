@@ -1,0 +1,30 @@
+# Math LMS
+
+backend/   Spring Boot 4.1, Java 21. One package per domain: ro/mathlms/<domain>.
+           Flyway migrations: backend/src/main/resources/db/migration (V<n>__*.sql).
+frontend/  React 19, Vite, Tailwind 4. Pages: src/pages. Pieces: src/components.
+           Server calls: src/lib/api.ts (re-exports src/lib/api/<domain>.ts).
+           Pure logic: src/lib/<name>.ts.
+tutor/     Python (uv). The AI service that answers from the lessons.
+
+## Tests: run only what you touched
+backend:   cd backend && ./mvnw -q test -Dtest=<Class>Test
+frontend:  cd frontend && npx vitest run src/<path>.test.tsx
+tutor:     cd tutor && uv run pytest tests/<file>.py
+Run the whole suite only when asked.
+
+## How to work
+- Search with grep before opening a file; read only the range you need.
+- Server calls live in frontend/src/lib/api/<domain>.ts: find the function by name.
+- Targeted edits, never rewriting a whole file.
+- Do not read: package-lock.json, uv.lock, frontend/public/mathlive, docs/screenshots.
+
+## Project rules
+- UI text in Romanian; code, comments and commits in English.
+- UI wording: "Test" (never "Quiz"), "Întrebare" for an item.
+- Colours only from the theme in frontend/src/index.css (primary, destructive, success,
+  warning, warm, muted, chart-*). No classes like text-red-600.
+- Loading state: the LoadingCards component, not plain text.
+- Row menu: RowMenu. Dialog: components/ui/dialog.
+- AI: every call goes through GeminiClient and AiUsageRecorder; the daily limits stay.
+- Commit straight to main; push only when asked.

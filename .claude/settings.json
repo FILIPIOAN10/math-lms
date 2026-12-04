@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./frontend/package-lock.json)",
+      "Read(./tutor/uv.lock)",
+      "Read(./frontend/public/mathlive/**)",
+      "Read(./docs/screenshots/**)",
+      "Read(./**/dist/**)",
+      "Read(./**/node_modules/**)"
+    ]
+  }
+}
