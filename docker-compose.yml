@@ -36,8 +36,8 @@ services:
       retries: 5
 
   # A fake inbox for the browser tests (backend/src/test/java/ro/mathlms/e2e): a backend started with SMTP_HOST=localhost
-  # and SMTP_PORT=1025 sends every email here instead of Gmail, and the tests read the links from it (docs/TESTING.md,
-  # E2E). Opt-in: `docker compose --profile e2e up -d mailpit`. Inbox in the browser: http://localhost:8025
+  # and SMTP_PORT=1025 sends every email here instead of Gmail, and the tests read the links from it (docs/testing/e2e.md).
+  # Opt-in: `docker compose --profile e2e up -d mailpit`. Inbox in the browser: http://localhost:8025
   mailpit:
     image: axllent/mailpit:v1.31.0
     container_name: mathlms-mailpit

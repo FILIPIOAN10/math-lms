@@ -1,0 +1,96 @@
+# Teste E2E (Selenium)
+
+Cer stack-ul pornit și datele de test din `setup.md`.
+
+### Teste E2E (Selenium, Chrome) — `@Tag("e2e")`
+
+Rulează într-un browser real împotriva stack-ului **deja pornit** (secțiunea A: Postgres + Redis,
+backend `:8080`, Vite `:5173`) și a conturilor seed din secțiunea B. Sunt excluse din `./mvnw test`
+(și din CI); se rulează explicit, din `backend/`:
+
+```bash
+./mvnw test "-Dgroups=e2e" "-DexcludedGroups="                    # toate
+./mvnw test "-Dgroups=e2e" "-DexcludedGroups=" "-Dtest=QuizFlowE2eTest"   # doar fluxul complet
+./mvnw test "-Dgroups=e2e" "-DexcludedGroups=" "-De2e.headless=false"     # Chrome vizibil, ca să urmărești
+```
+
+**Testele cu email (Mailpit).** Înregistrarea, confirmarea, parola uitată, exportul și ștergerea contului citesc linkurile
+din emailuri dintr-un inbox fals, Mailpit. Fără el, aceste teste sunt sărite (nu picate). Ca să ruleze:
+
+```powershell
+docker compose --profile e2e up -d mailpit        # inboxul: http://localhost:8025
+cd backend
+$env:SMTP_HOST='localhost'; $env:SMTP_PORT='1025'; $env:SMTP_USER='e2e@mathlms.test'; $env:SMTP_PASS='e2e'; .mvnw.cmd spring-boot:run
+```
+
+Variabilele din fereastră bat `backend/.env`, deci backend-ul pornit așa trimite tot spre Mailpit, nu spre Gmail. Pentru
+testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își face conturile lui, `e2e.<ce>.<număr>@mathlms.test`
+(`newStudent` în `E2eBase`: o clasă „E2E invitatie …”, linkul ei, înscrierea și linkul de confirmare), iar
+`deploy/dev-cleanup-e2e.sql` le șterge.
+
+- Capitolul 1 din ghidul de testare: `LoginPageE2eTest` (tabul ales, metoda ținută minte, același refuz pentru parolă greșită
+  și email inexistent, Înapoi după logout, rolul greșit trimis Acasă, 404, meniul fiecărui rol și bara de jos pe telefon),
+  `PasswordChangeE2eTest` (Contul meu → Parola).
+- Capitolul 2: `SignUpWithApprovalE2eTest` (linkul general → confirmare → „Cont în așteptare” → Aprobă / Respinge),
+  `ClassSignUpE2eTest` (formularul refuză ce e greșit; cu linkul clasei intri direct în clasă), `TeacherInviteE2eTest`
+  (invitație de profesor, aprobare, link folosit și revocat), `ParentInviteE2eTest` (Invită părintele; Leagă, „✓ Legat de …”,
+  Schimbă), `PasswordResetE2eTest`, `ExportAndErasureE2eTest` (ZIP-ul cu `manifest.json`, ștergerea elevului și a părintelui).
+- Capitolul 3: `ClassesAndContentE2eTest` (clasă adăugată și editată, elevi adăugați din „Elevii clasei”, „Selectează tot”,
+  Scoate; elevul vede doar clasele lui; carte → capitol → exerciții cu LaTeX randat, editare și ștergere, „Vezi soluția” la elev;
+  ștergerea refuzată, cu motiv, pentru clasa cu elevi, cartea cu capitole și capitolul cu exerciții; pe telefon fără scroll
+  lateral), `ClassTeacherE2eTest` (Mailpit: profesor nou cu „Primii pași (0 din 4)”, clasa dată cu „Schimbă profesorul” devine
+  a lui, „(1 din 4)”, iar alt profesor n-o vede). Cărțile lor se numesc „E2E carte …” și le șterge tot `dev-cleanup-e2e.sql`.
+- Capitolul 4: `QuizEditorE2eTest` (11 teste: „Adaugă test” cu clasa, capitolul, „1 încercare” implicit și exersarea → ciornă;
+  grilă cu b) corectă, rezolvare, 2 indicii și capitol EN; grila fără răspuns corect blochează „Publică” cu „Grila 1 nu are
+  răspunsul corect”, iar o variantă goală nu se salvează; răspuns numeric `3/4` (textul refuzat); întrebare cu rezolvare cu
+  a) 2 p + b) 4 p = 6 p și figura sub enunț; „Ce greșeală ascunde” pe varianta greșită; Mută mai sus / jos, Duplică, Șterge
+  întrebarea; „Vezi ca elev” fără încercare; Depublică spune „1 elev lucrează acum la el”, Copiază → „(copie)” ciornă; testul
+  dat e blocat și oferă „Copiază și editează”; „Creează test din capitol”). Testele lor se numesc „E2E editor …” (și copiile
+  „… (copie)”), le șterge `dev-cleanup-e2e.sql`.
+- Capitolul 5: `StudentTakesTestE2eTest` (7 teste, fiecare cu un elev nou prin Mailpit: ecranul de reluare „Ai început deja
+  testul: ai răspuns la 1 din 2 întrebări” + „Continuă testul”; „Încercarea 1/2 din 3”, „Lucrarea ta se corectează.”, „Ai
+  folosit toate încercările…”, „nota 10 cea mai mare din 3”; `0,75` și `3/4` notate corect; 5 poze maxim, a 6-a refuzată de
+  server, fișierul text refuzat; exersarea cu „Greșit — răspunsul corect e a)”, „De ce e greșit”, indiciile pe rând, lecția EN
+  în tab nou și sub barem după poză; cronometrul de 1 minut: „mai ai 1 minut” la reluare și predare automată; „Urmează” pe
+  Acasă). Testul cu cronometrul durează ~1,5 min și are tagul `slow` (îl sari cu `-DexcludedGroups=slow`). Testele se numesc
+  „E2E elev …”, lecția EN „E2E<cifre>”; le șterge `dev-cleanup-e2e.sql`.
+- Capitolul 6: `AssignmentsE2eTest` (4 teste, elevi și profesori noi prin Mailpit: tema pornește încercările de la zero chiar cu
+  o lucrare veche în corectare; Acasă la profesor „1 / 2 predate” și „Lipsește: …”, click → lista temei deschisă; predată după
+  termen → „cu întârziere 1” la profesor și „Predată cu întârziere” la părinte; filtrele „Deschise” / „Cu termen depășit” și
+  „Șterge tema” din ⋯). Serverul nu primește un termen în trecut (nici la mutare: „Termenul trebuie să fie în viitor”), așa
+  că tema întârziată primește un termen peste câteva secunde și testul așteaptă să treacă. Testele se numesc „E2E teme …”.
+  Emailul de reamintire rămâne de mână.
+- Rămân de mână din capitolele 1–2: serverul oprit (1.5–1.6) și Google (2.20).
+
+- `QuizFlowE2eTest`: quiz creat prin REST (`ApiSeeder`) → elevul îl dă (grilă + poză) → profesorul
+  corectează → elevul vede 13 / 15. Fiecare rulare creează un quiz nou „E2E flow <timp>" (nu se șterg;
+  un quiz cu încercări nu poate fi șters).
+- `LoginE2eTest`: login admin/elev + logout real prin UI.
+- `QuizVisibilityE2eTest`: quiz asignat unei clase → invizibil elevului neînscris, apare după înscriere.
+- `QuizFlowE2eTest` verifică și statisticile profesorului (media `13.0 / 15 p (87%)`) și `/progress` al elevului (`13 / 15 (87%)`).
+- `ParentE2eTest`: adminul leagă elevul de părinte, elevul predă un test → părintele (`parinte@mathlms.local`) îl vede la „Copiii mei” → elev → rezultat.
+- `ClassInviteLinkE2eTest` (T1): profesorul generează din **Clase → Invită elevi** un link pentru 2 elevi → deschis fără cont, pagina
+  de înregistrare spune „Te alături clasei …” → **Oprește linkul** → aceeași adresă arată „Link indisponibil”. Nu creează conturi
+  (s-ar trimite emailuri reale de confirmare prin SMTP-ul de dev).
+- `PublishAndAssignE2eTest` (T3): pe o ciornă, **Publică** → dialogul cu „Dă-l și ca temă” → **Publică și dă tema** → elevul înscris o
+  vede la „De făcut” pe Acasă.
+- `NewGradeAndMistakesE2eTest` (secțiuni EN, imagine, S3, S4): test cu „SUBIECTUL I” și o figură, predat prin REST cu o grilă greșită →
+  elevul vede „Ai o notă nouă” + numărul de lângă Testele mele → rezultatul → cardul „Exersează ce ai greșit” → practica doar cu
+  subiectul I.1, sub titlul secțiunii, cu figura încărcată → înapoi pe Acasă nota nu mai e „Nou”.
+- `GradeByItemAndJournalE2eTest` (T4 + F1): doi elevi predau același test → **Corectează pe întrebare** (7 și 9 puncte, „Salvează și
+  următoarea”) → **Finalizează lucrările complete (2)** → **Jurnal** filtrat pe Corectură arată ambele punctaje și ambele lucrări, cu
+  numele elevilor. Folosește și `student.nou@mathlms.local`; dacă așteaptă aprobare (seed-ul de CI), testul îl aprobă ca elev.
+- Parametri opționali: `-De2e.baseUrl=…` (implicit `http://localhost:5173`), `-De2e.apiUrl=…` (`http://localhost:8080`).
+- Selectorii sunt atributele `data-testid` din frontend; Page Objects în `backend/src/test/java/ro/mathlms/e2e/`.
+- Confirmările sunt dialogul aplicației (`ConfirmDialog`), nu `window.confirm`: `Page.acceptConfirm()` apasă `[data-testid=confirm-yes]`.
+  Fluxul așteaptă și textul „Poză încărcată” după upload — nu-l scoate din UI fără să schimbi `TakeQuizPage.java`.
+- În CI suita rulează **manual** (Actions → „E2E (Selenium)” → Run workflow), pe stack-ul de producție (`docker-compose.prod.yml`).
+- Logout-ul se face prin butonul din UI, nu `deleteAllCookies()`: cookie-ul de refresh e limitat la
+  o cale sub `/api/auth`, iar SPA-ul ar reloga silențios utilizatorul.
+- **Datele lăsate de E2E** (quiz-uri „E2E flow/clasa/parinte/publica si tema/nota noua/pe subiect <număr>”, clase „E2E
+  clasa/invitatie/tema <număr>” în care e înscrisă Ana, rândurile lor din Jurnal)
+  încurcă testarea manuală — ex. Ana pare să vadă „toate” quiz-urile de clasă. Curățare (doar baza de **dev**, într-o
+  singură tranzacție, păstrează conturile și restul datelor), din `math-lms/`:
+  PowerShell `Get-Content -Raw deploy\dev-cleanup-e2e.sql | docker exec -i mathlms-postgres psql -U mathlms -d mathlms`
+  (Git Bash: `... psql -U mathlms -d mathlms < deploy/dev-cleanup-e2e.sql`). Pozele încercărilor șterse rămân în
+  `backend/uploads/quiz-photos/` (orfane, inofensive).

@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 
 /**
  * The fake inbox the browser tests read their emails from: Mailpit ({@code docker compose --profile e2e up -d mailpit}),
- * with the backend sending to it ({@code SMTP_HOST=localhost}, {@code SMTP_PORT=1025}; docs/TESTING.md, E2E). Every
+ * with the backend sending to it ({@code SMTP_HOST=localhost}, {@code SMTP_PORT=1025}; docs/testing/e2e.md). Every
  * test writes to its own fresh address, so an email from an earlier run never answers for this one.
  */
 final class Mailbox {

@@ -131,7 +131,7 @@ cd backend && ./mvnw spring-boot:run
 cd frontend && npm install && npm run dev
 ```
 
-Open http://localhost:5173. Flyway creates the schema on first start. `docs/TESTING.md` §B has a one-command seed
+Open http://localhost:5173. Flyway creates the schema on first start. `docs/testing/setup.md` §B has a one-command seed
 for four dev accounts (password `Admin123!`) and a ten-minute walkthrough that builds a full test dataset through
 the UI.
 
@@ -153,7 +153,7 @@ cd backend && ./mvnw verify        # unit + integration (needs Docker), JaCoCo r
 cd frontend && npm run lint && npm test
 ```
 
-`docs/TESTING.md` also has a manual test script per feature.
+`docs/testing/manual.md` has a manual test script per feature (index: `docs/TESTING.md`).
 
 ## CI/CD and deployment
 
@@ -177,7 +177,7 @@ frontend/     React SPA + PWA
 tutor/        Python RAG tutor service (in progress)
 deploy/       server setup, backup/restore, dev reset and seed SQL
 monitoring/   Prometheus, Alertmanager and Grafana config
-docs/         TESTING.md, DEPLOY.md, SECURITY-AUDIT.md, EN-capitole.md, screenshots/
+docs/         TESTING.md (index of docs/testing/), DEPLOY.md, SECURITY-AUDIT.md, EN-capitole.md, screenshots/
 ```
 
 ## Documentation

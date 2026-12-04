@@ -24,7 +24,7 @@ import java.time.Duration;
 
 /**
  * Base for browser tests against an already-running stack (Postgres + Redis, backend :8080,
- * Vite :5173) seeded with the accounts from docs/TESTING.md. Excluded from `./mvnw test`
+ * Vite :5173) seeded with the accounts from docs/testing/setup.md. Excluded from `./mvnw test`
  * by the "e2e" tag; run with: ./mvnw test -Dgroups=e2e -DexcludedGroups=
  */
 @Tag("e2e")
@@ -32,7 +32,7 @@ abstract class E2eBase {
 
     static final String BASE_URL = System.getProperty("e2e.baseUrl", "http://localhost:5173");
     static final String API_URL = System.getProperty("e2e.apiUrl", "http://localhost:8080");
-    static final String PASSWORD = "Admin123!"; // seed password from docs/TESTING.md
+    static final String PASSWORD = "Admin123!"; // seed password from docs/testing/setup.md
     static final String ADMIN = "admin@mathlms.local";
     static final String ADMIN_2FA = "admin2fa@mathlms.local";
     static final String TEACHER = "profesor@mathlms.local";
@@ -162,7 +162,7 @@ abstract class E2eBase {
     /** Skips the test when Mailpit is not running: a flow that needs an email cannot run without it. */
     static void assumeMailpit() {
         Assumptions.assumeTrue(Mailbox.isUp(),
-                "Mailpit nu rulează: docker compose --profile e2e up -d mailpit (docs/TESTING.md, E2E)");
+                "Mailpit nu rulează: docker compose --profile e2e up -d mailpit (docs/testing/e2e.md)");
     }
 
     /** The path and query of a link from an email or the app, to open against the stack under test. */
