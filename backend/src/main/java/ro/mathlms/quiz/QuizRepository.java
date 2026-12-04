@@ -64,6 +64,31 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
     @EntityGraph(attributePaths = "schoolClass")
     List<Quiz> findByTeacherId(Long teacherId);
 
+    /**
+     * 7.5: may this teacher read the test - they wrote it, it belongs to or was given to a class they own or co-teach,
+     * or its author shared it with the teacher's school.
+     */
+    @Query(value = """
+            select exists (
+              select 1 from quizzes q
+               where q.id = :quizId
+                 and (q.teacher_id = :teacherId
+                      or exists (select 1 from school_classes c
+                                  where (c.id = q.school_class_id
+                                         or c.id in (select a.school_class_id from assignments a where a.quiz_id = q.id))
+                                    and (c.teacher_id = :teacherId
+                                         or exists (select 1 from class_teachers ct
+                                                     where ct.school_class_id = c.id and ct.teacher_id = :teacherId)))
+                      or (q.shared_with_school and exists (
+                            select 1 from users a join users me on me.id = :teacherId
+                             where a.id = q.teacher_id and a.school_id is not null and a.school_id = me.school_id))))
+            """, nativeQuery = true)
+    boolean teacherMayRead(@Param("quizId") Long quizId, @Param("teacherId") Long teacherId);
+
+    /** 7.5: the tests a teacher may see (theirs and their classes'), by id. */
+    @EntityGraph(attributePaths = "schoolClass")
+    List<Quiz> findByIdInOrderByIdAsc(java.util.Collection<Long> ids);
+
     /** „Test asemănător” (V85): the tests made from this graded paper, oldest first. */
     List<Quiz> findByFollowUpOfAttemptIdOrderByIdAsc(Long attemptId);
 

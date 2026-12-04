@@ -1,7 +1,7 @@
-import { BookOpen, NotebookPen, Sigma, CalendarCheck, CalendarDays, ClipboardList, History, House, Library, MessageCircle, PenLine, RotateCcw, ScanText, School, Timer, TrendingUp, Users, type LucideIcon } from 'lucide-react'
+import { BookOpen, Building2, NotebookPen, Sigma, CalendarCheck, CalendarDays, ClipboardList, History, House, Library, MessageCircle, PenLine, RotateCcw, ScanText, School, Timer, TrendingUp, Users, type LucideIcon } from 'lucide-react'
 import { type Role } from '@/lib/api'
 
-const LABELS: Record<Role, string> = { ADMIN: 'Administrator', TEACHER: 'Profesor', STUDENT: 'Elev', PARENT: 'Părinte' }
+const LABELS: Record<Role, string> = { ADMIN: 'Administrator', TEACHER: 'Profesor', STUDENT: 'Elev', PARENT: 'Părinte', PRINCIPAL: 'Director' }
 
 /** Staff: who works in the /admin pages. An ADMIN sees every class; a TEACHER only their own. */
 export function isStaff(role: Role | null | undefined): boolean {
@@ -52,6 +52,10 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/mesaje', label: 'Mesaje', short: 'Mesaje', icon: MessageCircle, count: 'messages' },
     { to: '/calendar', label: 'Calendar', icon: CalendarDays },
   ],
+  // 7.5: the principal reads the school's classes in numbers, nothing else.
+  PRINCIPAL: [
+    { to: '/', label: 'Panou', icon: House },
+  ],
   // Five links (T6): quizzes and homework are one "Teste" area with tabs; approving, inviting and linking people is
   // one "Elevi" page.
   ADMIN: [
@@ -83,11 +87,13 @@ const NAV: Record<Role, NavItem[]> = {
 const MORE: Record<Role, NavItem[]> = {
   STUDENT: [],
   PARENT: [],
+  PRINCIPAL: [],
   ADMIN: [
     { to: '/admin/en-chapters', label: 'Capitole EN', icon: BookOpen },
     { to: '/admin/question-bank', label: 'Banca de întrebări', icon: Library },
     { to: '/admin/quizzes/ai-import', label: 'Import din poze', icon: ScanText },
     { to: '/admin/journal', label: 'Jurnal', icon: History },
+    { to: '/admin/scoli', label: 'Școli', icon: Building2 },
   ],
   // The chapter pages as the students see them (editing them is an admin's job), and the AI import for own tests.
   TEACHER: [

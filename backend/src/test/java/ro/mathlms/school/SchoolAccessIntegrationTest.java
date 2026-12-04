@@ -1,0 +1,338 @@
+package ro.mathlms.school;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import ro.mathlms.TestcontainersConfiguration;
+import ro.mathlms.assignment.Assignment;
+import ro.mathlms.assignment.AssignmentRepository;
+import ro.mathlms.content.Enrollment;
+import ro.mathlms.content.EnrollmentRepository;
+import ro.mathlms.content.SchoolClass;
+import ro.mathlms.content.SchoolClassRepository;
+import ro.mathlms.quiz.Quiz;
+import ro.mathlms.quiz.QuizAttempt;
+import ro.mathlms.quiz.QuizAttemptRepository;
+import ro.mathlms.quiz.QuizItem;
+import ro.mathlms.quiz.QuizItemRepository;
+import ro.mathlms.quiz.QuizItemType;
+import ro.mathlms.quiz.QuizRepository;
+import ro.mathlms.user.Role;
+import ro.mathlms.user.User;
+import ro.mathlms.user.UserRepository;
+
+import java.time.Instant;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 7.5: two schools on real Postgres. A class has its owner plus co-teachers (FULL = everything the owner can do, GRADE
+ * = read and grade only); a test shared with the school is read and copied by colleagues of that school only, never
+ * edited; a principal reads their school's numbers and changes nothing; only the platform ADMIN runs the schools.
+ * Every miss is a 404, like an id that does not exist.
+ */
+@Import(TestcontainersConfiguration.class)
+@SpringBootTest
+@AutoConfigureMockMvc
+class SchoolAccessIntegrationTest {
+
+    @Autowired private MockMvc mockMvc;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private UserRepository userRepository;
+    @Autowired private SchoolClassRepository classRepository;
+    @Autowired private EnrollmentRepository enrollmentRepository;
+    @Autowired private QuizRepository quizRepository;
+    @Autowired private QuizItemRepository itemRepository;
+    @Autowired private QuizAttemptRepository attemptRepository;
+    @Autowired private AssignmentRepository assignmentRepository;
+
+    private String stamp;
+    private long schoolA;
+    private long schoolB;
+    private User owner;      // school A, owns the class
+    private User full;       // school A, co-teacher FULL
+    private User grader;     // school A, co-teacher GRADE
+    private User colleague;  // school A, nothing to do with the class
+    private User stranger;   // school B
+    private User principalA;
+    private User student;
+    private SchoolClass schoolClass;
+    private SchoolClass classB;
+    private Quiz quiz;
+    private Assignment assignment;
+    private QuizAttempt attempt;
+
+    @BeforeEach
+    void setUp() {
+        stamp = String.valueOf(System.nanoTime());
+        schoolA = school("Școala A " + stamp);
+        schoolB = school("Școala B " + stamp);
+        owner = active("owner", Role.TEACHER, schoolA);
+        full = active("full", Role.TEACHER, schoolA);
+        grader = active("grader", Role.TEACHER, schoolA);
+        colleague = active("coleg", Role.TEACHER, schoolA);
+        stranger = active("strain", Role.TEACHER, schoolB);
+        principalA = active("director", Role.PRINCIPAL, schoolA);
+        student = active("elev", Role.STUDENT, schoolA);
+
+        schoolClass = classOf("8A " + stamp, owner, schoolA);
+        classB = classOf("8B " + stamp, stranger, schoolB);
+        enrollmentRepository.saveAndFlush(new Enrollment(student, schoolClass));
+        coTeacher(full, "FULL");
+        coTeacher(grader, "GRADE");
+
+        quiz = new Quiz("Test 8A " + stamp, null);
+        quiz.assignToClass(schoolClass);
+        quiz.ownedBy(owner.getId());
+        quiz = quizRepository.save(quiz);
+        itemRepository.saveAndFlush(new QuizItem(quiz, 0, QuizItemType.OPEN, "Explică", 2, null));
+        Instant now = Instant.now();
+        assignment = assignmentRepository.saveAndFlush(new Assignment(quiz, schoolClass, now.plusSeconds(86400), now));
+        attempt = new QuizAttempt(quiz, student);
+        attempt.submit();
+        attempt = attemptRepository.save(attempt);
+    }
+
+    private long school(String name) {
+        return jdbc.queryForObject("insert into schools (name) values (?) returning id", Long.class, name);
+    }
+
+    private User active(String who, Role role, long school) {
+        User user = User.registerLocal(who + "." + stamp + "@scoala.ro", "Nume " + who, "HASH", role);
+        user.verifyEmail();
+        user.approve(role);
+        User saved = userRepository.save(user);
+        jdbc.update("update users set school_id = ? where id = ?", school, saved.getId());
+        return saved;
+    }
+
+    private SchoolClass classOf(String name, User teacher, long school) {
+        SchoolClass created = new SchoolClass(name, null);
+        created.assignTeacher(teacher.getId());
+        created = classRepository.saveAndFlush(created);
+        jdbc.update("update school_classes set school_id = ? where id = ?", school, created.getId());
+        return created;
+    }
+
+    private void coTeacher(User teacher, String permission) {
+        jdbc.update("insert into class_teachers (school_class_id, teacher_id, permission) values (?, ?, ?)",
+                schoolClass.getId(), teacher.getId(), permission);
+    }
+
+    private static RequestPostProcessor as(User account, String role) {
+        return user(account.getEmail()).authorities(new SimpleGrantedAuthority("ROLE_" + role),
+                new SimpleGrantedAuthority("STATUS_ACTIVE"));
+    }
+
+    private static RequestPostProcessor teacher(User account) {
+        return as(account, "TEACHER");
+    }
+
+    private RequestPostProcessor admin() {
+        return user("platforma." + stamp + "@scoala.ro").authorities(new SimpleGrantedAuthority("ROLE_ADMIN"),
+                new SimpleGrantedAuthority("STATUS_ACTIVE"));
+    }
+
+    @Test
+    void theOwnerKeepsTheirClassWithoutAnyCoTeacherRowAndANewClassJoinsTheirSchool() throws Exception {
+        assertThat(jdbc.queryForObject("select count(*) from class_teachers where teacher_id = ?", Long.class,
+                owner.getId())).isZero();
+        mockMvc.perform(get("/api/classes/" + schoolClass.getId()).with(teacher(owner))).andExpect(status().isOk());
+        mockMvc.perform(get("/api/admin/quizzes/" + quiz.getId()).with(teacher(owner))).andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/admin/classes").with(teacher(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Nouă " + stamp + "\"}"))
+                .andExpect(status().isCreated());
+        assertThat(jdbc.queryForObject("select school_id from school_classes where name = ?", Long.class,
+                "Nouă " + stamp)).isEqualTo(schoolA);
+    }
+
+    @Test
+    void aFullCoTeacherWorksTheClassLikeTheOwner() throws Exception {
+        mockMvc.perform(get("/api/classes").with(teacher(full)))
+                .andExpect(jsonPath("$[*].id", hasItem(schoolClass.getId().intValue())));
+        mockMvc.perform(get("/api/admin/quizzes").with(teacher(full)))
+                .andExpect(jsonPath("$[*].id", hasItem(quiz.getId().intValue())));
+        mockMvc.perform(get("/api/admin/students/" + student.getId()).with(teacher(full))).andExpect(status().isOk());
+        mockMvc.perform(put("/api/admin/classes/" + schoolClass.getId()).with(teacher(full)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"8A bis " + stamp + "\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/admin/assignments/" + assignment.getId()).with(teacher(full)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"dueAt\":\"" + Instant.now().plusSeconds(172800) + "\"}"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/admin/quiz/attempts/" + attempt.getId()).with(teacher(full)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void aGradingCoTeacherReadsAndGradesButChangesNothingElse() throws Exception {
+        mockMvc.perform(get("/api/classes/" + schoolClass.getId()).with(teacher(grader))).andExpect(status().isOk());
+        mockMvc.perform(get("/api/admin/quizzes/" + quiz.getId()).with(teacher(grader))).andExpect(status().isOk());
+        mockMvc.perform(get("/api/admin/quiz/attempts").with(teacher(grader)))
+                .andExpect(jsonPath("$[*].attemptId", hasItem(attempt.getId().intValue())));
+        mockMvc.perform(get("/api/admin/quiz/attempts/" + attempt.getId()).with(teacher(grader)))
+                .andExpect(status().isOk());
+        mockMvc.perform(put("/api/admin/quiz/attempts/" + attempt.getId() + "/comment").with(teacher(grader))
+                        .with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"comment\":\"Bine\"}"))
+                .andExpect(status().is2xxSuccessful());
+
+        mockMvc.perform(put("/api/admin/classes/" + schoolClass.getId()).with(teacher(grader)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Intrus " + stamp + "\"}"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(delete("/api/admin/assignments/" + assignment.getId()).with(teacher(grader)).with(csrf()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(delete("/api/admin/quizzes/" + quiz.getId()).with(teacher(grader)).with(csrf()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/admin/classes/" + schoolClass.getId() + "/teachers").with(teacher(grader))
+                        .with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + colleague.getEmail() + "\",\"permission\":\"FULL\"}"))
+                .andExpect(status().isNotFound());
+        assertThat(assignmentRepository.findById(assignment.getId())).isPresent();
+        assertThat(quizRepository.findById(quiz.getId())).isPresent();
+    }
+
+    @Test
+    void theOwnerAddsAndRemovesCoTeachersOnlyFromTheirSchool() throws Exception {
+        mockMvc.perform(post("/api/admin/classes/" + schoolClass.getId() + "/teachers").with(teacher(owner))
+                        .with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + colleague.getEmail() + "\",\"permission\":\"GRADE\"}"))
+                .andExpect(status().isCreated());
+        mockMvc.perform(get("/api/admin/classes/" + schoolClass.getId() + "/teachers").with(teacher(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].email", hasItem(colleague.getEmail())))
+                .andExpect(jsonPath("$[?(@.owner == true)].email", hasItem(owner.getEmail())));
+        mockMvc.perform(get("/api/classes/" + schoolClass.getId()).with(teacher(colleague))).andExpect(status().isOk());
+
+        // a teacher of another school cannot be added (and is told nothing about that school)
+        mockMvc.perform(post("/api/admin/classes/" + schoolClass.getId() + "/teachers").with(teacher(owner))
+                        .with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + stranger.getEmail() + "\",\"permission\":\"FULL\"}"))
+                .andExpect(status().isNotFound());
+        // nor another school's class touched
+        mockMvc.perform(get("/api/admin/classes/" + classB.getId() + "/teachers").with(teacher(owner)))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(delete("/api/admin/classes/" + schoolClass.getId() + "/teachers/" + colleague.getId())
+                        .with(teacher(owner)).with(csrf()))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/api/classes/" + schoolClass.getId()).with(teacher(colleague)))
+                .andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("select count(*) from admin_audit_log where action = 'CLASS_TEACHER_ADDED'"
+                + " and entity_id = ?", Long.class, schoolClass.getId())).isEqualTo(1);
+    }
+
+    @Test
+    void aSharedTestIsReadAndCopiedByTheSchoolButEditedOnlyByItsAuthor() throws Exception {
+        // only the author shares
+        mockMvc.perform(put("/api/admin/quizzes/" + quiz.getId() + "/sharing").with(teacher(full)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"shared\":true}"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/admin/quizzes/" + quiz.getId()).with(teacher(colleague)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(put("/api/admin/quizzes/" + quiz.getId() + "/sharing").with(teacher(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"shared\":true}"))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/admin/quizzes/school").with(teacher(colleague)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", hasItem(quiz.getId().intValue())))
+                .andExpect(jsonPath("$[?(@.id == " + quiz.getId() + ")].author", hasItem("Nume Owner")));
+        mockMvc.perform(get("/api/admin/quizzes/" + quiz.getId()).with(teacher(colleague))).andExpect(status().isOk());
+        mockMvc.perform(delete("/api/admin/quizzes/" + quiz.getId()).with(teacher(colleague)).with(csrf()))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/admin/quizzes/" + quiz.getId() + "/items").with(teacher(colleague)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"OPEN\",\"statement\":\"Intrus\",\"points\":1}"))
+                .andExpect(status().isNotFound());
+
+        String copy = mockMvc.perform(post("/api/admin/quizzes/" + quiz.getId() + "/copy").with(teacher(colleague))
+                        .with(csrf()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.schoolClassId").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        long copyId = Long.parseLong(copy.replaceAll(".*\"id\":(\\d+).*", "$1"));
+        assertThat(quizRepository.findById(copyId).orElseThrow().getTeacherId()).isEqualTo(colleague.getId());
+
+        // another school sees nothing of it
+        mockMvc.perform(get("/api/admin/quizzes/school").with(teacher(stranger)))
+                .andExpect(jsonPath("$[*].id", not(hasItem(quiz.getId().intValue()))));
+        mockMvc.perform(get("/api/admin/quizzes/" + quiz.getId()).with(teacher(stranger)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/admin/quizzes/" + quiz.getId() + "/copy").with(teacher(stranger)).with(csrf()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aPrincipalReadsTheirSchoolsNumbersAndChangesNothing() throws Exception {
+        String classes = mockMvc.perform(get("/api/principal/classes").with(as(principalA, "PRINCIPAL")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", hasItem(schoolClass.getId().intValue())))
+                .andExpect(jsonPath("$[*].id", not(hasItem(classB.getId().intValue()))))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(classes).doesNotContain("Nume elev");
+        String detail = mockMvc.perform(get("/api/principal/classes/" + schoolClass.getId())
+                        .with(as(principalA, "PRINCIPAL")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.students").value(1))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(detail).doesNotContain("Nume elev");
+        mockMvc.perform(get("/api/principal/classes/" + classB.getId()).with(as(principalA, "PRINCIPAL")))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/api/admin/quizzes").with(as(principalA, "PRINCIPAL"))).andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/admin/classes").with(as(principalA, "PRINCIPAL")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Director " + stamp + "\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/principal/classes").with(teacher(owner))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void onlyThePlatformAdminRunsSchools() throws Exception {
+        mockMvc.perform(get("/api/admin/schools").with(teacher(owner))).andExpect(status().isForbidden());
+        String created = mockMvc.perform(post("/api/admin/schools").with(admin()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Școala C " + stamp + "\",\"city\":\"Cluj\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long schoolC = Long.parseLong(created.replaceAll(".*\"id\":(\\d+).*", "$1"));
+
+        mockMvc.perform(put("/api/admin/schools/" + schoolC + "/members").with(admin()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + stranger.getEmail() + "\",\"role\":\"PRINCIPAL\"}"))
+                .andExpect(status().isNoContent());
+        User moved = userRepository.findById(stranger.getId()).orElseThrow();
+        assertThat(moved.getRole()).isEqualTo(Role.PRINCIPAL);
+        assertThat(jdbc.queryForObject("select school_id from users where id = ?", Long.class, stranger.getId()))
+                .isEqualTo(schoolC);
+        // the teacher's own classes go with them
+        assertThat(jdbc.queryForObject("select school_id from school_classes where id = ?", Long.class,
+                classB.getId())).isEqualTo(schoolC);
+        mockMvc.perform(get("/api/admin/schools/" + schoolC + "/members").with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].email", hasItem(stranger.getEmail())));
+        // a student cannot be made a principal
+        mockMvc.perform(put("/api/admin/schools/" + schoolC + "/members").with(admin()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + student.getEmail() + "\",\"role\":\"PRINCIPAL\"}"))
+                .andExpect(status().isBadRequest());
+    }
+}

@@ -45,6 +45,8 @@ public enum AuditAction {
     QUIZ_CREATED(AuditCategory.QUIZ),
     QUIZ_UPDATED(AuditCategory.QUIZ),
     QUIZ_COPIED(AuditCategory.QUIZ),
+    /** 7.5: a test shared with the author's school, or taken back (the details say which). */
+    QUIZ_SHARED(AuditCategory.QUIZ),
     QUIZ_PUBLISHED(AuditCategory.QUIZ),
     QUIZ_UNPUBLISHED(AuditCategory.QUIZ),
     QUIZ_DELETED(AuditCategory.QUIZ),
@@ -108,6 +110,12 @@ public enum AuditAction {
     PARENT_LINKED(AuditCategory.PEOPLE),
     /** A student's extra time on timed tests set or taken away (CES). */
     EXTRA_TIME_CHANGED(AuditCategory.PEOPLE),
+    /** 7.5: a co-teacher added to a class (with their right: FULL or GRADE), or taken off it. */
+    CLASS_TEACHER_ADDED(AuditCategory.PEOPLE),
+    CLASS_TEACHER_REMOVED(AuditCategory.PEOPLE),
+    /** 7.5: a school created by the platform admin; an account put in a school (as teacher or principal). */
+    SCHOOL_CREATED(AuditCategory.PEOPLE),
+    SCHOOL_MEMBER_SET(AuditCategory.PEOPLE),
     STUDENT_ENROLLED(AuditCategory.PEOPLE),
     STUDENT_UNENROLLED(AuditCategory.PEOPLE),
     INVITE_LINK_CREATED(AuditCategory.PEOPLE),

@@ -7,6 +7,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ChapterQuizDialog } from '@/components/ChapterQuizDialog'
 import { ClassInviteDialog } from '@/components/ClassInviteDialog'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
+import { ClassTeachersDialog } from '@/components/ClassTeachersDialog'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog } from '@/components/ui/dialog'
@@ -334,6 +335,7 @@ type Dialogs =
   | { kind: 'enroll'; schoolClass: SchoolClass }
   | { kind: 'invite'; schoolClass: SchoolClass }
   | { kind: 'teacher'; schoolClass: SchoolClass }
+  | { kind: 'coteachers'; schoolClass: SchoolClass }
   | { kind: 'chapterQuiz' }
   | null
 
@@ -600,6 +602,7 @@ export function AdminContentPage() {
                     { label: 'Elevii clasei', onClick: () => setDialog({ kind: 'enroll', schoolClass: c }) },
                     { label: 'Pe capitole', to: `/admin/classes/${c.id}/mastery` },
                     { label: 'Rapoarte pentru ședință', to: `/admin/classes/${c.id}/rapoarte` },
+                    { label: 'Profesorii clasei', onClick: () => setDialog({ kind: 'coteachers', schoolClass: c }) },
                     ...(isAdmin && teachers.length > 0
                       ? [{ label: 'Schimbă profesorul', onClick: () => setDialog({ kind: 'teacher', schoolClass: c }), testId: `class-teacher-${c.id}` }]
                       : []),
@@ -661,6 +664,7 @@ export function AdminContentPage() {
       {dialog?.kind === 'invite' && (
         <ClassInviteDialog open onClose={closeDialog} schoolClass={dialog.schoolClass} />
       )}
+      {dialog?.kind === 'coteachers' && <ClassTeachersDialog schoolClass={dialog.schoolClass} onClose={closeDialog} />}
       {dialog?.kind === 'teacher' && (
         <TeacherDialog
           schoolClass={dialog.schoolClass}

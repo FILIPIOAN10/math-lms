@@ -82,15 +82,21 @@ public class MessagingService {
         if (actor.getRole() == Role.STUDENT) {
             for (Enrollment enrollment : enrollments.findByStudentIdFetchClass(actor.getId())) {
                 addTeacher(result, enrollment.getSchoolClass().getTeacherId(), null);
+                for (Long coTeacher : schoolClasses.findCoTeacherIds(enrollment.getSchoolClass().getId())) {
+                    addTeacher(result, coTeacher, null);
+                }
             }
         } else if (actor.getRole() == Role.PARENT) {
             for (User child : users.findByParentIdOrderByFullName(actor.getId())) {
                 for (Enrollment enrollment : enrollments.findByStudentIdFetchClass(child.getId())) {
                     addTeacher(result, enrollment.getSchoolClass().getTeacherId(), child.getId());
+                    for (Long coTeacher : schoolClasses.findCoTeacherIds(enrollment.getSchoolClass().getId())) {
+                        addTeacher(result, coTeacher, child.getId());
+                    }
                 }
             }
         } else if (isTeacher(actor.getRole())) {
-            for (SchoolClass schoolClass : schoolClasses.findAllByTeacherIdOrderByName(actor.getId())) {
+            for (SchoolClass schoolClass : schoolClasses.findAllTaughtBy(actor.getId())) {
                 for (Enrollment enrollment : enrollments.findBySchoolClassIdFetchStudent(schoolClass.getId())) {
                     User student = enrollment.getStudent();
                     addContact(result, student, student.getId(), null);

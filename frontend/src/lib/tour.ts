@@ -11,6 +11,7 @@ export interface TourStep {
 }
 
 const TOURS: Record<Role, TourStep[]> = {
+  PRINCIPAL: [],
   STUDENT: [
     { anchor: '/quizzes', title: 'Testele mele', body: 'Aici găsești temele de făcut și notele tale.' },
     { anchor: '/review', title: 'Recapitulare', body: 'Câteva întrebări pe zi din ce ai greșit, ca să nu uiți.' },

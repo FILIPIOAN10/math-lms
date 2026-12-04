@@ -90,6 +90,7 @@ public class NotificationService {
             case TEACHER -> "profesor";
             case STUDENT -> "elev";
             case PARENT -> "părinte";
+            case PRINCIPAL -> "director";
         };
     }
 

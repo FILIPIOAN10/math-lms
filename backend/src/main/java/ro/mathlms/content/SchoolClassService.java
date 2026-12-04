@@ -60,6 +60,9 @@ public class SchoolClassService {
         SchoolClass schoolClass = new SchoolClass(name, description);
         schoolClass.assignTeacher(scope.currentUserId()); // whoever creates the class owns it
         SchoolClass saved = repository.save(schoolClass);
+        if (saved.getTeacherId() != null) {
+            repository.placeInSchoolOf(saved.getId(), saved.getTeacherId());
+        }
         auditLog.record(AuditEvent.of(AuditAction.CLASS_CREATED, saved.getId(), saved.getName()));
         return saved;
     }

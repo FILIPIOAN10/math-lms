@@ -288,7 +288,7 @@ describe('AppShell', () => {
       auth.value = { ...auth.value, user: user({ role: 'ADMIN', fullName: 'Ion Profesor' }) }
       renderShell('/admin/en-chapters')
       const more = screen.getByRole('navigation', { name: 'Mai mult' })
-      expect(within(more).getAllByRole('link').map((l) => l.textContent)).toEqual(['Capitole EN', 'Banca de întrebări', 'Import din poze', 'Jurnal'])
+      expect(within(more).getAllByRole('link').map((l) => l.textContent)).toEqual(['Capitole EN', 'Banca de întrebări', 'Import din poze', 'Jurnal', 'Școli'])
       expect(within(more).getByRole('link', { name: 'Capitole EN' })).toHaveAttribute('aria-current', 'page')
       expect(within(nav()).getByRole('link', { name: 'Clase' })).not.toHaveAttribute('aria-current')
     })

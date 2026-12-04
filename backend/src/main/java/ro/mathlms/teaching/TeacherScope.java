@@ -1,26 +1,35 @@
 package ro.mathlms.teaching;
 
 import jakarta.persistence.EntityManager;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import ro.mathlms.audit.AuditAction;
 import ro.mathlms.audit.SecurityAuditLog;
 import ro.mathlms.content.ContentNotFoundException;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Collectors;
+import java.util.regex.Pattern;
 
 /**
- * Which classes and tests the signed-in staff member may see and change. An ADMIN sees everything; a TEACHER only what
- * they own: their classes ({@code school_classes.teacher_id}), everything inside them (books, chapters, exercises,
- * enrolments, homework, class invite links), the students enrolled in them, and their tests ({@code quizzes.teacher_id})
- * with those tests' questions and attempts. Every miss is a {@link ContentNotFoundException} (404, same as a missing id):
- * a guessed id must not confirm that another teacher's class exists.
+ * Which classes and tests the signed-in staff member may see and change. An ADMIN sees everything. A TEACHER works the
+ * classes they own ({@code school_classes.teacher_id}) or co-teach ({@code class_teachers}, 7.5), with everything inside
+ * them (books, chapters, exercises, enrolments, homework, class invite links), the students enrolled in them, and the
+ * tests they wrote or that belong to / are given to those classes, with those tests' questions and attempts.
+ *
+ * <p>How much: the owner and a FULL co-teacher everything; a GRADE co-teacher only reads, and grades papers (the
+ * {@code /api/admin/quiz/attempts/**} writes). A test the author shared with the school is read and copied by the other
+ * teachers of that school, never changed. Read or write is told by the request's HTTP method, so each controller keeps
+ * calling one {@code requireX}. Every miss is a {@link ContentNotFoundException} (404, same as a missing id): a guessed
+ * id must not confirm that another teacher's class exists.
  *
  * <p>Called by every {@code /api/admin/**} endpoint a TEACHER can reach, before the service runs. Outside a request
  * (scheduled jobs, tests that call services directly) nobody is signed in and nothing is restricted.
@@ -31,6 +40,11 @@ public class TeacherScope {
 
     private static final String ADMIN = "ROLE_ADMIN";
     private static final String TEACHER = "ROLE_TEACHER";
+    private static final Pattern GRADING = Pattern.compile("^/api/admin/quiz/attempts/\\d+/.*");
+    private static final Pattern COPYING = Pattern.compile("^/api/admin/quizzes/\\d+/copy$");
+
+    /** What the signed-in teacher may do with a class. */
+    public enum Level { NONE, GRADE, FULL }
 
     private final EntityManager em;
     private final SecurityAuditLog securityAuditLog;
@@ -40,8 +54,7 @@ public class TeacherScope {
         this.securityAuditLog = securityAuditLog;
     }
 
-
-    /** True for a TEACHER who is not also an ADMIN: their view is limited to what they own. */
+    /** True for a TEACHER who is not also an ADMIN: their view is limited to their classes and tests. */
     public boolean restricted() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         return auth != null && has(auth, TEACHER) && !has(auth, ADMIN);
@@ -57,48 +70,117 @@ public class TeacherScope {
                 .setParameter("email", auth.getName()).getResultStream().findFirst().orElse(null);
     }
 
-    // --- single rows: 404 unless the teacher owns it ---
+    /** The signed-in account's school (7.5), or null (none, or outside a request). */
+    public Long currentSchoolId() {
+        Long me = currentUserId();
+        return me == null ? null : schoolOf(me);
+    }
+
+    /** A user's school, or null. */
+    public Long schoolOf(Long userId) {
+        List<?> rows = em.createNativeQuery("select school_id from users where id = :id")
+                .setParameter("id", userId).getResultList();
+        return rows.isEmpty() || rows.getFirst() == null ? null : ((Number) rows.getFirst()).longValue();
+    }
+
+    // --- single rows: 404 unless the teacher may ---
 
     public void requireClass(Long classId) {
-        requireOwner("SchoolClass", classId, "select c.teacherId from SchoolClass c where c.id = :id");
+        requireClassOf("SchoolClass", classId, "select c.id from SchoolClass c where c.id = :id");
+    }
+
+    /** Owner, FULL co-teacher or ADMIN, whatever the HTTP method (managing the class's teachers). */
+    public void requireFullClass(Long classId) {
+        if (restricted() && level(classId, currentUserId()) != Level.FULL) {
+            denied("SchoolClass", classId);
+            throw new ContentNotFoundException("SchoolClass", classId);
+        }
     }
 
     public void requireBook(Long bookId) {
-        requireOwner("Book", bookId, "select b.schoolClass.teacherId from Book b where b.id = :id");
+        requireClassOf("Book", bookId, "select b.schoolClass.id from Book b where b.id = :id");
     }
 
     public void requireChapter(Long chapterId) {
-        requireOwner("Chapter", chapterId, "select c.book.schoolClass.teacherId from Chapter c where c.id = :id");
+        requireClassOf("Chapter", chapterId, "select c.book.schoolClass.id from Chapter c where c.id = :id");
     }
 
     public void requireExercise(Long exerciseId) {
-        requireOwner("Exercise", exerciseId,
-                "select e.chapter.book.schoolClass.teacherId from Exercise e where e.id = :id");
+        requireClassOf("Exercise", exerciseId, "select e.chapter.book.schoolClass.id from Exercise e where e.id = :id");
     }
 
     public void requireEnrollment(Long enrollmentId) {
-        requireOwner("Enrollment", enrollmentId, "select e.schoolClass.teacherId from Enrollment e where e.id = :id");
+        requireClassOf("Enrollment", enrollmentId, "select e.schoolClass.id from Enrollment e where e.id = :id");
     }
 
     public void requireAssignment(Long assignmentId) {
-        requireOwner("Assignment", assignmentId, "select a.schoolClass.teacherId from Assignment a where a.id = :id");
+        requireClassOf("Assignment", assignmentId, "select a.schoolClass.id from Assignment a where a.id = :id");
     }
 
     public void requireQuiz(Long quizId) {
-        requireOwner("Quiz", quizId, "select q.teacherId from Quiz q where q.id = :id");
+        if (restricted() && !mayUseQuiz(quizId)) {
+            denied("Quiz", quizId);
+            throw new ContentNotFoundException("Quiz", quizId);
+        }
+    }
+
+    /** Only the test's author (or an ADMIN): sharing it with the school. */
+    public void requireQuizAuthor(Long quizId) {
+        if (!restricted()) {
+            return;
+        }
+        List<Long> author = em.createQuery("select q.teacherId from Quiz q where q.id = :id", Long.class)
+                .setParameter("id", quizId).getResultList();
+        if (author.isEmpty() || !Objects.equals(author.getFirst(), currentUserId())) {
+            denied("Quiz", quizId);
+            throw new ContentNotFoundException("Quiz", quizId);
+        }
     }
 
     public void requireQuizItem(Long itemId) {
-        requireOwner("QuizItem", itemId, "select i.quiz.teacherId from QuizItem i where i.id = :id");
+        if (!restricted()) {
+            return;
+        }
+        List<Long> quiz = em.createQuery("select i.quiz.id from QuizItem i where i.id = :id", Long.class)
+                .setParameter("id", itemId).getResultList();
+        if (quiz.isEmpty() || !mayUseQuiz(quiz.getFirst())) {
+            denied("QuizItem", itemId);
+            throw new ContentNotFoundException("QuizItem", itemId);
+        }
     }
 
+    /**
+     * A paper: the test's author, or a teacher of a class the student is in and the test belongs to or was given to
+     * (a GRADE co-teacher reads and grades it). Sharing a test with the school never opens its papers.
+     */
     public void requireAttempt(Long attemptId) {
-        requireOwner("QuizAttempt", attemptId, "select a.quiz.teacherId from QuizAttempt a where a.id = :id");
+        if (!restricted()) {
+            return;
+        }
+        Long me = currentUserId();
+        List<Object[]> rows = em.createQuery("select a.quiz.id, a.quiz.teacherId, a.student.id from QuizAttempt a"
+                + " where a.id = :id", Object[].class).setParameter("id", attemptId).getResultList();
+        boolean allowed = false;
+        if (!rows.isEmpty() && me != null) {
+            Object[] row = rows.getFirst();
+            allowed = Objects.equals(row[1], me)
+                    || permits(bestLevel(classesOfQuizWithStudent((Long) row[0], (Long) row[2]), me));
+        }
+        if (!allowed) {
+            denied("QuizAttempt", attemptId);
+            throw new ContentNotFoundException("QuizAttempt", attemptId);
+        }
     }
 
-    /** A student enrolled in at least one of the teacher's classes. */
+    /** A student enrolled in at least one of the teacher's classes (a change needs a FULL right on one of them). */
     public void requireStudent(Long studentId) {
-        if (restricted() && !ownsStudent(studentId)) {
+        if (!restricted()) {
+            return;
+        }
+        Long me = currentUserId();
+        List<Long> classes = em.createQuery("select e.schoolClass.id from Enrollment e where e.student.id = :student",
+                Long.class).setParameter("student", studentId).getResultList();
+        if (me == null || !permits(bestLevel(classes, me))) {
             denied("User", studentId);
             throw new ContentNotFoundException("User", studentId);
         }
@@ -117,33 +199,34 @@ public class TeacherScope {
             denied("InviteLink", linkId);
             throw new ContentNotFoundException("InviteLink", linkId);
         }
-        boolean allowed = row[0] != null ? ownedClassIds().contains((Long) row[0])
-                : row[1] != null && ownsStudent((Long) row[1]);
-        if (!allowed) {
+        if (row[0] != null) {
+            requireClassOf("InviteLink", linkId, (Long) row[0]);
+        } else if (row[1] != null) {
+            requireStudent((Long) row[1]);
+        } else {
             denied("InviteLink", linkId);
             throw new ContentNotFoundException("InviteLink", linkId);
         }
     }
 
-    // --- lists: keep only what the teacher owns ---
+    // --- lists: keep only what the teacher may see ---
 
-    /** {@code items} unchanged for an ADMIN; for a TEACHER only those whose class they own. */
+    /** {@code items} unchanged for an ADMIN; for a TEACHER only those of a class they own or co-teach. */
     public <T> List<T> keepOwnedClasses(List<T> items, Function<T, Long> classId) {
         if (!restricted()) {
             return items;
         }
-        Set<Long> owned = ownedClassIds();
-        return items.stream().filter(item -> owned.contains(classId.apply(item))).toList();
+        Set<Long> mine = myClassIds();
+        return items.stream().filter(item -> mine.contains(classId.apply(item))).toList();
     }
 
-    /** {@code items} unchanged for an ADMIN; for a TEACHER only those whose test they own. */
+    /** {@code items} unchanged for an ADMIN; for a TEACHER only those of a test they wrote or of one of their classes. */
     public <T> List<T> keepOwnedQuizzes(List<T> items, Function<T, Long> quizId) {
         if (!restricted()) {
             return items;
         }
-        Set<Long> owned = Set.copyOf(em.createQuery("select q.id from Quiz q where q.teacherId = :me", Long.class)
-                .setParameter("me", currentUserId()).getResultList());
-        return items.stream().filter(item -> owned.contains(quizId.apply(item))).toList();
+        Set<Long> mine = myQuizIds();
+        return items.stream().filter(item -> mine.contains(quizId.apply(item))).toList();
     }
 
     /** {@code items} unchanged for an ADMIN; for a TEACHER only the students enrolled in one of their classes. */
@@ -151,41 +234,174 @@ public class TeacherScope {
         if (!restricted()) {
             return items;
         }
-        Set<Long> owned = Set.copyOf(em.createQuery("select e.student.id from Enrollment e"
-                        + " where e.schoolClass.teacherId = :me", Long.class)
-                .setParameter("me", currentUserId()).getResultList());
-        return items.stream().filter(item -> owned.contains(studentId.apply(item))).toList();
+        Set<Long> classes = myClassIds();
+        Set<Long> students = classes.isEmpty() ? Set.of() : Set.copyOf(em.createQuery(
+                "select e.student.id from Enrollment e where e.schoolClass.id in :classes", Long.class)
+                .setParameter("classes", classes).getResultList());
+        return items.stream().filter(item -> students.contains(studentId.apply(item))).toList();
+    }
+
+    /** The classes the signed-in teacher owns or co-teaches (any right). */
+    public Set<Long> myClassIds() {
+        return classIdsOf(currentUserId());
+    }
+
+    /** The classes a teacher owns or co-teaches (any right). */
+    public Set<Long> classIdsOf(Long teacherId) {
+        if (teacherId == null) {
+            return Set.of();
+        }
+        Set<Long> ids = new HashSet<>(em.createQuery("select c.id from SchoolClass c where c.teacherId = :me", Long.class)
+                .setParameter("me", teacherId).getResultList());
+        for (Object id : em.createNativeQuery("select school_class_id from class_teachers where teacher_id = :me")
+                .setParameter("me", teacherId).getResultList()) {
+            ids.add(((Number) id).longValue());
+        }
+        return ids;
+    }
+
+    /** The tests a teacher wrote, plus those that belong to or were given to one of their classes. */
+    public Set<Long> myQuizIds() {
+        Long me = currentUserId();
+        if (me == null) {
+            return Set.of();
+        }
+        Set<Long> ids = new HashSet<>(em.createQuery("select q.id from Quiz q where q.teacherId = :me", Long.class)
+                .setParameter("me", me).getResultList());
+        Set<Long> classes = classIdsOf(me);
+        if (!classes.isEmpty()) {
+            ids.addAll(em.createQuery("select q.id from Quiz q where q.schoolClass.id in :classes", Long.class)
+                    .setParameter("classes", classes).getResultList());
+            ids.addAll(em.createQuery("select a.quiz.id from Assignment a where a.schoolClass.id in :classes", Long.class)
+                    .setParameter("classes", classes).getResultList());
+        }
+        return ids;
+    }
+
+    /** What a teacher may do with a class: the owner FULL, a co-teacher their permission, anyone else NONE. */
+    public Level level(Long classId, Long teacherId) {
+        if (classId == null || teacherId == null) {
+            return Level.NONE;
+        }
+        List<Long> owner = em.createQuery("select c.teacherId from SchoolClass c where c.id = :id", Long.class)
+                .setParameter("id", classId).getResultList();
+        if (owner.isEmpty()) {
+            return Level.NONE;
+        }
+        if (Objects.equals(owner.getFirst(), teacherId)) {
+            return Level.FULL;
+        }
+        List<?> permission = em.createNativeQuery(
+                        "select permission from class_teachers where school_class_id = :c and teacher_id = :t")
+                .setParameter("c", classId).setParameter("t", teacherId).getResultList();
+        return permission.isEmpty() ? Level.NONE : Level.valueOf((String) permission.getFirst());
     }
 
     // --- helpers ---
 
-    private void requireOwner(String what, Long id, String ownerQuery) {
+    private void requireClassOf(String what, Long id, String classQuery) {
         if (!restricted()) {
             return;
         }
-        // A missing row and someone else's row look the same (the owner query finds nothing, or another owner).
-        List<Long> owner = em.createQuery(ownerQuery, Long.class).setParameter("id", id).getResultList();
+        List<Long> classId = em.createQuery(classQuery, Long.class).setParameter("id", id).getResultList();
+        if (classId.isEmpty()) {
+            denied(what, id);
+            throw new ContentNotFoundException(what, id);
+        }
+        requireClassOf(what, id, classId.getFirst());
+    }
+
+    private void requireClassOf(String what, Long id, Long classId) {
         Long me = currentUserId();
-        if (owner.isEmpty() || me == null || !Objects.equals(owner.getFirst(), me)) {
+        if (me == null || !permits(level(classId, me))) {
             denied(what, id);
             throw new ContentNotFoundException(what, id);
         }
     }
 
+    private boolean mayUseQuiz(Long quizId) {
+        Long me = currentUserId();
+        List<Object[]> rows = em.createNativeQuery(
+                        "select q.teacher_id, q.school_class_id, q.shared_with_school, u.school_id from quizzes q"
+                                + " left join users u on u.id = q.teacher_id where q.id = :id")
+                .setParameter("id", quizId).getResultList();
+        if (rows.isEmpty() || me == null) {
+            return false;
+        }
+        Object[] row = rows.getFirst();
+        if (row[0] != null && ((Number) row[0]).longValue() == me) {
+            return true;
+        }
+        Set<Long> classes = new HashSet<>(em.createQuery("select a.schoolClass.id from Assignment a"
+                + " where a.quiz.id = :q", Long.class).setParameter("q", quizId).getResultList());
+        if (row[1] != null) {
+            classes.add(((Number) row[1]).longValue());
+        }
+        Level level = bestLevel(classes, me);
+        // a FULL co-teacher works the class's tests; a GRADE one reads them (and grades their papers)
+        if (permits(level)) {
+            return true;
+        }
+        boolean shared = Boolean.TRUE.equals(row[2]);
+        Long authorSchool = row[3] == null ? null : ((Number) row[3]).longValue();
+        return shared && authorSchool != null && authorSchool.equals(schoolOf(me)) && (!writing() || copying());
+    }
+
+    private List<Long> classesOfQuizWithStudent(Long quizId, Long studentId) {
+        List<?> rows = em.createNativeQuery("""
+                        select e.school_class_id from enrollments e
+                         where e.student_id = :s
+                           and (e.school_class_id = (select school_class_id from quizzes where id = :q)
+                                or exists (select 1 from assignments a
+                                            where a.quiz_id = :q and a.school_class_id = e.school_class_id))
+                        """)
+                .setParameter("s", studentId).setParameter("q", quizId).getResultList();
+        return rows.stream().map(r -> ((Number) r).longValue()).toList();
+    }
+
+    private Level bestLevel(Iterable<Long> classIds, Long me) {
+        Level best = Level.NONE;
+        for (Long classId : classIds) {
+            Level level = level(classId, me);
+            if (level.ordinal() > best.ordinal()) {
+                best = level;
+            }
+        }
+        return best;
+    }
+
+    /** FULL does anything; GRADE reads, and writes only while grading papers. */
+    private boolean permits(Level level) {
+        return level == Level.FULL || (level == Level.GRADE && (!writing() || grading()));
+    }
+
+    private static HttpServletRequest request() {
+        return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
+                ? attributes.getRequest() : null;
+    }
+
+    private static boolean writing() {
+        HttpServletRequest request = request();
+        if (request == null) {
+            return false;
+        }
+        String method = request.getMethod();
+        return !("GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method));
+    }
+
+    private static boolean grading() {
+        HttpServletRequest request = request();
+        return request != null && GRADING.matcher(request.getRequestURI()).matches();
+    }
+
+    private static boolean copying() {
+        HttpServletRequest request = request();
+        return request != null && COPYING.matcher(request.getRequestURI()).matches();
+    }
+
     private void denied(String type, Long id) {
         securityAuditLog.record(AuditAction.TEACHER_SCOPE_DENIED, currentUserId(),
                 "Resursă " + type + ", id " + id + " — cerere ascunsă ca 404");
-    }
-
-    private Set<Long> ownedClassIds() {
-        return em.createQuery("select c.id from SchoolClass c where c.teacherId = :me", Long.class)
-                .setParameter("me", currentUserId()).getResultStream().collect(Collectors.toSet());
-    }
-
-    private boolean ownsStudent(Long studentId) {
-        return em.createQuery("select count(e) from Enrollment e where e.student.id = :student"
-                        + " and e.schoolClass.teacherId = :me", Long.class)
-                .setParameter("student", studentId).setParameter("me", currentUserId()).getSingleResult() > 0;
     }
 
     private static boolean has(Authentication auth, String authority) {

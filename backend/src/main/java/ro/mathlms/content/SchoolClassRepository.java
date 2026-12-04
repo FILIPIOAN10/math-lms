@@ -10,6 +10,26 @@ import java.util.Optional;
 
 public interface SchoolClassRepository extends JpaRepository<SchoolClass, Long> {
     List<SchoolClass> findAllByTeacherIdOrderByName(Long teacherId);
+
+    /** 7.5: the classes a teacher owns or co-teaches, by name. */
+    @Query(value = """
+            select c.* from school_classes c
+             where c.teacher_id = :teacherId
+                or exists (select 1 from class_teachers ct where ct.school_class_id = c.id and ct.teacher_id = :teacherId)
+             order by c.name
+            """, nativeQuery = true)
+    List<SchoolClass> findAllTaughtBy(@Param("teacherId") Long teacherId);
+
+    /** 7.5: a new class goes in its creator's school (none if they have none). */
+    @Modifying(flushAutomatically = true)
+    @Query(value = "update school_classes set school_id = (select school_id from users where id = :teacherId)"
+            + " where id = :classId", nativeQuery = true)
+    int placeInSchoolOf(@Param("classId") Long classId, @Param("teacherId") Long teacherId);
+
+    /** 7.5: a class's co-teachers (not its owner). */
+    @Query(value = "select teacher_id from class_teachers where school_class_id = :classId order by teacher_id",
+            nativeQuery = true)
+    List<Long> findCoTeacherIds(@Param("classId") Long classId);
     Optional<SchoolClass> findByName(String name);
 
     boolean existsByName(String name);

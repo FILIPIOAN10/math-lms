@@ -89,6 +89,12 @@ public class QuizAdminService {
         return quizRepository.findAll().stream().filter(q -> !q.isTemplate()).toList();
     }
 
+    /** 7.5: the given tests (a teacher's own and their classes'), templates left out. */
+    public List<Quiz> listQuizzesIn(java.util.Set<Long> ids) {
+        return ids.isEmpty() ? List.of()
+                : quizRepository.findByIdInOrderByIdAsc(ids).stream().filter(q -> !q.isTemplate()).toList();
+    }
+
     /** Only this teacher's tests, filtered by the database (audit 2026-11-05 L2: it was findAll, then kept in memory). */
     public List<Quiz> listQuizzesOwnedBy(Long teacherId) {
         return teacherId == null ? List.of()
@@ -450,13 +456,20 @@ public class QuizAdminService {
     private Quiz copyOf(Quiz source, String title, boolean template) {
         Long id = source.getId();
         Quiz copy = new Quiz(title, source.getDescription());
-        copy.assignToClass(source.getSchoolClass());
+        // 7.5: a colleague copying a test shared with the school gets it without the author's class
+        boolean ownClass = source.getSchoolClass() != null
+                && (!scope.restricted() || scope.myClassIds().contains(source.getSchoolClass().getId()));
+        copy.assignToClass(ownClass ? source.getSchoolClass() : null);
         copy.changeTimeLimit(source.getTimeLimitMinutes());
         copy.allowPractice(source.isPracticeAllowed());
         copy.limitAttempts(source.getMaxAttempts());
         copy.shuffle(source.isShuffleItems(), source.isShuffleOptions());
         copy.trackFocusLoss(source.isTrackFocusLoss());
-        copy.tagChapter(source.getChapter());
+        // the chapter lives in a class's book: kept only when the copier teaches that class
+        Chapter chapter = source.getChapter();
+        boolean ownChapter = chapter == null || !scope.restricted() || chapter.getBook().getSchoolClass() == null
+                || scope.myClassIds().contains(chapter.getBook().getSchoolClass().getId());
+        copy.tagChapter(ownChapter ? chapter : null);
         copy.ownedBy(scope.currentUserId()); // the copy belongs to whoever made it
         copy.markTemplate(template);
         Quiz saved = quizRepository.save(copy);

@@ -1,4 +1,4 @@
-export type Role = 'ADMIN' | 'TEACHER' | 'STUDENT' | 'PARENT'
+export type Role = 'ADMIN' | 'TEACHER' | 'STUDENT' | 'PARENT' | 'PRINCIPAL'
 
 export type AccountStatus =
   | 'PENDING_VERIFICATION'
@@ -2459,13 +2459,13 @@ export type AuditAction =
   | 'EN_CHAPTER_CREATED' | 'EN_CHAPTER_UPDATED' | 'EN_CHAPTER_DELETED' | 'EN_CHAPTER_PHOTO_ADDED' | 'EN_CHAPTER_PHOTO_REMOVED'
   | 'EN_CHAPTER_LESSON_SHOWN' | 'EN_CHAPTER_LESSON_HIDDEN' | 'EN_CHAPTER_LESSON_PAGE_REVIEWED' | 'EN_LESSON_EDITED' | 'EN_LESSON_APPROVED'
   | 'EN_EXAMPLE_ADDED' | 'EN_EXAMPLE_UPDATED' | 'EN_EXAMPLE_DELETED' | 'EN_CHAPTER_SLOTS_UPDATED' | 'EN_EXAM_DATE_SET'
-  | 'QUIZ_CREATED' | 'QUIZ_UPDATED' | 'QUIZ_COPIED' | 'QUIZ_PUBLISHED' | 'QUIZ_UNPUBLISHED' | 'QUIZ_DELETED'
+  | 'QUIZ_CREATED' | 'QUIZ_UPDATED' | 'QUIZ_COPIED' | 'QUIZ_SHARED' | 'QUIZ_PUBLISHED' | 'QUIZ_UNPUBLISHED' | 'QUIZ_DELETED'
   | 'QUESTION_ADDED' | 'QUESTION_UPDATED' | 'QUESTION_DELETED' | 'QUESTION_RESTORED' | 'QUESTION_IMAGE_SET' | 'QUESTION_IMAGE_REMOVED' | 'QUIZ_FROM_PHOTOS' | 'QUIZ_FROM_RECAP' | 'QUIZ_FOLLOW_UP' | 'QUIZ_TEMPLATE_SAVED' | 'PAPER_PRINTED' | 'PAPER_SCANNED' | 'RECAP_REVIEWED' | 'RECAP_EDITED'
   | 'ANSWER_GRADED' | 'PAPER_COMMENTED' | 'PAPER_GRADED' | 'PAPER_REOPENED' | 'ATTEMPT_GRANTED' | 'GRADEBOOK_EXPORTED' | 'REPORTS_SHARED' | 'ANSWER_KEY_CORRECTED'
   | 'HOMEWORK_ASSIGNED' | 'HOMEWORK_DIFFERENTIATED' | 'HOMEWORK_RESCHEDULED' | 'HOMEWORK_DELETED' | 'HOMEWORK_OVERRIDE_SET' | 'HOMEWORK_OVERRIDE_REMOVED'
   | 'HOMEWORK_REMINDER_SENT' | 'STUDY_PLAN_PINNED' | 'STUDY_PLAN_UNPINNED'
   | 'ANNOUNCEMENT_POSTED' | 'ANNOUNCEMENT_UPDATED' | 'ANNOUNCEMENT_DELETED'
-  | 'ACCOUNT_APPROVED' | 'ACCOUNT_REJECTED' | 'PARENT_LINKED' | 'EXTRA_TIME_CHANGED' | 'STUDENT_ENROLLED' | 'STUDENT_UNENROLLED'
+  | 'ACCOUNT_APPROVED' | 'ACCOUNT_REJECTED' | 'PARENT_LINKED' | 'EXTRA_TIME_CHANGED' | 'CLASS_TEACHER_ADDED' | 'CLASS_TEACHER_REMOVED' | 'SCHOOL_CREATED' | 'SCHOOL_MEMBER_SET' | 'STUDENT_ENROLLED' | 'STUDENT_UNENROLLED'
   | 'INVITE_LINK_CREATED' | 'INVITE_LINK_REVOKED' | 'JOINED_BY_INVITE' | 'STUDENT_REMOVED'
   | 'LOGIN_FAILED' | 'LOGIN_CHALLENGE_STARTED' | 'LOGIN_SUCCEEDED'
   | 'TWO_FACTOR_FAILED' | 'TWO_FACTOR_SUCCEEDED' | 'TWO_FACTOR_ENABLED' | 'TWO_FACTOR_DISABLED'
@@ -4637,4 +4637,94 @@ export async function answerLive(id: number, answer: { itemId: number; optionId?
 /** The event stream (SSE) of a session: the projector's or a phone's. */
 export function liveEventsUrl(id: number, teacher: boolean): string {
   return teacher ? `/api/admin/live/${id}/events` : `/api/live/${id}/events`
+}
+
+// ---------------------------------------------------------------- 7.5 schools, co-teachers, sharing, principal
+
+export type ClassPermission = 'FULL' | 'GRADE'
+
+export interface School { id: number; name: string; city: string | null; teachers: number; principals: number; classes: number }
+export interface SchoolMember { id: number; name: string; email: string; role: Role }
+export interface ClassTeacher { teacherId: number; name: string; email: string; permission: ClassPermission; owner: boolean }
+export interface SchoolQuiz { id: number; title: string; description: string | null; author: string; questions: number }
+export interface PrincipalClass {
+  id: number
+  name: string
+  students: number
+  teachers: string[]
+  average: number | null
+  activeLast7Days: number
+  papersLast30Days: number
+  simulations: number
+}
+export interface PrincipalClassDetail {
+  id: number
+  name: string
+  students: number
+  teachers: string[]
+  average: number | null
+  activeLast7Days: number
+  simulations: number
+  tests: { quizId: number; title: string; papers: number; average: number | null }[]
+}
+
+export async function listSchools(): Promise<School[]> {
+  const response = await apiFetch('/admin/schools')
+  return response.json()
+}
+
+export async function createSchool(input: { name: string; city: string }): Promise<School> {
+  const response = await postJson('/admin/schools', input)
+  return response.json()
+}
+
+export async function listSchoolMembers(schoolId: number): Promise<SchoolMember[]> {
+  const response = await apiFetch(`/admin/schools/${schoolId}/members`)
+  return response.json()
+}
+
+export async function setSchoolMember(schoolId: number, input: { email: string; role: 'TEACHER' | 'PRINCIPAL' }): Promise<void> {
+  await putJson(`/admin/schools/${schoolId}/members`, input)
+}
+
+export async function removeSchoolMember(schoolId: number, userId: number): Promise<void> {
+  await apiFetch(`/admin/schools/${schoolId}/members/${userId}`, { method: 'DELETE' })
+}
+
+export async function listClassTeachers(classId: number): Promise<ClassTeacher[]> {
+  const response = await apiFetch(`/admin/classes/${classId}/teachers`)
+  return response.json()
+}
+
+export async function addClassTeacher(classId: number, input: { email: string; permission: ClassPermission }): Promise<ClassTeacher> {
+  const response = await postJson(`/admin/classes/${classId}/teachers`, input)
+  return response.json()
+}
+
+export async function removeClassTeacher(classId: number, teacherId: number): Promise<void> {
+  await apiFetch(`/admin/classes/${classId}/teachers/${teacherId}`, { method: 'DELETE' })
+}
+
+export async function setQuizSharing(quizId: number, shared: boolean): Promise<void> {
+  await putJson(`/admin/quizzes/${quizId}/sharing`, { shared })
+}
+
+export async function listSchoolQuizzes(): Promise<SchoolQuiz[]> {
+  const response = await apiFetch('/admin/quizzes/school')
+  return response.json()
+}
+
+export async function listSharedQuizIds(): Promise<number[]> {
+  const response = await apiFetch('/admin/quizzes/shared-ids')
+  return response.json()
+}
+
+export async function listPrincipalClasses(): Promise<PrincipalClass[]> {
+  const response = await apiFetch('/principal/classes')
+  return response.json()
+}
+
+export async function getPrincipalClass(classId: number): Promise<PrincipalClassDetail> {
+  const response = await apiFetch(`/principal/classes/${classId}`)
+  return response.json()
 }

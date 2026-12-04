@@ -1,4 +1,5 @@
 import { ParentHome } from '@/components/home/ParentHome'
+import { PrincipalHome } from '@/components/home/PrincipalHome'
 import { StudentHome } from '@/components/home/StudentHome'
 import { TeacherHome } from '@/components/home/TeacherHome'
 import { TwoFactorRequired } from '@/components/TwoFactorRequired'
@@ -14,6 +15,7 @@ const SUBTITLES = {
   ADMIN: 'Iată ce te așteaptă.',
   TEACHER: 'Iată ce te așteaptă.',
   PARENT: 'Iată cum le merge copiilor tăi.',
+  PRINCIPAL: 'Iată cum merg clasele școlii.',
 } as const
 
 /** The start page: a greeting, then the home of the signed-in role. The navigation lives in the app shell. */
@@ -52,6 +54,7 @@ export function DashboardPage() {
         {(user.role === 'ADMIN' || user.role === 'TEACHER') &&
           (user.twoFactorSetupRequired ? <TwoFactorRequired /> : <TeacherHome canApprove={user.role === 'ADMIN'} />)}
         {user.role === 'PARENT' && <ParentHome />}
+        {user.role === 'PRINCIPAL' && <PrincipalHome />}
       </div>
     </div>
   )

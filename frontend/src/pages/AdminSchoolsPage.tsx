@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { ErrorState } from '@/components/ErrorState'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  createSchool,
+  listSchoolMembers,
+  listSchools,
+  removeSchoolMember,
+  setSchoolMember,
+  type School,
+  type SchoolMember,
+} from '@/lib/api'
+import { errorMessage } from '@/lib/errors'
+import { selectClass } from '@/lib/formClasses'
+import { roleLabel } from '@/lib/roles'
+import { toast } from '@/lib/toast'
+import { usePageTitle } from '@/lib/usePageTitle'
+
+/**
+ * 7.5 `/admin/scoli` (platform admin): the schools, and who is in each - teachers and principals, put there by the
+ * email of an existing staff account. A teacher's own classes move with them.
+ */
+export function AdminSchoolsPage() {
+  usePageTitle('Școli')
+  const [schools, setSchools] = useState<School[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [name, setName] = useState('')
+  const [city, setCity] = useState('')
+  const [open, setOpen] = useState<number | null>(null)
+
+  const reload = useCallback(() => {
+    listSchools().then(setSchools).catch((e) => setError(errorMessage(e)))
+  }, [])
+  useEffect(reload, [reload])
+
+  async function create(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    try {
+      await createSchool({ name: name.trim(), city: city.trim() })
+      setName('')
+      setCity('')
+      toast({ message: 'Școala a fost creată.', tone: 'success' })
+      reload()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-4xl space-y-4 p-4">
+      <div>
+        <h1 className="text-2xl font-semibold">Școli</h1>
+        <p className="text-sm text-muted-foreground">Profesorii aceleiași școli își pot partaja testele; directorul vede cifrele claselor școlii lui.</p>
+      </div>
+      {error && <ErrorState message={error} />}
+      <form onSubmit={create} className="flex flex-wrap items-end gap-2">
+        <div className="space-y-1">
+          <Label htmlFor="school-name">Școală nouă</Label>
+          <Input id="school-name" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="school-city">Localitatea</Label>
+          <Input id="school-city" value={city} maxLength={100} onChange={(e) => setCity(e.target.value)} />
+        </div>
+        <Button type="submit" disabled={!name.trim()}>Creează</Button>
+      </form>
+      <div className="space-y-3" data-testid="schools">
+        {schools?.map((s) => (
+          <Card key={s.id}>
+            <CardContent className="space-y-3 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-semibold">{s.name}{s.city ? ` · ${s.city}` : ''}</h2>
+                  <p className="text-sm text-muted-foreground">
+                    {s.teachers} profesori · {s.principals} directori · {s.classes} clase
+                  </p>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => setOpen(open === s.id ? null : s.id)}>
+                  {open === s.id ? 'Ascunde oamenii' : 'Oamenii școlii'}
+                </Button>
+              </div>
+              {open === s.id && <SchoolMembers school={s} onChanged={reload} />}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function SchoolMembers({ school, onChanged }: { school: School; onChanged: () => void }) {
+  const [members, setMembers] = useState<SchoolMember[] | null>(null)
+  const [email, setEmail] = useState('')
+  const [role, setRole] = useState<'TEACHER' | 'PRINCIPAL'>('TEACHER')
+  const [error, setError] = useState<string | null>(null)
+
+  const reload = useCallback(() => {
+    listSchoolMembers(school.id).then(setMembers).catch((e) => setError(errorMessage(e)))
+  }, [school.id])
+  useEffect(reload, [reload])
+
+  async function add(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    try {
+      await setSchoolMember(school.id, { email: email.trim(), role })
+      setEmail('')
+      reload()
+      onChanged()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  async function remove(member: SchoolMember) {
+    setError(null)
+    try {
+      await removeSchoolMember(school.id, member.id)
+      reload()
+      onChanged()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      <ul className="divide-y rounded-md border text-sm">
+        {members?.length === 0 && <li className="px-3 py-2 text-muted-foreground">Nimeni încă.</li>}
+        {members?.map((m) => (
+          <li key={m.id} className="flex items-center justify-between gap-3 px-3 py-2">
+            <span>
+              <span className="font-medium">{m.name}</span>
+              <span className="block text-xs text-muted-foreground">{m.email} · {roleLabel(m.role)}</span>
+            </span>
+            <Button size="sm" variant="outline" onClick={() => void remove(m)} aria-label={`Scoate pe ${m.name} din școală`}>Scoate</Button>
+          </li>
+        ))}
+      </ul>
+      <form onSubmit={add} className="flex flex-wrap items-end gap-2">
+        <div className="space-y-1">
+          <Label htmlFor={`member-email-${school.id}`}>Email (cont de profesor sau director)</Label>
+          <Input id={`member-email-${school.id}`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`member-role-${school.id}`}>Ca</Label>
+          <select id={`member-role-${school.id}`} className={selectClass} value={role}
+                  onChange={(e) => setRole(e.target.value as 'TEACHER' | 'PRINCIPAL')}>
+            <option value="TEACHER">Profesor</option>
+            <option value="PRINCIPAL">Director</option>
+          </select>
+        </div>
+        <Button type="submit" disabled={!email.trim()}>Pune în școală</Button>
+      </form>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <p className="text-xs text-muted-foreground">Un cont făcut director trebuie să se reconecteze ca să vadă panoul.</p>
+    </div>
+  )
+}

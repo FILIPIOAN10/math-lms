@@ -40,7 +40,8 @@ public class QuizAdminController {
     /** Every test for an ADMIN; a TEACHER's own only, filtered by the database rather than after loading them all. */
     @GetMapping("/api/admin/quizzes")
     public List<QuizSummaryDto> list() {
-        List<Quiz> quizzes = scope.restricted() ? service.listQuizzesOwnedBy(scope.currentUserId()) : service.listQuizzes();
+        // a TEACHER: the tests they wrote and those of the classes they teach (7.5 co-teachers)
+        List<Quiz> quizzes = scope.restricted() ? service.listQuizzesIn(scope.myQuizIds()) : service.listQuizzes();
         return quizzes.stream().map(QuizSummaryDto::from).toList();
     }
 

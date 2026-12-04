@@ -150,7 +150,9 @@ public class QuestionImageService {
         }
         return switch (viewer.getRole()) {
             case ADMIN -> true;
-            case TEACHER -> viewer.getId().equals(quiz.getTeacherId());
+            case TEACHER -> viewer.getId().equals(quiz.getTeacherId())
+                    || quizRepository.teacherMayRead(quiz.getId(), viewer.getId());
+            case PRINCIPAL -> false;
             case STUDENT -> attemptRepository.existsByStudentIdAndQuizId(viewer.getId(), quiz.getId())
                     || (quiz.getStatus() == QuizStatus.PUBLISHED && (quiz.getSchoolClass() == null
                         || enrollmentRepository.existsByStudentIdAndSchoolClassId(viewer.getId(), quiz.getSchoolClass().getId())));

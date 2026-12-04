@@ -131,7 +131,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/quiz/**", "/api/content/**", "/api/me/**", "/api/parent/**",
                                 "/api/push/**", "/api/messages/**",
                                 "/api/calendar/**",
-                                "/api/notifications/**", "/api/student/**", "/api/live/**").hasAuthority("STATUS_ACTIVE")
+                                "/api/notifications/**", "/api/student/**", "/api/live/**",
+                                "/api/principal/**").hasAuthority("STATUS_ACTIVE")
                         .anyRequest().authenticated()
                 )
                 .oauth2Login(oauth2 -> oauth2

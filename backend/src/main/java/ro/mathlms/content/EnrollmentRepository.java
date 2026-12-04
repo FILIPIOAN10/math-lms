@@ -26,10 +26,23 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
 
     boolean existsByStudentIdAndSchoolClassId(Long studentId, Long schoolClassId);
 
-    @Query("select count(e) > 0 from Enrollment e where e.student.id = :studentId and e.schoolClass.teacherId = :teacherId")
+    /** Does the teacher own or co-teach (7.5 {@code class_teachers}) a class the student is enrolled in? */
+    @Query(value = """
+            select exists (select 1 from enrollments e join school_classes c on c.id = e.school_class_id
+                            where e.student_id = :studentId
+                              and (c.teacher_id = :teacherId or exists (select 1 from class_teachers ct
+                                    where ct.school_class_id = c.id and ct.teacher_id = :teacherId)))
+            """, nativeQuery = true)
     boolean studentHasTeacher(@Param("studentId") Long studentId, @Param("teacherId") Long teacherId);
 
-    @Query("select count(e) > 0 from Enrollment e where e.student.parent.id = :parentId and e.schoolClass.teacherId = :teacherId")
+    /** The same for any child of the parent. */
+    @Query(value = """
+            select exists (select 1 from enrollments e join users s on s.id = e.student_id
+                             join school_classes c on c.id = e.school_class_id
+                            where s.parent_id = :parentId
+                              and (c.teacher_id = :teacherId or exists (select 1 from class_teachers ct
+                                    where ct.school_class_id = c.id and ct.teacher_id = :teacherId)))
+            """, nativeQuery = true)
     boolean childHasTeacher(@Param("parentId") Long parentId, @Param("teacherId") Long teacherId);
 
     /** Is any student linked to this parent enrolled in the class? (the parent's right to read it) */

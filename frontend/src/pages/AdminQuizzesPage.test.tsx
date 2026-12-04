@@ -10,6 +10,8 @@ const api = vi.hoisted(() => ({
   listQuizzes: vi.fn(),
   listQuizSummaries: vi.fn(),
   listClasses: vi.fn(),
+  listSharedQuizIds: vi.fn(),
+  setQuizSharing: vi.fn(),
   getQuiz: vi.fn(),
   setQuizPublished: vi.fn(),
   getQuizActivity: vi.fn(),
@@ -66,6 +68,7 @@ describe('AdminQuizzesPage', () => {
     Object.values(api).forEach((fn) => fn.mockReset())
     api.listQuizzes.mockResolvedValue([summary(7, 'Simulare EN'), summary(8, 'Ciornă nouă', 'DRAFT')])
     api.listQuizSummaries.mockResolvedValue([])
+    api.listSharedQuizIds.mockResolvedValue([])
     api.listClasses.mockResolvedValue([
       { id: 8, name: 'Clasa a 8-a', description: null },
       { id: 9, name: 'Clasa a 9-a', description: null },
@@ -520,7 +523,7 @@ describe('AdminQuizzesPage', () => {
     await userEvent.click(within(await row('Simulare EN')).getByRole('button', { name: 'Mai multe acțiuni pentru Simulare EN' }))
 
     const items = (await screen.findAllByRole('menuitem')).map((i) => i.textContent)
-    expect(items).toEqual(['Editează detaliile', 'Copiază', 'Salvează ca șablon', 'Tipărește', 'Pornește la clasă', 'Depublică', 'Șterge'])
+    expect(items).toEqual(['Editează detaliile', 'Copiază', 'Salvează ca șablon', 'Tipărește', 'Partajează cu școala', 'Pornește la clasă', 'Depublică', 'Șterge'])
   })
 
   it('offers to try again when the list could not load', async () => {

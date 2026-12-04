@@ -16,6 +16,8 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 
 // Every other page is its own chunk, downloaded the first time it is opened:
 // a student on a phone never downloads the admin pages.
+const AdminSchoolsPage = lazy(() => import('@/pages/AdminSchoolsPage').then((m) => ({ default: m.AdminSchoolsPage })))
+const PrincipalClassPage = lazy(() => import('@/pages/PrincipalClassPage').then((m) => ({ default: m.PrincipalClassPage })))
 const LivePresenterPage = lazy(() => import('@/pages/LivePresenterPage').then((m) => ({ default: m.LivePresenterPage })))
 const LiveJoinPage = lazy(() => import('@/pages/LivePlayerPage').then((m) => ({ default: m.LiveJoinPage })))
 const LivePlayerPage = lazy(() => import('@/pages/LivePlayerPage').then((m) => ({ default: m.LivePlayerPage })))
@@ -151,6 +153,8 @@ function App() {
           <Route element={<AppShell />}>
             <Route path="/admin/classes/:classId/rapoarte" element={<AdminRoute><AdminReportsPage /></AdminRoute>} />
             <Route path="/admin/teme-diferentiate/:id" element={<AdminRoute><DifferentiatedLevelsPage /></AdminRoute>} />
+            <Route path="/admin/scoli" element={<AdminRoute adminOnly><AdminSchoolsPage /></AdminRoute>} />
+            <Route path="/director/clase/:classId" element={<RoleRoute role="PRINCIPAL"><PrincipalClassPage /></RoleRoute>} />
             <Route path="/parent/children/:childId/rapoarte/:reportId" element={<RoleRoute role="PARENT"><ParentReportPage /></RoleRoute>} />
             {/* 7.3: the QR code on a printed sheet. */}
             <Route path="/p/:token/:letter" element={<RoleRoute role="STUDENT"><PaperUploadPage /></RoleRoute>} />

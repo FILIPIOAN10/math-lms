@@ -67,7 +67,10 @@ import {
   type SchoolClass,
   listEnChapters,
   type EnChapterSummary,
+  listSharedQuizIds,
+  setQuizSharing,
 } from '@/lib/api'
+import { SchoolQuizzesDialog } from '@/components/SchoolQuizzesDialog'
 import { EnChapterSelect } from '@/components/EnChapterSelect'
 import { EnChapterSuggestionsDialog } from '@/components/EnChapterSuggestionsDialog'
 import { TutorHintsPanel } from '@/components/TutorHintsPanel'
@@ -975,6 +978,9 @@ export function AdminQuizzesPage() {
   const [summaries, setSummaries] = useState<Record<number, QuizListSummary>>({})
   const [classes, setClasses] = useState<SchoolClass[]>([])
   const [printing, setPrinting] = useState<{ id: number; title: string; schoolClassId: number | null } | null>(null)
+  // 7.5: which of the tests are shared with the school, and the colleagues' shared tests
+  const [sharedIds, setSharedIds] = useState<Set<number>>(new Set())
+  const [schoolOpen, setSchoolOpen] = useState(false)
   const [goingLive, setGoingLive] = useState<{ id: number; title: string; schoolClassId: number | null } | null>(null)
   const [chapters, setChapters] = useState<ChapterOption[]>([])
   const [enChapters, setEnChapters] = useState<EnChapterSummary[]>([])
@@ -1078,6 +1084,30 @@ export function AdminQuizzesPage() {
   ] : []
 
   const reloadList = () => Promise.all([listQuizzes().then(setQuizzes), loadSummaries()])
+
+  useEffect(() => {
+    // (through a resolved promise: a missing answer - an older server - just means nothing is shared)
+    Promise.resolve().then(() => listSharedQuizIds()).then((ids) => setSharedIds(new Set(ids ?? []))).catch(() => setSharedIds(new Set()))
+  }, [])
+
+  /** 7.5: only the author can share; anyone else gets the server's 404, shown as a plain sentence. */
+  async function toggleSharing(q: { id: number; title: string }) {
+    const shared = !sharedIds.has(q.id)
+    setError(null)
+    try {
+      await setQuizSharing(q.id, shared)
+      setSharedIds((prev) => {
+        const next = new Set(prev)
+        if (shared) next.add(q.id)
+        else next.delete(q.id)
+        return next
+      })
+      toast({ message: shared ? `„${q.title}” e partajat cu școala.` : `„${q.title}” nu mai e partajat.`, tone: 'success' })
+    } catch (e) {
+      const message = errorMessage(e)
+      setError(/404|nu există/i.test(message) ? 'Doar autorul testului îl poate partaja cu școala.' : message)
+    }
+  }
   const chapterTitle = (id: number | null) => (id === null ? null : chapters.find((c) => c.id === id)?.title ?? null)
   /** The EN chapter a question sends students to: the teacher's choice, else the default for its place. */
   const enChapterOf = (item: QuizItemDto) => {
@@ -1426,6 +1456,7 @@ export function AdminQuizzesPage() {
                     </Link>
                   )}
                   <Button size="sm" variant="outline" onClick={() => setPickingTemplate(true)}>Din șablon</Button>
+                  <Button size="sm" variant="outline" onClick={() => setSchoolOpen(true)}>Ale școlii</Button>
                   <Button size="sm" onClick={() => setQuizDialog({ item: null })}>Adaugă test</Button>
                 </>
               }
@@ -1519,6 +1550,7 @@ export function AdminQuizzesPage() {
                           { label: 'Copiază', onClick: () => void duplicate(q) },
                           { label: 'Salvează ca șablon', onClick: () => void keepAsTemplate(q) },
                           { label: 'Tipărește', onClick: () => setPrinting({ id: q.id, title: q.title, schoolClassId: q.schoolClassId }) },
+                          { label: sharedIds.has(q.id) ? 'Nu mai partaja cu școala' : 'Partajează cu școala', onClick: () => void toggleSharing(q) },
                           { label: 'Pornește la clasă', onClick: () => setGoingLive({ id: q.id, title: q.title, schoolClassId: q.schoolClassId }) },
                           ...(q.status === 'PUBLISHED' ? [{ label: 'Depublică', onClick: () => void unpublish(q) }] : []),
                           { label: 'Șterge', onClick: () => void removeQuiz(q), destructive: true },
@@ -1548,6 +1580,7 @@ export function AdminQuizzesPage() {
       )}
 
       {printing && <PrintTestDialog open onClose={() => setPrinting(null)} quiz={printing} classes={classes} />}
+      {schoolOpen && <SchoolQuizzesDialog onClose={() => setSchoolOpen(false)} onCopy={async (sq) => { await duplicate(sq); setSchoolOpen(false) }} />}
       {goingLive && <StartLiveDialog open onClose={() => setGoingLive(null)} quiz={goingLive} classes={classes} />}
 
       {pickingTemplate && (
