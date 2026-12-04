@@ -15,6 +15,7 @@ import { errorMessage } from '@/lib/errors'
 import { selectClass } from '@/lib/formClasses'
 import { roCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { LoadingRows } from '@/components/LoadingCards'
 
 interface Props {
   open: boolean
@@ -120,7 +121,7 @@ export function TemplatePickerDialog({ open, onClose, classes, onCreated, listQu
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Test nou din șablon"
       description="Testul nou e o ciornă: îl modifici, apoi îl publici.">
       <form className="space-y-4" onSubmit={submit}>
-        {templates === null && <p className="text-sm text-muted-foreground">Se încarcă…</p>}
+        {templates === null && <LoadingRows label="Se încarcă…" />}
         {templates !== null && (
           <>
             <section className="space-y-2">

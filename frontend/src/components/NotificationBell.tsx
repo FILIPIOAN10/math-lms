@@ -13,6 +13,7 @@ import {
 import { relativeTime, roCount } from '@/lib/format'
 import { NAV_COUNTS_CHANGED } from '@/lib/roles'
 import { cn } from '@/lib/utils'
+import { LoadingRows } from '@/components/LoadingCards'
 
 /** How often the number is asked for again while the tab is in view. */
 const POLL_MS = 60_000
@@ -139,7 +140,7 @@ export function NotificationBell({ className }: { className?: string }) {
               <p className="font-semibold">Notificări</p>
             </div>
             <div className="max-h-[min(24rem,60vh)] overflow-y-auto">
-              {items === null && !failed && <p className="px-2.5 py-3 text-muted-foreground">Se încarcă…</p>}
+              {items === null && !failed && <div className="px-2.5"><LoadingRows rows={3} label="Se încarcă…" /></div>}
               {failed && <p className="px-2.5 py-3 text-muted-foreground">Nu am putut încărca notificările.</p>}
               {items?.length === 0 && (
                 <p className="px-2.5 py-6 text-center text-muted-foreground">Nu ai notificări.</p>

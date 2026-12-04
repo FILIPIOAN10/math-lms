@@ -13,6 +13,7 @@ import {
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
+import { LoadingRows } from '@/components/LoadingCards'
 
 const DEFAULT_USES = 30
 const MAX_USES = 200
@@ -90,7 +91,7 @@ export function ClassInviteDialog({
       description={`Trimite linkul elevilor. Cine se înregistrează prin el intră direct în ${schoolClass.name}, fără aprobare, după ce își confirmă emailul.`}
     >
       <div className="space-y-4">
-        {links === null && <p className="text-sm text-muted-foreground">Se încarcă…</p>}
+        {links === null && <LoadingRows label="Se încarcă…" />}
 
         {links !== null && links.length === 0 && (
           <p className="text-sm text-muted-foreground">Niciun link activ. Generează unul mai jos.</p>

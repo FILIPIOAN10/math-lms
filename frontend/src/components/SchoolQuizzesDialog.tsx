@@ -4,6 +4,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { listSchoolQuizzes as listRequest, type SchoolQuiz } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
+import { LoadingRows } from '@/components/LoadingCards'
 
 interface Props {
   onClose: () => void
@@ -39,7 +40,7 @@ export function SchoolQuizzesDialog({ onClose, onCopy, list = listRequest }: Pro
       description="Testele pe care colegii din școala ta le-au partajat. Le poți copia în testele tale și schimba copia.">
       <div className="space-y-3">
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        {quizzes === null && !error && <p className="text-sm text-muted-foreground">Se încarcă…</p>}
+        {quizzes === null && !error && <LoadingRows label="Se încarcă…" />}
         {quizzes?.length === 0 && <p className="text-sm text-muted-foreground">Niciun coleg nu a partajat încă un test.</p>}
         <ul className="divide-y rounded-md border" data-testid="school-quizzes">
           {quizzes?.map((q) => (

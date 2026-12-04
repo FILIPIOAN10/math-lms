@@ -26,6 +26,7 @@ import { usePageTitle } from '@/lib/usePageTitle'
 import { isStaff } from '@/lib/roles'
 import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
+import { LoadingRows } from '@/components/LoadingCards'
 
 const FILTERS = [
   { value: 'all', label: 'Toate' },
@@ -202,7 +203,7 @@ export function MessagesPage() {
                 </button>
               ))}
             </div>
-            {loading && conversations.length === 0 && <p className="p-3 text-sm text-muted-foreground">Se încarcă…</p>}
+            {loading && conversations.length === 0 && <div className="p-3"><LoadingRows rows={3} label="Se încarcă…" /></div>}
             {!loading && conversations.length === 0 && <p className="p-3 text-center text-sm text-muted-foreground">Nu ai conversații încă.</p>}
             <ul className="space-y-1">
               {conversations.map((item) => (

@@ -14,6 +14,7 @@ import { errorMessage } from '@/lib/errors'
 import { letterOf } from '@/lib/mistakeNotebook'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
+import { LoadingRows } from '@/components/LoadingCards'
 
 const SELF_GRADES: { value: SelfGrade; label: string }[] = [
   { value: 'CORRECT', label: 'Am făcut corect' },
@@ -61,7 +62,7 @@ export function RetryPanel({ mistakeId, onDone }: { mistakeId: number; onDone: (
   }
 
   if (error && !question) return <p className="text-sm text-destructive" role="alert">{error}</p>
-  if (!question) return <p className="text-sm text-muted-foreground">Se încarcă întrebarea…</p>
+  if (!question) return <LoadingRows rows={3} label="Se încarcă întrebarea…" />
 
   return (
     <div data-testid="retry-panel" className="space-y-3 rounded-lg border bg-muted/30 p-3">

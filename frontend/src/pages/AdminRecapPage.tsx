@@ -24,6 +24,7 @@ import { shrinkImage } from '@/lib/image'
 import { roCount } from '@/lib/format'
 import { selectClass } from '@/lib/formClasses'
 import { recapMatches, recapStatusLabel, REVIEW_LABELS, type RecapListFilter } from '@/lib/recap'
+import { LoadingRows } from '@/components/LoadingCards'
 
 const PAGE = 30
 
@@ -128,7 +129,7 @@ export function AdminRecapPage() {
                           options={[{ value: '', label: 'Orice verificare' }, { value: 'agree', label: 'Verificate de AI' },
                             { value: 'check', label: 'De verificat atent' }]} />
           </FilterBar>
-          {all === null ? <p className="text-sm text-muted-foreground">Se încarcă…</p> : matching.length === 0 ? <NoMatches onClear={() => changeFilter({ review: '', chapter: '', ai: '', search: '' })} /> : (
+          {all === null ? <LoadingRows rows={3} label="Se încarcă…" /> : matching.length === 0 ? <NoMatches onClear={() => changeFilter({ review: '', chapter: '', ai: '', search: '' })} /> : (
             <ul className="space-y-3">
               {matching.slice(0, shown).map((exercise) => (
                 <li key={exercise.id}>

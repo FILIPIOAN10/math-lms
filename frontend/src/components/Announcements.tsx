@@ -22,6 +22,7 @@ import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
+import { LoadingRows } from '@/components/LoadingCards'
 
 type Reader = 'STUDENT' | 'PARENT'
 
@@ -104,7 +105,7 @@ export function AnnouncementsStrip({ role }: { role: Reader }) {
 export function AnnouncementsList({ role }: { role: Reader }) {
   const { list, error, read } = useAnnouncements(role)
   if (error) return <p role="alert" className="text-sm text-destructive">{error}</p>
-  if (!list) return <p className="text-sm text-muted-foreground">Se încarcă…</p>
+  if (!list) return <LoadingRows label="Se încarcă…" />
   if (list.length === 0) {
     return <p className="text-sm text-muted-foreground">Niciun anunț de la profesori acum.</p>
   }

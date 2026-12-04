@@ -13,6 +13,7 @@ import {
 import { errorMessage } from '@/lib/errors'
 import { selectClass } from '@/lib/formClasses'
 import { PERMISSION_LABELS } from '@/lib/school'
+import { LoadingRows } from '@/components/LoadingCards'
 
 interface Props {
   schoolClass: { id: number; name: string }
@@ -82,7 +83,7 @@ export function ClassTeachersDialog({ schoolClass, onClose, api = { list: listRe
               )}
             </li>
           ))}
-          {teachers === null && <li className="px-3 py-2 text-sm text-muted-foreground">Se încarcă…</li>}
+          {teachers === null && <li className="px-3"><LoadingRows label="Se încarcă…" /></li>}
         </ul>
         <form className="space-y-3" onSubmit={add}>
           <div className="space-y-1">

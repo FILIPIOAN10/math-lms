@@ -18,6 +18,7 @@ import { errorMessage } from '@/lib/errors'
 import { selectClass } from '@/lib/formClasses'
 import { DIFFICULTY_LABELS, TYPE_LABELS, successLine } from '@/lib/questionBank'
 import { cn } from '@/lib/utils'
+import { LoadingRows } from '@/components/LoadingCards'
 
 interface Props {
   selected: number[]
@@ -134,7 +135,7 @@ export function QuestionBankBrowser({ selected, onSelectedChange, searchQuestion
       </div>
 
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {page === null && !error && <p className="text-sm text-muted-foreground">Se încarcă…</p>}
+      {page === null && !error && <LoadingRows rows={3} label="Se încarcă…" />}
       {page && page.items.length === 0 && (
         <EmptyState inline title="Nicio întrebare găsită" body="Schimbă filtrele sau caută alt cuvânt." />
       )}

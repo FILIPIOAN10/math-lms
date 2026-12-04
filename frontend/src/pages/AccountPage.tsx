@@ -44,6 +44,7 @@ import { LoadingCards } from '@/components/LoadingCards'
 import { SpeechSettingsSection } from '@/components/SpeechSettingsSection'
 import { currentPermission, pushSupported, subscribePush } from '@/lib/push'
 import { isAppleMobile, isStandalone } from '@/lib/pwa'
+import { LoadingRows } from '@/components/LoadingCards'
 
 const okText = 'text-sm text-success-foreground'
 
@@ -505,7 +506,7 @@ function SessionsSection({ sessions, reload, onLogoutAll }: {
       <Card>
         <CardContent className="divide-y py-1">
           {sessions === null ? (
-            <p className="py-3 text-sm text-muted-foreground">Se încarcă...</p>
+            <LoadingRows />
           ) : sessions.length === 0 ? (
             <p className="py-3 text-sm text-muted-foreground">Nicio sesiune activă.</p>
           ) : (

@@ -18,6 +18,7 @@ import {
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { cn } from '@/lib/utils'
+import { LoadingRows } from '@/components/LoadingCards'
 
 type View = 'month' | 'week'
 const WEEKDAYS = ['Lu', 'Ma', 'Mi', 'Jo', 'Vi', 'Sâ', 'Du']
@@ -272,7 +273,7 @@ export function CalendarPage() {
 
               <section aria-live="polite" className="space-y-2 border-t pt-3">
                 <h3 className="font-medium capitalize">{displayDay.format(localDate(selectedDate))}</h3>
-                {events === null ? <p className="text-sm text-muted-foreground">Se încarcă evenimentele…</p>
+                {events === null ? <LoadingRows rows={3} label="Se încarcă evenimentele…" />
                   : selectedEvents.length === 0 ? <p className="text-sm text-muted-foreground">Nu ai evenimente în această zi.</p>
                     : selectedEvents.map((event) => <EventRow key={event.id} event={event} />)}
               </section>

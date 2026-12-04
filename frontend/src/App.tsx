@@ -13,6 +13,7 @@ import { ScrollToTop } from '@/components/ScrollToTop'
 import { Toaster } from '@/components/Toaster'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { LoadingPage } from '@/components/LoadingCards'
 
 // Every other page is its own chunk, downloaded the first time it is opened:
 // a student on a phone never downloads the admin pages.
@@ -97,7 +98,7 @@ function App() {
       <AuthProvider>
         <ReturnAfterSignIn />
         <IdleSessionGuard />
-        <Suspense fallback={<p className="p-4 text-muted-foreground">Se încarcă...</p>}>
+        <Suspense fallback={<LoadingPage />}>
           <Routes>
           <Route path="/login" element={<LoginRoute />} />
           <Route path="/register" element={<RegisterPage />} />

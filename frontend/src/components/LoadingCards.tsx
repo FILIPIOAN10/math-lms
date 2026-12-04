@@ -17,3 +17,28 @@ export function LoadingCards({ cards = 3 }: { cards?: number }) {
     </div>
   )
 }
+
+/**
+ * The same idea for a list inside a card, a menu or a dialog: a few grey lines instead of "Se încarcă…". `label` is what
+ * a screen reader hears (a polite status).
+ */
+export function LoadingRows({ rows = 2, label = 'Se încarcă...' }: { rows?: number; label?: string }) {
+  return (
+    <div role="status" aria-busy="true" className="space-y-2 py-2">
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} data-testid="skeleton-row" aria-hidden="true"
+             className={`h-3 animate-pulse rounded bg-muted motion-reduce:animate-none ${i % 2 === 0 ? 'w-4/5' : 'w-3/5'}`} />
+      ))}
+    </div>
+  )
+}
+
+/** While the app does not yet know who is signed in, or a page's code is still downloading: the page's own shape. */
+export function LoadingPage() {
+  return (
+    <div className="mx-auto w-full max-w-3xl p-4 sm:p-6">
+      <LoadingCards />
+    </div>
+  )
+}

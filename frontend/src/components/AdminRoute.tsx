@@ -4,6 +4,7 @@ import { LoginRedirect } from '@/components/LoginRedirect'
 import { TwoFactorRequired } from '@/components/TwoFactorRequired'
 import { useAuth } from '@/context/AuthContext'
 import { isStaff } from '@/lib/roles'
+import { LoadingPage } from '@/components/LoadingCards'
 
 /**
  * Gate for the staff screens. Layers on top of {@link ProtectedRoute}'s checks:
@@ -15,11 +16,7 @@ export function AdminRoute({ children, adminOnly = false }: { children: ReactNod
   const { user, loading } = useAuth()
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center text-muted-foreground">
-        Se încarcă...
-      </div>
-    )
+    return <LoadingPage />
   }
 
   if (!user) {

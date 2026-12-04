@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { LoginRedirect } from '@/components/LoginRedirect'
 import { useAuth } from '@/context/AuthContext'
 import { type Role } from '@/lib/api'
+import { LoadingPage } from '@/components/LoadingCards'
 
 /**
  * Gate for screens meant for exactly one role (e.g. the student's quiz pages). Same checks as
@@ -14,11 +15,7 @@ export function RoleRoute({ role, children }: { role: Role; children: ReactNode 
   const { user, loading } = useAuth()
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center text-muted-foreground">
-        Se încarcă...
-      </div>
-    )
+    return <LoadingPage />
   }
 
   if (!user) {
