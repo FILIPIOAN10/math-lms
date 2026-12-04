@@ -5,6 +5,7 @@ import {
   createQuestionBaremRead, getQuestionBaremRead, type QuestionBarem, type QuestionBaremRequest,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { pollAgain } from '@/lib/pollMisses'
 import { cropImage, shrinkImage } from '@/lib/image'
 import { pdfPageImages } from '@/lib/pdfPages'
 
@@ -50,10 +51,12 @@ export function QuestionBaremReader({ question, photos, onPhotos, onRead, pollMs
     if (readingId === null) return
     let stopped = false
     let timer: ReturnType<typeof setTimeout>
+    let misses = 0 // failed checks in a row: the read goes on on the server, so a lost connection is waited out
     const poll = async () => {
       try {
         const read = await getQuestionBaremRead(readingId)
         if (stopped) return
+        misses = 0
         if (read.status === 'DONE' && read.barem) {
           onReadRef.current(read.barem)
           setDone(read.barem.warnings)
@@ -68,6 +71,10 @@ export function QuestionBaremReader({ question, photos, onPhotos, onRead, pollMs
         }
       } catch (e) {
         if (stopped) return
+        if (pollAgain(e, ++misses)) {
+          timer = setTimeout(poll, pollMs)
+          return
+        }
         setError(errorMessage(e))
         setReadingId(null)
         setStep('frame')

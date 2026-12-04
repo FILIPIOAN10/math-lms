@@ -76,6 +76,25 @@ describe('QuestionBaremReader', () => {
     expect(screen.getByText(/Am pus baremul/)).toBeInTheDocument()
   })
 
+  it('waits out a lost connection while the barem is read, instead of making the teacher pay for a second read', async () => {
+    const user = userEvent.setup()
+    const onRead = vi.fn()
+    api.createQuestionBaremRead.mockResolvedValue({ id: 7, status: 'QUEUED', error: null, barem: null })
+    api.getQuestionBaremRead
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ id: 7, status: 'DONE', error: null, barem: READ })
+    render(<Harness onRead={onRead} />)
+
+    await user.click(screen.getByRole('button', { name: 'Barem din poză (AI)' }))
+    await user.upload(screen.getByLabelText('Poza cu baremul'), photo())
+    await user.click(await screen.findByRole('button', { name: 'Citește baremul (AI)' }))
+
+    await waitFor(() => expect(onRead).toHaveBeenCalledWith(READ))
+    expect(api.createQuestionBaremRead).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Failed to fetch')).not.toBeInTheDocument()
+  })
+
   it('goes straight to framing when the barem photo was already chosen for another question', async () => {
     const user = userEvent.setup()
     render(<Harness initial={[photo('p1.jpg'), photo('p2.jpg')]} onRead={vi.fn()} />)

@@ -13,6 +13,7 @@ import {
   type QuizItemDto,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { pollAgain } from '@/lib/pollMisses'
 import { shrinkImage } from '@/lib/image'
 import { selectClass } from '@/lib/formClasses'
 
@@ -80,10 +81,12 @@ export function BaremDialog({ quizId, items, onClose, onApplied, pollMs = POLL_M
     if (readId === null) return
     let cancelled = false
     let timer: ReturnType<typeof setTimeout>
+    let misses = 0 // failed checks in a row: the read goes on on the server, so a lost connection is waited out
     const poll = () => {
       getBaremRead(quizId, readId)
         .then((read) => {
           if (cancelled) return
+          misses = 0
           if (read.status === 'DONE' && read.proposal) {
             const next = read.proposal
             const nextDrafts = Object.fromEntries(next.items.map((p) => [p.itemId, draftOf(p)]))
@@ -102,6 +105,10 @@ export function BaremDialog({ quizId, items, onClose, onApplied, pollMs = POLL_M
         })
         .catch((e) => {
           if (cancelled) return
+          if (pollAgain(e, ++misses)) {
+            timer = setTimeout(poll, pollMs)
+            return
+          }
           setError(errorMessage(e))
           setReadId(null)
         })
