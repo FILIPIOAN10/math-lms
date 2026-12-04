@@ -85,7 +85,7 @@ class FormulaSheetIntegrationTest {
                 $A = \\frac{(B+b)\\cdot h}{2}$
                 :::
                 """);
-        List<Map<String, Object>> rows = jdbc.queryForList(
+        var rows = jdbc.queryForList(
                 "SELECT slug, name, retired FROM en_formulas WHERE chapter_id = :c ORDER BY slug", Map.of("c", chapterId));
         assertThat(rows).hasSize(2);
         assertThat(rows.get(0)).containsEntry("slug", "aria-trapez").containsEntry("name", "Aria trapezului (corectată)")
@@ -168,6 +168,20 @@ class FormulaSheetIntegrationTest {
         mockMvc.perform(delete("/api/student/formula-sheet/" + mine.id())
                         .with(user(bogdan.getEmail()).authorities(() -> "ROLE_STUDENT", () -> "STATUS_ACTIVE")).with(csrf()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void adminEnFormulasIsForbiddenForStudentAndAllowedForTeacher() throws Exception {
+        User prof = userRepository.save(new User("prof-f-" + System.nanoTime() + "@scoala.ro", "Prof Formule", Role.TEACHER));
+
+        mockMvc.perform(get("/api/admin/en-formulas")
+                        .with(user(ana.getEmail()).authorities(() -> "ROLE_STUDENT", () -> "STATUS_ACTIVE")))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/admin/en-formulas")
+                        .with(user(prof.getEmail()).authorities(() -> "ROLE_TEACHER", () -> "STATUS_ACTIVE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
     }
 
     @Test

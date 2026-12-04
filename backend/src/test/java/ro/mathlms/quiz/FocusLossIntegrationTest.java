@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import ro.mathlms.TestcontainersConfiguration;
@@ -16,7 +17,10 @@ import ro.mathlms.user.UserRepository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -57,6 +61,10 @@ class FocusLossIntegrationTest {
         return user(u.getEmail()).authorities(() -> "ROLE_STUDENT", () -> "STATUS_ACTIVE");
     }
 
+    private RequestPostProcessor asTeacher(User u) {
+        return user(u.getEmail()).authorities(() -> "ROLE_TEACHER", () -> "STATUS_ACTIVE");
+    }
+
     @Test
     void aTrackedTestCountsEachLeaveAndTheTeacherSeesIt() throws Exception {
         var started = attempts.startAttempt(publishedQuiz(true), ana.getEmail(), AttemptMode.TEST);
@@ -91,5 +99,38 @@ class FocusLossIntegrationTest {
     void aCopyKeepsTheSetting() {
         Long id = publishedQuiz(true);
         assertThat(admin.copyQuiz(id).isTrackFocusLoss()).isTrue();
+    }
+
+    @Test
+    void anotherTeacherCannotReadOrChangeFocusTrackingAndOwnerCanEnableIt() throws Exception {
+        String stamp = String.valueOf(System.nanoTime());
+        User owner = userRepository.save(new User("prof-own-" + stamp + "@scoala.ro", "Prof Owner", Role.TEACHER));
+        User otherTeacher = userRepository.save(new User("prof-oth-" + stamp + "@scoala.ro", "Prof Other", Role.TEACHER));
+
+        Quiz quiz = new Quiz("Test Focus " + stamp, null);
+        quiz.ownedBy(owner.getId());
+        Long quizId = quizRepository.save(quiz).getId();
+
+        mockMvc.perform(get("/api/admin/quizzes/{id}/focus-tracking", quizId).with(asTeacher(otherTeacher)))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(put("/api/admin/quizzes/{id}/focus-tracking", quizId)
+                        .with(asTeacher(otherTeacher)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}"))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/api/admin/quizzes/{id}/focus-tracking", quizId).with(asTeacher(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(false));
+
+        mockMvc.perform(put("/api/admin/quizzes/{id}/focus-tracking", quizId)
+                        .with(asTeacher(owner)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(true));
+
+        mockMvc.perform(get("/api/admin/quizzes/{id}/focus-tracking", quizId).with(asTeacher(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(true));
     }
 }

@@ -30,6 +30,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -86,8 +88,7 @@ class AnnouncementIntegrationTest {
         String request = objectMapper.writeValueAsString(new AnnouncementDtos.AnnouncementRequest(
                 body, true, parents, expires, false, null));
         JsonNode created = objectMapper.readTree(mockMvc.perform(
-                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                                .post("/api/admin/classes/" + klass.getId() + "/announcements")
+                        post("/api/admin/classes/" + klass.getId() + "/announcements")
                                 .with(as(teacher)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(request))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
         return created.get("id").asLong();
@@ -140,6 +141,49 @@ class AnnouncementIntegrationTest {
         mockMvc.perform(delete("/api/admin/announcements/" + id).with(as(teacher)).with(csrf()))
                 .andExpect(status().isNoContent());
         assertThat(json("/api/student/announcements", ana)).isEmpty();
+    }
+
+    @Test
+    void updatingAnnouncementRefusesOtherTeacherAndChangesTextForOwner() throws Exception {
+        User stranger = userRepository.save(new User("prof-put-" + stamp + "@scoala.ro", "Alt Prof", Role.TEACHER));
+        long id = announce("Text inițial", true, null);
+
+        String updatedPayload = objectMapper.writeValueAsString(new AnnouncementDtos.AnnouncementRequest(
+                "Text actualizat", true, true, null, false, null));
+
+        mockMvc.perform(put("/api/admin/announcements/{id}", id).with(as(stranger)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(updatedPayload))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(put("/api/admin/announcements/{id}", id).with(as(teacher)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(updatedPayload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.body").value("Text actualizat"));
+
+        assertThat(json("/api/student/announcements", ana).get(0).get("body").asString())
+                .isEqualTo("Text actualizat");
+    }
+
+    @Test
+    void parentMarksReadOnlyForOwnChildAndOtherParentIsRefused() throws Exception {
+        User otherParent = userRepository.save(new User("par-alt-" + stamp + "@scoala.ro", "Alt Părinte", Role.PARENT));
+        outsider.linkParent(otherParent);
+        userRepository.save(outsider);
+
+        long id = announce("Anunț pentru părinți", true, null);
+
+        assertThat(json("/api/parent/announcements", parent).get(0).get("read").asBoolean()).isFalse();
+        assertThat(json("/api/student/announcements", ana).get(0).get("read").asBoolean()).isFalse();
+        assertThat(json("/api/parent/announcements", otherParent)).isEmpty();
+
+        mockMvc.perform(post("/api/parent/announcements/{id}/read", id).with(as(otherParent)).with(csrf()))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/api/parent/announcements/{id}/read", id).with(as(parent)).with(csrf()))
+                .andExpect(status().isNoContent());
+
+        assertThat(json("/api/parent/announcements", parent).get(0).get("read").asBoolean()).isTrue();
+        assertThat(json("/api/student/announcements", ana).get(0).get("read").asBoolean()).isFalse();
     }
 
     @Test

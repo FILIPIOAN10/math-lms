@@ -261,4 +261,35 @@ class EnSimulationIntegrationTest {
         mockMvc.perform(get("/api/student/simulations/" + attemptId + "/report").with(as(ion)))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void otherClassSettingsOtherChildSimulationsAndOtherClassStudentSimulationsAreRefused() throws Exception {
+        User otherProf = active("prof2", Role.TEACHER);
+        User otherParent = active("par2", Role.PARENT);
+        User outsider = active("alt", Role.STUDENT);
+        outsider.linkParent(otherParent);
+        userRepository.save(outsider);
+
+        SchoolClass otherClass = new SchoolClass("Clasa Alt " + stamp, null);
+        otherClass.assignTeacher(otherProf.getId());
+        otherClass = classRepository.save(otherClass);
+        enrollmentRepository.save(new Enrollment(outsider, otherClass));
+
+        // 1. Another teacher cannot read or write simulation settings for schoolClass
+        mockMvc.perform(get("/api/admin/classes/{classId}/simulation-settings", schoolClass.getId()).with(as(otherProf)))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(put("/api/admin/classes/{classId}/simulation-settings", schoolClass.getId())
+                        .with(as(otherProf)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"simulationsPerWeek\":2,\"grading\":\"SELF\"}"))
+                .andExpect(status().isNotFound());
+
+        // 2. A parent cannot view simulations of a child who is not theirs
+        mockMvc.perform(get("/api/parent/children/{studentId}/simulations", ana.getId()).with(as(otherParent)))
+                .andExpect(status().isForbidden());
+
+        // 3. A teacher cannot view simulations of a student from another teacher's class
+        mockMvc.perform(get("/api/admin/students/{studentId}/simulations", outsider.getId()).with(as(prof)))
+                .andExpect(status().isNotFound());
+    }
 }
