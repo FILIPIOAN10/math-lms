@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import QRCode from 'qrcode'
+import { LoadFailed } from '@/components/LoadFailed'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -69,7 +70,8 @@ export function TwoFactorSection() {
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
 
-  const reload = () => getTwoFactorStatus().then(setStatus).catch((e) => setError(errorMessage(e)))
+  const [failed, setFailed] = useState(false)
+  const reload = () => getTwoFactorStatus().then((s) => { setStatus(s); setFailed(false) }).catch(() => setFailed(true))
   useEffect(() => {
     void reload()
   }, [])
@@ -124,6 +126,8 @@ export function TwoFactorSection() {
         <CardContent className="space-y-3 py-4 text-sm" data-testid="two-factor-section">
           {codes ? (
             <RecoveryCodes codes={codes} onDone={() => setCodes(null)} />
+          ) : !status && failed ? (
+            <LoadFailed onRetry={() => void reload()} />
           ) : !status ? (
             <LoadingCards />
           ) : status.enabled ? (

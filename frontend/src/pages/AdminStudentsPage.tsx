@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
@@ -69,10 +70,15 @@ export function AdminStudentsPage() {
   const [parentLinks, setParentLinks] = useState<Record<number, InviteLink>>({})
   const { confirm, dialog: confirmDialog } = useConfirm()
 
+  // classes + last grade per row: without them the rows still list, but the page says they are missing
+  const [rowsFailed, setRowsFailed] = useState(false)
   function loadPeople() {
     listStudentRows()
-      .then((list) => setRows(Object.fromEntries(list.map((row) => [row.studentId, row]))))
-      .catch(() => undefined)
+      .then((list) => {
+        setRows(Object.fromEntries(list.map((row) => [row.studentId, row])))
+        setRowsFailed(false)
+      })
+      .catch(() => setRowsFailed(true))
     return Promise.all([listActiveUsers('STUDENT'), isAdmin ? listActiveUsers('PARENT') : Promise.resolve([])])
       .then(([studentList, parentList]) => {
         setStudents(studentList)
@@ -213,6 +219,9 @@ export function AdminStudentsPage() {
             {loading && <LoadingCards />}
 
             {!loading && error && <ErrorState message={error} />}
+            {!loading && !error && rowsFailed && (
+              <LoadFailed message="Clasele și ultimele note nu s-au încărcat." onRetry={() => void loadPeople()} />
+            )}
 
             {!loading && !error && students.length === 0 && (
               <p className="text-muted-foreground">

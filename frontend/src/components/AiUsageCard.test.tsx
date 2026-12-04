@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { AiUsageCard } from '@/components/AiUsageCard'
 
@@ -21,13 +21,19 @@ describe('AiUsageCard', () => {
     expect(within(table).getByRole('row', { name: /Import din poze/ })).toHaveTextContent('3318'.replace(/(\d)(?=(\d{3})+$)/g, '$1.'))
   })
 
-  it('shows nothing in a month without AI calls, or when the bill cannot be read', async () => {
-    const { container, rerender } = render(<AiUsageCard getAiUsage={vi.fn().mockResolvedValue({ from: 'x', rows: [] })} />)
+  it('shows nothing in a month without AI calls', async () => {
+    const { container } = render(<AiUsageCard getAiUsage={vi.fn().mockResolvedValue({ from: 'x', rows: [] })} />)
     await Promise.resolve()
     expect(container).toBeEmptyDOMElement()
+  })
 
-    rerender(<AiUsageCard getAiUsage={vi.fn().mockRejectedValue(new Error('403'))} />)
-    await Promise.resolve()
-    expect(container).toBeEmptyDOMElement()
+  it('says the bill did not load instead of hiding, and tries again', async () => {
+    const getAiUsage = vi.fn()
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValue({ from: 'x', rows: [{ feature: 'BAREM', model: 'm', calls: 1, inputTokens: 1, outputTokens: 1 }] })
+    render(<AiUsageCard getAiUsage={getAiUsage} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Consumul AI nu s-a încărcat.')
+    fireEvent.click(screen.getByRole('button', { name: 'Reîncearcă' }))
+    expect(await screen.findByRole('table', { name: 'Consum AI luna aceasta' })).toBeInTheDocument()
   })
 })

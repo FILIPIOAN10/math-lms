@@ -6,11 +6,14 @@ import { PaperSheetForm } from '@/components/PaperSheetForm'
 import { PrintTestDialog } from '@/components/PrintTestDialog'
 import { paperUrl, printPageUrl, sectionHeadings } from '@/lib/paperPrint'
 import { PrintTestPage } from '@/pages/PrintTestPage'
+import { PaperUploadPage } from '@/pages/PaperUploadPage'
+import { ApiError } from '@/lib/api'
 import type { PaperAttempt, PrintVariant } from '@/lib/api'
 
 const api = vi.hoisted(() => ({
   getPaperPrint: vi.fn(),
   getPrintVariant: vi.fn(),
+  openPaperAttempt: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 vi.mock('qrcode', () => ({ default: { toDataURL: vi.fn(async (url: string) => `data:image/png;qr=${url}`) } }))
@@ -126,5 +129,19 @@ describe('7.3 Tipărire test', () => {
     expect(screen.getByRole('radio', { name: 'a' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('button', { name: 'Trimite lucrarea' })).toBeEnabled()
     expect(submit).not.toHaveBeenCalled()
+  })
+
+  it('the QR page says „wrong code” only when the server does not know it; other failures can be retried', async () => {
+    const at = () => render(
+      <MemoryRouter initialEntries={['/p/tok/b']}><Routes><Route path="/p/:token/:letter" element={<PaperUploadPage />} /></Routes></MemoryRouter>)
+    api.openPaperAttempt.mockRejectedValueOnce(new ApiError(404, ''))
+    const first = at()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Codul nu se potrivește')
+    first.unmount()
+
+    api.openPaperAttempt.mockRejectedValueOnce(new ApiError(500, ''))
+    at()
+    expect(await screen.findByTestId('error-state')).toBeInTheDocument()
+    expect(screen.queryByText(/Codul nu se potrivește/)).not.toBeInTheDocument()
   })
 })

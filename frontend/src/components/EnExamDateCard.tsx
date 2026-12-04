@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -19,8 +20,12 @@ export function EnExamDateCard() {
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
 
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
   useEffect(() => {
     let cancelled = false
+    setFailed(false)
     getEnExamDate()
       .then((date) => {
         if (cancelled) return
@@ -28,11 +33,11 @@ export function EnExamDateCard() {
         setSaved(date)
         setLoaded(true)
       })
-      .catch(() => undefined)
+      .catch(() => !cancelled && setFailed(true))
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [attempt])
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -51,6 +56,7 @@ export function EnExamDateCard() {
     }
   }
 
+  if (failed) return <LoadFailed message="Data EN nu s-a încărcat." onRetry={() => setAttempt((n) => n + 1)} />
   if (!loaded) return null
 
   return (

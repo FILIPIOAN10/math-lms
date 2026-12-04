@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { Award, CalendarCheck, Flame, Medal, Repeat, Sparkles, Target, Trophy, type LucideIcon } from 'lucide-react'
 import { Confetti } from '@/components/Confetti'
 import { Button } from '@/components/ui/button'
@@ -227,14 +228,20 @@ export function LeaderboardSwitch({ classId }: { classId: number }) {
   const [enabled, setEnabled] = useState<boolean | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
   useEffect(() => {
     let cancelled = false
-    getClassLeaderboard(classId).then((on) => !cancelled && setEnabled(on)).catch(() => undefined)
+    setEnabled(null)
+    setFailed(false)
+    getClassLeaderboard(classId).then((on) => !cancelled && setEnabled(on)).catch(() => !cancelled && setFailed(true))
     return () => {
       cancelled = true
     }
-  }, [classId])
+  }, [classId, attempt])
 
+  if (failed) return <LoadFailed message="Setarea clasamentului nu s-a încărcat." onRetry={() => setAttempt((n) => n + 1)} />
   if (enabled === null) return null
   return (
     <label className="flex items-start gap-2 text-sm">

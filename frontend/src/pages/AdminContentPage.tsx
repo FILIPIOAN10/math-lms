@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
 import { MathContent } from '@/components/MathContent'
@@ -358,10 +359,23 @@ export function AdminContentPage() {
   const [dialog, setDialog] = useState<Dialogs>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
+  // the per-class numbers and the teacher list are extras: the classes still show, but the page says what is missing
+  const [summariesFailed, setSummariesFailed] = useState(false)
+  const [teachersFailed, setTeachersFailed] = useState(false)
   const loadSummaries = () =>
     listClassSummaries()
-      .then((list) => setSummaries(Object.fromEntries(list.map((row) => [row.classId, row]))))
-      .catch(() => undefined)
+      .then((list) => {
+        setSummaries(Object.fromEntries(list.map((row) => [row.classId, row])))
+        setSummariesFailed(false)
+      })
+      .catch(() => setSummariesFailed(true))
+  const loadTeachers = () =>
+    Promise.all([listActiveUsers('TEACHER'), listActiveUsers('ADMIN')])
+      .then(([t, a]) => {
+        setTeachers([...t, ...a])
+        setTeachersFailed(false)
+      })
+      .catch(() => setTeachersFailed(true))
 
   useEffect(() => {
     listClasses()
@@ -373,9 +387,8 @@ export function AdminContentPage() {
 
   useEffect(() => {
     if (!isAdmin) return
-    Promise.all([listActiveUsers('TEACHER'), listActiveUsers('ADMIN')])
-      .then(([t, a]) => setTeachers([...t, ...a]))
-      .catch(() => undefined)
+    void loadTeachers()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per role, like before
   }, [isAdmin])
 
   const reloadClasses = () => Promise.all([listClasses().then(setClasses), loadSummaries()])
@@ -514,6 +527,15 @@ export function AdminContentPage() {
         />
 
         {loadError && <ErrorState message={loadError} />}
+        {!loadError && (summariesFailed || teachersFailed) && (
+          <LoadFailed
+            message={summariesFailed ? 'Cifrele pe clase nu s-au încărcat.' : 'Lista profesorilor nu s-a încărcat.'}
+            onRetry={() => {
+              if (summariesFailed) void loadSummaries()
+              if (teachersFailed) void loadTeachers()
+            }}
+          />
+        )}
         {error && <p className="text-sm text-destructive">{error}</p>}
 
         {loading && <LoadingCards />}

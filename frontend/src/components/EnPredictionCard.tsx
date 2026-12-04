@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -33,8 +34,13 @@ export function EnPredictionCard({ childId, studentId, planTo }: { childId?: num
   const own = childId === undefined && studentId === undefined
   const planLink = own ? '/plan' : planTo
 
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
   useEffect(() => {
     let cancelled = false
+    setPrediction(null)
+    setFailed(false)
     const load = childId !== undefined
       ? getChildEnPrediction(childId)
       : studentId !== undefined ? getStudentEnPrediction(studentId) : getMyEnPrediction()
@@ -43,15 +49,16 @@ export function EnPredictionCard({ childId, studentId, planTo }: { childId?: num
       : studentId !== undefined ? getStudentEnGoal(studentId) : getMyEnGoal()
     load
       .then((p) => !cancelled && setPrediction(p))
-      .catch(() => undefined)
+      .catch(() => !cancelled && setFailed(true))
     loadGoal
       .then((g) => !cancelled && setGoal(g))
       .catch(() => undefined)
     return () => {
       cancelled = true
     }
-  }, [childId, studentId])
+  }, [childId, studentId, attempt])
 
+  if (failed) return <LoadFailed message="Estimarea pentru EN nu s-a încărcat." onRetry={() => setAttempt((n) => n + 1)} />
   if (!prediction) return null
 
   const target = goal?.target ?? null

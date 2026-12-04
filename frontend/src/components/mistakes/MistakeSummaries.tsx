@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { HomeSection } from '@/components/home/HomeBits'
 import { MistakeCard } from '@/components/mistakes/MistakeCard'
 import { Card, CardContent } from '@/components/ui/card'
@@ -9,14 +10,20 @@ import { chapterHeading } from '@/lib/mistakeNotebook'
 export function ChildMistakesSummary({ childId }: { childId: number }) {
   const [summary, setSummary] = useState<MistakeSummary | null>(null)
 
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
   useEffect(() => {
     let cancelled = false
-    getChildMistakeSummary(childId).then((s) => !cancelled && setSummary(s)).catch(() => undefined)
+    setSummary(null)
+    setFailed(false)
+    getChildMistakeSummary(childId).then((s) => !cancelled && setSummary(s)).catch(() => !cancelled && setFailed(true))
     return () => {
       cancelled = true
     }
-  }, [childId])
+  }, [childId, attempt])
 
+  if (failed) return <LoadFailed message="Caietul de greșeli nu s-a încărcat." onRetry={() => setAttempt((n) => n + 1)} />
   if (!summary || summary.open + summary.learned === 0) return null
   return (
     <HomeSection title="Caietul de greșeli">
@@ -38,14 +45,20 @@ export function ChildMistakesSummary({ childId }: { childId: number }) {
 export function StudentMistakesSection({ studentId }: { studentId: number }) {
   const [notebook, setNotebook] = useState<MistakeNotebook | null>(null)
 
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
   useEffect(() => {
     let cancelled = false
-    getStudentMistakes(studentId).then((n) => !cancelled && setNotebook(n)).catch(() => undefined)
+    setNotebook(null)
+    setFailed(false)
+    getStudentMistakes(studentId).then((n) => !cancelled && setNotebook(n)).catch(() => !cancelled && setFailed(true))
     return () => {
       cancelled = true
     }
-  }, [studentId])
+  }, [studentId, attempt])
 
+  if (failed) return <LoadFailed message="Caietul de greșeli nu s-a încărcat." onRetry={() => setAttempt((n) => n + 1)} />
   if (!notebook) return null
   return (
     <details data-testid="student-mistakes" className="space-y-3">

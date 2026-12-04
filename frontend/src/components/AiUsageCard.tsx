@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { Card, CardContent } from '@/components/ui/card'
 import { getAiUsage as getAiUsageRequest, type AiUsageRow } from '@/lib/api'
 
@@ -21,17 +22,28 @@ const number = new Intl.NumberFormat('ro-RO')
  */
 export function AiUsageCard({ getAiUsage = getAiUsageRequest }: { getAiUsage?: typeof getAiUsageRequest }) {
   const [rows, setRows] = useState<AiUsageRow[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let cancelled = false
     getAiUsage()
-      .then((usage) => !cancelled && setRows(usage.rows))
-      .catch(() => undefined)
+      .then((usage) => { if (!cancelled) { setRows(usage.rows); setFailed(false) } })
+      .catch(() => !cancelled && setFailed(true))
     return () => {
       cancelled = true
     }
-  }, [getAiUsage])
+  }, [getAiUsage, attempt])
 
+  if (failed) {
+    return (
+      <Card>
+        <CardContent className="py-3">
+          <LoadFailed message="Consumul AI nu s-a încărcat." onRetry={() => setAttempt((n) => n + 1)} />
+        </CardContent>
+      </Card>
+    )
+  }
   if (!rows || rows.length === 0) return null
   return (
     <Card>

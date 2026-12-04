@@ -1,4 +1,5 @@
 import { StudentMistakesSection } from '@/components/mistakes/MistakeSummaries'
+import { LoadFailed } from '@/components/LoadFailed'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
@@ -61,6 +62,10 @@ export function AdminStudentPage() {
   const [review, setReview] = useState<ReviewStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  // the chapter views are extras: a failure says so instead of looking like no data, and can be retried
+  const [extrasFailed, setExtrasFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
   useEffect(() => {
     let cancelled = false
     const id = Number(studentId)
@@ -72,17 +77,17 @@ export function AdminStudentPage() {
     // The two derived views are extras: the page works without them.
     getStudentMastery(id)
       .then((m) => !cancelled && setMastery(m))
-      .catch(() => !cancelled && setMastery([]))
+      .catch(() => !cancelled && setExtrasFailed(true))
     getStudentEnMastery(id)
       .then((m) => !cancelled && setEnMastery(m))
-      .catch(() => !cancelled && setEnMastery([]))
+      .catch(() => !cancelled && setExtrasFailed(true))
     getStudentReview(id)
       .then((r) => !cancelled && setReview(r))
       .catch(() => undefined)
     return () => {
       cancelled = true
     }
-  }, [studentId])
+  }, [studentId, attempt])
 
   const name = data?.profile.fullName ?? 'Elev'
 
@@ -161,6 +166,7 @@ export function AdminStudentPage() {
                 Toate statisticile <span className="font-normal text-muted-foreground">(pe capitole, EN, progres în timp)</span>
               </summary>
               <div className="space-y-4 px-4 pb-4">
+                {extrasFailed && <LoadFailed message="Statisticile pe capitole nu s-au încărcat." onRetry={() => { setExtrasFailed(false); setAttempt((n) => n + 1) }} />}
                 {mastery && (
                   <HomeSection title="Pe capitole">
                     <Card>

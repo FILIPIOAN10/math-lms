@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { Card, CardContent } from '@/components/ui/card'
 import { ErrorState } from '@/components/ErrorState'
 import { ProgressChart } from '@/components/ProgressChart'
@@ -32,6 +33,10 @@ export function StudentProgressPage() {
   const [game, setGame] = useState<Gamification | null>(null)
   const [board, setBoard] = useState<Leaderboard | null>(null)
 
+  // the chapter views are extras: a failure says so instead of looking like no data, and can be retried
+  const [extrasFailed, setExtrasFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
   useEffect(() => {
     let cancelled = false
     // B: extras - without them the page still shows the grades.
@@ -42,14 +47,14 @@ export function StudentProgressPage() {
       .catch((e) => !cancelled && setError(errorMessage(e)))
     getMyMastery()
       .then((m) => !cancelled && setMastery(m))
-      .catch(() => !cancelled && setMastery([]))
+      .catch(() => !cancelled && setExtrasFailed(true))
     getMyEnMastery()
       .then((m) => !cancelled && setEnMastery(m))
-      .catch(() => !cancelled && setEnMastery([]))
+      .catch(() => !cancelled && setExtrasFailed(true))
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [attempt])
 
   return (
     <div className="p-4">
@@ -84,6 +89,7 @@ export function StudentProgressPage() {
           </HomeSection>
         )}
 
+        {extrasFailed && <LoadFailed message="Statisticile pe capitole nu s-au încărcat." onRetry={() => { setExtrasFailed(false); setAttempt((n) => n + 1) }} />}
         {mastery && (
           <HomeSection title="Pe capitole">
             <Card>

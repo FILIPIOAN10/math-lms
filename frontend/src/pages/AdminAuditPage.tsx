@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
@@ -123,13 +124,16 @@ export function AdminAuditPage() {
     setParams(next, { replace: true })
   }
 
+  // „Mai vechi” failing keeps the rows already shown; its error is its own
+  const [moreError, setMoreError] = useState<{ key: string; message: string } | null>(null)
   const loadMore = () => {
     if (nextBefore === null) return
     setLoadingMore(true)
+    setMoreError(null)
     getAuditLog({ ...query, before: nextBefore, limit: PAGE_SIZE })
       .then((page) => setResult((r) => r && r.key === queryKey
         ? { ...r, entries: [...r.entries, ...page.entries], nextBefore: page.nextBefore } : r))
-      .catch((e) => setResult((r) => r && { ...r, error: errorMessage(e) }))
+      .catch((e) => setMoreError({ key: queryKey, message: errorMessage(e) }))
       .finally(() => setLoadingMore(false))
   }
 
@@ -221,6 +225,7 @@ export function AdminAuditPage() {
           </Card>
         )}
 
+        {moreError?.key === queryKey && entries && <LoadFailed message={moreError.message} onRetry={loadMore} />}
         {nextBefore !== null && entries && (
           <div className="flex justify-center">
             <Button variant="outline" onClick={loadMore} disabled={loadingMore}>

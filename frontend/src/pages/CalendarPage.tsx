@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { CalendarDays, ChevronLeft, ChevronRight, Clipboard, ExternalLink, RotateCw, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -98,11 +99,17 @@ export function CalendarPage() {
     return () => { cancelled = true }
   }, [staff])
 
+  const [eventsFailed, setEventsFailed] = useState(false)
   const loadEvents = useCallback(() => {
     let cancelled = false
+    setEventsFailed(false)
     getCalendarEvents(range.from, range.to, parent ? childId : undefined)
       .then((list) => !cancelled && setEvents(list))
-      .catch((e) => !cancelled && setError(errorMessage(e)))
+      .catch((e) => {
+        if (cancelled) return
+        setError(errorMessage(e))
+        setEventsFailed(true)
+      })
     return () => { cancelled = true }
   }, [childId, parent, range.from, range.to])
 
@@ -273,7 +280,8 @@ export function CalendarPage() {
 
               <section aria-live="polite" className="space-y-2 border-t pt-3">
                 <h3 className="font-medium capitalize">{displayDay.format(localDate(selectedDate))}</h3>
-                {events === null ? <LoadingRows rows={3} label="Se încarcă evenimentele…" />
+                {events === null && eventsFailed ? <LoadFailed message="Evenimentele nu s-au încărcat." onRetry={() => void loadEvents()} />
+                  : events === null ? <LoadingRows rows={3} label="Se încarcă evenimentele…" />
                   : selectedEvents.length === 0 ? <p className="text-sm text-muted-foreground">Nu ai evenimente în această zi.</p>
                     : selectedEvents.map((event) => <EventRow key={event.id} event={event} />)}
               </section>

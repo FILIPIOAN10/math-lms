@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import type { FollowUpComparison as Comparison, FollowUpPair } from '@/lib/api'
@@ -15,19 +16,25 @@ export function FollowUpComparison({ attemptId, load, onOpenPaper }: {
   onOpenPaper: (attemptId: number) => void
 }) {
   const [data, setData] = useState<{ attemptId: number; comparison: Comparison } | null>(null)
+  const [failedFor, setFailedFor] = useState<number | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let live = true
+    setFailedFor(null)
     load(attemptId)
       .then((comparison) => live && setData({ attemptId, comparison }))
-      .catch(() => undefined) // the paper works without it
+      .catch(() => live && setFailedFor(attemptId)) // the paper works without it, but says it is missing
     return () => {
       live = false
     }
-  }, [attemptId, load])
+  }, [attemptId, load, attempt])
 
   // A paper opened after this one keeps nothing of it while its own answer is on the way.
   const comparison = data?.attemptId === attemptId ? data.comparison : null
+  if (failedFor === attemptId) {
+    return <LoadFailed message="Comparația cu testul asemănător nu s-a încărcat." onRetry={() => setAttempt((n) => n + 1)} />
+  }
   if (!comparison) return null
   const { followsUp, followUps } = comparison
   return (

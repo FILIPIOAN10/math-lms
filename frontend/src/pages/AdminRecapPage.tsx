@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { useNavigate } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -49,6 +50,14 @@ export function AdminRecapPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [imageVersion, setImageVersion] = useState<Record<number, number>>({})
 
+  // chapters and classes only feed the filters and the assign dialog: their failure is said, not fatal
+  const [extrasFailed, setExtrasFailed] = useState(false)
+  function loadExtras() {
+    setExtrasFailed(false)
+    listEnChapters().then(setChapters).catch(() => setExtrasFailed(true))
+    listClasses().then(setClasses).catch(() => setExtrasFailed(true))
+  }
+
   async function load() {
     setError(null)
     try {
@@ -58,10 +67,14 @@ export function AdminRecapPage() {
     }
   }
 
+  async function retry() {
+    loadExtras()
+    await load()
+  }
+
   useEffect(() => {
     listRecapExercises().then(setAll).catch((e) => setError(errorMessage(e)))
-    listEnChapters().then(setChapters).catch(() => setChapters([]))
-    listClasses().then(setClasses).catch(() => setClasses([]))
+    loadExtras()
   }, [])
 
   const matching = useMemo(() => (all ?? []).filter((e) => recapMatches(e, filter)), [all, filter])
@@ -93,7 +106,7 @@ export function AdminRecapPage() {
       <div className="space-y-4">
         {header}
         <ErrorState message={error} />
-        <Button variant="outline" onClick={() => void load()}>Reîncearcă</Button>
+        <Button variant="outline" onClick={() => void retry()}>Reîncearcă</Button>
       </div>
     )
   }
@@ -103,6 +116,7 @@ export function AdminRecapPage() {
       {header}
       <TestsTabs current="culegere" />
       {notice && <p role="status" className="text-sm">{notice}</p>}
+      {extrasFailed && <LoadFailed message="Capitolele sau clasele nu s-au încărcat." onRetry={loadExtras} />}
       {all !== null && all.length === 0 ? (
         <Card>
           <CardContent className="py-8 text-center text-sm text-muted-foreground">

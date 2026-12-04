@@ -1,4 +1,5 @@
 import { ChildMistakesSummary } from '@/components/mistakes/MistakeSummaries'
+import { LoadFailed } from '@/components/LoadFailed'
 import { BadgeGrid } from '@/components/Gamification'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -106,6 +107,10 @@ export function ParentChildPage() {
   const [error, setError] = useState<string | null>(null)
   const [badges, setBadges] = useState<Badge[] | null>(null)
 
+  // the chapter views are extras: a failure says so instead of looking like no data, and can be retried
+  const [extrasFailed, setExtrasFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
   useEffect(() => {
     let cancelled = false
     const id = Number(childId)
@@ -121,10 +126,10 @@ export function ParentChildPage() {
       .catch((e) => !cancelled && setError(errorMessage(e)))
     getChildMastery(id)
       .then((m) => !cancelled && setMastery(m))
-      .catch(() => !cancelled && setMastery([]))
+      .catch(() => !cancelled && setExtrasFailed(true))
     getChildEnMastery(id)
       .then((m) => !cancelled && setEnMastery(m))
-      .catch(() => !cancelled && setEnMastery([]))
+      .catch(() => !cancelled && setExtrasFailed(true))
     // Only for the title: the page still works without the name.
     listMyChildren()
       .then((children) => !cancelled && setChildName(children.find((c) => c.id === id)?.fullName ?? null))
@@ -132,7 +137,7 @@ export function ParentChildPage() {
     return () => {
       cancelled = true
     }
-  }, [childId])
+  }, [childId, attempt])
 
   const tests = attempts?.filter((a) => a.mode !== 'PRACTICE') ?? []
   const practice = attempts?.filter((a) => a.mode === 'PRACTICE') ?? []
@@ -185,6 +190,7 @@ export function ParentChildPage() {
                 <BadgeGrid badges={badges} earnedOnly />
               </HomeSection>
             )}
+            {extrasFailed && <LoadFailed message="Statisticile pe capitole nu s-au încărcat." onRetry={() => { setExtrasFailed(false); setAttempt((n) => n + 1) }} />}
             {mastery && (
               <details data-testid="child-chapters" className="space-y-4">
                 <summary className="cursor-pointer font-medium">Pe capitole, în detaliu</summary>

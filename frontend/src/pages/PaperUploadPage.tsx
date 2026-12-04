@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ErrorState } from '@/components/ErrorState'
 import { useParams } from 'react-router-dom'
 import { PaperSheetForm } from '@/components/PaperSheetForm'
 import {
@@ -9,7 +10,7 @@ import {
   uploadQuizPhoto,
   type PaperAttempt,
 } from '@/lib/api'
-import { errorMessage } from '@/lib/errors'
+import { errorKind, errorMessage } from '@/lib/errors'
 import { toast } from '@/lib/toast'
 import { usePageTitle } from '@/lib/usePageTitle'
 
@@ -20,14 +21,14 @@ import { usePageTitle } from '@/lib/usePageTitle'
 export function PaperUploadPage() {
   const { token = '', letter = '' } = useParams()
   const [paper, setPaper] = useState<PaperAttempt | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
   usePageTitle('Lucrarea pe hârtie')
 
   useEffect(() => {
     let cancelled = false
     openPaperAttempt(token, letter.toUpperCase())
       .then((p) => !cancelled && setPaper(p))
-      .catch((e) => !cancelled && setError(errorMessage(e)))
+      .catch((e) => !cancelled && setError(e ?? new Error()))
     return () => {
       cancelled = true
     }
@@ -37,7 +38,10 @@ export function PaperUploadPage() {
     return (
       <div className="mx-auto max-w-xl space-y-2 p-4">
         <h1 className="text-xl font-semibold">Lucrarea pe hârtie</h1>
-        <p role="alert">Codul nu se potrivește cu un test al clasei tale. ({error})</p>
+        {/* „wrong code” only when the server says so; anything else is a failed load, with a way to retry */}
+        {errorKind(error) === 'notFound'
+          ? <p role="alert">Codul nu se potrivește cu un test al clasei tale.</p>
+          : <ErrorState message={errorMessage(error)} error={error} />}
       </div>
     )
   }

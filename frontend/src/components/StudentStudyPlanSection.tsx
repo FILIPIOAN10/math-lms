@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
@@ -26,18 +27,24 @@ export function StudentStudyPlanSection({ studentId }: { studentId: number }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
   useEffect(() => {
     let cancelled = false
+    // another student: never show the previous one's plan while this one loads
+    setPlan(null)
+    setFailed(false)
     getStudentStudyPlan(studentId)
       .then((p) => !cancelled && setPlan(p))
-      .catch(() => undefined)
+      .catch(() => !cancelled && setFailed(true))
     listEnChapters()
       .then((list) => !cancelled && setChapters(list))
       .catch(() => undefined)
     return () => {
       cancelled = true
     }
-  }, [studentId])
+  }, [studentId, attempt])
 
   async function run(action: () => Promise<StudyPlan>) {
     setBusy(true)
@@ -52,6 +59,7 @@ export function StudentStudyPlanSection({ studentId }: { studentId: number }) {
     }
   }
 
+  if (failed) return <LoadFailed message="Planul până la EN nu s-a încărcat." onRetry={() => setAttempt((n) => n + 1)} />
   if (!plan) return null
 
   const pinned = new Set(plan.pins.map((p) => p.chapterId))

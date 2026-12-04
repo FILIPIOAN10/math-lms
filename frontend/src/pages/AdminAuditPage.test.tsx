@@ -90,6 +90,17 @@ describe('AdminAuditPage', () => {
     expect(screen.queryByRole('button', { name: 'Mai vechi' })).not.toBeInTheDocument()
   })
 
+  it('a failed "Mai vechi" keeps the rows shown and says so on its own', async () => {
+    api.getAuditLog
+      .mockResolvedValueOnce({ entries: [entry(9)], nextBefore: 9 })
+      .mockRejectedValueOnce(new Error('down'))
+    renderPage()
+    await screen.findByTestId('audit-row')
+    fireEvent.click(screen.getByRole('button', { name: 'Mai vechi' }))
+    expect(await screen.findByTestId('load-failed')).toBeInTheDocument()
+    expect(screen.getAllByTestId('audit-row')).toHaveLength(1)
+  })
+
   it('names the parent of a link and does not link an approved account to a student page', async () => {
     api.getAuditLog.mockResolvedValue({
       entries: [

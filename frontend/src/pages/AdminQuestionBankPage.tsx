@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
 import { QuestionBankBrowser } from '@/components/QuestionBankBrowser'
@@ -18,9 +19,12 @@ export function AdminQuestionBankPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    listQuizzes().then((list) => setQuizzes(list.filter((q) => q.status === 'DRAFT'))).catch(() => undefined)
-  }, [])
+  const [quizzesFailed, setQuizzesFailed] = useState(false)
+  const loadQuizzes = () => {
+    setQuizzesFailed(false)
+    listQuizzes().then((list) => setQuizzes(list.filter((q) => q.status === 'DRAFT'))).catch(() => setQuizzesFailed(true))
+  }
+  useEffect(loadQuizzes, [])
 
   async function add() {
     const quiz = quizzes.find((q) => q.id === Number(target))
@@ -64,6 +68,7 @@ export function AdminQuestionBankPage() {
             </div>
             <Button disabled={!target || busy} onClick={() => void add()}>{busy ? 'Se adaugă…' : 'Adaugă'}</Button>
             <Button variant="ghost" onClick={() => setSelected([])}>Debifează</Button>
+            {quizzesFailed && <LoadFailed message="Ciornele nu s-au încărcat." onRetry={loadQuizzes} />}
             {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
           </div>
         </div>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -103,16 +104,23 @@ export function AdminAiImportPage() {
   const [classes, setClasses] = useState<SchoolClass[]>([])
   const [chapters, setChapters] = useState<ChapterOption[]>([])
   const [enChapters, setEnChapters] = useState<EnChapterSummary[]>([])
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    listClasses().then(setClasses).catch(() => undefined)
-    listChapterOptions().then(setChapters).catch(() => undefined)
-    listEnChapters().then(setEnChapters).catch(() => undefined) // only the EN chapter choice is missing without it
-  }, [])
+    setFailed(false)
+    const fail = () => setFailed(true)
+    listClasses().then(setClasses).catch(fail)
+    listChapterOptions().then(setChapters).catch(fail)
+    listEnChapters().then(setEnChapters).catch(fail) // only the EN chapter choice is missing without it
+  }, [attempt])
 
   return (
     <div className="p-4">
       <div className="mx-auto max-w-3xl space-y-4">
+        {failed && (
+          <LoadFailed message="Clasele sau capitolele nu s-au încărcat." onRetry={() => setAttempt((n) => n + 1)} />
+        )}
         {importId === null
           ? <UploadView classes={classes} chapters={chapters} />
           : <ImportView key={importId} id={importId} classes={classes} chapters={chapters} enChapters={enChapters} />}
@@ -127,6 +135,7 @@ function UploadView({ classes, chapters }: { classes: SchoolClass[]; chapters: C
   const navigate = useNavigate()
   const [settings, setSettings] = useState<AiImportSettings | null>(null)
   const [recent, setRecent] = useState<AiImport[]>([])
+  const [recentFailed, setRecentFailed] = useState(false)
   const [pages, setPages] = useState<File[]>([])
   const [classId, setClassId] = useState<number | null>(null)
   const [chapterId, setChapterId] = useState<number | null>(null)
@@ -138,7 +147,7 @@ function UploadView({ classes, chapters }: { classes: SchoolClass[]; chapters: C
 
   useEffect(() => {
     getAiImportSettings().then(setSettings).catch((e) => setError(errorMessage(e)))
-    listAiImports().then(setRecent).catch(() => undefined)
+    listAiImports().then(setRecent).catch(() => setRecentFailed(true))
   }, [])
 
   const previews = useMemo(() => pages.map((p) => (isPdf(p) ? '' : URL.createObjectURL(p))), [pages])
@@ -273,6 +282,15 @@ function UploadView({ classes, chapters }: { classes: SchoolClass[]; chapters: C
         </CardContent>
       </Card>
 
+      {recentFailed && (
+        <LoadFailed
+          message="Citirile recente nu s-au încărcat."
+          onRetry={() => {
+            setRecentFailed(false)
+            listAiImports().then(setRecent).catch(() => setRecentFailed(true))
+          }}
+        />
+      )}
       {recent.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-sm font-medium">Citiri recente</h2>

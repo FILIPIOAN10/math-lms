@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { AnnouncementsStrip } from '@/components/Announcements'
 import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
@@ -78,12 +79,15 @@ export function ParentHome() {
   const { user } = useAuth()
   const [overviews, setOverviews] = useState<ChildOverview[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // children whose card could not load: one failed child must not hide the others
+  const [failedChildren, setFailedChildren] = useState<ChildOverview['child'][]>([])
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let cancelled = false
     listMyChildren()
-      .then((children) =>
-        Promise.all(
+      .then(async (children) => {
+        const settled = await Promise.allSettled(
           children.map(async (child) => {
             const [attempts, progress, homework] = await Promise.all([
               getChildAttempts(child.id),
@@ -109,14 +113,16 @@ export function ParentHome() {
               digest,
             }
           }),
-        ),
-      )
-      .then((list) => !cancelled && setOverviews(list))
+        )
+        if (cancelled) return
+        setOverviews(settled.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])))
+        setFailedChildren(children.filter((_, i) => settled[i].status === 'rejected'))
+      })
       .catch((e) => !cancelled && setError(errorMessage(e)))
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [attempt])
 
   if (error) return <ErrorState message={error} />
   if (!overviews) return <LoadingCards />
@@ -137,7 +143,7 @@ export function ParentHome() {
     />
   )
 
-  if (overviews.length === 0) {
+  if (overviews.length === 0 && failedChildren.length === 0) {
     return (
       <div className="space-y-3">
         {checklist}
@@ -152,6 +158,14 @@ export function ParentHome() {
       <AnnouncementsStrip role="PARENT" />
       <UpcomingCalendarCard />
       {checklist}
+      {failedChildren.map((child) => (
+        <Card key={child.id} data-testid="child-card-failed">
+          <CardContent className="space-y-1 py-4">
+            <p className="truncate text-lg font-medium">{child.fullName}</p>
+            <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
+          </CardContent>
+        </Card>
+      ))}
       {overviews.map(({ child, latest, awaiting, homeworkToDo, homeworkOverdue, review, week, weakest, digest }) => (
         <Card key={child.id} data-testid="child-card">
           <CardContent className="space-y-3 py-4">

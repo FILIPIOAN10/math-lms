@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { LoadFailed } from '@/components/LoadFailed'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -477,8 +478,9 @@ function PasswordSection({ account, onChanged }: { account: Account; onChanged: 
 
 // ---------- Sessions ----------
 
-function SessionsSection({ sessions, reload, onLogoutAll }: {
+function SessionsSection({ sessions, failed, reload, onLogoutAll }: {
   sessions: DeviceSession[] | null
+  failed: boolean
   reload: () => Promise<void>
   onLogoutAll: () => void
 }) {
@@ -505,7 +507,9 @@ function SessionsSection({ sessions, reload, onLogoutAll }: {
     >
       <Card>
         <CardContent className="divide-y py-1">
-          {sessions === null ? (
+          {failed ? (
+            <LoadFailed onRetry={() => void reload()} />
+          ) : sessions === null ? (
             <LoadingRows />
           ) : sessions.length === 0 ? (
             <p className="py-3 text-sm text-muted-foreground">Nicio sesiune activă.</p>
@@ -667,8 +671,9 @@ export function AccountPage() {
   const [sessions, setSessions] = useState<DeviceSession[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const [sessionsFailed, setSessionsFailed] = useState(false)
   const reloadSessions = useCallback(
-    () => listSessions().then(setSessions).catch((e) => setError(errorMessage(e))),
+    () => listSessions().then((s) => { setSessions(s); setSessionsFailed(false) }).catch(() => setSessionsFailed(true)),
     [],
   )
 
@@ -679,7 +684,7 @@ export function AccountPage() {
       .catch((e) => !cancelled && setError(errorMessage(e)))
     listSessions()
       .then((s) => !cancelled && setSessions(s))
-      .catch(() => !cancelled && setSessions([]))
+      .catch(() => !cancelled && setSessionsFailed(true))
     return () => {
       cancelled = true
     }
@@ -718,7 +723,7 @@ export function AccountPage() {
             {(account.role === 'TEACHER' || account.role === 'ADMIN') && <MessagingSettingsSection />}
             <PasswordSection account={account} onChanged={() => void reloadSessions()} />
             {(account.role === 'ADMIN' || account.role === 'TEACHER') && <TwoFactorSection />}
-            <SessionsSection sessions={sessions} reload={reloadSessions} onLogoutAll={() => void signOutEverywhere()} />
+            <SessionsSection sessions={sessions} failed={sessionsFailed} reload={reloadSessions} onLogoutAll={() => void signOutEverywhere()} />
             <InstallAppSection />
             <DataSection email={account.email} />
             <EraseSection account={account} confirm={confirm} />

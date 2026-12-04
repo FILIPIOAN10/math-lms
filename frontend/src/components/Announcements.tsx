@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
+import { LoadFailed } from '@/components/LoadFailed'
 import { Link } from 'react-router-dom'
 import { Megaphone, Pin } from 'lucide-react'
 import { MathContent } from '@/components/MathContent'
@@ -63,15 +64,18 @@ export function AnnouncementCard({
 function useAnnouncements(role: Reader) {
   const [list, setList] = useState<Announcement[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let cancelled = false
+    setError(null)
     getMyAnnouncements(role)
       .then((l) => !cancelled && setList(l))
       .catch((e) => !cancelled && setError(errorMessage(e)))
     return () => {
       cancelled = true
     }
-  }, [role])
+  }, [role, attempt])
+  const retry = () => setAttempt((n) => n + 1)
   const read = (id: number) => {
     setList((l) => l?.map((a) => (a.id === id ? { ...a, read: true } : a)) ?? l)
     markAnnouncementRead(role, id).catch((e) => {
@@ -79,7 +83,7 @@ function useAnnouncements(role: Reader) {
       toast({ message: errorMessage(e), tone: 'danger' })
     })
   }
-  return { list, error, read }
+  return { list, error, read, retry }
 }
 
 /**
@@ -87,7 +91,8 @@ function useAnnouncements(role: Reader) {
  * everything else. Nothing at all when there are none (the home page has enough without an empty card).
  */
 export function AnnouncementsStrip({ role }: { role: Reader }) {
-  const { list, read } = useAnnouncements(role)
+  const { list, error, read, retry } = useAnnouncements(role)
+  if (error && !list) return <LoadFailed message="Anunțurile nu s-au încărcat." onRetry={retry} />
   if (!list) return null
   const shown = list.filter((a) => !a.read || a.pinned).slice(0, 3)
   if (shown.length === 0) return null
@@ -103,8 +108,8 @@ export function AnnouncementsStrip({ role }: { role: Reader }) {
 
 /** /anunturi: every live announcement of the reader's classes, pinned first, then newest. */
 export function AnnouncementsList({ role }: { role: Reader }) {
-  const { list, error, read } = useAnnouncements(role)
-  if (error) return <p role="alert" className="text-sm text-destructive">{error}</p>
+  const { list, error, read, retry } = useAnnouncements(role)
+  if (error) return <LoadFailed message={error} onRetry={retry} />
   if (!list) return <LoadingRows label="Se încarcă…" />
   if (list.length === 0) {
     return <p className="text-sm text-muted-foreground">Niciun anunț de la profesori acum.</p>
