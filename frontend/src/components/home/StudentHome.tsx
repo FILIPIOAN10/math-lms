@@ -34,6 +34,7 @@ import { DailyGoalCard, NewBadges } from '@/components/Gamification'
 import { digestWeekLabel, showDigestCard } from '@/lib/gamification'
 import { useAuth } from '@/context/AuthContext'
 import { LoadingCards } from '@/components/LoadingCards'
+import { useCached } from '@/lib/useCached'
 import { HeroCard } from '@/components/HeroCard'
 import { getMistakeNotebook } from '@/lib/api'
 import { homeMistakesLine } from '@/lib/mistakeNotebook'
@@ -192,8 +193,14 @@ function AllClearHero({ review }: { review: ReviewToday | null }) {
  * how the last graded test went and how many wait for the teacher.
  */
 export function StudentHome() {
-  const [data, setData] = useState<StudentData | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  // Shown at once on the way back to the home page, then refreshed (lib/useCached). `receivedAt` travels with the
+  // data, so an open timed test's clock still counts from the server's time of that answer.
+  const cached = useCached('home:student', async (): Promise<StudentData> => {
+    const [assignments, attempts, progress] = await Promise.all([getMyAssignments(), getMyAttempts(), getMyProgress()])
+    return { assignments, attempts, progress, receivedAt: Date.now() }
+  })
+  const data = cached.data
+  const error = cached.error ? errorMessage(cached.error) : null
   const [review, setReview] = useState<ReviewToday | null>(null)
   // Until the review has answered, the big card waits: "Totul e la zi" must not flash before "6 întrebări azi".
   const [reviewSettled, setReviewSettled] = useState(false)
@@ -219,10 +226,6 @@ export function StudentHome() {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([getMyAssignments(), getMyAttempts(), getMyProgress()])
-      .then(([assignments, attempts, progress]) =>
-        !cancelled && setData({ assignments, attempts, progress, receivedAt: Date.now() }))
-      .catch((e) => !cancelled && setError(errorMessage(e)))
     getReviewToday()
       .then((r) => !cancelled && setReview(r))
       .catch(() => undefined) // the home still works without the review card
@@ -232,8 +235,7 @@ export function StudentHome() {
     }
   }, [])
 
-  if (error) return <ErrorState message={error} />
-  if (!data) return <LoadingCards />
+  if (!data) return error ? <ErrorState message={error} /> : <LoadingCards />
 
   const todo = todoAssignments(data.assignments)
   const homeworkQuizIds = new Set(todo.map((a) => a.quizId))

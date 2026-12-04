@@ -68,6 +68,7 @@ import { FILTER_FROM, matchesQuery } from '@/lib/search'
 import { shrinkImage } from '@/lib/image'
 import { cn } from '@/lib/utils'
 import { LoadingCards } from '@/components/LoadingCards'
+import { useCached } from '@/lib/useCached'
 import { ATTEMPT_CHOICES, QuizDialog } from '@/components/quiz/QuizDialog'
 import { ItemDialog } from '@/components/quiz/ItemDialog'
 import { ItemCard } from '@/components/quiz/ItemCard'
@@ -120,7 +121,9 @@ export function AdminQuizzesPage() {
   const navigate = useNavigate()
   const { confirm, dialog: confirmDialog } = useConfirm()
 
-  const [quizzes, setQuizzes] = useState<QuizSummary[]>([])
+  // The list shows at once on the way back to it, then refreshes (lib/useCached).
+  const quizList = useCached('teacher:quizzes', listQuizzes)
+  const quizzes = quizList.data ?? []
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [classFilter, setClassFilter] = useState('')
@@ -136,9 +139,10 @@ export function AdminQuizzesPage() {
   const [enChapters, setEnChapters] = useState<EnChapterSummary[]>([])
   const [loadedQuiz, setQuiz] = useState<QuizDetail | null>(null)
   const [loadError, setLoadError] = useState<{ id: number; message: string } | null>(null)
-  const [loading, setLoading] = useState(true)
+  const loading = quizList.data === null && quizList.error === null
   const [error, setError] = useState<string | null>(null)
-  const [listError, setListError] = useState<string | null>(null)
+  const [classesError, setListError] = useState<string | null>(null)
+  const listError = classesError ?? (quizList.data === null && quizList.error !== null ? errorMessage(quizList.error) : null)
   // One dialog at a time: the test's details, or a question (none = a new one).
   const [dialog, setDialog] = useState<Open>(null)
   const [importing, setImporting] = useState(false)
@@ -171,10 +175,6 @@ export function AdminQuizzesPage() {
 
   useEffect(() => {
     void loadSummaries()
-    listQuizzes()
-      .then(setQuizzes)
-      .catch((e) => setListError(errorMessage(e)))
-      .finally(() => setLoading(false))
     listClasses()
       .then(setClasses)
       .catch((e) => setListError(errorMessage(e)))
@@ -233,7 +233,7 @@ export function AdminQuizzesPage() {
     ...(aiGradingOn ? [{ label: 'Barem din poze (AI)', onClick: () => setReadingBarem(true) }] : []),
   ] : []
 
-  const reloadList = () => Promise.all([listQuizzes().then(setQuizzes), loadSummaries()])
+  const reloadList = () => Promise.all([quizList.reload(), loadSummaries()])
 
   useEffect(() => {
     // (through a resolved promise: a missing answer - an older server - just means nothing is shared)

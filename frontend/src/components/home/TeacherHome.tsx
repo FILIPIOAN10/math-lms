@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Bell, BookOpen, ClipboardList, History, PenLine, TriangleAlert, UserCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -28,6 +28,7 @@ import { errorMessage } from '@/lib/errors'
 import { formatDate, roCount } from '@/lib/format'
 import { firstRunSteps, upcomingDeadlines, type FirstRunStep } from '@/lib/home'
 import { LoadingCards } from '@/components/LoadingCards'
+import { useCached } from '@/lib/useCached'
 import { cn } from '@/lib/utils'
 import { ExplanationRequestsSection } from '@/components/ExplanationRequestsSection'
 
@@ -57,8 +58,6 @@ interface TeacherData {
  * answer looks wrong comes first: it marks every paper wrong until the teacher fixes it on Statistici.
  */
 export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
-  const [data, setData] = useState<TeacherData | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const [firstRun, setFirstRun] = useState<FirstRunStep[] | null>(null)
   const [loadedAt] = useState(() => Date.now())
   /** Assignment id -> who has not handed in yet, only for deadlines with a few students left. */
@@ -66,6 +65,9 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
   const [keysToCheck, setKeysToCheck] = useState<KeyToCheck[]>([])
   // "Trimite reminder": the homework whose reminder is on its way (its button waits), and the yes/no before emailing.
   const [reminding, setReminding] = useState<number | null>(null)
+  /** Assignment id -> when its reminder went out in this visit (the cached list may still have the older value). */
+  const [remindedAt, setRemindedAt] = useState<Record<number, string>>({})
+  const alive = useRef(true)
   const { confirm, dialog: confirmDialog } = useConfirm()
 
   /** Emails now the students who have not handed in, after a yes: it cannot be taken back, so it is asked first. */
@@ -83,10 +85,7 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
     setReminding(a.id)
     try {
       const sent = await sendAssignmentReminder(a.id)
-      setData((d) => d && {
-        ...d,
-        assignments: d.assignments.map((x) => (x.id === a.id ? { ...x, manualReminderAt: sent.sentAt } : x)),
-      })
+      setRemindedAt((m) => ({ ...m, [a.id]: sent.sentAt }))
       toast({
         tone: 'success',
         message: `Reminder trimis: ${roCount(sent.students, 'elev', 'elevi')}`
@@ -99,53 +98,55 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
     }
   }
 
-  useEffect(() => {
-    let cancelled = false
+  // Shown at once on the way back to the home page (lib/useCached), then refreshed. The hints under it - the names
+  // still missing, the first-run checklist (T7), the answer keys to check - load after each refresh and are not cached:
+  // if one of their lists fails it is simply not shown.
+  const cached = useCached(`home:teacher:${canApprove}`, async (): Promise<TeacherData> => {
     const pendingUsers = canApprove ? listPendingUsers().then((list) => list.length) : Promise.resolve(null)
-    Promise.all([listAttemptsForGrading('SUBMITTED'), pendingUsers, listAssignments()])
-      .then(([toGrade, pending, assignments]) => {
-        if (cancelled) return
-        setData({ toGrade, pending, assignments })
-        // The names are a hint on top of the counts: a deadline whose list fails simply shows no names.
-        upcomingDeadlines(assignments, loadedAt)
-          .filter((a) => a.enrolled > a.done && a.enrolled - a.done <= MISSING_NAMES_MAX)
-          .forEach((a) =>
-            getAssignmentStatus(a.id)
-              .then((list) => {
-                if (cancelled) return
-                const names = list
-                  .filter((st) => st.state === 'NOT_STARTED' || st.state === 'IN_PROGRESS')
-                  .map((st) => st.fullName)
-                setMissing((m) => ({ ...m, [a.id]: names }))
-              })
-              .catch(() => undefined),
-          )
-        // The first-run checklist (T7) and the answer keys to check are a help, not the page: if these lists fail
-        // they are simply not shown.
-        const quizzes = listQuizzes()
-        Promise.all([listClasses(), listActiveUsers('STUDENT'), quizzes])
-          .then(([classes, students, list]) => !cancelled && setFirstRun(firstRunSteps({
-            classes: classes.length, students: students.length, quizzes: list.length, assignments: assignments.length,
-          })))
-          .catch(() => undefined)
-        Promise.all([quizzes, listQuizSummaries()])
-          .then(([list, summaries]) => {
-            if (cancelled) return
-            const titles = new Map(list.map((q) => [q.id, q.title]))
-            setKeysToCheck(summaries
-              .filter((s) => s.toCheck > 0 && titles.has(s.quizId))
-              .map((s) => ({ quizId: s.quizId, title: titles.get(s.quizId) ?? '', count: s.toCheck })))
-          })
-          .catch(() => undefined)
-      })
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-    return () => {
-      cancelled = true
-    }
-  }, [canApprove, loadedAt])
+    const [toGrade, pending, assignments] = await Promise.all([listAttemptsForGrading('SUBMITTED'), pendingUsers, listAssignments()])
+    loadHints(assignments)
+    return { toGrade, pending, assignments }
+  })
+  useMountedFlag(alive)
 
-  if (error) return <ErrorState message={error} />
-  if (!data) return <LoadingCards />
+  function loadHints(assignments: AssignmentSummary[]) {
+    upcomingDeadlines(assignments, loadedAt)
+      .filter((a) => a.enrolled > a.done && a.enrolled - a.done <= MISSING_NAMES_MAX)
+      .forEach((a) =>
+        getAssignmentStatus(a.id)
+          .then((list) => {
+            if (!alive.current) return
+            const names = list
+              .filter((st) => st.state === 'NOT_STARTED' || st.state === 'IN_PROGRESS')
+              .map((st) => st.fullName)
+            setMissing((m) => ({ ...m, [a.id]: names }))
+          })
+          .catch(() => undefined),
+      )
+    const quizzes = listQuizzes()
+    Promise.all([listClasses(), listActiveUsers('STUDENT'), quizzes])
+      .then(([classes, students, list]) => alive.current && setFirstRun(firstRunSteps({
+        classes: classes.length, students: students.length, quizzes: list.length, assignments: assignments.length,
+      })))
+      .catch(() => undefined)
+    Promise.all([quizzes, listQuizSummaries()])
+      .then(([list, summaries]) => {
+        if (!alive.current) return
+        const titles = new Map(list.map((q) => [q.id, q.title]))
+        setKeysToCheck(summaries
+          .filter((s) => s.toCheck > 0 && titles.has(s.quizId))
+          .map((s) => ({ quizId: s.quizId, title: titles.get(s.quizId) ?? '', count: s.toCheck })))
+      })
+      .catch(() => undefined)
+  }
+
+  const data: TeacherData | null = cached.data && {
+    ...cached.data,
+    assignments: cached.data.assignments.map((x) => (remindedAt[x.id] ? { ...x, manualReminderAt: remindedAt[x.id] } : x)),
+  }
+  const error = cached.error ? errorMessage(cached.error) : null
+
+  if (!data) return error ? <ErrorState message={error} /> : <LoadingCards />
 
   const open = data.assignments.filter((a) => !a.overdue).length
   const deadlines = upcomingDeadlines(data.assignments, loadedAt)
@@ -358,4 +359,14 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
       />
     </div>
   )
+}
+
+/** Keeps `alive` true while the component is mounted, so late answers are dropped after it leaves. */
+function useMountedFlag(alive: { current: boolean }) {
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [alive])
 }
