@@ -27,9 +27,9 @@ export function AiProposalPanel({ proposal, max, canRequest, readOnly, onRequest
     ) : null
   }
   return (
-    <div data-testid="ai-proposal" className="space-y-2 rounded-lg border border-sky-500/30 bg-sky-500/10 p-3 text-sm">
+    <div data-testid="ai-proposal" className="space-y-2 rounded-lg border border-info/30 bg-info/10 p-3 text-sm">
       {(proposal.status === 'QUEUED' || proposal.status === 'RUNNING') && (
-        <p role="status" className="text-sky-900 dark:text-sky-100">
+        <p role="status" className="text-foreground">
           AI-ul citește rezolvarea… propunerea apare aici în câteva minute.
         </p>
       )}
@@ -41,11 +41,11 @@ export function AiProposalPanel({ proposal, max, canRequest, readOnly, onRequest
       )}
       {proposal.status === 'DONE' && (
         <>
-          <p className="font-medium text-sky-900 dark:text-sky-100">
+          <p className="font-medium text-foreground">
             Propunere AI: {proposal.points} / {max} p
             {proposal.confidence && <span className="font-normal"> · {CONFIDENCE[proposal.confidence]}</span>}
           </p>
-          {proposal.reason && <MathContent className="text-sky-900 dark:text-sky-100">{proposal.reason}</MathContent>}
+          {proposal.reason && <MathContent className="text-foreground">{proposal.reason}</MathContent>}
           {!readOnly && (
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" size="sm" onClick={onAccept}>Acceptă propunerea AI</Button>

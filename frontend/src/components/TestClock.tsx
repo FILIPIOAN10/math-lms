@@ -11,7 +11,7 @@ export function ClockPill({ seconds }: { seconds: number }) {
       data-testid="clock-pill"
       className={cn(
         'rounded-full px-2 py-0.5 text-xs font-semibold',
-        seconds < URGENT_SECONDS ? 'bg-red-600 text-white' : 'bg-warm text-neutral-900',
+        seconds < URGENT_SECONDS ? 'bg-destructive text-white dark:text-background' : 'bg-warm text-neutral-900',
       )}
     >
       {seconds > 0 ? clockText(seconds) : '⏱ Timpul a expirat'}

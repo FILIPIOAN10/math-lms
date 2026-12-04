@@ -676,11 +676,11 @@ function DraftCard({ draft: d, place, enChapters, onChange, pageUrl, barem = nul
                                 onClick={() => onChange({ correct: d.correct === i ? null : i })}
                                 className={`flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-left text-sm ${
                                   d.correct === i
-                                    ? 'border-green-600 bg-green-50 font-medium dark:bg-green-950/40'
+                                    ? 'border-success bg-success/10 font-medium'
                                     : 'hover:bg-muted/60'}`}>
                           <span className="font-semibold">{optionLetter(i)})</span>
                           <MathContent inline>{option}</MathContent>
-                          {d.correct === i && <span className="ml-auto text-green-700 dark:text-green-400">✓</span>}
+                          {d.correct === i && <span className="ml-auto text-success-foreground">✓</span>}
                         </button>
                       ))}
                     </div>

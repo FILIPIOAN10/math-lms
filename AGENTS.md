@@ -22,8 +22,10 @@ Run the whole suite only when asked.
 ## Project rules
 - UI text in Romanian; code, comments and commits in English.
 - UI wording: "Test" (never "Quiz"), "Întrebare" for an item.
-- Colours only from the theme in frontend/src/index.css (primary, destructive, success,
-  warning, warm, muted, chart-*). No classes like text-red-600.
+- Colours only from the theme in frontend/src/index.css (primary, accent, destructive, success,
+  warning, info, warm, muted, chart-*). No classes like text-red-600. Deliberate exceptions:
+  paper pages (Print*, ProgressReportView), the live projector and answer colours (lib/live.ts),
+  Confetti, the textbook-green chapter heading (EnChapterPage), dark text on bg-warm.
 - Loading state: the LoadingCards component, not plain text.
 - Row menu: RowMenu. Dialog: components/ui/dialog.
 - AI: every call goes through GeminiClient and AiUsageRecorder; the daily limits stay.

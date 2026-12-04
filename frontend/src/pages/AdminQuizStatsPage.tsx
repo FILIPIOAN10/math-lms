@@ -368,7 +368,7 @@ export function AdminQuizStatsPage() {
                             Întrebarea {label} · {itemTypeLabel(item.type)} · {item.points} p
                           </span>
                           {hardest?.itemId === item.itemId && (
-                            <span className="rounded bg-rose-500/15 px-1.5 py-0.5 text-xs text-rose-700 dark:text-rose-300">
+                            <span className="rounded bg-destructive/15 px-1.5 py-0.5 text-xs text-destructive">
                               cel mai greu
                             </span>
                           )}

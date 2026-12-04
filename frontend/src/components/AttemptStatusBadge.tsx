@@ -2,7 +2,7 @@ import { type QuizAttemptStatus } from '@/lib/api'
 
 const LABELS: Record<QuizAttemptStatus, { text: string; className: string }> = {
   IN_PROGRESS: { text: 'În lucru', className: 'bg-warning/15 text-warning-foreground' },
-  SUBMITTED: { text: 'Trimis — în corectare', className: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' },
+  SUBMITTED: { text: 'Trimis — în corectare', className: 'bg-info/15 text-info-foreground' },
   GRADED: { text: 'Notat', className: 'bg-success/15 text-success-foreground' },
 }
 

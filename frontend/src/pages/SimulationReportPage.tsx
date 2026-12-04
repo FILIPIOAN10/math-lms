@@ -58,7 +58,7 @@ export function SimulationReportPage() {
           {report.sections.map((s) => (
             <li key={s.section} className="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm">
               <span className="font-medium">{s.section}</span>
-              <span className={s.seconds > s.recommendedMinutes * 60 * 1.25 ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}>
+              <span className={s.seconds > s.recommendedMinutes * 60 * 1.25 ? 'text-warning-foreground' : 'text-muted-foreground'}>
                 {minutesLine(s.seconds, s.recommendedMinutes)}
               </span>
               <span>{s.points} / {s.maxPoints} p</span>

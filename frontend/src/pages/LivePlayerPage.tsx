@@ -154,7 +154,7 @@ export function LivePlayerPage() {
           <div className="text-center text-lg" role="status" data-testid="live-feedback">
             {state.phase === 'QUESTION' && answered && 'Răspuns trimis ✓'}
             {state.phase === 'QUESTION' && !answered && closed && 'Timpul a expirat.'}
-            {state.phase === 'REVEAL' && state.myAnswer?.correct === true && <b className="text-emerald-600">Corect!</b>}
+            {state.phase === 'REVEAL' && state.myAnswer?.correct === true && <b className="text-success-foreground">Corect!</b>}
             {state.phase === 'REVEAL' && state.myAnswer?.correct === false && (
               <span>Răspunsul corect era {q.type === 'NUMERIC' ? state.correctValue : q.options.find((o) => o.id === state.correctOptionId)?.letter}.</span>
             )}

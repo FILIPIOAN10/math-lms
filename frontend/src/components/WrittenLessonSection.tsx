@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils'
 const COLOUR_CLASS: Record<WrittenLessonClaim['colour'], string> = {
   green: 'border-l-success bg-success/5',
   yellow: 'border-l-warning bg-warning/10',
-  red: 'border-l-red-600 bg-red-500/10',
+  red: 'border-l-destructive bg-destructive/10',
 }
 
 /** The bits of HTML a transcription left in a source (<u>, <b>, <br>…): the reader would show them as text. */
@@ -142,7 +142,7 @@ export function WrittenLessonSection({ chapterId, teacher, photoUrl }: {
 
   return (
     <HomeSection title="Lecția">
-      <p className={cn('text-sm', !approved && red > 0 && !edited ? 'font-medium text-red-700 dark:text-red-400'
+      <p className={cn('text-sm', !approved && red > 0 && !edited ? 'font-medium text-destructive'
         : 'text-muted-foreground')}>{state}</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="outline" aria-expanded={reviewing} onClick={() => setReviewing((r) => !r)}>
@@ -168,7 +168,7 @@ export function WrittenLessonSection({ chapterId, teacher, photoUrl }: {
           </Button>
         )}
       </div>
-      {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
       {editing !== null && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">

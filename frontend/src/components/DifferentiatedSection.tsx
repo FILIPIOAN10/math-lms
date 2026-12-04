@@ -18,7 +18,7 @@ export function DifferentiatedSection({ homeworks, now }: { homeworks: Different
             <div className="min-w-0">
               <p className="truncate font-medium">
                 {h.title} <span className="font-normal text-muted-foreground">· {h.className}</span>
-                <span className="ml-2 rounded-full bg-violet-500/15 px-2 py-0.5 text-xs font-medium text-violet-700 dark:text-violet-300">
+                <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
                   Diferențiată · {roCount(h.students, 'elev', 'elevi')}
                 </span>
               </p>

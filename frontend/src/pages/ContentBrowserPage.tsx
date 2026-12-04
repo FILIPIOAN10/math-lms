@@ -23,7 +23,7 @@ import { LoadingCards } from '@/components/LoadingCards'
 const DIFFICULTY_STYLE: Record<Difficulty, { label: string; className: string }> = {
   EASY: { label: 'Ușor', className: 'bg-success/15 text-success-foreground' },
   MEDIUM: { label: 'Mediu', className: 'bg-warning/15 text-warning-foreground' },
-  HARD: { label: 'Dificil', className: 'bg-rose-500/15 text-rose-700 dark:text-rose-300' },
+  HARD: { label: 'Dificil', className: 'bg-destructive/15 text-destructive' },
 }
 
 function DifficultyBadge({ difficulty }: { difficulty: Difficulty }) {

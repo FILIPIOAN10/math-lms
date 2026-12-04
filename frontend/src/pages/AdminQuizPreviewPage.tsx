@@ -56,7 +56,7 @@ export function AdminQuizPreviewPage() {
         {!quiz && !error && <LoadingCards />}
         {quiz && (
           <>
-            <p data-testid="preview-note" className="rounded-lg border border-sky-500/40 bg-sky-500/10 p-3 text-sm">
+            <p data-testid="preview-note" className="rounded-lg border border-info/40 bg-info/10 p-3 text-sm">
               Așa vede elevul testul: {quiz.items.length} {quiz.items.length === 1 ? 'întrebare' : 'întrebări'}, {total} p.
               Răspunsurile corecte și baremul sunt ascunse, iar aici nu se salvează nimic.
             </p>

@@ -3,7 +3,7 @@ export function NewResultBadge() {
   return (
     <span
       data-testid="new-result"
-      className="rounded-md bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-800 dark:text-sky-200"
+      className="rounded-md bg-info/15 px-2 py-0.5 text-xs font-medium text-info-foreground"
     >
       Nou
     </span>

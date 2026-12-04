@@ -201,7 +201,7 @@ export function ItemGradeForm({
                   className="mt-1 text-xs"
                 />
                 {proposedFor(part.id) && (
-                  <p className="mt-1 text-xs text-sky-900 dark:text-sky-100">
+                  <p className="mt-1 text-xs text-foreground">
                     <span className="font-medium">AI: {proposedFor(part.id)!.points} p</span>
                     {proposedFor(part.id)!.reason && <> — <MathContent inline>{proposedFor(part.id)!.reason!}</MathContent></>}
                   </p>

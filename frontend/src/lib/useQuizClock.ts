@@ -16,7 +16,7 @@ export const TIMER_CLASSES: Record<TimerTone, string> = {
   // Opaque: the bar sits over the questions as they scroll under it. Mixed in OKLab: in OKLCH the hue would travel
   // from amber toward white's 0° and the bar would turn pink.
   warning: 'bg-[color-mix(in_oklab,var(--warning)_25%,var(--background))] text-foreground',
-  danger: 'bg-destructive text-white dark:text-neutral-950',
+  danger: 'bg-destructive text-white dark:text-background',
 }
 
 /**

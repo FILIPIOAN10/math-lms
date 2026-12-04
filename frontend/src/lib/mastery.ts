@@ -18,17 +18,17 @@ export const MASTERY_LABELS: Record<MasteryLevel, string> = {
 
 /** Cell / chip background + text, tuned for both themes. */
 export const MASTERY_TONES: Record<MasteryLevel, string> = {
-  high: 'bg-emerald-500/20 text-emerald-900 dark:text-emerald-100',
-  mid: 'bg-amber-400/25 text-amber-900 dark:text-amber-100',
-  low: 'bg-red-500/20 text-red-900 dark:text-red-100',
+  high: 'bg-success/20 text-foreground',
+  mid: 'bg-warning/25 text-foreground',
+  low: 'bg-destructive/20 text-foreground',
   none: 'bg-muted text-muted-foreground',
 }
 
 /** The filled part of a progress bar. */
 export const MASTERY_BARS: Record<MasteryLevel, string> = {
-  high: 'bg-emerald-500',
-  mid: 'bg-amber-400',
-  low: 'bg-red-500',
+  high: 'bg-success',
+  mid: 'bg-warning',
+  low: 'bg-destructive',
   none: 'bg-transparent',
 }
 

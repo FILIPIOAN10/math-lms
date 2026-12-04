@@ -131,9 +131,9 @@ describe('AdminMasteryPage', () => {
     const [fractii, ecuatii] = within(average).getAllByRole('cell')
     expect(fractii).toHaveTextContent('80%') // 90, 60, 90 - three students: a real class average, coloured
     expect(fractii).not.toHaveTextContent('elevi')
-    expect(fractii.className).toMatch(/emerald/)
+    expect(fractii.className).toMatch(/success/)
     expect(ecuatii).toHaveTextContent('40%din 2 elevi')
-    expect(ecuatii.className).not.toMatch(/rose|red|destructive|amber|emerald/)
+    expect(ecuatii.className).not.toMatch(/rose|red|destructive|amber|emerald|success|warning/)
   })
 
   it('explains what to do when the class has no chapters', async () => {

@@ -34,7 +34,7 @@ export function ItemCard({ item, label, local, chapterTitle, enChapter, onEdit, 
               <p className="text-sm font-medium">
                 {local}. {itemTypeLabel(item.type)} · {item.points} p
                 {item.chapterId !== null && (
-                  <span className="ml-2 rounded-md bg-sky-500/15 px-1.5 py-0.5 text-xs font-medium text-sky-800 dark:text-sky-200">
+                  <span className="ml-2 rounded-md bg-info/15 px-1.5 py-0.5 text-xs font-medium text-info-foreground">
                     {chapterTitle ?? 'alt capitol'}
                   </span>
                 )}
@@ -43,7 +43,7 @@ export function ItemCard({ item, label, local, chapterTitle, enChapter, onEdit, 
                     data-testid="item-en-chapter"
                     title={`Dacă greșește, elevul e trimis la ${enChapter.code} ${enChapter.title}`
                       + (item.enChapterId == null ? ' (automat, după enunț sau locul din test)' : '')}
-                    className="ml-2 rounded-md bg-violet-500/15 px-1.5 py-0.5 text-xs font-medium text-violet-800 dark:text-violet-200"
+                    className="ml-2 rounded-md bg-accent px-1.5 py-0.5 text-xs font-medium text-accent-foreground"
                   >
                     → {enChapter.code}
                   </span>

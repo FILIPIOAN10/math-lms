@@ -289,7 +289,7 @@ export function CalendarPage() {
                   <p className="mt-1 text-sm text-muted-foreground">Calendarul se actualizează automat. Linkul este privat și poate fi revocat oricând.</p>
                 </div>
               </div>
-              {subscriptionActive && <p role="status" className="text-sm text-emerald-700">Abonamentul este activ.</p>}
+              {subscriptionActive && <p role="status" className="text-sm text-success-foreground">Abonamentul este activ.</p>}
               {feedUrl ? (
                 <div className="space-y-3">
                   <div className="flex flex-col gap-2 sm:flex-row">

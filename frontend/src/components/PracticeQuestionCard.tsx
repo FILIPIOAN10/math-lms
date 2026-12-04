@@ -147,8 +147,8 @@ export function PracticeQuestionCard({
         {!revealed && hints.length > 0 && (
           <div data-testid={`${name}-hints`} className="space-y-2">
             {hints.slice(0, hintsShown).map((hint, i) => (
-              <div key={i} className="rounded-lg border border-sky-500/40 bg-sky-500/10 p-3 text-sm">
-                <p className="text-xs font-medium text-sky-800 dark:text-sky-200">Indiciul {i + 1}</p>
+              <div key={i} className="rounded-lg border border-info/40 bg-info/10 p-3 text-sm">
+                <p className="text-xs font-medium text-info-foreground">Indiciul {i + 1}</p>
                 <MathContent>{hint}</MathContent>
               </div>
             ))}

@@ -470,7 +470,7 @@ export function AdminAssignmentsPage() {
                       </span>
                     )}
                     {a.forStudents > 0 && (
-                      <span className="ml-2 rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-700 dark:text-sky-300">
+                      <span className="ml-2 rounded-full bg-info/15 px-2 py-0.5 text-xs font-medium text-info-foreground">
                         Recuperare · doar {roCount(a.forStudents, 'elev', 'elevi')}
                       </span>
                     )}
@@ -523,7 +523,7 @@ export function AdminAssignmentsPage() {
                             </span>
                           )}
                         </td>
-                        <td>{s.excused ? <span className="font-medium text-sky-700 dark:text-sky-300">Scutit</span> : STATE_LABEL[s.state]}</td>
+                        <td>{s.excused ? <span className="font-medium text-info-foreground">Scutit</span> : STATE_LABEL[s.state]}</td>
                         <td>
                           {s.submittedAt ? formatDate(s.submittedAt) : '—'}
                           {s.late && <span className="ml-1 text-warning-foreground">(cu întârziere)</span>}

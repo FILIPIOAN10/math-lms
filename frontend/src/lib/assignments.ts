@@ -4,7 +4,7 @@ export type BadgeTone = 'info' | 'success' | 'warning' | 'danger'
 
 /** The colours of a status pill. */
 export const BADGE_TONES: Record<BadgeTone, string> = {
-  info: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+  info: 'bg-info/15 text-info-foreground',
   success: 'bg-success/15 text-success-foreground',
   warning: 'bg-warning/15 text-warning-foreground',
   danger: 'bg-destructive/15 text-destructive',

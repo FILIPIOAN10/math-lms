@@ -6,7 +6,7 @@ export function AttemptModeBadge({ mode }: { mode: AttemptMode }) {
   return (
     <span
       data-testid="mode-badge"
-      className="rounded-md bg-violet-500/15 px-2 py-0.5 text-xs font-medium text-violet-700 dark:text-violet-300"
+      className="rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground"
     >
       Exersare
     </span>

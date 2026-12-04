@@ -40,7 +40,7 @@ export function EnMasteryList({ rows, showCodes = true }: { rows: EnChapterMaste
   return (
     <div className="space-y-4">
       {weakest.length > 0 && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-sm" data-testid="en-weakest">
+        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm" data-testid="en-weakest">
           <p className="font-medium">De recapitulat întâi:</p>
           <ul className="mt-1 space-y-1">
             {weakest.map((row) => (

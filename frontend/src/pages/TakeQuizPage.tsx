@@ -823,7 +823,7 @@ export function TakeQuizPage() {
       {practice && (
         <div
           data-testid="quiz-practice-banner"
-          className="fixed inset-x-0 top-0 z-10 border-b bg-violet-100 p-2 text-center text-sm font-semibold text-violet-800 dark:bg-violet-950 dark:text-violet-200"
+          className="fixed inset-x-0 top-0 z-10 border-b bg-accent p-2 text-center text-sm font-semibold text-accent-foreground"
         >
           Exersare — răspunsurile se verifică pe loc, fără notă
         </div>
@@ -887,7 +887,7 @@ export function TakeQuizPage() {
             role="status"
             data-testid="connection-banner"
             className={cn(
-              'sticky z-10 rounded-lg border border-warning/50 bg-amber-100 p-3 text-sm font-medium text-amber-950 dark:bg-warning/20 dark:text-amber-100',
+              'sticky z-10 rounded-lg border border-warning/50 bg-[color-mix(in_oklab,var(--warning)_20%,var(--background))] p-3 text-sm font-medium text-foreground',
               timeLeft !== null || practice ? 'top-12' : 'top-2',
             )}
           >

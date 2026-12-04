@@ -46,6 +46,15 @@ describe.each([':root', '.dark'] as const)('%s secondary text', (selector) => {
   })
 })
 
+describe.each([':root', '.dark'] as const)('%s coloured text from the theme', (selector) => {
+  const t = tokens(selector)
+
+  // Chips and lines that replaced fixed palette colours (text-sky-700, text-green-700...): readable on every surface.
+  it.each(['info-foreground', 'success-foreground', 'destructive', 'accent-foreground'])('%s reads at 4.5:1 or more on the card', (fg) => {
+    expect(contrast(t[fg], t.card)).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
 describe('the last minute of a test timer', () => {
   it('reads at 4.5:1 or more in white on the light theme\'s red', () => {
     expect(contrast('oklch(1 0 0)', tokens(':root').destructive)).toBeGreaterThanOrEqual(4.5)
