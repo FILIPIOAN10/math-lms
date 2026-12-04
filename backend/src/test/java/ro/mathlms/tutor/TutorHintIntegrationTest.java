@@ -59,6 +59,7 @@ class TutorHintIntegrationTest {
     @Autowired private QuizItemRepository itemRepository;
     @Autowired private QuizItemHintRepository hintRepository;
     @MockitoBean private TutorClient tutor;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private User teacher;
 
@@ -113,6 +114,9 @@ class TutorHintIntegrationTest {
         assertThat(body.get("levels").get(0).get("sources").get(0).get("bookPage").asInt()).isEqualTo(12);
         assertThat(body.get("refusal").isNull()).isTrue();
         assertThat(body.get("costUsd").asDouble()).isEqualTo(0.00035);
+        // what it cost is on the monthly AI bill
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM ai_usage WHERE feature = 'tutor-hints' AND input_tokens = 1500"
+                + " AND output_tokens = 400 AND created_at > now() - interval '1 minute'", Long.class)).isPositive();
         // a proposal is not an edit
         assertThat(hintRepository.findByItemIdOrderByPosition(grila.getId())).isEmpty();
         assertThat(itemRepository.findById(grila.getId()).orElseThrow().getSolution()).isNull();

@@ -46,10 +46,11 @@ export function TutorHintsPanel({
   async function ask() {
     setBusy(true)
     setError(null)
-    setResult(null)
-    setUsed(new Set())
     try {
-      setResult(await suggestTutorHints(itemId))
+      // The previous levels stay on screen until the new ones arrive (a failed ask keeps them, and they were paid for).
+      const fresh = await suggestTutorHints(itemId)
+      setResult(fresh)
+      setUsed(new Set())
     } catch (e) {
       setError(errorMessage(e))
     } finally {

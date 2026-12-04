@@ -24,7 +24,8 @@ class TutorHintServiceTest {
         QuizItemRepository items = mock(QuizItemRepository.class);
         TutorHintService service = new TutorHintService(
                 new TutorProperties(false, "http://localhost:8001", "t", Duration.ofSeconds(55), false, 20), client, items,
-                mock(QuizOptionRepository.class), mock(QuizItemPartRepository.class), mock(PlatformTransactionManager.class));
+                mock(QuizOptionRepository.class), mock(QuizItemPartRepository.class), mock(PlatformTransactionManager.class),
+                ro.mathlms.aiusage.AiUsageRecorder.NONE);
 
         assertThat(service.settings().enabled()).isFalse();
         assertThatThrownBy(() -> service.suggest(7L)).isInstanceOfSatisfying(ResponseStatusException.class,

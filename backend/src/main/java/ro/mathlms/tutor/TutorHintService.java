@@ -1,5 +1,6 @@
 package ro.mathlms.tutor;
 
+import ro.mathlms.aiusage.AiUsageRecorder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -60,10 +61,12 @@ public class TutorHintService {
     private final QuizOptionRepository optionRepository;
     private final QuizItemPartRepository partRepository;
     private final TransactionTemplate readOnly;
+    private final AiUsageRecorder usage;
 
     public TutorHintService(TutorProperties properties, TutorClient client, QuizItemRepository itemRepository,
                             QuizOptionRepository optionRepository, QuizItemPartRepository partRepository,
-                            PlatformTransactionManager transactionManager) {
+                            PlatformTransactionManager transactionManager, AiUsageRecorder usage) {
+        this.usage = usage;
         this.properties = properties;
         this.client = client;
         this.itemRepository = itemRepository;
@@ -85,6 +88,9 @@ public class TutorHintService {
         // Read in one short transaction, so none stays open while the model writes.
         Exercise exercise = readOnly.execute(status -> exercise(itemId));
         TutorClient.Answer answer = client.help(exercise.statement(), exercise.slot(), LEVELS);
+        if (answer.inputTokens() > 0 || answer.outputTokens() > 0) {
+            usage.record("tutor-hints", "tutor", answer.inputTokens(), answer.outputTokens()); // on the monthly AI bill too
+        }
         log.info("Tutor hints for item {}: answered {}, strategy {}, {} input + {} output tokens (~{} USD)", itemId,
                 answer.answered(), answer.strategy(), answer.inputTokens(), answer.outputTokens(), answer.costUsd());
         List<LevelDto> levels = answer.steps().stream()
