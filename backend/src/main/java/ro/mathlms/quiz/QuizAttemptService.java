@@ -804,6 +804,12 @@ public class QuizAttemptService {
         return StudentQuizDto.of(quiz, items, mode == AttemptMode.PRACTICE ? 0 : attempt.getStudent().getExtraTimePercent());
     }
 
+    /** 7.3: the attempt's questions as the student sees them (a paper attempt: in its printed variant's order). */
+    @Transactional(readOnly = true)
+    public StudentQuizDto studentQuizOf(QuizAttempt attempt) {
+        return studentQuiz(attempt.getQuiz(), attempt);
+    }
+
     private QuizAttempt requireOwnedInProgress(Long attemptId, String studentEmail) {
         // Another student's attempt is the same 404 as one that does not exist: a guessed id confirms nothing.
         QuizAttempt attempt = attemptRepository.findByIdForUpdate(attemptId)
@@ -1214,6 +1220,9 @@ public class QuizAttemptService {
             QuizOption wrongChoice = null;
             if (item.getType() == QuizItemType.SINGLE_CHOICE) {
                 List<QuizOption> options = optionRepository.findByItemIdOrderByPosition(item.getId());
+                if (attempt.isOnPaper()) { // 7.3: the letters as printed on this student's variant
+                    options = AttemptOrder.options(attempt, item.getId(), options);
+                }
                 QuizOption correctOption = options.stream().filter(QuizOption::isCorrect).findFirst().orElse(null);
                 if (correctOption != null) {
                     correctText = correctOption.getText();
@@ -1253,7 +1262,7 @@ public class QuizAttemptService {
                 attempt.getStudent().getFullName(), attempt.getStatus(), attempt.getSubmittedAt(),
                 attempt.getScore(), maxScore, reviews, attempt.getTeacherComment(),
                 allowance.maxAttempts(), allowance.used(),
-                focusTracked(attempt) ? attempt.getFocusLostCount() : null);
+                focusTracked(attempt) ? attempt.getFocusLostCount() : null, attempt.getPaperVariant());
     }
 
     /** A graded test of a quiz that counts how often it is left (V91); a practice never counts. */

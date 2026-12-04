@@ -63,6 +63,10 @@ public enum AuditAction {
     QUIZ_FOLLOW_UP(AuditCategory.QUIZ),
     /** 4.1: a test kept as a template („Salvează ca șablon”). */
     QUIZ_TEMPLATE_SAVED(AuditCategory.QUIZ),
+    /** 7.3: a test printed for a class (variants, seed and QR token). */
+    PAPER_PRINTED(AuditCategory.QUIZ),
+    /** 7.3: the teacher scanned a student's paper sheet in for them. */
+    PAPER_SCANNED(AuditCategory.QUIZ),
     RECAP_REVIEWED(AuditCategory.CONTENT),
     RECAP_EDITED(AuditCategory.CONTENT),
     /** A question's right answer changed after the fact, every paper marked again. */

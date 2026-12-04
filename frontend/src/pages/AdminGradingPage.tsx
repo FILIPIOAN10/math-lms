@@ -699,6 +699,9 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
                 <div>
                   <p className="font-medium">{detail.studentName}</p>
                   <p className="text-sm text-muted-foreground">Trimis: {formatDate(detail.submittedAt)}</p>
+                  {detail.paperVariant && (
+                    <p className="text-sm font-medium" data-testid="paper-variant">Pe hârtie · Varianta {detail.paperVariant}</p>
+                  )}
                   {detail.focusLostCount != null && (
                     <p data-testid="focus-lost-count" className="text-sm text-muted-foreground">
                       {detail.focusLostCount === 0

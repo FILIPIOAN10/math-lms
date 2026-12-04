@@ -63,6 +63,9 @@ const FormulaSheetPage = lazy(() => import('@/pages/FormulaSheetPage').then((m) 
 const FormulaSheetPrintPage = lazy(() => import('@/pages/FormulaSheetPrintPage').then((m) => ({ default: m.FormulaSheetPrintPage })))
 const FormulaDrillPage = lazy(() => import('@/pages/FormulaDrillPage').then((m) => ({ default: m.FormulaDrillPage })))
 const MistakeNotebookPrintPage = lazy(() => import('@/pages/MistakeNotebookPrintPage').then((m) => ({ default: m.MistakeNotebookPrintPage })))
+const PrintTestPage = lazy(() => import('@/pages/PrintTestPage').then((m) => ({ default: m.PrintTestPage })))
+const PaperUploadPage = lazy(() => import('@/pages/PaperUploadPage').then((m) => ({ default: m.PaperUploadPage })))
+const AdminPaperScanPage = lazy(() => import('@/pages/AdminPaperScanPage').then((m) => ({ default: m.AdminPaperScanPage })))
 const CalendarPage = lazy(() => import('@/pages/CalendarPage').then((m) => ({ default: m.CalendarPage })))
 
 const AnnouncementsPage = lazy(() => import('@/components/Announcements').then((m) => ({ default: m.AnnouncementsPage })))
@@ -123,7 +126,19 @@ function App() {
               </RoleRoute>
             }
           />
+          {/* 7.3: a test (or its barem) to print, no app menu on the paper. */}
+          <Route
+            path="/admin/tipar/:printId"
+            element={
+              <AdminRoute>
+                <PrintTestPage />
+              </AdminRoute>
+            }
+          />
           <Route element={<AppShell />}>
+            {/* 7.3: the QR code on a printed sheet. */}
+            <Route path="/p/:token/:letter" element={<RoleRoute role="STUDENT"><PaperUploadPage /></RoleRoute>} />
+            <Route path="/admin/tipar/:printId/scanare" element={<AdminRoute><AdminPaperScanPage /></AdminRoute>} />
             <Route path="/mesaje" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
             <Route path="/mesaje/:id" element={<ProtectedRoute><MessagesPage /></ProtectedRoute>} />
             <Route path="/calendar" element={<ProtectedRoute><CalendarPage /></ProtectedRoute>} />

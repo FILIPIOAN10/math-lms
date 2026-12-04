@@ -21,6 +21,11 @@ public final class AttemptOrder {
 
     /** The questions as this attempt shows them: shuffled within each run of the same section when it says so. */
     public static List<QuizItem> items(QuizAttempt attempt, List<QuizItem> items) {
+        if (attempt.isOnPaper()) { // 7.3: the printed variant's order, so the app matches the sheet
+            ro.mathlms.paper.PaperPrint print = attempt.getPaperPrint();
+            return ro.mathlms.paper.PaperVariants.items(items, QuizItem::getSection, print.getSeed(),
+                    attempt.getPaperVariant().charAt(0), print.getVariants());
+        }
         if (!attempt.isShuffleItems() || attempt.getId() == null) {
             return items;
         }
@@ -29,6 +34,11 @@ public final class AttemptOrder {
 
     /** One grilă's options as this attempt shows them. */
     public static List<QuizOption> options(QuizAttempt attempt, Long itemId, List<QuizOption> options) {
+        if (attempt.isOnPaper()) {
+            ro.mathlms.paper.PaperPrint print = attempt.getPaperPrint();
+            return ro.mathlms.paper.PaperVariants.options(options, print.getSeed(),
+                    attempt.getPaperVariant().charAt(0), print.getVariants(), itemId);
+        }
         if (!attempt.isShuffleOptions() || attempt.getId() == null || options.size() < 2) {
             return options;
         }
@@ -41,14 +51,14 @@ public final class AttemptOrder {
      * SplitMix64's finalizer: spreads neighbouring ids (attempt 19, 20...) far apart. {@link Random} seeded with close
      * values draws nearly the same first numbers, so without it two classmates got the same option order.
      */
-    static long mix(long z) {
+    public static long mix(long z) {
         z = (z ^ (z >>> 33)) * 0xff51afd7ed558ccdL;
         z = (z ^ (z >>> 33)) * 0xc4ceb9fe1a85ec53L;
         return z ^ (z >>> 33);
     }
 
     /** {@code items} (in the teacher's order) shuffled inside each consecutive run of one section. */
-    static <T> List<T> withinSections(List<T> items, Function<T, String> sectionOf, long seed) {
+    public static <T> List<T> withinSections(List<T> items, Function<T, String> sectionOf, long seed) {
         List<T> result = new ArrayList<>(items.size());
         int start = 0;
         int run = 0;

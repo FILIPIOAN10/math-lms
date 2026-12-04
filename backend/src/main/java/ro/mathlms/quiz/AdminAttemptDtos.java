@@ -85,8 +85,17 @@ public final class AdminAttemptDtos {
             String teacherComment, // on the whole paper
             Integer attemptsAllowed, // this student's limit at the test, their extra attempts included; null = no limit
             int attemptsUsed,        // the handed-in tests that count against it
-            Integer focusLostCount   // 3.4: how often the student left the running test; null = the test does not count it
+            Integer focusLostCount,  // 3.4: how often the student left the running test; null = the test does not count it
+            String paperVariant      // 7.3: "A".."D" for a paper sheet (its barem's letters follow it); null = in the app
     ) {
+        public AdminAttemptDetailDto(Long attemptId, String quizTitle, String studentName, QuizAttemptStatus status,
+                                     Instant submittedAt, Integer score, int maxScore, List<AdminItemReviewDto> items,
+                                     String teacherComment, Integer attemptsAllowed, int attemptsUsed,
+                                     Integer focusLostCount) {
+            this(attemptId, quizTitle, studentName, status, submittedAt, score, maxScore, items, teacherComment,
+                    attemptsAllowed, attemptsUsed, focusLostCount, null);
+        }
+
         public AdminAttemptDetailDto(Long attemptId, String quizTitle, String studentName, QuizAttemptStatus status,
                                      Instant submittedAt, Integer score, int maxScore, List<AdminItemReviewDto> items,
                                      String teacherComment, Integer attemptsAllowed, int attemptsUsed) {

@@ -1,0 +1,108 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { PaperSheetForm } from '@/components/PaperSheetForm'
+import { Button, buttonVariants } from '@/components/ui/button'
+import {
+  attemptPhotoUrl,
+  choosePaperOptionAsTeacher,
+  getPaperPrint,
+  scanPaperFor,
+  submitPaperAsTeacher,
+  uploadPaperPageAsTeacher,
+  type PaperAttempt,
+  type PaperPrintInfo,
+  type PrintRosterRow,
+} from '@/lib/api'
+import { errorMessage } from '@/lib/errors'
+import { printPageUrl } from '@/lib/paperPrint'
+import { toast } from '@/lib/toast'
+import { usePageTitle } from '@/lib/usePageTitle'
+
+/**
+ * 7.3 „Scanez lucrările clasei”: the printing's class, who has a sheet in already, and for the others: pick the
+ * variant on their sheet, photograph the pages (and tick the grile), hand it in — it lands in the grading queue.
+ */
+export function AdminPaperScanPage() {
+  const { printId } = useParams()
+  const id = Number(printId)
+  const [info, setInfo] = useState<PaperPrintInfo | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [scanning, setScanning] = useState<PaperAttempt | null>(null)
+  usePageTitle('Scanez lucrările clasei')
+
+  const reload = useCallback(() => {
+    getPaperPrint(id).then(setInfo).catch((e) => setError(errorMessage(e)))
+  }, [id])
+
+  useEffect(() => {
+    reload()
+  }, [reload])
+
+  async function start(row: PrintRosterRow, letter: string) {
+    setError(null)
+    try {
+      setScanning(await scanPaperFor(id, row.studentId, letter))
+    } catch (e) {
+      setError(errorMessage(e))
+    }
+  }
+
+  if (error && !info) return <p className="p-4" role="alert">{error}</p>
+  if (!info) return <p className="p-4">Se încarcă…</p>
+
+  const done = info.students.filter((s) => s.status && s.status !== 'IN_PROGRESS').length
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-2xl font-semibold">Scanez lucrările · {info.quizTitle}</h1>
+        <a href={printPageUrl(info.printId, { space: 'm', qr: true, school: '', date: '' })} target="_blank" rel="noreferrer"
+          className={buttonVariants({ size: 'sm', variant: 'outline' })}>Retipărește foile</a>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        {info.className ?? 'Clasa ștearsă'} · {done} din {info.students.length} lucrări trimise
+      </p>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+
+      {scanning ? (
+        <section className="space-y-3 rounded-lg border p-4">
+          <h2 className="font-semibold">{scanning.studentName} · Varianta {scanning.letter}</h2>
+          <PaperSheetForm
+            paper={scanning}
+            uploadPage={(file) => uploadPaperPageAsTeacher(scanning.attemptId, file)}
+            choose={(itemId, optionId) => choosePaperOptionAsTeacher(scanning.attemptId, itemId, optionId)}
+            submit={() => submitPaperAsTeacher(scanning.attemptId)}
+            photoUrl={(photo) => attemptPhotoUrl(scanning.attemptId, scanning.photoItemId!, photo)}
+            onSubmitted={() => {
+              toast({ message: 'Lucrarea a intrat la corectare.', tone: 'success' })
+              setScanning(null)
+              reload()
+            }}
+          />
+          <Button variant="ghost" onClick={() => { setScanning(null); reload() }}>Înapoi la listă</Button>
+        </section>
+      ) : (
+        <ul className="divide-y rounded-lg border" data-testid="scan-roster">
+          {info.students.map((row) => (
+            <li key={row.studentId} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+              <span>
+                {row.status && row.status !== 'IN_PROGRESS' ? '✓ ' : ''}{row.name}
+                {row.letter && <span className="text-muted-foreground"> · Varianta {row.letter} · {row.pages} pag.</span>}
+              </span>
+              {row.status && row.status !== 'IN_PROGRESS' ? (
+                <Link to={`/admin/grading?attempt=${row.attemptId}`} className={buttonVariants({ size: 'sm', variant: 'outline' })}>Corectează</Link>
+              ) : (
+                <span className="flex gap-1">
+                  {(row.letter ? [row.letter] : info.letters).map((letter) => (
+                    <Button key={letter} size="sm" variant="outline" onClick={() => void start(row, letter)}>
+                      {info.variants > 1 ? `Scanez · ${letter}` : 'Scanez'}
+                    </Button>
+                  ))}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

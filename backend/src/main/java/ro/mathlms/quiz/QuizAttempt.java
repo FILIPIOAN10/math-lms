@@ -100,6 +100,34 @@ public class QuizAttempt {
     @Column(name = "simulation_self_graded", nullable = false)
     private boolean simulationSelfGraded;
 
+    /** 7.3 (V103): written on a printed sheet — which printing and variant; null for a test taken in the app. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "paper_print_id")
+    private ro.mathlms.paper.PaperPrint paperPrint;
+
+    @Column(name = "paper_variant", length = 1)
+    private String paperVariant;
+
+    /**
+     * 7.3: the attempt behind a printed sheet. Untimed by the test's clock: the student (or the teacher scanning for
+     * them) has until {@code uploadUntil} to photograph the pages; answers come as photos, grile as ticked letters.
+     */
+    public static QuizAttempt onPaper(Quiz quiz, User student, Instant now, ro.mathlms.paper.PaperPrint print,
+                                      String variant, Instant uploadUntil) {
+        QuizAttempt attempt = new QuizAttempt(quiz, student, now, AttemptMode.TEST);
+        attempt.paperPrint = Objects.requireNonNull(print, "print");
+        attempt.paperVariant = Objects.requireNonNull(variant, "variant");
+        attempt.deadlineAt = uploadUntil;
+        // The sheet's order is the printing's, never this attempt's own shuffle.
+        attempt.shuffleItems = false;
+        attempt.shuffleOptions = false;
+        return attempt;
+    }
+
+    public boolean isOnPaper() {
+        return paperPrint != null;
+    }
+
     public void markSimulation(long seed) {
         this.simulation = true;
         this.simulationSeed = seed;

@@ -520,7 +520,7 @@ describe('AdminQuizzesPage', () => {
     await userEvent.click(within(await row('Simulare EN')).getByRole('button', { name: 'Mai multe acțiuni pentru Simulare EN' }))
 
     const items = (await screen.findAllByRole('menuitem')).map((i) => i.textContent)
-    expect(items).toEqual(['Editează detaliile', 'Copiază', 'Salvează ca șablon', 'Depublică', 'Șterge'])
+    expect(items).toEqual(['Editează detaliile', 'Copiază', 'Salvează ca șablon', 'Tipărește', 'Depublică', 'Șterge'])
   })
 
   it('offers to try again when the list could not load', async () => {

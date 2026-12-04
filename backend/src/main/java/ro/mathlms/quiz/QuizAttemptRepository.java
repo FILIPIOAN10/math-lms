@@ -119,8 +119,17 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
         Integer getScore();
     }
 
-    Optional<QuizAttempt> findByQuizIdAndStudentIdAndStatusAndMode(
-            Long quizId, Long studentId, QuizAttemptStatus status, AttemptMode mode);
+    /** The open attempt in the app; a printed sheet's attempt (7.3) is reopened only through its QR code. */
+    @Query("select a from QuizAttempt a where a.quiz.id = :quizId and a.student.id = :studentId"
+            + " and a.status = :status and a.mode = :mode and a.paperPrint is null")
+    Optional<QuizAttempt> findByQuizIdAndStudentIdAndStatusAndMode(@Param("quizId") Long quizId,
+            @Param("studentId") Long studentId, @Param("status") QuizAttemptStatus status,
+            @Param("mode") AttemptMode mode);
+
+    /** 7.3: the student's attempt behind one printing (one per student, V103). */
+    Optional<QuizAttempt> findByPaperPrintIdAndStudentId(Long paperPrintId, Long studentId);
+
+    List<QuizAttempt> findByPaperPrintId(Long paperPrintId);
 
     /**
      * Loads the attempt with a row lock (SELECT ... FOR UPDATE) held until the transaction ends, so

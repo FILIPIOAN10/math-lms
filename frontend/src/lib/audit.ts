@@ -55,6 +55,8 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   QUIZ_FROM_RECAP: 'Test din culegere',
   QUIZ_FOLLOW_UP: 'Test asemănător pentru un elev',
   QUIZ_TEMPLATE_SAVED: 'Test salvat ca șablon',
+  PAPER_PRINTED: 'Test tipărit pentru hârtie',
+  PAPER_SCANNED: 'Lucrare pe hârtie scanată de profesor',
   RECAP_REVIEWED: 'Exercițiu din culegere verificat',
   RECAP_EDITED: 'Exercițiu aprobat din culegere corectat',
   ANSWER_GRADED: 'Punctaj dat',

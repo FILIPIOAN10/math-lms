@@ -2085,6 +2085,8 @@ export interface AdminAttemptDetail {
   attemptsUsed: number
   /** 3.4: how often the student left the running test; null = the test does not count it. */
   focusLostCount?: number | null
+  /** 7.3: "A".."D" for a paper sheet (its barem letters follow it); null = taken in the app. */
+  paperVariant?: string | null
 }
 
 /** "+1 încercare": one more graded attempt for the student of this paper; answers with their new limit. */
@@ -2458,7 +2460,7 @@ export type AuditAction =
   | 'EN_CHAPTER_LESSON_SHOWN' | 'EN_CHAPTER_LESSON_HIDDEN' | 'EN_CHAPTER_LESSON_PAGE_REVIEWED' | 'EN_LESSON_EDITED' | 'EN_LESSON_APPROVED'
   | 'EN_EXAMPLE_ADDED' | 'EN_EXAMPLE_UPDATED' | 'EN_EXAMPLE_DELETED' | 'EN_CHAPTER_SLOTS_UPDATED' | 'EN_EXAM_DATE_SET'
   | 'QUIZ_CREATED' | 'QUIZ_UPDATED' | 'QUIZ_COPIED' | 'QUIZ_PUBLISHED' | 'QUIZ_UNPUBLISHED' | 'QUIZ_DELETED'
-  | 'QUESTION_ADDED' | 'QUESTION_UPDATED' | 'QUESTION_DELETED' | 'QUESTION_RESTORED' | 'QUESTION_IMAGE_SET' | 'QUESTION_IMAGE_REMOVED' | 'QUIZ_FROM_PHOTOS' | 'QUIZ_FROM_RECAP' | 'QUIZ_FOLLOW_UP' | 'QUIZ_TEMPLATE_SAVED' | 'RECAP_REVIEWED' | 'RECAP_EDITED'
+  | 'QUESTION_ADDED' | 'QUESTION_UPDATED' | 'QUESTION_DELETED' | 'QUESTION_RESTORED' | 'QUESTION_IMAGE_SET' | 'QUESTION_IMAGE_REMOVED' | 'QUIZ_FROM_PHOTOS' | 'QUIZ_FROM_RECAP' | 'QUIZ_FOLLOW_UP' | 'QUIZ_TEMPLATE_SAVED' | 'PAPER_PRINTED' | 'PAPER_SCANNED' | 'RECAP_REVIEWED' | 'RECAP_EDITED'
   | 'ANSWER_GRADED' | 'PAPER_COMMENTED' | 'PAPER_GRADED' | 'PAPER_REOPENED' | 'ATTEMPT_GRANTED' | 'GRADEBOOK_EXPORTED' | 'ANSWER_KEY_CORRECTED'
   | 'HOMEWORK_ASSIGNED' | 'HOMEWORK_RESCHEDULED' | 'HOMEWORK_DELETED' | 'HOMEWORK_OVERRIDE_SET' | 'HOMEWORK_OVERRIDE_REMOVED'
   | 'HOMEWORK_REMINDER_SENT' | 'STUDY_PLAN_PINNED' | 'STUDY_PLAN_UNPINNED'
@@ -4265,4 +4267,117 @@ export async function answerFormulaDrill(id: number, known: boolean): Promise<Fo
 export async function copyClassFormulas(): Promise<{ added: number }> {
   const response = await postJson('/student/formula-sheet/copy-class', {})
   return response.json()
+}
+
+// --- 7.3 Tipărire test pentru hârtie ---
+
+export interface PrintCreated {
+  printId: number
+  token: string
+  variants: number
+  letters: string[]
+}
+
+export interface PrintRosterRow {
+  studentId: number
+  name: string
+  attemptId: number | null
+  letter: string | null
+  status: QuizAttemptStatus | null
+  pages: number
+}
+
+export interface PaperPrintInfo {
+  printId: number
+  quizId: number
+  quizTitle: string
+  classId: number | null
+  className: string | null
+  variants: number
+  letters: string[]
+  token: string
+  createdAt: string
+  students: PrintRosterRow[]
+}
+
+export interface PrintVariantItem {
+  id: number
+  number: number
+  type: QuizItemType
+  section: string | null
+  statement: string
+  points: number
+  image: string | null
+  options: { letter: string; text: string; correct: boolean }[]
+  parts: { label: string; statement: string; points: number; solution: string | null }[]
+  correctLetter: string | null
+  answer: string | null
+  solution: string | null
+}
+
+export interface PrintVariant {
+  printId: number
+  quizId: number
+  quizTitle: string
+  className: string | null
+  letter: string
+  variants: number
+  token: string
+  maxScore: number
+  items: PrintVariantItem[]
+}
+
+export interface PaperAttempt {
+  attemptId: number
+  quizId: number
+  quizTitle: string
+  letter: string
+  status: QuizAttemptStatus
+  uploadUntil: string | null
+  photoItemId: number | null
+  photoIds: number[]
+  choices: { itemId: number; number: number; statement: string; options: { id: number; letter: string; text: string }[]; selectedOptionId: number | null }[]
+  studentName: string
+}
+
+export async function createPaperPrint(quizId: number, classId: number, variants: number): Promise<PrintCreated> {
+  const response = await postJson(`/admin/quizzes/${quizId}/prints`, { classId, variants })
+  return response.json()
+}
+
+export async function getPaperPrint(printId: number): Promise<PaperPrintInfo> {
+  const response = await apiFetch(`/admin/prints/${printId}`)
+  return response.json()
+}
+
+export async function getPrintVariant(printId: number, letter: string): Promise<PrintVariant> {
+  const response = await apiFetch(`/admin/prints/${printId}/variant/${encodeURIComponent(letter)}`)
+  return response.json()
+}
+
+/** The QR code: opens (or reopens) the signed-in student's attempt for this sheet. */
+export async function openPaperAttempt(token: string, letter: string): Promise<PaperAttempt> {
+  const response = await apiFetch(`/paper/${encodeURIComponent(token)}/${encodeURIComponent(letter)}`)
+  return response.json()
+}
+
+/** The teacher scans one student's sheet in: their paper attempt, opened for them. */
+export async function scanPaperFor(printId: number, studentId: number, letter: string): Promise<PaperAttempt> {
+  const response = await postJson(`/admin/prints/${printId}/scan`, { studentId, letter })
+  return response.json()
+}
+
+export async function uploadPaperPageAsTeacher(attemptId: number, file: File): Promise<AnswerPhotos> {
+  const formData = new FormData()
+  formData.append('file', file)
+  const response = await apiFetch(`/admin/prints/attempts/${attemptId}/photo`, { method: 'POST', body: formData })
+  return response.json()
+}
+
+export async function choosePaperOptionAsTeacher(attemptId: number, itemId: number, optionId: number): Promise<void> {
+  await putJson(`/admin/prints/attempts/${attemptId}/responses/${itemId}`, { optionId })
+}
+
+export async function submitPaperAsTeacher(attemptId: number): Promise<void> {
+  await apiFetch(`/admin/prints/attempts/${attemptId}/submit`, { method: 'POST' })
 }

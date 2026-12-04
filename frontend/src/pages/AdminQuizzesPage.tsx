@@ -16,6 +16,7 @@ import { MathField } from '@/components/MathField'
 import { QuestionImage } from '@/components/QuestionImage'
 import { PageHeader } from '@/components/PageHeader'
 import { FilterBar, FilterSelect, NoMatches } from '@/components/FilterBar'
+import { PrintTestDialog } from '@/components/PrintTestDialog'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
 import { TemplatePickerDialog } from '@/components/TemplatePickerDialog'
 import { BankImportDialog } from '@/components/BankImportDialog'
@@ -972,6 +973,7 @@ export function AdminQuizzesPage() {
   // The numbers on each row; a row simply shows none if they could not be loaded.
   const [summaries, setSummaries] = useState<Record<number, QuizListSummary>>({})
   const [classes, setClasses] = useState<SchoolClass[]>([])
+  const [printing, setPrinting] = useState<{ id: number; title: string; schoolClassId: number | null } | null>(null)
   const [chapters, setChapters] = useState<ChapterOption[]>([])
   const [enChapters, setEnChapters] = useState<EnChapterSummary[]>([])
   const [loadedQuiz, setQuiz] = useState<QuizDetail | null>(null)
@@ -1514,6 +1516,7 @@ export function AdminQuizzesPage() {
                           { label: 'Editează detaliile', onClick: () => setQuizDialog({ item: q }) },
                           { label: 'Copiază', onClick: () => void duplicate(q) },
                           { label: 'Salvează ca șablon', onClick: () => void keepAsTemplate(q) },
+                          { label: 'Tipărește', onClick: () => setPrinting({ id: q.id, title: q.title, schoolClassId: q.schoolClassId }) },
                           ...(q.status === 'PUBLISHED' ? [{ label: 'Depublică', onClick: () => void unpublish(q) }] : []),
                           { label: 'Șterge', onClick: () => void removeQuiz(q), destructive: true },
                         ]}
@@ -1540,6 +1543,8 @@ export function AdminQuizzesPage() {
           }}
         />
       )}
+
+      {printing && <PrintTestDialog open onClose={() => setPrinting(null)} quiz={printing} classes={classes} />}
 
       {pickingTemplate && (
         <TemplatePickerDialog
