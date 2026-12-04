@@ -1,4 +1,5 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
+import { useCached } from '@/lib/useCached'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -19,18 +20,11 @@ import { parseTarget, TARGET_CHOICES } from '@/lib/studyPlan'
  * to the exam - all worked out by the server from their answers, so it moves as they practise.
  */
 export function StudyPlanPage() {
-  const [plan, setPlan] = useState<StudyPlan | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    getMyStudyPlan()
-      .then((p) => !cancelled && setPlan(p))
-      .catch((e) => !cancelled && setLoadError(errorMessage(e)))
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  // shown at once on the way back, then refreshed (lib/useCached); a plan saved here wins until the page is left
+  const cached = useCached<StudyPlan>('study-plan', getMyStudyPlan)
+  const [saved, setPlan] = useState<StudyPlan | null>(null)
+  const plan = saved ?? cached.data
+  const loadError = cached.error && !plan ? errorMessage(cached.error) : null
 
   return (
     <div className="p-4">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadingCards } from '@/components/LoadingCards'
 import { ErrorState } from '@/components/ErrorState'
 import { useParams } from 'react-router-dom'
 import { PaperSheetForm } from '@/components/PaperSheetForm'
@@ -45,7 +46,7 @@ export function PaperUploadPage() {
       </div>
     )
   }
-  if (!paper) return <p className="p-4">Se deschide testul…</p>
+  if (!paper) return <div className="mx-auto max-w-xl p-4"><LoadingCards cards={2} /></div>
 
   return (
     <div className="mx-auto max-w-xl space-y-4 p-4">

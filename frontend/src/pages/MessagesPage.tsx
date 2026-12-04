@@ -86,13 +86,19 @@ export function MessagesPage() {
     setConversations(result)
   }, [filter])
 
+  const lastMarked = useRef<string | null>(null)
   const reloadThread = useCallback(async () => {
     if (!conversationId) return
     const [thread, details] = await Promise.all([getConversationMessages(conversationId), getConversation(conversationId)])
     if (shown.current.conversationId !== conversationId) return
     setMessages(thread)
     setConversation(details)
-    await markConversationRead(conversationId).catch(() => undefined)
+    // „citit” only when something new arrived since the last mark (not on every 5-second poll)
+    const newest = thread.length === 0 ? 0 : Math.max(...thread.map((m) => m.id))
+    const key = `${conversationId}:${newest}`
+    if (lastMarked.current === key) return
+    lastMarked.current = key
+    await markConversationRead(conversationId).catch(() => { lastMarked.current = null })
   }, [conversationId])
 
   useEffect(() => {

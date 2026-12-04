@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { secondsLeft } from '@/lib/countdown'
+import { elapsedClock, secondsLeft } from '@/lib/countdown'
 import { toast } from '@/lib/toast'
 
 export type TimerTone = 'normal' | 'warning' | 'danger'
@@ -36,10 +36,10 @@ export const TIMER_ANNOUNCEMENTS: Record<TimerTone, string> = {
  * region). `timeLeft` is null without a deadline.
  */
 export function useQuizClock(deadlineAt: string | null, serverNow: string | null, receivedAt: number) {
-  const [now, setNow] = useState(() => Date.now())
+  const [now, setNow] = useState(() => elapsedClock())
   useEffect(() => {
     if (!deadlineAt) return
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    const timer = window.setInterval(() => setNow(elapsedClock()), 1000)
     return () => window.clearInterval(timer)
   }, [deadlineAt])
 

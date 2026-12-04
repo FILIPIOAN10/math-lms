@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useState } from 'react'
+import { useCached } from '@/lib/useCached'
+import { EmptyState } from '@/components/EmptyState'
 import { Link } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
 import { ErrorState } from '@/components/ErrorState'
@@ -20,15 +22,14 @@ import { LoadingCards } from '@/components/LoadingCards'
 export function EnChaptersPage() {
   const { user } = useAuth()
   const isStudent = user?.role === 'STUDENT'
-  const [chapters, setChapters] = useState<EnChapterSummary[] | null>(null)
+  // shown at once on the way back, then refreshed (lib/useCached)
+  const cached = useCached<EnChapterSummary[]>('en-chapters', listEnChapters)
+  const chapters = cached.data
+  const error = cached.error && !chapters ? errorMessage(cached.error) : null
   const [mine, setMine] = useState<ReadonlyMap<number, EnChapterMastery>>(new Map())
-  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    listEnChapters()
-      .then((list) => !cancelled && setChapters(list))
-      .catch((e) => !cancelled && setError(errorMessage(e)))
     // The marks are a help, not the page: without them the list still works.
     if (isStudent) {
       getMyEnMastery()
@@ -66,6 +67,9 @@ export function EnChaptersPage() {
               </Fragment>
             ))}
           </p>
+        )}
+        {chapters?.length === 0 && (
+          <EmptyState title="Niciun capitol încă" body="Capitolele pentru Evaluarea Națională apar aici când profesorul le pregătește." />
         )}
         {chapters &&
           EN_AREAS.map((area) => {

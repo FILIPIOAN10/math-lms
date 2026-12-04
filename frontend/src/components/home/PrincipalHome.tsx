@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCached } from '@/lib/useCached'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
@@ -13,12 +13,10 @@ import { formatPercent } from '@/lib/school'
  * teachers, the average of graded tests, how many were active this week, papers this month, EN simulations.
  */
 export function PrincipalHome({ load = listPrincipalClasses }: { load?: typeof listPrincipalClasses }) {
-  const [classes, setClasses] = useState<PrincipalClass[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    load().then(setClasses).catch((e) => setError(errorMessage(e)))
-  }, [load])
+  // shown at once on the way back home, then refreshed (lib/useCached)
+  const cached = useCached<PrincipalClass[]>('home:principal', load)
+  const classes = cached.data
+  const error = cached.error && !classes ? errorMessage(cached.error) : null
 
   if (error) return <ErrorState message={error} />
   if (!classes) return <LoadingCards cards={3} />

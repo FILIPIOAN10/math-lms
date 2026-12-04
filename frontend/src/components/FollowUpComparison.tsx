@@ -44,24 +44,26 @@ export function FollowUpComparison({ attemptId, load, onOpenPaper }: {
           <CardContent className="space-y-2 py-3">
             <p className="font-medium">Comparat cu „{followsUp.quizTitle}”</p>
             <p className="text-sm">{summary(followsUp.understood, followsUp.total, followsUp.pairs)}</p>
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground">
-                <tr>
-                  <th className="py-1 font-normal">Întrebarea (atunci → acum)</th>
-                  <th className="py-1 font-normal">Atunci</th>
-                  <th className="py-1 font-normal">Acum</th>
-                </tr>
-              </thead>
-              <tbody>
-                {followsUp.pairs.map((p) => (
-                  <tr key={`${p.oldNumber}-${p.newNumber}`} className="border-t">
-                    <td className="py-1" title={p.oldStatement}>{`${p.oldNumber} → ${p.newNumber}`}</td>
-                    <td className="py-1">{`${p.oldAwarded} / ${p.oldPoints} p`}</td>
-                    <td className="py-1"><Now pair={p} /></td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-muted-foreground">
+                  <tr>
+                    <th className="py-1 font-normal">Întrebarea (atunci → acum)</th>
+                    <th className="py-1 font-normal">Atunci</th>
+                    <th className="py-1 font-normal">Acum</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {followsUp.pairs.map((p) => (
+                    <tr key={`${p.oldNumber}-${p.newNumber}`} className="border-t">
+                      <td className="py-1" title={p.oldStatement}>{`${p.oldNumber} → ${p.newNumber}`}</td>
+                      <td className="py-1">{`${p.oldAwarded} / ${p.oldPoints} p`}</td>
+                      <td className="py-1"><Now pair={p} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             <div className="flex justify-end">
               <Button size="sm" variant="outline" onClick={() => onOpenPaper(followsUp.attemptId)}
                       aria-label={`Deschide lucrarea din „${followsUp.quizTitle}”`}>

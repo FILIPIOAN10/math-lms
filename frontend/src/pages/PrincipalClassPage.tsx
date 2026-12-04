@@ -50,24 +50,26 @@ export function PrincipalClassPage({ load = getPrincipalClass }: { load?: typeof
             {detail.tests.length === 0 ? (
               <p className="text-sm text-muted-foreground">Clasa nu are încă teste.</p>
             ) : (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-muted-foreground">
-                    <th className="py-1 font-medium">Test</th>
-                    <th className="py-1 text-right font-medium">Lucrări notate</th>
-                    <th className="py-1 text-right font-medium">Media</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {detail.tests.map((t) => (
-                    <tr key={t.quizId} className="border-t">
-                      <td className="py-1.5">{t.title}</td>
-                      <td className="py-1.5 text-right tabular-nums">{t.papers}</td>
-                      <td className="py-1.5 text-right tabular-nums">{formatPercent(t.average)}</td>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-muted-foreground">
+                      <th className="py-1 font-medium">Test</th>
+                      <th className="py-1 text-right font-medium">Lucrări notate</th>
+                      <th className="py-1 text-right font-medium">Media</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {detail.tests.map((t) => (
+                      <tr key={t.quizId} className="border-t">
+                        <td className="py-1.5">{t.title}</td>
+                        <td className="py-1.5 text-right tabular-nums">{t.papers}</td>
+                        <td className="py-1.5 text-right tabular-nums">{formatPercent(t.average)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
         </>

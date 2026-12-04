@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
+import { useCached } from '@/lib/useCached'
 import { AnnouncementsStrip } from '@/components/Announcements'
 import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
@@ -77,52 +77,46 @@ function WeekLine({ week, weakest }: { week: WeekSummary; weakest: EnChapterMast
  */
 export function ParentHome() {
   const { user } = useAuth()
-  const [overviews, setOverviews] = useState<ChildOverview[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  // children whose card could not load: one failed child must not hide the others
-  const [failedChildren, setFailedChildren] = useState<ChildOverview['child'][]>([])
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    listMyChildren()
-      .then(async (children) => {
-        const settled = await Promise.allSettled(
-          children.map(async (child) => {
-            const [attempts, progress, homework] = await Promise.all([
-              getChildAttempts(child.id),
-              getChildProgress(child.id),
-              getChildAssignments(child.id),
-            ])
-            // The review and the chapter map are extras: the card still shows without them.
-            const [review, mastery, digest] = await Promise.all([
-              getChildReview(child.id).catch(() => null),
-              getChildEnMastery(child.id).catch(() => []),
-              getChildLatestDigest(child.id).catch(() => null),
-            ])
-            const todo = todoAssignments(homework)
-            return {
-              child,
-              latest: latestGrade(progress),
-              awaiting: attempts.filter((a) => a.mode === 'TEST' && a.status === 'SUBMITTED').length,
-              homeworkToDo: todo.length,
-              homeworkOverdue: todo.filter((a) => a.overdue).length,
-              review,
-              week: weekSummary(homework, attempts, Date.now()),
-              weakest: weakestChapter(mastery),
-              digest,
-            }
-          }),
-        )
-        if (cancelled) return
-        setOverviews(settled.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])))
-        setFailedChildren(children.filter((_, i) => settled[i].status === 'rejected'))
-      })
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-    return () => {
-      cancelled = true
+  // shown at once on the way back home, then refreshed (lib/useCached). Children whose card could not load are kept
+  // apart: one failed child must not hide the others.
+  const cached = useCached<{ overviews: ChildOverview[]; failedChildren: ChildOverview['child'][] }>('home:parent', async () => {
+    const children = await listMyChildren()
+    const settled = await Promise.allSettled(
+      children.map(async (child) => {
+        const [attempts, progress, homework] = await Promise.all([
+          getChildAttempts(child.id),
+          getChildProgress(child.id),
+          getChildAssignments(child.id),
+        ])
+        // The review and the chapter map are extras: the card still shows without them.
+        const [review, mastery, digest] = await Promise.all([
+          getChildReview(child.id).catch(() => null),
+          getChildEnMastery(child.id).catch(() => []),
+          getChildLatestDigest(child.id).catch(() => null),
+        ])
+        const todo = todoAssignments(homework)
+        return {
+          child,
+          latest: latestGrade(progress),
+          awaiting: attempts.filter((a) => a.mode === 'TEST' && a.status === 'SUBMITTED').length,
+          homeworkToDo: todo.length,
+          homeworkOverdue: todo.filter((a) => a.overdue).length,
+          review,
+          week: weekSummary(homework, attempts, Date.now()),
+          weakest: weakestChapter(mastery),
+          digest,
+        }
+      }),
+    )
+    return {
+      overviews: settled.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])),
+      failedChildren: children.filter((_, i) => settled[i].status === 'rejected'),
     }
-  }, [attempt])
+  })
+  const overviews = cached.data?.overviews ?? null
+  const failedChildren = cached.data?.failedChildren ?? []
+  const error = cached.error && !cached.data ? errorMessage(cached.error) : null
+  const retry = () => void cached.reload()
 
   if (error) return <ErrorState message={error} />
   if (!overviews) return <LoadingCards />
@@ -162,7 +156,7 @@ export function ParentHome() {
         <Card key={child.id} data-testid="child-card-failed">
           <CardContent className="space-y-1 py-4">
             <p className="truncate text-lg font-medium">{child.fullName}</p>
-            <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
+            <LoadFailed onRetry={retry} />
           </CardContent>
         </Card>
       ))}

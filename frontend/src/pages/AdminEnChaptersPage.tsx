@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { EmptyState } from '@/components/EmptyState'
 import { Link } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
@@ -115,6 +116,9 @@ export function AdminEnChaptersPage() {
         {error && <p className="text-sm text-destructive">{error}</p>}
         {!chapters && !loadError && <LoadingCards />}
 
+        {chapters?.length === 0 && (
+          <EmptyState title="Niciun capitol EN încă" body="Capitolele apar aici după ce sunt încărcate pe server." />
+        )}
         {chapters &&
           EN_AREAS.map((area) => {
             const rows = treeRows(chapters, area.value, open)

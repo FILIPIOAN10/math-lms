@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { LoadingRows } from '@/components/LoadingCards'
 import { Link, useParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { MathContent } from '@/components/MathContent'
@@ -121,7 +122,7 @@ export function LivePresenterPage() {
   }, [state, busy, last, act, end])
 
   if (!state) {
-    return <main className="grid min-h-dvh place-items-center bg-neutral-950 text-white">{error ?? 'Se încarcă…'}</main>
+    return <main className="grid min-h-dvh place-items-center bg-neutral-950 text-white">{error ?? <div className="w-80"><LoadingRows rows={3} label="Se încarcă…" /></div>}</main>
   }
 
   return (

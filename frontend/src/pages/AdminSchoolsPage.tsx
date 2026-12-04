@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { EmptyState } from '@/components/EmptyState'
 import { useConfirm } from '@/components/useConfirm'
 import { ErrorState } from '@/components/ErrorState'
 import { Button } from '@/components/ui/button'
@@ -75,6 +76,9 @@ export function AdminSchoolsPage() {
         <Button type="submit" disabled={!name.trim() || creating}>Creează</Button>
       </form>
       <div className="space-y-3" data-testid="schools">
+        {schools?.length === 0 && (
+          <EmptyState title="Nicio școală încă" body="Creează prima școală mai sus, apoi pune profesorii și directorul în ea." />
+        )}
         {schools?.map((s) => (
           <Card key={s.id}>
             <CardContent className="space-y-3 p-4">

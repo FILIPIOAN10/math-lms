@@ -57,6 +57,9 @@ export class AnswerQueue {
     this.state = read(this.key) ?? { clientId: uuid(), nextSeq: 1, pending: [] }
   }
 
+  /** The last write to localStorage failed (full or blocked): answers still go out, but a reload would lose them. */
+  storageFailed = false
+
   get clientId(): string {
     return this.state.clientId
   }
@@ -114,8 +117,10 @@ export class AnswerQueue {
     try {
       if (this.state.pending.length === 0 && this.state.nextSeq === 1) localStorage.removeItem(this.key)
       else localStorage.setItem(this.key, JSON.stringify(this.state))
+      this.storageFailed = false
     } catch {
-      // storage full or blocked: the queue still works for this page load
+      // storage full or blocked: the queue still works for this page load, and the page says so
+      this.storageFailed = true
     }
   }
 }

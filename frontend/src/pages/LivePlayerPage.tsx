@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { LoadingRows } from '@/components/LoadingCards'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { MathContent } from '@/components/MathContent'
 import { Button } from '@/components/ui/button'
@@ -98,7 +99,7 @@ export function LivePlayerPage() {
   if (!state) {
     return (
       <main className="grid min-h-dvh place-items-center p-6 text-center">
-        {error ? <div className="space-y-3"><p>{error}</p><Link to="/live" className="underline">Introdu codul din nou</Link></div> : 'Se încarcă…'}
+        {error ? <div className="space-y-3"><p>{error}</p><Link to="/live" className="underline">Introdu codul din nou</Link></div> : <div className="w-64"><LoadingRows rows={3} label="Se încarcă…" /></div>}
       </main>
     )
   }

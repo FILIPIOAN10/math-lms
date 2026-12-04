@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadingRows } from '@/components/LoadingCards'
 import { useParams, useSearchParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { MathContent } from '@/components/MathContent'
@@ -59,7 +60,7 @@ export function PrintTestPage() {
   }, [variants])
 
   if (error) return <p className="p-6">{error}</p>
-  if (!variants) return <p className="p-6">Se pregătesc foile…</p>
+  if (!variants) return <div className="p-6"><LoadingRows rows={4} label="Se pregătesc foile…" /></div>
 
   return (
     <div className="mx-auto max-w-[210mm] bg-white p-6 text-black print:max-w-none print:p-0" data-testid="print-test">

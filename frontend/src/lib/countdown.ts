@@ -2,10 +2,18 @@ import type { MyAttemptDto } from '@/lib/api'
 import { roCount } from '@/lib/format'
 
 /**
+ * The browser's clock for the countdown's elapsed time: monotonic, so setting the device clock (or an NTP jump) while a
+ * test runs neither adds nor removes minutes. Both `receivedAtMs` and `nowMs` below must come from it.
+ */
+export function elapsedClock(): number {
+  return performance.now()
+}
+
+/**
  * The quiz countdown. The deadline is decided by the server; the browser only displays it. To stay correct on a
  * device whose own clock is wrong, the remaining time is never computed as "deadline minus the browser's now":
  * it is the server's distance to the deadline when the page received it, minus how long the browser's clock has
- * advanced since (a duration, immune to the clock being set wrongly).
+ * advanced since (a duration from elapsedClock, immune to the clock being set wrongly or changed meanwhile).
  */
 export function secondsLeft(deadlineIso: string, serverNowIso: string, receivedAtMs: number, nowMs: number): number {
   const leftAtReceiptMs = Date.parse(deadlineIso) - Date.parse(serverNowIso)

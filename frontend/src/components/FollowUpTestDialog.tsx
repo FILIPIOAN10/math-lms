@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { LoadingRows } from '@/components/LoadingCards'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -134,7 +135,7 @@ export function FollowUpTestDialog({ attemptId, studentName, onClose, onCreated,
       {loadError ? (
         <p className="text-sm text-destructive">{loadError}</p>
       ) : proposal === null ? (
-        <p className="text-sm text-muted-foreground">Caut întrebări asemănătoare...</p>
+        <LoadingRows rows={3} label="Caut întrebări asemănătoare…" />
       ) : questions.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {studentName} a luat punctajul maxim la toate întrebările: nu e nimic de verificat.

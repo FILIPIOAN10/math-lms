@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { LoadingRows } from '@/components/LoadingCards'
 import { useParams } from 'react-router-dom'
 import { ProgressReportView } from '@/components/reports/ProgressReportView'
 import { useConfirm } from '@/components/useConfirm'
@@ -100,7 +101,7 @@ export function AdminReportsPage() {
         <Button onClick={() => void sendAll()} disabled={sending || !rows?.length}>Trimite părinților</Button>
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {!rows && !error && <p>Se încarcă…</p>}
+      {!rows && !error && <LoadingRows rows={4} label="Se încarcă rapoartele…" />}
       {rows && rows.length === 0 && <p className="text-muted-foreground">Clasa nu are elevi.</p>}
       {rows && rows.length > 0 && (
         <ul className="space-y-3" data-testid="report-rows">

@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import { EmptyState } from '@/components/EmptyState'
+import { LoadingCards } from '@/components/LoadingCards'
+import { ErrorState } from '@/components/ErrorState'
 import { Link, useParams } from 'react-router-dom'
 import { PaperSheetForm } from '@/components/PaperSheetForm'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -52,8 +55,8 @@ export function AdminPaperScanPage() {
     }
   }
 
-  if (error && !info) return <p className="p-4" role="alert">{error}</p>
-  if (!info) return <p className="p-4">Se încarcă…</p>
+  if (error && !info) return <div className="p-4"><ErrorState message={error} /></div>
+  if (!info) return <div className="p-4"><LoadingCards /></div>
 
   const done = info.students.filter((s) => s.status && s.status !== 'IN_PROGRESS').length
   return (
@@ -85,6 +88,8 @@ export function AdminPaperScanPage() {
           />
           <Button variant="ghost" onClick={() => { setScanning(null); reload() }}>Înapoi la listă</Button>
         </section>
+      ) : info.students.length === 0 ? (
+        <EmptyState title="Niciun elev în clasă" body="Adaugă elevii în clasă, apoi scanează lucrările lor." />
       ) : (
         <ul className="divide-y rounded-lg border" data-testid="scan-roster">
           {info.students.map((row) => (

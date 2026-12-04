@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadingRows } from '@/components/LoadingCards'
 import { MathContent } from '@/components/MathContent'
 import { useAuth } from '@/context/AuthContext'
 import { getFormulaSheet, type FormulaSheet } from '@/lib/api'
@@ -24,7 +25,7 @@ export function FormulaSheetPrintPage() {
   }, [sheet])
 
   if (error) return <p className="p-6">{error}</p>
-  if (!sheet) return <p className="p-6">Se pregătește fișa…</p>
+  if (!sheet) return <div className="p-6"><LoadingRows rows={4} label="Se pregătește fișa…" /></div>
 
   const firstName = user?.fullName?.split(' ').slice(-1)[0] ?? ''
   return (

@@ -22,7 +22,7 @@ import { formatDate, formatDay, formatMinutes } from '@/lib/format'
 import { formatGrade, GRADE_TEXT, gradeBand, romanianGrade, scoreLine } from '@/lib/grades'
 import { buildQuizCards, type QuizCard } from '@/lib/quizCards'
 import { cn } from '@/lib/utils'
-import { formatTimeLeft, runningClock } from '@/lib/countdown'
+import { elapsedClock, formatTimeLeft, runningClock } from '@/lib/countdown'
 import { useNow } from '@/lib/useNow'
 import { PageHeader } from '@/components/PageHeader'
 import { LoadingCards } from '@/components/LoadingCards'
@@ -195,7 +195,7 @@ export function StudentQuizListPage() {
   const [error, setError] = useState<string | null>(null)
   const [loadedAt] = useState(() => Date.now()) // deadlines count down from when the list was shown
   const [receivedAt, setReceivedAt] = useState(0) // when the attempts arrived: open timed tests count down from there
-  const now = useNow(CLOCK_TICK_MS)
+  useNow(CLOCK_TICK_MS) // re-render once a tick: the clocks read elapsedClock()
   // Set by "Salvează și ieși" in a test: the work it saved, so the student knows it is safe and where to pick it up.
   // Read once, then dropped from the history entry, so coming Back here later does not repeat it.
   const location = useLocation()
@@ -216,7 +216,7 @@ export function StudentQuizListPage() {
           setQuizzes(q)
           setAttempts(a)
           setAssignments(hw)
-          setReceivedAt(Date.now())
+          setReceivedAt(elapsedClock())
         }
       })
       .catch((e) => !cancelled && setError(errorMessage(e)))
@@ -237,7 +237,7 @@ export function StudentQuizListPage() {
   }
   // Naming the class says nothing to a student who has only one.
   const showClass = new Set(assignments.map((a) => a.schoolClassName)).size > 1
-  const clockOf = (a: MyAttemptDto | undefined) => (a ? runningClock(a, receivedAt, now) : null)
+  const clockOf = (a: MyAttemptDto | undefined) => (a ? runningClock(a, receivedAt, elapsedClock()) : null)
   const openTestClock = (card: QuizCard) =>
     card.state === 'in-progress' ? clockOf(card.attempts.find((a) => a.mode === 'TEST' && a.status === 'IN_PROGRESS')) : null
   // Leaving a timed test does not stop its clock: the notice must not say "oricând".

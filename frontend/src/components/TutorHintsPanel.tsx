@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { LoadingRows } from '@/components/LoadingCards'
 import { Button } from '@/components/ui/button'
 import { MathContent } from '@/components/MathContent'
 import { suggestTutorHints, type TutorHints, type TutorLevel } from '@/lib/api'
@@ -75,7 +76,11 @@ export function TutorHintsPanel({
       </div>
 
       {busy && (
-        <p role="status" className="text-sm text-muted-foreground">Caut în manual și scriu indiciile…</p>
+        <div>
+          {/* an AI call takes a while: the words stay visible, the rows say it is still working */}
+          <p aria-hidden="true" className="text-sm text-muted-foreground">Caut în manual și scriu indiciile…</p>
+          <LoadingRows rows={2} label="Caut în manual și scriu indiciile…" />
+        </div>
       )}
       {error && (
         <p role="alert" className="text-sm text-destructive">{error}</p>

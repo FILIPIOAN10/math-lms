@@ -51,12 +51,14 @@ export function useAnswerSync({
     callbacks.current = { send, onSaved, onRejected }
   })
 
+  const [storageFailed, setStorageFailed] = useState(false)
   const changed = useCallback(() => {
     const next = new Map<number, SyncStatus>()
     for (const entry of queue.current?.pending() ?? []) {
       next.set(entry.itemId, inFlight.current.has(entry.itemId) ? 'saving' : 'queued')
     }
     setStatuses(next)
+    setStorageFailed(queue.current?.storageFailed ?? false)
     if (queue.current && queue.current.pending().length === 0) {
       waiters.current.forEach((wake) => wake(true))
       waiters.current.clear()
@@ -184,6 +186,8 @@ export function useAnswerSync({
     online,
     statusOf: (itemId: number): SyncStatus | undefined => statuses.get(itemId),
     pendingCount: statuses.size,
+    /** The answers could not be kept on this device: closing or reloading the page now would lose the unsent ones. */
+    storageFailed,
     /** Some answers wait for a retry (not just on their way). */
     waiting: [...statuses.values()].some((s) => s === 'queued'),
   }

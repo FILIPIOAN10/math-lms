@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { LoadingCards } from '@/components/LoadingCards'
+import { ErrorState } from '@/components/ErrorState'
 import { useParams } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
 import { ProgressReportView } from '@/components/reports/ProgressReportView'
@@ -31,8 +33,8 @@ export function ParentReportPage() {
     <div className="space-y-4">
       <PageHeader title="Raport pentru ședință"
         breadcrumbs={[{ label: 'Acasă', to: '/' }, { label: report?.studentName ?? 'Copilul meu', to: `/parent/children/${childId}` }, { label: 'Raport' }]} />
-      {error && <p role="alert">{error}</p>}
-      {!report && !error && <p>Se încarcă…</p>}
+      {error && <ErrorState message={error} />}
+      {!report && !error && <LoadingCards cards={2} />}
       {report && (
         <>
           <ProgressReportView report={report} className="rounded-lg border p-4" />

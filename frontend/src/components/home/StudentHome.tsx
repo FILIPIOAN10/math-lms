@@ -39,7 +39,7 @@ import { HeroCard } from '@/components/HeroCard'
 import { getMistakeNotebook } from '@/lib/api'
 import { homeMistakesLine } from '@/lib/mistakeNotebook'
 import { ClockLine, ClockPill } from '@/components/TestClock'
-import { clockNote, runningClock } from '@/lib/countdown'
+import { clockNote, elapsedClock, runningClock } from '@/lib/countdown'
 import { useNow } from '@/lib/useNow'
 import { cn } from '@/lib/utils'
 import { WeakSpotsSection } from '@/components/WeakSpotsSection'
@@ -197,14 +197,14 @@ export function StudentHome() {
   // data, so an open timed test's clock still counts from the server's time of that answer.
   const cached = useCached('home:student', async (): Promise<StudentData> => {
     const [assignments, attempts, progress] = await Promise.all([getMyAssignments(), getMyAttempts(), getMyProgress()])
-    return { assignments, attempts, progress, receivedAt: Date.now() }
+    return { assignments, attempts, progress, receivedAt: elapsedClock() }
   })
   const data = cached.data
   const error = cached.error ? errorMessage(cached.error) : null
   const [review, setReview] = useState<ReviewToday | null>(null)
   // Until the review has answered, the big card waits: "Totul e la zi" must not flash before "6 întrebări azi".
   const [reviewSettled, setReviewSettled] = useState(false)
-  const now = useNow(CLOCK_TICK_MS)
+  useNow(CLOCK_TICK_MS) // re-render once a tick: the clocks read elapsedClock()
   const { user } = useAuth()
   // B and C: the badges and daily goal, the EN target (for "Primii pași"), last week's summary. All extras: the page
   // works without them.
@@ -242,7 +242,7 @@ export function StudentHome() {
   // Seconds left on every open timed test: its clock kept running while the student was away.
   const clocks = new Map(
     data.attempts.flatMap((a) => {
-      const left = runningClock(a, data.receivedAt, now)
+      const left = runningClock(a, data.receivedAt, elapsedClock())
       return left === null ? [] : [[a.attemptId, left] as const]
     }),
   )

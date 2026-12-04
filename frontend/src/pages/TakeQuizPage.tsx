@@ -37,7 +37,7 @@ import {
 } from '@/lib/api'
 import { dueCountdown } from '@/lib/assignments'
 import { attemptRule, RETAKE_BLOCK_TEXT } from '@/lib/attempts'
-import { formatClock, formatTimeLeft, secondsLeft } from '@/lib/countdown'
+import { elapsedClock, formatClock, formatTimeLeft, secondsLeft } from '@/lib/countdown'
 import { errorMessage } from '@/lib/errors'
 import { formatDate, formatMinutes, optionLetter, roCount } from '@/lib/format'
 import { todoAssignments } from '@/lib/home'
@@ -235,7 +235,7 @@ export function TakeQuizPage() {
    */
   function isTimeUpConflict(e: unknown): boolean {
     return e instanceof ApiError && e.status === 409 && attempt?.deadlineAt != null
-      && secondsLeft(attempt.deadlineAt, attempt.serverNow, receivedAt, Date.now()) === 0
+      && secondsLeft(attempt.deadlineAt, attempt.serverNow, receivedAt, elapsedClock()) === 0
   }
 
   /** Hands in what was saved, without asking: time is up. Tried once; if it fails the manual button remains. */
@@ -462,7 +462,7 @@ export function TakeQuizPage() {
       setPhotos(restoredPhotos)
       setFeedback(restoredFeedback)
       setHints(Object.fromEntries(data.revealedHints.map((r) => [r.itemId, r.hints])))
-      setReceivedAt(Date.now())
+      setReceivedAt(elapsedClock())
       setAttempt(data)
       // Back after a reload or a closed tab: say plainly that nothing was lost, and that a timed test did not wait.
       if (data.answers.length > 0 || waitingHere.length > 0) {
@@ -643,7 +643,7 @@ export function TakeQuizPage() {
     const blocked = !practice ? preview?.blockedBy ?? null : null
     // "Începe" resumes what the student left: say so, and that the clock of a timed test did not wait for them.
     const open = (practice ? preview?.openPractice : preview?.openTest) ?? null
-    const openSecondsLeft = open?.deadlineAt ? secondsLeft(open.deadlineAt, open.serverNow, Date.now(), Date.now()) : null
+    const openSecondsLeft = open?.deadlineAt ? secondsLeft(open.deadlineAt, open.serverNow, 0, 0) : null
     const photoItems = preview?.photoItemCount ?? 0
     // The minutes already include the student's extra time (CES): say it, so a 180 on a 120-minute simulation is no surprise.
     const extraTime = (preview?.extraTimePercent ?? 0) > 0
@@ -882,6 +882,12 @@ export function TakeQuizPage() {
           )}
         </div>
 
+        {sync.storageFailed && (
+          <p role="alert" data-testid="storage-warning" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+            Răspunsurile nu se pot păstra pe acest dispozitiv (memoria browserului e plină sau blocată). Nu închide și nu
+            reîncărca pagina până nu se trimit.
+          </p>
+        )}
         {(!sync.online || sync.waiting) && (
           <div
             role="status"
