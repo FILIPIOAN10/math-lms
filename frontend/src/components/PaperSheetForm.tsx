@@ -24,6 +24,8 @@ export function PaperSheetForm({ paper, uploadPage, choose, submit, photoUrl, on
   const [picked, setPicked] = useState<Record<number, number | null>>(
     () => Object.fromEntries(paper.choices.map((c) => [c.itemId, c.selectedOptionId])))
   const [busy, setBusy] = useState(false)
+  // letters still on their way to the server; handing in before they land would lose them
+  const [saving, setSaving] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const open = paper.status === 'IN_PROGRESS'
 
@@ -47,15 +49,20 @@ export function PaperSheetForm({ paper, uploadPage, choose, submit, photoUrl, on
     setError(null)
     const before = picked[itemId] ?? null
     setPicked((p) => ({ ...p, [itemId]: optionId }))
+    setSaving((n) => n + 1)
     try {
       await choose(itemId, optionId)
     } catch (e) {
-      setPicked((p) => ({ ...p, [itemId]: before }))
+      // back to the previous letter, unless another one was ticked meanwhile
+      setPicked((p) => (p[itemId] === optionId ? { ...p, [itemId]: before } : p))
       setError(errorMessage(e))
+    } finally {
+      setSaving((n) => n - 1)
     }
   }
 
   async function handIn() {
+    if (busy || saving > 0) return
     setBusy(true)
     setError(null)
     try {
@@ -119,8 +126,8 @@ export function PaperSheetForm({ paper, uploadPage, choose, submit, photoUrl, on
       )}
 
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <Button onClick={() => void handIn()} disabled={busy || (paper.photoItemId !== null && photos.length === 0)}>
-        Trimite lucrarea
+      <Button onClick={() => void handIn()} disabled={busy || saving > 0 || (paper.photoItemId !== null && photos.length === 0)}>
+        {saving > 0 ? 'Se salvează…' : 'Trimite lucrarea'}
       </Button>
     </div>
   )

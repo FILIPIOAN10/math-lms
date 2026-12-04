@@ -108,4 +108,23 @@ describe('7.3 Tipărire test', () => {
     expect(submit).toHaveBeenCalled()
     expect(done).toHaveBeenCalled()
   })
+
+  it('a sheet cannot be handed in while a letter is still saving; a failed save goes back to the old letter', async () => {
+    const paper: PaperAttempt = {
+      attemptId: 4, quizId: 3, quizTitle: 'Teză', letter: 'B', status: 'IN_PROGRESS', uploadUntil: null, photoItemId: null,
+      photoIds: [], studentName: 'Ana',
+      choices: [{ itemId: 1, number: 1, statement: 'x', selectedOptionId: 11, options: [{ id: 11, letter: 'a', text: '3' }, { id: 12, letter: 'b', text: '2' }] }],
+    }
+    let fail: (e: Error) => void = () => {}
+    const choose = vi.fn(() => new Promise((_, reject) => { fail = reject }))
+    const submit = vi.fn().mockResolvedValue({})
+    render(<PaperSheetForm paper={paper} uploadPage={vi.fn()} choose={choose} submit={submit} photoUrl={(id) => `/p/${id}`} onSubmitted={vi.fn()} />)
+    await userEvent.click(screen.getByRole('radio', { name: 'b' }))
+    expect(screen.getByRole('button', { name: 'Se salvează…' })).toBeDisabled()
+    fail(new Error('Rețea căzută'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Rețea căzută')
+    expect(screen.getByRole('radio', { name: 'a' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('button', { name: 'Trimite lucrarea' })).toBeEnabled()
+    expect(submit).not.toHaveBeenCalled()
+  })
 })
