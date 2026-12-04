@@ -19,7 +19,14 @@ export function SimulationReportPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    getSimulationReport(attemptId).then(setReport).catch((e) => setError(errorMessage(e)))
+    let cancelled = false
+    // another id: drop the old data at once and ignore its late answer
+    setReport(null)
+    setError(null)
+    getSimulationReport(attemptId).then((d) => !cancelled && setReport(d)).catch((e) => !cancelled && setError(errorMessage(e)))
+    return () => {
+      cancelled = true
+    }
   }, [attemptId])
 
   if (error) return <ErrorState message={error} />

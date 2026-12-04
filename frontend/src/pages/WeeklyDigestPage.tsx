@@ -34,6 +34,9 @@ export function WeeklyDigestPage() {
 
   useEffect(() => {
     let cancelled = false
+    // another child: drop the old summary at once
+    setDigest(undefined)
+    setError(null)
     ;(childId ? getChildLatestDigest(Number(childId)) : getMyLatestDigest())
       .then((d) => !cancelled && setDigest(d))
       .catch((e) => !cancelled && setError(errorMessage(e)))

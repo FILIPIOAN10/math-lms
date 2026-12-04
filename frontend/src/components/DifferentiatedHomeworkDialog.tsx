@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { DifferentiationPreview } from '@/components/DifferentiationPreview'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -48,7 +48,10 @@ export function DifferentiatedHomeworkDialog({ classes, onClose, onCreated }: {
   const n = Number(count)
   const ready = classId !== '' && picked.length > 0 && Number.isInteger(n) && n >= 1 && n <= 30
 
+  // a preview asked for before the choices changed must not land on the new choices
+  const asked = useRef(0)
   function changed() {
+    asked.current++
     setPreview(null)
     setOverrides([])
   }
@@ -59,13 +62,16 @@ export function DifferentiatedHomeworkDialog({ classes, onClose, onCreated }: {
   }
 
   async function showPreview(nextOverrides: LevelOverride[]) {
+    const mine = ++asked.current
     setBusy(true)
     setError(null)
     try {
-      setPreview(await previewDifferentiation(Number(classId), { chapterIds: picked, count: n, overrides: nextOverrides }))
+      const next = await previewDifferentiation(Number(classId), { chapterIds: picked, count: n, overrides: nextOverrides })
+      if (asked.current !== mine) return
+      setPreview(next)
       setOverrides(nextOverrides)
     } catch (e) {
-      setError(errorMessage(e))
+      if (asked.current === mine) setError(errorMessage(e))
     } finally {
       setBusy(false)
     }

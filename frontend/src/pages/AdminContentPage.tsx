@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
@@ -406,15 +406,19 @@ export function AdminContentPage() {
   const reloadChapters = () => (book ? listChapters(book.id).then(setChapters) : Promise.resolve())
   const reloadExercises = () => (chapter ? listExercises(chapter.id).then(setExercises) : Promise.resolve())
 
+  // only the latest opened class/book/chapter may fill the lists: a slower earlier answer is dropped
+  const latest = useRef(0)
   async function loadInto<T>(promise: Promise<T>, apply: (v: T) => void) {
+    const mine = ++latest.current
     setLoadError(null)
     setLoading(true)
     try {
-      apply(await promise)
+      const value = await promise
+      if (latest.current === mine) apply(value)
     } catch (e) {
-      setLoadError(errorMessage(e))
+      if (latest.current === mine) setLoadError(errorMessage(e))
     } finally {
-      setLoading(false)
+      if (latest.current === mine) setLoading(false)
     }
   }
 

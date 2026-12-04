@@ -69,6 +69,13 @@ export function AdminStudentPage() {
   useEffect(() => {
     let cancelled = false
     const id = Number(studentId)
+    // another student: never show the previous one while this one loads
+    setData(null)
+    setMastery(null)
+    setEnMastery(null)
+    setReview(null)
+    setError(null)
+    setExtrasFailed(false)
     Promise.all([getStudentProfile(id), getStudentAttempts(id), getStudentAssignments(id), getStudentProgress(id)])
       .then(([profile, attempts, assignments, progress]) => {
         if (!cancelled) setData({ profile, attempts, assignments, progress })

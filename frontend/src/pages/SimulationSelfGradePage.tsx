@@ -25,7 +25,16 @@ export function SimulationSelfGradePage() {
   const [viewer, setViewer] = useState<{ itemId: number; photoIds: number[]; index: number } | null>(null)
 
   useEffect(() => {
-    getSelfGradeSheet(attemptId).then(setSheet).catch((e) => setError(errorMessage(e)))
+    let cancelled = false
+    // another id: drop the old data at once and ignore its late answer
+    setSheet(null)
+    setError(null)
+    setItemPoints({})
+    setPartPoints({})
+    getSelfGradeSheet(attemptId).then((d) => !cancelled && setSheet(d)).catch((e) => !cancelled && setError(errorMessage(e)))
+    return () => {
+      cancelled = true
+    }
   }, [attemptId])
 
   if (error) return <ErrorState message={error} />

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
@@ -114,15 +114,19 @@ export function ContentBrowserPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isStudent])
 
+  // only the latest opened class/book/chapter may fill the lists: a slower earlier answer is dropped
+  const latest = useRef(0)
   async function load<T>(promise: Promise<T>, apply: (value: T) => void) {
+    const mine = ++latest.current
     setError(null)
     setLoading(true)
     try {
-      apply(await promise)
+      const value = await promise
+      if (latest.current === mine) apply(value)
     } catch {
-      setError('Nu am putut încărca conținutul.')
+      if (latest.current === mine) setError('Nu am putut încărca conținutul.')
     } finally {
-      setLoading(false)
+      if (latest.current === mine) setLoading(false)
     }
   }
 

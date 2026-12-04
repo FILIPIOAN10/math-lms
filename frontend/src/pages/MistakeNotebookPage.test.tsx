@@ -58,6 +58,20 @@ describe('MistakeNotebookPage', () => {
     expect(api.getMistakeNotebook).toHaveBeenCalledWith('open')
   })
 
+  it('a slow answer for the tab just left never replaces the tab now open', async () => {
+    let finishOpen: (n: MistakeNotebook) => void = () => {}
+    api.getMistakeNotebook
+      .mockReturnValueOnce(new Promise((resolve) => { finishOpen = resolve }))
+      .mockResolvedValueOnce(notebook([entry({ id: 2, statement: 'Învățată deja' })]))
+    renderPage()
+    await userEvent.click(screen.getByRole('button', { name: 'Învățate' }))
+    expect(await screen.findByText('Învățată deja')).toBeInTheDocument()
+    finishOpen(notebook([entry({ statement: 'Din tabul vechi' })]))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(screen.queryByText('Din tabul vechi')).not.toBeInTheDocument()
+    expect(screen.getByText('Învățată deja')).toBeInTheDocument()
+  })
+
   it('hides the solution and the retry while the test has a retake left', async () => {
     api.getMistakeNotebook.mockResolvedValue(notebook([entry({ keyHidden: true, solution: null })]))
     renderPage()

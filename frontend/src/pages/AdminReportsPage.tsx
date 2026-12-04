@@ -33,16 +33,23 @@ export function AdminReportsPage() {
   const { confirm, dialog } = useConfirm()
   usePageTitle('Rapoarte pentru ședință')
 
+  // only the answer for the class and period now chosen counts
+  const latest = useRef(0)
   const reload = useCallback(() => {
+    const mine = ++latest.current
     listClassReports(classId, period.from, period.to)
       .then((list) => {
+        if (latest.current !== mine) return
         setRows(list)
         setError(null)
       })
-      .catch((e) => setError(errorMessage(e)))
+      .catch((e) => latest.current === mine && setError(errorMessage(e)))
   }, [classId, period])
 
   useEffect(() => {
+    // another class or period: never show the previous rows while these load
+    setRows(null)
+    setOpen(null)
     reload()
   }, [reload])
 

@@ -19,7 +19,14 @@ export function DifferentiatedLevelsPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    getDifferentiatedLevels(id).then(setData).catch((e) => setError(errorMessage(e)))
+    let cancelled = false
+    // another id: drop the old data at once and ignore its late answer
+    setData(null)
+    setError(null)
+    getDifferentiatedLevels(id).then((d) => !cancelled && setData(d)).catch((e) => !cancelled && setError(errorMessage(e)))
+    return () => {
+      cancelled = true
+    }
   }, [id])
 
   if (error) return <div className="p-4"><ErrorState message={error} /></div>

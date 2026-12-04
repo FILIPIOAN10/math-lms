@@ -15,7 +15,16 @@ export function ParentReportPage() {
   usePageTitle('Raport pentru ședință')
 
   useEffect(() => {
-    getSentReport(Number(childId), Number(reportId)).then(setReport).catch((e) => setError(errorMessage(e)))
+    let cancelled = false
+    // another report: drop the old one at once and ignore its late answer
+    setReport(null)
+    setError(null)
+    getSentReport(Number(childId), Number(reportId))
+      .then((r) => !cancelled && setReport(r))
+      .catch((e) => !cancelled && setError(errorMessage(e)))
+    return () => {
+      cancelled = true
+    }
   }, [childId, reportId])
 
   return (

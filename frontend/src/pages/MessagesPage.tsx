@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ImagePlus, MessageCircle, Send, X } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { MathContent } from '@/components/MathContent'
@@ -74,14 +74,22 @@ export function MessagesPage() {
   const fileInput = useRef<HTMLInputElement>(null)
   const draftKey = conversationId ? `mathlms.message-draft.${user?.email ?? 'user'}.${conversationId}` : null
 
+  // what is on screen now: an answer for a filter or conversation left meanwhile is dropped
+  const shown = useRef({ filter, conversationId })
+  useLayoutEffect(() => {
+    shown.current = { filter, conversationId }
+  }, [filter, conversationId])
+
   const reloadList = useCallback(async () => {
     const result = await listConversations(filter)
+    if (shown.current.filter !== filter) return
     setConversations(result)
   }, [filter])
 
   const reloadThread = useCallback(async () => {
     if (!conversationId) return
     const [thread, details] = await Promise.all([getConversationMessages(conversationId), getConversation(conversationId)])
+    if (shown.current.conversationId !== conversationId) return
     setMessages(thread)
     setConversation(details)
     await markConversationRead(conversationId).catch(() => undefined)
@@ -100,7 +108,10 @@ export function MessagesPage() {
   }, [reloadList])
 
   useEffect(() => {
-    if (!conversationId) { setConversation(null); setMessages([]); return }
+    // another conversation: never show the previous one's messages while this one loads
+    setConversation(null)
+    setMessages([])
+    if (!conversationId) return
     let cancelled = false
     const load = () => reloadThread().catch((e) => !cancelled && setError(errorMessage(e)))
     void load()
