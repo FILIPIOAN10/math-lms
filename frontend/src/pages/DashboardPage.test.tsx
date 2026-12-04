@@ -790,6 +790,19 @@ describe('DashboardPage — parent', () => {
     expect(week).not.toHaveTextContent('De recapitulat')
   })
 
+  it('tells the parent when part of the child data failed to load, and retries on click', async () => {
+    api.listMyChildren.mockResolvedValue([{ id: 4, fullName: 'Ana Student', email: 'ana@x.ro' }])
+    api.getChildProgress.mockResolvedValue([])
+    api.getChildAttempts.mockResolvedValue([])
+    api.getChildEnMastery.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce([])
+    renderHome()
+
+    expect(await screen.findByText(/O parte din date nu s-a încărcat/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Încearcă din nou' }))
+    await waitFor(() => expect(api.getChildEnMastery).toHaveBeenCalledTimes(2))
+    expect(screen.queryByText(/O parte din date nu s-a încărcat/)).not.toBeInTheDocument()
+  })
+
   it('explains what to do when no child is linked yet', async () => {
     api.listMyChildren.mockResolvedValue([])
     renderHome()

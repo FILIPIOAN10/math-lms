@@ -49,6 +49,7 @@ interface ChildOverview {
   weakest: EnChapterMastery | null
   /** Monday's summary of last week (C); null before the first one (or when it could not be loaded). */
   digest: WeeklyDigest | null
+  extrasFailed: boolean
 }
 
 /** The child's week in one plain sentence each: what was handed in, and what to revise first. */
@@ -72,8 +73,8 @@ function WeekLine({ week, weakest }: { week: WeekSummary; weakest: EnChapterMast
 }
 
 /**
- * The parent's start page: one card per child with what is due, the week in plain words (homework handed in, the
- * chapter to revise first), the daily review, the latest grade and what waits for the teacher.
+- The parent's start page: one card per child with what is due, the week in plain words (homework handed in, the
+- chapter to revise first), the daily review, the latest grade and what waits for the teacher.
  */
 export function ParentHome() {
   const { user } = useAuth()
@@ -89,10 +90,15 @@ export function ParentHome() {
           getChildAssignments(child.id),
         ])
         // The review and the chapter map are extras: the card still shows without them.
+        let extrasFailed = false
+        const miss = <T,>(fallback: T) => () => {
+          extrasFailed = true
+          return fallback
+        }
         const [review, mastery, digest] = await Promise.all([
-          getChildReview(child.id).catch(() => null),
-          getChildEnMastery(child.id).catch(() => []),
-          getChildLatestDigest(child.id).catch(() => null),
+          getChildReview(child.id).catch(miss(null)),
+          getChildEnMastery(child.id).catch(miss([] as EnChapterMastery[])),
+          getChildLatestDigest(child.id).catch(miss(null)),
         ])
         const todo = todoAssignments(homework)
         return {
@@ -105,6 +111,7 @@ export function ParentHome() {
           week: weekSummary(homework, attempts, Date.now()),
           weakest: weakestChapter(mastery),
           digest,
+          extrasFailed,
         }
       }),
     )
@@ -160,7 +167,7 @@ export function ParentHome() {
           </CardContent>
         </Card>
       ))}
-      {overviews.map(({ child, latest, awaiting, homeworkToDo, homeworkOverdue, review, week, weakest, digest }) => (
+      {overviews.map(({ child, latest, awaiting, homeworkToDo, homeworkOverdue, review, week, weakest, digest, extrasFailed }) => (
         <Card key={child.id} data-testid="child-card">
           <CardContent className="space-y-3 py-4">
             <div className="flex items-center justify-between gap-3">
@@ -183,6 +190,12 @@ export function ParentHome() {
             </p>
             <ReviewStatusLine review={review} testId="child-review" />
             <WeekLine week={week} weakest={weakest} />
+            {extrasFailed && (
+              <p className="text-sm text-muted-foreground">
+                O parte din date nu s-a încărcat.{' '}
+                <button type="button" className="underline" onClick={retry}>Încearcă din nou</button>
+              </p>
+            )}
             {monday && digest && (
               <Link data-testid="child-digest" to={`/parent/children/${child.id}/saptamana`}
                 className={buttonVariants({ variant: 'outline', size: 'sm' })}>
