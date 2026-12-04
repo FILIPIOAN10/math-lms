@@ -248,6 +248,9 @@ app:
       daily-answer-limit: ${AI_GRADING_DAILY_LIMIT:300}
       barem-max-pages: ${AI_BAREM_MAX_PAGES:5}
       barem-daily-page-limit: ${AI_BAREM_DAILY_PAGES:20}
+      # Photos are sent to the strong model with the long edge at most this many px (stored files stay as they are):
+      # fewer image tokens. Raise to 2200 if small handwriting is misread; 0 = send as stored.
+      max-photo-side: ${AI_GRADING_MAX_PHOTO_SIDE:1800}
   # The tutor service (tutor/, FastAPI): "Sugerează indicii (AI)" in the question editor writes a hint, a bigger hint
   # and the solution from the EN chapter pages only, with their pages. OFF unless TUTOR_ENABLED=true. Sends only the
   # question's text and its exam position. The token must equal the service's SERVICE_TOKEN; the timeout stays under

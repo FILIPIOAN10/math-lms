@@ -18,6 +18,7 @@ import ro.mathlms.aigrading.AnswerGrader.Task;
 import ro.mathlms.aigrading.AnswerGrader.TaskPart;
 import ro.mathlms.ingest.ExtractionException;
 import ro.mathlms.ingest.PageExtractor.PageImage;
+import ro.mathlms.ingest.PageImageShrinker;
 import ro.mathlms.quiz.InvalidQuizException;
 import ro.mathlms.quiz.ItemResponse;
 import ro.mathlms.quiz.ItemResponseRepository;
@@ -311,7 +312,8 @@ public class AiGradingService implements SubmissionListener, AiQueue {
 
     private PageImage image(String dir, String key) throws java.io.IOException {
         String type = MediaTypeFactory.getMediaType(key).map(MediaType::toString).orElse("image/jpeg");
-        return new PageImage(fileService.loadImage(dir, key).getContentAsByteArray(), type);
+        return PageImageShrinker.shrink(new PageImage(fileService.loadImage(dir, key).getContentAsByteArray(), type),
+                properties.maxPhotoSide());
     }
 
     /** Calls that never finished (the app stopped mid-call) fail, so the teacher can ask again. */

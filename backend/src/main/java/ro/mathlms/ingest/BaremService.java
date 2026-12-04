@@ -279,8 +279,10 @@ public class BaremService implements AiQueue {
         try {
             List<PageImage> pages = new ArrayList<>();
             for (StoredPage page : claimed.pages()) {
-                pages.add(new PageImage(fileService.loadImage(importProperties.pagesDir(), page.key()).getContentAsByteArray(),
-                        page.type()));
+                pages.add(PageImageShrinker.shrink(
+                        new PageImage(fileService.loadImage(importProperties.pagesDir(), page.key()).getContentAsByteArray(),
+                                page.type()),
+                        properties.maxPhotoSide()));
             }
             BaremReader.Result result = reader.get().read(pages, claimed.questions());
             if (result.entries().isEmpty()) {
