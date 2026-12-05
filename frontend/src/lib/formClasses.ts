@@ -14,5 +14,5 @@ export const optionRowClass = 'flex min-h-11 items-center gap-3 rounded-lg borde
 /** The radio of such a row, a size bigger on a phone. */
 export const optionRadioClass = 'size-4 shrink-0 max-sm:size-5'
 
-/** Where a student reads a question: 16 px on a phone, compact from 640 px up. */
-export const readingTextClass = 'max-sm:text-base'
+/** Where a student reads a question or a lesson: 16 px with airy lines on a phone, compact from 640 px up. */
+export const readingTextClass = 'max-sm:text-base max-sm:leading-relaxed'

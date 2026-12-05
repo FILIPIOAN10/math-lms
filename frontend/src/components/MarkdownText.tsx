@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { MathContent } from '@/components/MathContent'
 import { PhotoCrop } from '@/components/PhotoCrop'
+import { readingTextClass } from '@/lib/formClasses'
 import { cn } from '@/lib/utils'
 import { SpeakButton } from '@/components/SpeakButton'
 import { splitFormulas } from '@/lib/formulaBlocks'
@@ -194,7 +195,7 @@ function MarkdownSegments(props: {
   const segments = useMemo(() => splitFormulas(props.children), [props.children])
   if (!segments.some((s) => s.kind === 'formula')) return <MarkdownBody {...props} />
   return (
-    <div className={cn('space-y-3', props.className)}>
+    <div className={cn('space-y-3', readingTextClass, props.className)}>
       {segments.map((segment, i) => segment.kind === 'formula'
         ? <FormulaCard key={i} slug={segment.slug} name={segment.name} latex={segment.latex} />
         : <MarkdownBody key={i} {...props} className={undefined}>{segment.text}</MarkdownBody>)}

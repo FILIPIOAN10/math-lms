@@ -95,7 +95,7 @@ function CountBadge({ kind, n, className }: { kind: NavCount; n: number | null; 
 }
 
 const TAB_CLASS =
-  'relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] leading-tight font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset'
+  'relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs leading-tight font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset'
 
 /** The icon of a tab, on a pill when it is the current page (the colour alone would be easy to miss). */
 function TabIcon({ icon: Icon, current }: { icon: NavItem['icon']; current: boolean }) {
@@ -416,7 +416,7 @@ export function AppShell() {
           )}
           {more.length > 0 && (
             <nav aria-label="Mai mult" className="hidden lg:mt-4 lg:flex lg:flex-col lg:gap-1">
-              <p aria-hidden="true" className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Mai mult</p>
+              <p aria-hidden="true" className="px-3 pb-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Mai mult</p>
               {more.map((item) => {
                 const active = isNavActive(item, pathname)
                 return (

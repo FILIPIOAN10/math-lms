@@ -8,14 +8,6 @@
 @theme inline {
     --font-heading: var(--font-sans);
     --font-sans: 'Geist Variable', sans-serif;
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
     --color-warm: var(--warm);
     --color-warm-soft: var(--warm-soft);
     --color-warm-foreground: var(--warm-foreground);
@@ -103,33 +95,25 @@
     --radius: 0.75rem;
     /* A card lifts off the misty page by a soft, wide shadow under its hairline ring. */
     --card-shadow: 0 1px 2px oklch(0.3 0.05 277 / 6%), 0 4px 12px -4px oklch(0.3 0.05 277 / 8%);
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.511 0.262 276.966);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.673 0.182 276.935);
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
+    --background: oklch(0.16 0.012 277);
     --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
+    --card: oklch(0.21 0.014 277);
     --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
+    --popover: oklch(0.24 0.016 277);
     --popover-foreground: oklch(0.985 0 0);
     --primary: oklch(0.673 0.182 276.935);
     --primary-foreground: oklch(0.145 0 0);
-    --secondary: oklch(0.269 0 0);
+    --secondary: oklch(0.27 0.014 277);
     --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
+    --muted: oklch(0.27 0.014 277);
     --muted-foreground: oklch(0.708 0 0);
     --accent: oklch(0.257 0.09 281.288);
     --accent-foreground: oklch(0.87 0.065 274.039);
     --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
+    --border: oklch(1 0 0 / 9%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.585 0.233 277.117);
     --warm: oklch(0.8 0.15 75);
@@ -141,21 +125,13 @@
     --warning-foreground: oklch(0.879 0.169 91.605);
     --info: oklch(0.685 0.169 237.323);
     --info-foreground: oklch(0.828 0.111 230.318);
-    /* On the dark page a shadow is not seen; the ring alone outlines the card. */
-    --card-shadow: 0 0 0 transparent;
+    /* On the dark page a shadow is not seen: a hairline of light along the top edge lifts the card instead. */
+    --card-shadow: inset 0 1px 0 oklch(1 0 0 / 5%);
     --chart-1: oklch(0.7 0.18 277);
     --chart-2: oklch(0.72 0.17 305);
     --chart-3: oklch(0.82 0.15 75);
     --chart-4: oklch(0.76 0.15 160);
     --chart-5: oklch(0.74 0.17 12);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.673 0.182 276.935);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.585 0.233 277.117);
 }
 
 @layer base {
@@ -276,6 +252,20 @@
   .dialog-popup[data-ending-style] {
     opacity: 0;
     scale: 0.97;
+  }
+
+  /* On a phone the sheet slides up from the bottom edge instead (no translate utilities there to clash with). */
+  @media (width < 40rem) {
+    .dialog-popup {
+      transition: translate 220ms ease-out;
+    }
+
+    .dialog-popup[data-starting-style],
+    .dialog-popup[data-ending-style] {
+      opacity: 1;
+      scale: 1;
+      translate: 0 100%;
+    }
   }
 
   .dialog-backdrop {
