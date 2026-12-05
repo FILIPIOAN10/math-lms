@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useCallback, useEffect, useState } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { LoadingCards } from '@/components/LoadingCards'
@@ -55,12 +56,12 @@ export function AdminPaperScanPage() {
     }
   }
 
-  if (error && !info) return <div className="p-4"><ErrorState message={error} /></div>
-  if (!info) return <div className="p-4"><LoadingCards /></div>
+  if (error && !info) return <Page width="work"><ErrorState message={error} /></Page>
+  if (!info) return <Page width="work"><LoadingCards /></Page>
 
   const done = info.students.filter((s) => s.status && s.status !== 'IN_PROGRESS').length
   return (
-    <div className="space-y-4">
+    <Page width="work">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-semibold">Scanez lucrările · {info.quizTitle}</h1>
         <a href={printPageUrl(info.printId, { space: 'm', qr: true, school: '', date: '' })} target="_blank" rel="noreferrer"
@@ -113,6 +114,6 @@ export function AdminPaperScanPage() {
           ))}
         </ul>
       )}
-    </div>
+    </Page>
   )
 }

@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { LoadingCards } from '@/components/LoadingCards'
 import { ErrorState } from '@/components/ErrorState'
@@ -30,7 +31,7 @@ export function ParentReportPage() {
   }, [childId, reportId])
 
   return (
-    <div className="space-y-4">
+    <Page width="read">
       <PageHeader title="Raport pentru ședință"
         breadcrumbs={[{ label: 'Acasă', to: '/' }, { label: report?.studentName ?? 'Copilul meu', to: `/parent/children/${childId}` }, { label: 'Raport' }]} />
       {error && <ErrorState message={error} />}
@@ -41,6 +42,6 @@ export function ParentReportPage() {
           <Button variant="outline" className="print:hidden" onClick={() => window.print()}>Tipărește</Button>
         </>
       )}
-    </div>
+    </Page>
   )
 }

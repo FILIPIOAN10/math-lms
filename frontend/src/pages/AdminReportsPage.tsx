@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LoadingRows } from '@/components/LoadingCards'
 import { useParams } from 'react-router-dom'
@@ -86,7 +87,7 @@ export function AdminReportsPage() {
 
   const printUrl = `/admin/classes/${classId}/rapoarte/tipar?from=${period.from}&to=${period.to}`
   return (
-    <div className="space-y-4">
+    <Page width="work">
       <h1 className="text-2xl font-semibold">Rapoarte pentru ședință</h1>
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
@@ -123,7 +124,7 @@ export function AdminReportsPage() {
         </ul>
       )}
       {dialog}
-    </div>
+    </Page>
   )
 }
 

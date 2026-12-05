@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AttemptResultView } from '@/components/AttemptResultView'
@@ -25,22 +26,20 @@ export function ParentAttemptResultPage() {
   }, [childId, attemptId])
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-3xl space-y-4">
-        <div className="flex items-center justify-between">
-          <Link
-            to={`/parent/children/${childId}`}
-            className="text-sm text-muted-foreground hover:text-foreground hover:underline"
-          >
-            ← Testele copilului
-          </Link>
-        </div>
-
-        {error && <ErrorState message={error} />}
-        {!result && !error && <LoadingCards />}
-
-        {result && <AttemptResultView result={result} audience="parent" />}
+    <Page width="read">
+      <div className="flex items-center justify-between">
+        <Link
+          to={`/parent/children/${childId}`}
+          className="text-sm text-muted-foreground hover:text-foreground hover:underline"
+        >
+          ← Testele copilului
+        </Link>
       </div>
-    </div>
+
+      {error && <ErrorState message={error} />}
+      {!result && !error && <LoadingCards />}
+
+      {result && <AttemptResultView result={result} audience="parent" />}
+    </Page>
   )
 }

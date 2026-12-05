@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -170,66 +171,64 @@ export function ContentBrowserPage() {
   }
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-3xl space-y-4">
-        <PageHeader
-          title={chapter?.title ?? book?.title ?? cls?.name ?? 'Conținut'}
-          description={chapter ? 'Exercițiile capitolului.' : book ? 'Capitolele cărții.' : cls ? 'Cărțile clasei.' : 'Clasele tale.'}
-          breadcrumbs={cls ? [
-            { label: 'Clase', onClick: goRoot },
-            { label: cls.name, onClick: goClass },
-            ...(book ? [{ label: book.title, onClick: goBook }] : []),
-            ...(chapter ? [{ label: chapter.title }] : []),
-          ] : undefined}
+    <Page width="work">
+      <PageHeader
+        title={chapter?.title ?? book?.title ?? cls?.name ?? 'Conținut'}
+        description={chapter ? 'Exercițiile capitolului.' : book ? 'Capitolele cărții.' : cls ? 'Cărțile clasei.' : 'Clasele tale.'}
+        breadcrumbs={cls ? [
+          { label: 'Clase', onClick: goRoot },
+          { label: cls.name, onClick: goClass },
+          ...(book ? [{ label: book.title, onClick: goBook }] : []),
+          ...(chapter ? [{ label: chapter.title }] : []),
+        ] : undefined}
+      />
+
+      {loading && <LoadingCards />}
+      {!loading && error && <ErrorState message={error} />}
+
+      {/* Level: exercises (a chapter is open) */}
+      {!loading && !error && chapter && (
+        exercises.length === 0 ? (
+          <p className="text-muted-foreground">Acest capitol nu are încă exerciții.</p>
+        ) : (
+          <div className="space-y-3">
+            {exercises.map((ex, i) => (
+              <ExerciseCard key={ex.id} exercise={ex} index={i + 1} />
+            ))}
+          </div>
+        )
+      )}
+
+      {/* Level: chapters (a book is open) */}
+      {!loading && !error && book && !chapter && (
+        <ItemList
+          empty="Această carte nu are încă capitole."
+          items={chapters.map((c) => ({ id: c.id, title: c.title, description: c.description, onOpen: () => openChapter(c) }))}
         />
+      )}
 
-        {loading && <LoadingCards />}
-        {!loading && error && <ErrorState message={error} />}
+      {/* Level: books (a class is open) */}
+      {!loading && !error && cls && !book && (
+        <ItemList
+          empty="Această clasă nu are încă cărți."
+          items={books.map((b) => ({ id: b.id, title: b.title, description: b.description, onOpen: () => openBook(b) }))}
+        />
+      )}
 
-        {/* Level: exercises (a chapter is open) */}
-        {!loading && !error && chapter && (
-          exercises.length === 0 ? (
-            <p className="text-muted-foreground">Acest capitol nu are încă exerciții.</p>
-          ) : (
-            <div className="space-y-3">
-              {exercises.map((ex, i) => (
-                <ExerciseCard key={ex.id} exercise={ex} index={i + 1} />
-              ))}
-            </div>
-          )
-        )}
-
-        {/* Level: chapters (a book is open) */}
-        {!loading && !error && book && !chapter && (
-          <ItemList
-            empty="Această carte nu are încă capitole."
-            items={chapters.map((c) => ({ id: c.id, title: c.title, description: c.description, onOpen: () => openChapter(c) }))}
-          />
-        )}
-
-        {/* Level: books (a class is open) */}
-        {!loading && !error && cls && !book && (
-          <ItemList
-            empty="Această clasă nu are încă cărți."
-            items={books.map((b) => ({ id: b.id, title: b.title, description: b.description, onOpen: () => openBook(b) }))}
-          />
-        )}
-
-        {/* Level: classes (root) */}
-        {!loading && !error && !cls && (
-          <ItemList
-            empty={
-              isStudent
-                ? 'Nu ești înscris în nicio clasă încă. Cere profesorului să te adauge.'
-                : isParent
-                  ? 'Copiii tăi nu sunt înscriși în nicio clasă încă (sau nu ai niciun elev legat).'
-                  : 'Nu există încă nicio clasă.'
-            }
-            items={classes.map((c) => ({ id: c.id, title: c.name, description: c.description, onOpen: () => openClass(c) }))}
-          />
-        )}
-      </div>
-    </div>
+      {/* Level: classes (root) */}
+      {!loading && !error && !cls && (
+        <ItemList
+          empty={
+            isStudent
+              ? 'Nu ești înscris în nicio clasă încă. Cere profesorului să te adauge.'
+              : isParent
+                ? 'Copiii tăi nu sunt înscriși în nicio clasă încă (sau nu ai niciun elev legat).'
+                : 'Nu există încă nicio clasă.'
+          }
+          items={classes.map((c) => ({ id: c.id, title: c.name, description: c.description, onOpen: () => openClass(c) }))}
+        />
+      )}
+    </Page>
   )
 }
 

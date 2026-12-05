@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { useConfirm } from '@/components/useConfirm'
@@ -58,7 +59,7 @@ export function AdminSchoolsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4 p-4">
+    <Page width="work">
       <div>
         <h1 className="text-2xl font-semibold">Școli</h1>
         <p className="text-sm text-muted-foreground">Profesorii aceleiași școli își pot partaja testele; directorul vede cifrele claselor școlii lui.</p>
@@ -98,7 +99,7 @@ export function AdminSchoolsPage() {
           </Card>
         ))}
       </div>
-    </div>
+    </Page>
   )
 }
 

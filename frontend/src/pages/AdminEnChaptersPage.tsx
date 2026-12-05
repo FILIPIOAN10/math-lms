@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useCallback, useEffect, useState } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { Link } from 'react-router-dom'
@@ -98,8 +99,8 @@ export function AdminEnChaptersPage() {
   }
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-4xl space-y-4">
+    <>
+      <Page width="work">
         <PageHeader
           title="Capitole EN"
           description="Un capitol are poze cu materia (paginile cărții, în ordine) și modele rezolvate; subcapitolele lui sunt linkuri către pagina unde încep."
@@ -167,7 +168,7 @@ export function AdminEnChaptersPage() {
               </HomeSection>
             )
           })}
-      </div>
+      </Page>
 
       {dialog !== null && chapters && (
         <EnChapterDialog
@@ -187,7 +188,7 @@ export function AdminEnChaptersPage() {
         />
       )}
       {confirmDialog}
-    </div>
+    </>
   )
 }
 

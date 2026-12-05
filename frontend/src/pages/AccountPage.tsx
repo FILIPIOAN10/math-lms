@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { LoadFailed } from '@/components/LoadFailed'
@@ -712,29 +713,27 @@ export function AccountPage() {
   }
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-3xl space-y-6">
-        <PageHeader title="Contul meu" description="Datele contului, parola, dispozitivele conectate, aplicația pe telefon și datele tale." />
-        {dialog}
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {!account && !error && <LoadingCards />}
-        {account && (
-          <>
-            <Profile account={account} />
-            <AppearanceSection />
-            <SpeechSettingsSection />
-            <GuideSection account={account} />
-            <PushSettingsSection />
-            {(account.role === 'TEACHER' || account.role === 'ADMIN') && <MessagingSettingsSection />}
-            <PasswordSection account={account} onChanged={() => void reloadSessions()} />
-            {(account.role === 'ADMIN' || account.role === 'TEACHER') && <TwoFactorSection />}
-            <SessionsSection sessions={sessions} failed={sessionsFailed} signingOut={signingOut} reload={reloadSessions} onLogoutAll={() => void signOutEverywhere()} />
-            <InstallAppSection />
-            <DataSection email={account.email} />
-            <EraseSection account={account} confirm={confirm} />
-          </>
-        )}
-      </div>
-    </div>
+    <Page width="read">
+      <PageHeader title="Contul meu" description="Datele contului, parola, dispozitivele conectate, aplicația pe telefon și datele tale." />
+      {dialog}
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      {!account && !error && <LoadingCards />}
+      {account && (
+        <>
+          <Profile account={account} />
+          <AppearanceSection />
+          <SpeechSettingsSection />
+          <GuideSection account={account} />
+          <PushSettingsSection />
+          {(account.role === 'TEACHER' || account.role === 'ADMIN') && <MessagingSettingsSection />}
+          <PasswordSection account={account} onChanged={() => void reloadSessions()} />
+          {(account.role === 'ADMIN' || account.role === 'TEACHER') && <TwoFactorSection />}
+          <SessionsSection sessions={sessions} failed={sessionsFailed} signingOut={signingOut} reload={reloadSessions} onLogoutAll={() => void signOutEverywhere()} />
+          <InstallAppSection />
+          <DataSection email={account.email} />
+          <EraseSection account={account} confirm={confirm} />
+        </>
+      )}
+    </Page>
   )
 }

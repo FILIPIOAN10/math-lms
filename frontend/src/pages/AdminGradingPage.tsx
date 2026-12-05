@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
@@ -643,8 +644,8 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
   }
 
   return (
-    <div className="p-4">
-      <div className={cn('mx-auto space-y-4', detail || byItem ? 'max-w-6xl' : 'max-w-3xl')}>
+    <>
+      <Page width={detail || byItem ? 'wide' : 'work'}>
         <PageHeader
           title={byItem ? `${byItem.quizTitle} — pe întrebare` : detail ? `${detail.studentName} — ${detail.quizTitle}` : 'Corectură'}
           description={byItem || detail ? undefined : 'Lucrările predate, cu întrebările care așteaptă nota ta.'}
@@ -1001,7 +1002,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
             )}
           </>
         )}
-      </div>
+      </Page>
       {confirmDialog}
       <Dialog open={showKeys} onOpenChange={setShowKeys} title="Scurtături de tastatură">
         <div data-testid="grading-keys" className="space-y-4 text-sm">
@@ -1025,6 +1026,6 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
           <Button variant="outline" onClick={() => setShowKeys(false)}>Închide</Button>
         </div>
       </Dialog>
-    </div>
+    </>
   )
 }

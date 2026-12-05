@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { ChildMistakesSummary } from '@/components/mistakes/MistakeSummaries'
 import { LoadFailed } from '@/components/LoadFailed'
 import { BadgeGrid } from '@/components/Gamification'
@@ -144,112 +145,110 @@ export function ParentChildPage() {
   const practice = attempts?.filter((a) => a.mode === 'PRACTICE') ?? []
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-3xl space-y-4">
-        <PageHeader
-          title={childName ?? 'Copilul meu'}
-          description="Temele, progresul și testele date."
-          actions={
-            <Link to={`/parent/children/${childId}/saptamana`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-              Rezumatul săptămânii
-            </Link>
-          }
-          breadcrumbs={[{ label: 'Acasă', to: '/' }, { label: childName ?? 'Copilul meu' }]}
-        />
+    <Page width="read">
+      <PageHeader
+        title={childName ?? 'Copilul meu'}
+        description="Temele, progresul și testele date."
+        actions={
+          <Link to={`/parent/children/${childId}/saptamana`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            Rezumatul săptămânii
+          </Link>
+        }
+        breadcrumbs={[{ label: 'Acasă', to: '/' }, { label: childName ?? 'Copilul meu' }]}
+      />
 
-        {error && <ErrorState message={error} />}
-        {!error && stale && <StaleNote onRetry={retryStale} />}
+      {error && <ErrorState message={error} />}
+      {!error && stale && <StaleNote onRetry={retryStale} />}
 
-        {!error && (
-          <>
-            {!attempts && <LoadingCards />}
-            {/* Only with everything in: "nothing urgent" must not flash up before the chapters arrive. */}
-            {assignments && mastery && enMastery && (
-              <WorkOnNow homework={assignments} chapters={chaptersToRevise(mastery, enMastery)} />
-            )}
-            <SentReportsSection childId={id} />
-            {progress && (
-              <Card>
-                <CardContent className="space-y-2 py-4">
-                  <h2 className="font-medium">Progres în timp</h2>
-                  {/* The tests with their grades are listed below: the chart's own table would say it all twice. */}
-                  <ProgressChart points={progress} table={false} />
-                </CardContent>
-              </Card>
-            )}
-            {assignments && (
-              <AssignmentsSection
-                assignments={assignments}
-                attempts={attempts ?? []}
-                childId={id}
-                title="Teme"
-                emptyText="Nicio temă dată clasei copilului."
-              />
-            )}
-            <ChildMistakesSummary childId={id} />
-            {badges && badges.length > 0 && (
-              <HomeSection title="Insigne">
-                <BadgeGrid badges={badges} earnedOnly />
-              </HomeSection>
-            )}
-            {extrasFailed && (
-              <LoadFailed
-                message="Statisticile pe capitole nu s-au încărcat."
-                onRetry={() => {
-                  void masteryC.reload()
-                  void enMasteryC.reload()
-                }}
-              />
-            )}
-            {(mastery || showEn) && (
-              <details data-testid="child-chapters" className="space-y-4">
-                <summary className="cursor-pointer font-medium">Pe capitole, în detaliu</summary>
-                <div className="mt-3 space-y-4">
-                  {mastery && (
-                    <HomeSection title="Pe capitole">
-                      <Card>
-                        <CardContent className="py-4">
-                          <MasteryList rows={mastery} />
-                        </CardContent>
-                      </Card>
-                    </HomeSection>
-                  )}
-                  {enMastery && showEn && (
-                    <HomeSection title="Pe capitolele EN">
-                      <Card>
-                        <CardContent className="py-4">
-                          <EnMasteryList rows={enMastery} showCodes={false} />
-                        </CardContent>
-                      </Card>
-                    </HomeSection>
-                  )}
-                </div>
-              </details>
-            )}
-            {attempts && (
-              <HomeSection title="Testele date">
-                {tests.length === 0 && (
-                  <p className="text-sm text-muted-foreground">Copilul nu a dat încă niciun test.</p>
+      {!error && (
+        <>
+          {!attempts && <LoadingCards />}
+          {/* Only with everything in: "nothing urgent" must not flash up before the chapters arrive. */}
+          {assignments && mastery && enMastery && (
+            <WorkOnNow homework={assignments} chapters={chaptersToRevise(mastery, enMastery)} />
+          )}
+          <SentReportsSection childId={id} />
+          {progress && (
+            <Card>
+              <CardContent className="space-y-2 py-4">
+                <h2 className="font-medium">Progres în timp</h2>
+                {/* The tests with their grades are listed below: the chart's own table would say it all twice. */}
+                <ProgressChart points={progress} table={false} />
+              </CardContent>
+            </Card>
+          )}
+          {assignments && (
+            <AssignmentsSection
+              assignments={assignments}
+              attempts={attempts ?? []}
+              childId={id}
+              title="Teme"
+              emptyText="Nicio temă dată clasei copilului."
+            />
+          )}
+          <ChildMistakesSummary childId={id} />
+          {badges && badges.length > 0 && (
+            <HomeSection title="Insigne">
+              <BadgeGrid badges={badges} earnedOnly />
+            </HomeSection>
+          )}
+          {extrasFailed && (
+            <LoadFailed
+              message="Statisticile pe capitole nu s-au încărcat."
+              onRetry={() => {
+                void masteryC.reload()
+                void enMasteryC.reload()
+              }}
+            />
+          )}
+          {(mastery || showEn) && (
+            <details data-testid="child-chapters" className="space-y-4">
+              <summary className="cursor-pointer font-medium">Pe capitole, în detaliu</summary>
+              <div className="mt-3 space-y-4">
+                {mastery && (
+                  <HomeSection title="Pe capitole">
+                    <Card>
+                      <CardContent className="py-4">
+                        <MasteryList rows={mastery} />
+                      </CardContent>
+                    </Card>
+                  </HomeSection>
                 )}
-                {tests.map((a) => (
-                  <ChildAttemptCard key={a.attemptId} attempt={a} childId={childId!} />
-                ))}
-                {/* Practice is effort, not a grade: there, but folded, so the tests stay one short list. */}
-                {practice.length > 0 && (
-                  <details data-testid="child-practice" className="space-y-2">
-                    <summary className="cursor-pointer text-sm font-medium">Exersări ({practice.length})</summary>
-                    <div className="mt-2 space-y-2">
-                      {practice.map((a) => (
-                        <ChildAttemptCard key={a.attemptId} attempt={a} childId={childId!} />
-                      ))}
-                    </div>
-                  </details>
+                {enMastery && showEn && (
+                  <HomeSection title="Pe capitolele EN">
+                    <Card>
+                      <CardContent className="py-4">
+                        <EnMasteryList rows={enMastery} showCodes={false} />
+                      </CardContent>
+                    </Card>
+                  </HomeSection>
                 )}
-              </HomeSection>
-            )}
-          </>
-        )}
-      </div>
-    </div>
+              </div>
+            </details>
+          )}
+          {attempts && (
+            <HomeSection title="Testele date">
+              {tests.length === 0 && (
+                <p className="text-sm text-muted-foreground">Copilul nu a dat încă niciun test.</p>
+              )}
+              {tests.map((a) => (
+                <ChildAttemptCard key={a.attemptId} attempt={a} childId={childId!} />
+              ))}
+              {/* Practice is effort, not a grade: there, but folded, so the tests stay one short list. */}
+              {practice.length > 0 && (
+                <details data-testid="child-practice" className="space-y-2">
+                  <summary className="cursor-pointer text-sm font-medium">Exersări ({practice.length})</summary>
+                  <div className="mt-2 space-y-2">
+                    {practice.map((a) => (
+                      <ChildAttemptCard key={a.attemptId} attempt={a} childId={childId!} />
+                    ))}
+                  </div>
+                </details>
+              )}
+            </HomeSection>
+          )}
+        </>
+      )}
+    </Page>
   )
 }

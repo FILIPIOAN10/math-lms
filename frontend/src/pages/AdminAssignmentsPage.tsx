@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { EmptyState } from '@/components/EmptyState'
@@ -432,8 +433,8 @@ export function AdminAssignmentsPage() {
   }
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-3xl space-y-4">
+    <>
+      <Page width="work">
         {confirmDialog}
         <PageHeader
           title="Teme"
@@ -577,7 +578,7 @@ export function AdminAssignmentsPage() {
             </CardContent>
           </Card>
         ))}
-      </div>
+      </Page>
 
       {creating && (preselectedQuizId === null || preselectedQuiz) && (
         <AssignmentDialog
@@ -652,6 +653,6 @@ export function AdminAssignmentsPage() {
           }}
         />
       )}
-    </div>
+    </>
   )
 }

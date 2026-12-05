@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { Fragment, useEffect, useState } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
@@ -410,8 +411,8 @@ export function AdminQuizzesPage() {
   }
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-3xl space-y-4">
+    <>
+      <Page width="work">
         {quizId !== null ? (
           /* ----- Builder ----- */
           quizError ? (
@@ -651,7 +652,7 @@ export function AdminQuizzesPage() {
             </div>
           </>
         )}
-      </div>
+      </Page>
 
       {confirmDialog}
 
@@ -814,7 +815,7 @@ export function AdminQuizzesPage() {
           }}
         />
       )}
-    </div>
+    </>
   )
 }
 

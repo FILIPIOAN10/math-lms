@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Link } from 'react-router-dom'
@@ -195,9 +196,9 @@ export function AdminStudentsPage() {
   }
 
   return (
-    <div className="p-4">
+    <>
       {confirmDialog}
-      <div className="mx-auto max-w-4xl space-y-4">
+      <Page width="work">
         <PageHeader
           title="Elevi și părinți"
           description="Elevii noi intră cu „Invită elevi” din Clase."
@@ -440,7 +441,7 @@ export function AdminStudentsPage() {
         {isAdmin && <AdminInviteCard />}
 
         {isAdmin && <InviteLinkCard />}
-      </div>
-    </div>
+      </Page>
+    </>
   )
 }

@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useCached } from '@/lib/useCached'
 import { Link, useSearchParams } from 'react-router-dom'
 import { EmptyArt } from '@/components/EmptyArt'
@@ -55,73 +56,71 @@ export function MistakeNotebookPage() {
     .filter((c) => c.entries.length > 0)
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-4xl space-y-4">
-        <PageHeader
-          title="Caietul meu de greșeli"
-          description="Greșelile din teste, recapitulare și exersare, pe capitole EN. Rezolv-o corect de 2 ori, în zile diferite, și trece la „Învățate”."
-          actions={
-            <Link to="/caiet-greseli/tipar" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-              Descarcă PDF
-            </Link>
-          }
-        />
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtre">
-          {STATUSES.map((s) => (
-            <button
-              key={s.value}
-              type="button"
-              aria-pressed={status === s.value}
-              onClick={() => setFilter('status', s.value === 'open' ? '' : s.value)}
-              className={cn(buttonVariants({ size: 'sm', variant: status === s.value ? 'default' : 'outline' }))}
-            >
-              {s.label}
-              {notebook && s.value === 'open' && status === 'open' ? ` (${notebook.open})` : ''}
-            </button>
-          ))}
-          <select
-            aria-label="Sursa"
-            value={source}
-            onChange={(e) => setFilter('source', e.target.value)}
-            className="h-8 rounded-md border bg-background px-2 text-sm"
+    <Page width="work">
+      <PageHeader
+        title="Caietul meu de greșeli"
+        description="Greșelile din teste, recapitulare și exersare, pe capitole EN. Rezolv-o corect de 2 ori, în zile diferite, și trece la „Învățate”."
+        actions={
+          <Link to="/caiet-greseli/tipar" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            Descarcă PDF
+          </Link>
+        }
+      />
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtre">
+        {STATUSES.map((s) => (
+          <button
+            key={s.value}
+            type="button"
+            aria-pressed={status === s.value}
+            onClick={() => setFilter('status', s.value === 'open' ? '' : s.value)}
+            className={cn(buttonVariants({ size: 'sm', variant: status === s.value ? 'default' : 'outline' }))}
           >
-            {SOURCES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-          </select>
-        </div>
-
-        {error && <ErrorState message={error} />}
-        {!notebook && !error && <LoadingCards />}
-        {notebook && chapters.length === 0 && (
-          <Card data-testid="mistakes-empty">
-            <CardContent className="flex flex-col items-center space-y-3 py-6 text-center">
-              <EmptyArt symbol="✓" />
-              <p className="text-muted-foreground">
-                {status === 'learned'
-                  ? 'Încă nu ai greșeli învățate. Reîncearcă-le pe cele de lucrat.'
-                  : 'Nicio greșeală de lucrat aici. Bravo!'}
-              </p>
-            </CardContent>
-          </Card>
-        )}
-        {chapters.map((chapter) => (
-          <section key={chapter.code ?? 'none'} className="space-y-3" aria-label={chapter.title}>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-semibold">{chapterHeading(chapter)}</h2>
-              {chapter.chapterId !== null && (
-                <Link
-                  to={`/capitole/${chapter.chapterId}/exersare`}
-                  className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'ml-auto')}
-                >
-                  Exersează tot capitolul
-                </Link>
-              )}
-            </div>
-            {chapter.entries.map((entry) => (
-              <MistakeCard key={entry.id} entry={entry} onChanged={(r) => r.learned && load()} />
-            ))}
-          </section>
+            {s.label}
+            {notebook && s.value === 'open' && status === 'open' ? ` (${notebook.open})` : ''}
+          </button>
         ))}
+        <select
+          aria-label="Sursa"
+          value={source}
+          onChange={(e) => setFilter('source', e.target.value)}
+          className="h-8 rounded-md border bg-background px-2 text-sm"
+        >
+          {SOURCES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+        </select>
       </div>
-    </div>
+
+      {error && <ErrorState message={error} />}
+      {!notebook && !error && <LoadingCards />}
+      {notebook && chapters.length === 0 && (
+        <Card data-testid="mistakes-empty">
+          <CardContent className="flex flex-col items-center space-y-3 py-6 text-center">
+            <EmptyArt symbol="✓" />
+            <p className="text-muted-foreground">
+              {status === 'learned'
+                ? 'Încă nu ai greșeli învățate. Reîncearcă-le pe cele de lucrat.'
+                : 'Nicio greșeală de lucrat aici. Bravo!'}
+            </p>
+          </CardContent>
+        </Card>
+      )}
+      {chapters.map((chapter) => (
+        <section key={chapter.code ?? 'none'} className="space-y-3" aria-label={chapter.title}>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-semibold">{chapterHeading(chapter)}</h2>
+            {chapter.chapterId !== null && (
+              <Link
+                to={`/capitole/${chapter.chapterId}/exersare`}
+                className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'ml-auto')}
+              >
+                Exersează tot capitolul
+              </Link>
+            )}
+          </div>
+          {chapter.entries.map((entry) => (
+            <MistakeCard key={entry.id} entry={entry} onChanged={(r) => r.learned && load()} />
+          ))}
+        </section>
+      ))}
+    </Page>
   )
 }

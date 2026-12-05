@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
@@ -33,17 +34,15 @@ export function ParentStudyPlanPage() {
 
   const name = childName ?? 'Copilul meu'
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-3xl space-y-4">
-        <PageHeader
-          title={`Planul EN — ${name}`}
-          description="Ținta aleasă de copil și ce are de lucrat până la examen, săptămână de săptămână."
-          breadcrumbs={[{ label: 'Acasă', to: '/' }, { label: name, to: `/parent/children/${childId}` }, { label: 'Planul EN' }]}
-        />
-        {error && <ErrorState message={error} />}
-        {!plan && !error && <LoadingCards />}
-        {plan && <StudyPlanView plan={plan} own={false} />}
-      </div>
-    </div>
+    <Page width="read">
+      <PageHeader
+        title={`Planul EN — ${name}`}
+        description="Ținta aleasă de copil și ce are de lucrat până la examen, săptămână de săptămână."
+        breadcrumbs={[{ label: 'Acasă', to: '/' }, { label: name, to: `/parent/children/${childId}` }, { label: 'Planul EN' }]}
+      />
+      {error && <ErrorState message={error} />}
+      {!plan && !error && <LoadingCards />}
+      {plan && <StudyPlanView plan={plan} own={false} />}
+    </Page>
   )
 }

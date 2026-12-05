@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useId, useState, type FormEvent } from 'react'
 import { useCached } from '@/lib/useCached'
 import { Button } from '@/components/ui/button'
@@ -27,19 +28,17 @@ export function StudyPlanPage() {
   const loadError = cached.error && !plan ? errorMessage(cached.error) : null
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-4xl space-y-4">
-        <PageHeader title="Planul până la EN" description="Nota pe care o vrei și ce ai de lucrat, săptămână de săptămână." />
-        {loadError && <ErrorState message={loadError} />}
-        {!plan && !loadError && <LoadingCards />}
-        {plan && (
-          <>
-            <TargetPicker target={plan.target} onSaved={setPlan} />
-            <StudyPlanView plan={plan} own />
-          </>
-        )}
-      </div>
-    </div>
+    <Page width="read">
+      <PageHeader title="Planul până la EN" description="Nota pe care o vrei și ce ai de lucrat, săptămână de săptămână." />
+      {loadError && <ErrorState message={loadError} />}
+      {!plan && !loadError && <LoadingCards />}
+      {plan && (
+        <>
+          <TargetPicker target={plan.target} onSaved={setPlan} />
+          <StudyPlanView plan={plan} own />
+        </>
+      )}
+    </Page>
   )
 }
 

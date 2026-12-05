@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
@@ -20,7 +21,7 @@ export function PrincipalClassPage({ load = getPrincipalClass }: { load?: typeof
   }, [classId, load])
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-4">
+    <Page width="work">
       <Link to="/" className="text-sm text-muted-foreground underline">← Clasele școlii</Link>
       {error && <ErrorState message={error} />}
       {!detail && !error && <LoadingCards cards={2} />}
@@ -74,6 +75,6 @@ export function PrincipalClassPage({ load = getPrincipalClass }: { load?: typeof
           </section>
         </>
       )}
-    </div>
+    </Page>
   )
 }

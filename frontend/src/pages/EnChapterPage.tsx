@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -262,261 +263,259 @@ export function EnChapterPage() {
   const pageNotes = page?.notes ? withoutRepeatedTitle(page.notes, page.title) : ''
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-3xl space-y-5">
-        <PageHeader
-          title={page ? `${page.code} · ${page.title}` : 'Capitol EN'}
-          breadcrumbs={[{ label: 'Capitole EN', to: '/capitole' }, ...(page ? [{ label: page.code }] : [])]}
-        />
-        {back && (
-          <Button variant="outline" size="sm" onClick={() => backToTest(back, navigate)} data-testid="back-to-test">
-            ← {returnLabel(back)}
-          </Button>
-        )}
-        {error && <ErrorState message={error} />}
-        {!page && !error && <LoadingCards />}
-        {empty && <p className="text-muted-foreground">Profesorul n-a pus încă materia pentru acest capitol.</p>}
+    <Page width="read">
+      <PageHeader
+        title={page ? `${page.code} · ${page.title}` : 'Capitol EN'}
+        breadcrumbs={[{ label: 'Capitole EN', to: '/capitole' }, ...(page ? [{ label: page.code }] : [])]}
+      />
+      {back && (
+        <Button variant="outline" size="sm" onClick={() => backToTest(back, navigate)} data-testid="back-to-test">
+          ← {returnLabel(back)}
+        </Button>
+      )}
+      {error && <ErrorState message={error} />}
+      {!page && !error && <LoadingCards />}
+      {empty && <p className="text-muted-foreground">Profesorul n-a pus încă materia pentru acest capitol.</p>}
 
-        {pageNotes.trim() !== '' && (
-          <Card>
-            <CardContent className="py-4">
-              <MarkdownText photoUrl={photoUrl} headingLevel={2} speakable>{pageNotes}</MarkdownText>
-            </CardContent>
-          </Card>
-        )}
+      {pageNotes.trim() !== '' && (
+        <Card>
+          <CardContent className="py-4">
+            <MarkdownText photoUrl={photoUrl} headingLevel={2} speakable>{pageNotes}</MarkdownText>
+          </CardContent>
+        </Card>
+      )}
 
-        {page && sections.length > 0 && (
-          <HomeSection title="Cuprins">
-            {written.length > 0 && (
-              <Button variant="outline" size="sm" onClick={() => setContentsShown((s) => !s)} aria-expanded={contentsOpen}>
-                {contentsOpen ? 'Ascunde cuprinsul' : `Arată cuprinsul (${sections.length})`}
-              </Button>
-            )}
-            {contentsOpen && (
-              <ul className="space-y-1">
-                {sections.map((section) => {
-                  const index = photoIndexOf(section.bookPage, page.bookPage, page.photos.length)
-                  const nested = section.parentId !== page.id
-                  const available = hasText(section) || index !== null
-                  const label = headingOf(section, sections)
-                  return (
-                    <li key={section.id} className={nested ? 'pl-6 text-sm' : 'font-medium'}>
-                      {available ? (
-                        <button
-                          type="button"
-                          onClick={() => openSection(section)}
-                          className="flex w-full items-baseline justify-between gap-3 rounded px-1 py-0.5 text-left hover:bg-muted"
-                        >
-                          <span>{label}</span>
-                          {section.bookPage !== null && (
-                            <span className="shrink-0 text-xs text-muted-foreground">pag. {section.bookPage}</span>
-                          )}
-                        </button>
-                      ) : (
-                        <span className="text-muted-foreground">{label}</span>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </HomeSection>
-        )}
-
-        {chapters.length > 0 && (
-          <HomeSection title="Materia">
-            <div className="space-y-2">
-              {chapters.map((chapter) => (
-                <section key={chapter.id} id={`sectiune-${chapter.id}`} className="scroll-mt-4 pt-8">
-                  <h3
-                    className="border-b border-green-700/40 pb-1 font-bold text-green-700 dark:text-green-400"
-                    style={{ fontFamily: SERIF, fontSize: '16pt' }}
-                  >
-                    {headingOf(chapter, sections)}
-                  </h3>
-                  {chapter.notes && (
-                    <div className="mt-3">
-                      <MarkdownText photoUrl={photoUrl} headingLevel={4}>{chapter.notes}</MarkdownText>
-                    </div>
-                  )}
-                  <div className="space-y-8 pt-6">
-                    {pointsOf(chapter).filter((p) => p.notes).map((point) => {
-                      const index = photoIndexOf(point.bookPage, page!.bookPage, page!.photos.length)
-                      return (
-                        <article key={point.id} id={`sectiune-${point.id}`} className="scroll-mt-4 space-y-2">
-                          <div className="flex flex-wrap items-baseline justify-between gap-2">
-                            <h4 className="text-base font-semibold">{headingOf(point, sections)}</h4>
-                            {index !== null && (
-                              <Button size="sm" variant="ghost" onClick={() => setViewing(index)}>
-                                Vezi pagina {point.bookPage} din carte
-                              </Button>
-                            )}
-                          </div>
-                          <MarkdownText photoUrl={photoUrl} headingLevel={5}>{point.notes!}</MarkdownText>
-                        </article>
-                      )
-                    })}
-                  </div>
-                </section>
-              ))}
-            </div>
-          </HomeSection>
-        )}
-
-        {page && <WrittenLessonSection chapterId={page.id} teacher={teacher} photoUrl={photoUrl} />}
-
-        {page && lesson && lesson.pages.length > 0 && (
-          <HomeSection title="Lecția completă">
-            <p className="text-sm text-muted-foreground">
-              Paginile cărții scrise ca text, cu figurile desenate din nou de aplicație.
-              {teacher && !lesson.published && ' Elevii n-o văd încă: citește-o și arat-o când e bună.'}
-            </p>
-            {teacher && (lessonMissing > 0 || lesson.needsReview > 0) && (
-              <p className="text-sm font-medium text-warning-foreground">
-                {`${lesson.pages.length} din ${lesson.photoCount} pagini scrise`}
-                {lesson.needsReview > 0 ? `, ${lesson.needsReview} de revizuit.` : '.'}
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => setLessonOpen((o) => !o)} aria-expanded={lessonOpen}>
-                {lessonOpen ? 'Ascunde lecția completă' : `Citește lecția completă (${lesson.pages.length} pagini)`}
-              </Button>
-              {teacher && (
-                <Button
-                  size="sm"
-                  variant={lesson.published ? 'outline' : 'default'}
-                  disabled={showing || (!lesson.published && !lessonReady)}
-                  title={!lesson.published && !lessonReady ? 'Se poate arăta după ce toate paginile sunt scrise și verificate.' : undefined}
-                  onClick={toggleShown}
-                >
-                  {lesson.published ? 'Ascunde-o elevilor' : 'Arată-o elevilor'}
-                </Button>
-              )}
-            </div>
-            {lessonOpen && (
-              <div className="space-y-8">
-                {lesson.pages.map((written) => {
-                  const index = page.photos.findIndex((p) => p.id === written.photoId)
-                  return (
-                    <article
-                      key={written.photoId}
-                      id={`pagina-${written.photoId}`}
-                      data-testid={`lesson-page-${written.photoId}`}
-                      data-linked={written.photoId === linkedPage || undefined}
-                      className={cn('scroll-mt-20 space-y-2 border-t pt-4',
-                        written.photoId === linkedPage && 'rounded-lg bg-warning/10 px-3 ring-2 ring-warning/60')}
-                    >
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <span className="text-xs text-muted-foreground">
-                          {written.bookPage !== null ? `Pagina ${written.bookPage} din carte` : ''}
-                        </span>
-                        {index >= 0 && (
-                          <Button size="sm" variant="ghost" onClick={() => setViewing(index)}>Vezi pagina din carte</Button>
-                        )}
-                      </div>
-                      {teacher && written.needsReview && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/60 bg-warning/10 px-3 py-2 text-sm">
-                          <span>{`De revizuit: ${written.reviewNote ?? 'compară pagina cu cartea'}`}</span>
-                          <Button size="sm" variant="outline" onClick={() => pageReviewed(written.photoId)}>Am verificat pagina</Button>
-                        </div>
-                      )}
-                      <MarkdownText photoUrl={photoUrl} drawingUrl={(id) => enChapterDrawingUrl(page.id, id)} headingLevel={4}>
-                        {written.markdown}
-                      </MarkdownText>
-                    </article>
-                  )
-                })}
-              </div>
-            )}
-          </HomeSection>
-        )}
-
-        {page && page.photos.length > 0 && (
-          <HomeSection title="Paginile cărții">
-            <Button variant="outline" size="sm" onClick={() => setPhotosShown((s) => !s)} aria-expanded={photosOpen}>
-              {photosOpen ? 'Ascunde paginile cărții' : `Vezi mai mult: paginile cărții (${page.photos.length})`}
+      {page && sections.length > 0 && (
+        <HomeSection title="Cuprins">
+          {written.length > 0 && (
+            <Button variant="outline" size="sm" onClick={() => setContentsShown((s) => !s)} aria-expanded={contentsOpen}>
+              {contentsOpen ? 'Ascunde cuprinsul' : `Arată cuprinsul (${sections.length})`}
             </Button>
-            {photosOpen && (
-              <>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {photoUrls.map((url, i) => (
-                    <button
-                      key={url}
-                      type="button"
-                      onClick={() => setViewing(i)}
-                      className="overflow-hidden rounded-lg border bg-white outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      <img src={url} alt={`Materia, pagina ${bookPageOf(i + 1)}`} className="aspect-[3/4] w-full object-cover object-top" />
-                    </button>
-                  ))}
+          )}
+          {contentsOpen && (
+            <ul className="space-y-1">
+              {sections.map((section) => {
+                const index = photoIndexOf(section.bookPage, page.bookPage, page.photos.length)
+                const nested = section.parentId !== page.id
+                const available = hasText(section) || index !== null
+                const label = headingOf(section, sections)
+                return (
+                  <li key={section.id} className={nested ? 'pl-6 text-sm' : 'font-medium'}>
+                    {available ? (
+                      <button
+                        type="button"
+                        onClick={() => openSection(section)}
+                        className="flex w-full items-baseline justify-between gap-3 rounded px-1 py-0.5 text-left hover:bg-muted"
+                      >
+                        <span>{label}</span>
+                        {section.bookPage !== null && (
+                          <span className="shrink-0 text-xs text-muted-foreground">pag. {section.bookPage}</span>
+                        )}
+                      </button>
+                    ) : (
+                      <span className="text-muted-foreground">{label}</span>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </HomeSection>
+      )}
+
+      {chapters.length > 0 && (
+        <HomeSection title="Materia">
+          <div className="space-y-2">
+            {chapters.map((chapter) => (
+              <section key={chapter.id} id={`sectiune-${chapter.id}`} className="scroll-mt-4 pt-8">
+                <h3
+                  className="border-b border-green-700/40 pb-1 font-bold text-green-700 dark:text-green-400"
+                  style={{ fontFamily: SERIF, fontSize: '16pt' }}
+                >
+                  {headingOf(chapter, sections)}
+                </h3>
+                {chapter.notes && (
+                  <div className="mt-3">
+                    <MarkdownText photoUrl={photoUrl} headingLevel={4}>{chapter.notes}</MarkdownText>
+                  </div>
+                )}
+                <div className="space-y-8 pt-6">
+                  {pointsOf(chapter).filter((p) => p.notes).map((point) => {
+                    const index = photoIndexOf(point.bookPage, page!.bookPage, page!.photos.length)
+                    return (
+                      <article key={point.id} id={`sectiune-${point.id}`} className="scroll-mt-4 space-y-2">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <h4 className="text-base font-semibold">{headingOf(point, sections)}</h4>
+                          {index !== null && (
+                            <Button size="sm" variant="ghost" onClick={() => setViewing(index)}>
+                              Vezi pagina {point.bookPage} din carte
+                            </Button>
+                          )}
+                        </div>
+                        <MarkdownText photoUrl={photoUrl} headingLevel={5}>{point.notes!}</MarkdownText>
+                      </article>
+                    )
+                  })}
                 </div>
-                <p className="text-xs text-muted-foreground">Apasă pe o pagină ca s-o vezi mare.</p>
-              </>
-            )}
-          </HomeSection>
-        )}
+              </section>
+            ))}
+          </div>
+        </HomeSection>
+      )}
 
-        {page && page.examples.length > 0 && (
-          <HomeSection title="Modele rezolvate">
-            <div className="space-y-3">
-              {page.examples.map((example, i) => (
-                <ExampleCard key={example.id} chapterId={page.id} example={example} number={i + 1} />
-              ))}
-            </div>
-          </HomeSection>
-        )}
+      {page && <WrittenLessonSection chapterId={page.id} teacher={teacher} photoUrl={photoUrl} />}
 
-        {/* Not a dead end: back to where the student came from, on to the next chapter, or to all of them. */}
-        {page && (
-          <nav aria-label="Mai departe" className="flex flex-wrap items-center gap-2 border-t pt-4">
-            {back ? (
-              <Button variant="outline" size="sm" onClick={() => backToTest(back, navigate)}>
-                ← {returnLabel(back)}
+      {page && lesson && lesson.pages.length > 0 && (
+        <HomeSection title="Lecția completă">
+          <p className="text-sm text-muted-foreground">
+            Paginile cărții scrise ca text, cu figurile desenate din nou de aplicație.
+            {teacher && !lesson.published && ' Elevii n-o văd încă: citește-o și arat-o când e bună.'}
+          </p>
+          {teacher && (lessonMissing > 0 || lesson.needsReview > 0) && (
+            <p className="text-sm font-medium text-warning-foreground">
+              {`${lesson.pages.length} din ${lesson.photoCount} pagini scrise`}
+              {lesson.needsReview > 0 ? `, ${lesson.needsReview} de revizuit.` : '.'}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => setLessonOpen((o) => !o)} aria-expanded={lessonOpen}>
+              {lessonOpen ? 'Ascunde lecția completă' : `Citește lecția completă (${lesson.pages.length} pagini)`}
+            </Button>
+            {teacher && (
+              <Button
+                size="sm"
+                variant={lesson.published ? 'outline' : 'default'}
+                disabled={showing || (!lesson.published && !lessonReady)}
+                title={!lesson.published && !lessonReady ? 'Se poate arăta după ce toate paginile sunt scrise și verificate.' : undefined}
+                onClick={toggleShown}
+              >
+                {lesson.published ? 'Ascunde-o elevilor' : 'Arată-o elevilor'}
               </Button>
-            ) : (
-              cameFromApp && (
-                <Button variant="outline" size="sm" onClick={() => navigate(-1)}>
-                  ← Înapoi
-                </Button>
-              )
             )}
-            {student && (
-              <Link
-                to={withReturn(`/capitole/${page.id}/exersare`, back)}
-                data-testid="chapter-practice"
-                className={buttonVariants({ size: 'sm' })}
-              >
-                Exersează capitolul
-              </Link>
-            )}
-            {previous && (
-              <Link to={withReturn(`/capitole/${previous.id}`, back)} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
-                ← Capitolul anterior: {previous.code} · {previous.title}
-              </Link>
-            )}
-            {next && (
-              <Link
-                to={withReturn(`/capitole/${next.id}`, back)}
-                className={buttonVariants({ size: 'sm', variant: student ? 'outline' : 'default' })}
-              >
-                Capitolul următor: {next.code} · {next.title} →
-              </Link>
-            )}
-            <Link to="/capitole" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-              Toate capitolele EN
-            </Link>
-          </nav>
-        )}
+          </div>
+          {lessonOpen && (
+            <div className="space-y-8">
+              {lesson.pages.map((written) => {
+                const index = page.photos.findIndex((p) => p.id === written.photoId)
+                return (
+                  <article
+                    key={written.photoId}
+                    id={`pagina-${written.photoId}`}
+                    data-testid={`lesson-page-${written.photoId}`}
+                    data-linked={written.photoId === linkedPage || undefined}
+                    className={cn('scroll-mt-20 space-y-2 border-t pt-4',
+                      written.photoId === linkedPage && 'rounded-lg bg-warning/10 px-3 ring-2 ring-warning/60')}
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        {written.bookPage !== null ? `Pagina ${written.bookPage} din carte` : ''}
+                      </span>
+                      {index >= 0 && (
+                        <Button size="sm" variant="ghost" onClick={() => setViewing(index)}>Vezi pagina din carte</Button>
+                      )}
+                    </div>
+                    {teacher && written.needsReview && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/60 bg-warning/10 px-3 py-2 text-sm">
+                        <span>{`De revizuit: ${written.reviewNote ?? 'compară pagina cu cartea'}`}</span>
+                        <Button size="sm" variant="outline" onClick={() => pageReviewed(written.photoId)}>Am verificat pagina</Button>
+                      </div>
+                    )}
+                    <MarkdownText photoUrl={photoUrl} drawingUrl={(id) => enChapterDrawingUrl(page.id, id)} headingLevel={4}>
+                      {written.markdown}
+                    </MarkdownText>
+                  </article>
+                )
+              })}
+            </div>
+          )}
+        </HomeSection>
+      )}
 
-        <PhotoViewer
-          urls={photoUrls}
-          alt={(n) => `Materia, pagina ${bookPageOf(n)}`}
-          title={(n) => (page?.bookPage != null ? `Pagina ${bookPageOf(n)} din carte` : `Pagina ${n} din ${photoUrls.length}`)}
-          index={viewing}
-          onIndexChange={setViewing}
-          onClose={() => setViewing(null)}
-        />
-      </div>
-    </div>
+      {page && page.photos.length > 0 && (
+        <HomeSection title="Paginile cărții">
+          <Button variant="outline" size="sm" onClick={() => setPhotosShown((s) => !s)} aria-expanded={photosOpen}>
+            {photosOpen ? 'Ascunde paginile cărții' : `Vezi mai mult: paginile cărții (${page.photos.length})`}
+          </Button>
+          {photosOpen && (
+            <>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {photoUrls.map((url, i) => (
+                  <button
+                    key={url}
+                    type="button"
+                    onClick={() => setViewing(i)}
+                    className="overflow-hidden rounded-lg border bg-white outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    <img src={url} alt={`Materia, pagina ${bookPageOf(i + 1)}`} className="aspect-[3/4] w-full object-cover object-top" />
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">Apasă pe o pagină ca s-o vezi mare.</p>
+            </>
+          )}
+        </HomeSection>
+      )}
+
+      {page && page.examples.length > 0 && (
+        <HomeSection title="Modele rezolvate">
+          <div className="space-y-3">
+            {page.examples.map((example, i) => (
+              <ExampleCard key={example.id} chapterId={page.id} example={example} number={i + 1} />
+            ))}
+          </div>
+        </HomeSection>
+      )}
+
+      {/* Not a dead end: back to where the student came from, on to the next chapter, or to all of them. */}
+      {page && (
+        <nav aria-label="Mai departe" className="flex flex-wrap items-center gap-2 border-t pt-4">
+          {back ? (
+            <Button variant="outline" size="sm" onClick={() => backToTest(back, navigate)}>
+              ← {returnLabel(back)}
+            </Button>
+          ) : (
+            cameFromApp && (
+              <Button variant="outline" size="sm" onClick={() => navigate(-1)}>
+                ← Înapoi
+              </Button>
+            )
+          )}
+          {student && (
+            <Link
+              to={withReturn(`/capitole/${page.id}/exersare`, back)}
+              data-testid="chapter-practice"
+              className={buttonVariants({ size: 'sm' })}
+            >
+              Exersează capitolul
+            </Link>
+          )}
+          {previous && (
+            <Link to={withReturn(`/capitole/${previous.id}`, back)} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+              ← Capitolul anterior: {previous.code} · {previous.title}
+            </Link>
+          )}
+          {next && (
+            <Link
+              to={withReturn(`/capitole/${next.id}`, back)}
+              className={buttonVariants({ size: 'sm', variant: student ? 'outline' : 'default' })}
+            >
+              Capitolul următor: {next.code} · {next.title} →
+            </Link>
+          )}
+          <Link to="/capitole" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+            Toate capitolele EN
+          </Link>
+        </nav>
+      )}
+
+      <PhotoViewer
+        urls={photoUrls}
+        alt={(n) => `Materia, pagina ${bookPageOf(n)}`}
+        title={(n) => (page?.bookPage != null ? `Pagina ${bookPageOf(n)} din carte` : `Pagina ${n} din ${photoUrls.length}`)}
+        index={viewing}
+        onIndexChange={setViewing}
+        onClose={() => setViewing(null)}
+      />
+    </Page>
   )
 }

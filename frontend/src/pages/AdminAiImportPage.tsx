@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -116,16 +117,14 @@ export function AdminAiImportPage() {
   }, [attempt])
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-3xl space-y-4">
-        {failed && (
-          <LoadFailed message="Clasele sau capitolele nu s-au încărcat." onRetry={() => setAttempt((n) => n + 1)} />
-        )}
-        {importId === null
-          ? <UploadView classes={classes} chapters={chapters} />
-          : <ImportView key={importId} id={importId} classes={classes} chapters={chapters} enChapters={enChapters} />}
-      </div>
-    </div>
+    <Page width="read">
+      {failed && (
+        <LoadFailed message="Clasele sau capitolele nu s-au încărcat." onRetry={() => setAttempt((n) => n + 1)} />
+      )}
+      {importId === null
+        ? <UploadView classes={classes} chapters={chapters} />
+        : <ImportView key={importId} id={importId} classes={classes} chapters={chapters} enChapters={enChapters} />}
+    </Page>
   )
 }
 

@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
@@ -29,15 +30,15 @@ export function SimulationReportPage() {
     }
   }, [attemptId])
 
-  if (error) return <ErrorState message={error} />
-  if (!report) return <LoadingCards />
+  if (error) return <Page width="read"><ErrorState message={error} /></Page>
+  if (!report) return <Page width="read"><LoadingCards /></Page>
 
   // Until the problems are graded the total is not final: the points so far (the grile) are the sections' sum.
   const points = report.score ?? report.sections.reduce((sum, s) => sum + s.points, 0)
   const slowest = [...report.items].sort((a, b) => b.seconds - a.seconds).slice(0, 3).filter((i) => i.seconds > 0)
 
   return (
-    <div className="space-y-6">
+    <Page width="read">
       <PageHeader title="Raportul simulării" />
       <Card>
         <CardContent className="space-y-2 py-4" data-testid="simulation-grade">
@@ -108,6 +109,6 @@ export function SimulationReportPage() {
         </section>
       )}
       <Link to="/simulare" className={buttonVariants({ variant: 'outline' })}>Înapoi la simulări</Link>
-    </div>
+    </Page>
   )
 }

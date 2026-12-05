@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { useNavigate } from 'react-router-dom'
@@ -103,16 +104,16 @@ export function AdminRecapPage() {
 
   if (error) {
     return (
-      <div className="space-y-4">
+      <Page width="work">
         {header}
         <ErrorState message={error} />
         <Button variant="outline" onClick={() => void retry()}>Reîncearcă</Button>
-      </div>
+      </Page>
     )
   }
 
   return (
-    <div className="space-y-4">
+    <Page width="work">
       {header}
       <TestsTabs current="culegere" />
       {notice && <p role="status" className="text-sm">{notice}</p>}
@@ -189,7 +190,7 @@ export function AdminRecapPage() {
                             navigate(`/admin/quizzes/${quizId}`)
                           }} />
       )}
-    </div>
+    </Page>
   )
 }
 

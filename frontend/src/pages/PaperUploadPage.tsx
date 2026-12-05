@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { LoadingCards } from '@/components/LoadingCards'
 import { ErrorState } from '@/components/ErrorState'
@@ -37,19 +38,19 @@ export function PaperUploadPage() {
 
   if (error) {
     return (
-      <div className="mx-auto max-w-xl space-y-2 p-4">
+      <Page width="read">
         <h1 className="text-xl font-semibold">Lucrarea pe hârtie</h1>
         {/* „wrong code” only when the server says so; anything else is a failed load, with a way to retry */}
         {errorKind(error) === 'notFound'
           ? <p role="alert">Codul nu se potrivește cu un test al clasei tale.</p>
           : <ErrorState message={errorMessage(error)} error={error} />}
-      </div>
+      </Page>
     )
   }
-  if (!paper) return <div className="mx-auto max-w-xl p-4"><LoadingCards cards={2} /></div>
+  if (!paper) return <Page width="read"><LoadingCards cards={2} /></Page>
 
   return (
-    <div className="mx-auto max-w-xl space-y-4 p-4">
+    <Page width="read">
       <h1 className="text-xl font-semibold" data-testid="paper-title">
         {paper.quizTitle} · Varianta {paper.letter}
       </h1>
@@ -64,6 +65,6 @@ export function PaperUploadPage() {
           setPaper({ ...paper, status: 'SUBMITTED' })
         }}
       />
-    </div>
+    </Page>
   )
 }

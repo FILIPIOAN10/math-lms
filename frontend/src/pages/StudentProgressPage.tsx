@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Card, CardContent } from '@/components/ui/card'
@@ -57,70 +58,68 @@ export function StudentProgressPage() {
   }, [attempt])
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-4xl space-y-4">
-        <PageHeader title="Progresul meu" description="Cât de bine stăpânești fiecare capitol și cum au mers testele notate." />
+    <Page width="work">
+      <PageHeader title="Progresul meu" description="Cât de bine stăpânești fiecare capitol și cum au mers testele notate." />
 
-        {game && (
-          <HomeSection title="Obiectivul zilnic">
-            <DailyGoalCard goal={game.dailyGoal} onChange={(dailyGoal) => setGame({ ...game, dailyGoal })} />
-          </HomeSection>
-        )}
-        {game && (
-          <HomeSection title="Insignele mele">
-            <BadgeGrid badges={game.badges} />
-          </HomeSection>
-        )}
-        {board && (
-          <HomeSection title={`Clasamentul săptămânii · ${board.className}`}>
-            <Card data-testid="leaderboard">
-              <CardContent className="py-2">
-                <p className="pb-2 text-xs text-muted-foreground">Întrebări răspunse de luni. Ceilalți colegi nu au nume aici.</p>
-                <ol className="divide-y">
-                  {board.rows.map((r) => (
-                    <li key={`${r.rank}-${r.name}`} className={cn('flex items-center justify-between gap-3 py-2 text-sm', r.me && 'font-semibold text-primary')}>
-                      <span><span className="inline-block w-7 text-muted-foreground">{r.rank}.</span>{r.name}</span>
-                      <span>{r.questions}</span>
-                    </li>
-                  ))}
-                </ol>
-              </CardContent>
-            </Card>
-          </HomeSection>
-        )}
+      {game && (
+        <HomeSection title="Obiectivul zilnic">
+          <DailyGoalCard goal={game.dailyGoal} onChange={(dailyGoal) => setGame({ ...game, dailyGoal })} />
+        </HomeSection>
+      )}
+      {game && (
+        <HomeSection title="Insignele mele">
+          <BadgeGrid badges={game.badges} />
+        </HomeSection>
+      )}
+      {board && (
+        <HomeSection title={`Clasamentul săptămânii · ${board.className}`}>
+          <Card data-testid="leaderboard">
+            <CardContent className="py-2">
+              <p className="pb-2 text-xs text-muted-foreground">Întrebări răspunse de luni. Ceilalți colegi nu au nume aici.</p>
+              <ol className="divide-y">
+                {board.rows.map((r) => (
+                  <li key={`${r.rank}-${r.name}`} className={cn('flex items-center justify-between gap-3 py-2 text-sm', r.me && 'font-semibold text-primary')}>
+                    <span><span className="inline-block w-7 text-muted-foreground">{r.rank}.</span>{r.name}</span>
+                    <span>{r.questions}</span>
+                  </li>
+                ))}
+              </ol>
+            </CardContent>
+          </Card>
+        </HomeSection>
+      )}
 
-        {extrasFailed && <LoadFailed message="Statisticile pe capitole nu s-au încărcat." onRetry={() => { setExtrasFailed(false); setAttempt((n) => n + 1) }} />}
-        {mastery && (
-          <HomeSection title="Pe capitole">
-            <Card>
-              <CardContent className="py-4">
-                <MasteryList rows={mastery} />
-              </CardContent>
-            </Card>
-          </HomeSection>
-        )}
+      {extrasFailed && <LoadFailed message="Statisticile pe capitole nu s-au încărcat." onRetry={() => { setExtrasFailed(false); setAttempt((n) => n + 1) }} />}
+      {mastery && (
+        <HomeSection title="Pe capitole">
+          <Card>
+            <CardContent className="py-4">
+              <MasteryList rows={mastery} />
+            </CardContent>
+          </Card>
+        </HomeSection>
+      )}
 
-        {enMastery && enMastery.some((r) => r.questions > 0) && (
-          <HomeSection title="Pe capitolele EN">
-            <Card>
-              <CardContent className="py-4">
-                <EnMasteryList rows={enMastery} />
-              </CardContent>
-            </Card>
-          </HomeSection>
-        )}
-        {error && <ErrorState message={error} />}
-        {!points && !error && <LoadingCards />}
-        {points && (
-          <HomeSection title="Testele notate">
-            <Card>
-              <CardContent className="py-4">
-                <ProgressChart points={points} />
-              </CardContent>
-            </Card>
-          </HomeSection>
-        )}
-      </div>
-    </div>
+      {enMastery && enMastery.some((r) => r.questions > 0) && (
+        <HomeSection title="Pe capitolele EN">
+          <Card>
+            <CardContent className="py-4">
+              <EnMasteryList rows={enMastery} />
+            </CardContent>
+          </Card>
+        </HomeSection>
+      )}
+      {error && <ErrorState message={error} />}
+      {!points && !error && <LoadingCards />}
+      {points && (
+        <HomeSection title="Testele notate">
+          <Card>
+            <CardContent className="py-4">
+              <ProgressChart points={points} />
+            </CardContent>
+          </Card>
+        </HomeSection>
+      )}
+    </Page>
   )
 }

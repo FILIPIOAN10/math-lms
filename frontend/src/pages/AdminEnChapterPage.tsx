@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -186,8 +187,8 @@ export function AdminEnChapterPage() {
   const photoUrls = page ? page.photos.map((p) => enChapterPhotoUrl(page.id, p.id)) : []
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-4xl space-y-5">
+    <>
+      <Page width="work">
         <PageHeader
           title={page ? `${page.code} · ${page.title}` : 'Capitol EN'}
           description="Ce vede elevul când greșește un exercițiu din acest capitol."
@@ -340,7 +341,7 @@ export function AdminEnChapterPage() {
           onIndexChange={setViewing}
           onClose={() => setViewing(null)}
         />
-      </div>
+      </Page>
 
       {page && editingChapter && (
         <EnChapterDialog
@@ -372,6 +373,6 @@ export function AdminEnChapterPage() {
         />
       )}
       {confirmDialog}
-    </div>
+    </>
   )
 }

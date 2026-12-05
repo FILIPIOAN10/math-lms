@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
@@ -37,8 +38,8 @@ export function SimulationSelfGradePage() {
     }
   }, [attemptId])
 
-  if (error) return <ErrorState message={error} />
-  if (!sheet) return <LoadingCards />
+  if (error) return <Page width="read"><ErrorState message={error} /></Page>
+  if (!sheet) return <Page width="read"><LoadingCards /></Page>
 
   const complete = sheet.items.every((item) => item.parts.length > 0
     ? item.parts.every((p) => partPoints[p.partId] !== undefined)
@@ -58,7 +59,7 @@ export function SimulationSelfGradePage() {
   }
 
   return (
-    <div className="space-y-6">
+    <Page width="read">
       <PageHeader title="Corectează-ți problemele"
         description="Compară rezolvarea ta cu baremul și dă-ți punctele cinstit: nota contează doar pentru tine." />
       {sheet.items.map((item) => (
@@ -101,7 +102,7 @@ export function SimulationSelfGradePage() {
           onClose={() => setViewer(null)}
         />
       )}
-    </div>
+    </Page>
   )
 }
 

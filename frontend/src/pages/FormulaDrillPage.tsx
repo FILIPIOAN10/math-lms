@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
@@ -23,8 +24,8 @@ export function FormulaDrillPage() {
     getFormulaDrill().then(setCards).catch((e) => setError(errorMessage(e)))
   }, [])
 
-  if (error) return <ErrorState message={error} />
-  if (!cards) return <LoadingCards />
+  if (error) return <Page width="read"><ErrorState message={error} /></Page>
+  if (!cards) return <Page width="read"><LoadingCards /></Page>
 
   const card = cards[0]
 
@@ -43,7 +44,7 @@ export function FormulaDrillPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <Page width="read">
       <PageHeader title="Repetă formulele" description={card ? `${cards.length} rămase azi` : undefined} />
       {!card ? (
         <Card>
@@ -73,6 +74,6 @@ export function FormulaDrillPage() {
           </CardContent>
         </Card>
       )}
-    </div>
+    </Page>
   )
 }

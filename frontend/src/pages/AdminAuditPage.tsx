@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -141,99 +142,97 @@ export function AdminAuditPage() {
   const studentKnown = !query.studentId || students?.some((s) => s.id === query.studentId)
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-3xl space-y-4">
-        <PageHeader
-          title="Jurnal"
-          description="Cine a schimbat ce și când: note, teste, teme, conținut și conturi. Nimic de aici nu se poate modifica."
-          breadcrumbs={[{ label: 'Acasă', to: '/' }, { label: 'Jurnal' }]}
-        />
+    <Page width="work">
+      <PageHeader
+        title="Jurnal"
+        description="Cine a schimbat ce și când: note, teste, teme, conținut și conturi. Nimic de aici nu se poate modifica."
+        breadcrumbs={[{ label: 'Acasă', to: '/' }, { label: 'Jurnal' }]}
+      />
 
-        <AiUsageCard />
+      <AiUsageCard />
 
-        <Card>
-          <CardContent className="flex flex-wrap items-end gap-3 py-4">
+      <Card>
+        <CardContent className="flex flex-wrap items-end gap-3 py-4">
+          <div className="space-y-1">
+            <Label htmlFor="audit-category">Ce</Label>
+            <select
+              id="audit-category"
+              className={selectClass}
+              value={query.category ?? ''}
+              onChange={(e) => setFilter('category', e.target.value)}
+            >
+              <option value="">Tot</option>
+              {AUDIT_CATEGORIES.map((c) => (
+                <option key={c.value} value={c.value}>{c.label}</option>
+              ))}
+            </select>
+          </div>
+          {students && (
             <div className="space-y-1">
-              <Label htmlFor="audit-category">Ce</Label>
+              <Label htmlFor="audit-student">Elev</Label>
               <select
-                id="audit-category"
+                id="audit-student"
                 className={selectClass}
-                value={query.category ?? ''}
-                onChange={(e) => setFilter('category', e.target.value)}
+                value={query.studentId ?? ''}
+                onChange={(e) => setFilter('student', e.target.value)}
               >
-                <option value="">Tot</option>
-                {AUDIT_CATEGORIES.map((c) => (
-                  <option key={c.value} value={c.value}>{c.label}</option>
+                <option value="">Toți elevii</option>
+                {!studentKnown && <option value={query.studentId}>Elevul #{query.studentId}</option>}
+                {students.map((s) => (
+                  <option key={s.id} value={s.id}>{s.fullName}</option>
                 ))}
               </select>
             </div>
-            {students && (
-              <div className="space-y-1">
-                <Label htmlFor="audit-student">Elev</Label>
-                <select
-                  id="audit-student"
-                  className={selectClass}
-                  value={query.studentId ?? ''}
-                  onChange={(e) => setFilter('student', e.target.value)}
-                >
-                  <option value="">Toți elevii</option>
-                  {!studentKnown && <option value={query.studentId}>Elevul #{query.studentId}</option>}
-                  {students.map((s) => (
-                    <option key={s.id} value={s.id}>{s.fullName}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-            <div className="space-y-1">
-              <Label htmlFor="audit-from">De la</Label>
-              <Input id="audit-from" type="date" className="w-auto" value={query.from ?? ''}
-                     onChange={(e) => setFilter('from', e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="audit-to">Până la</Label>
-              <Input id="audit-to" type="date" className="w-auto" value={query.to ?? ''}
-                     onChange={(e) => setFilter('to', e.target.value)} />
-            </div>
-            {filtered && (
-              <Button variant="ghost" size="sm" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
-                Șterge filtrele
-              </Button>
-            )}
+          )}
+          <div className="space-y-1">
+            <Label htmlFor="audit-from">De la</Label>
+            <Input id="audit-from" type="date" className="w-auto" value={query.from ?? ''}
+                   onChange={(e) => setFilter('from', e.target.value)} />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="audit-to">Până la</Label>
+            <Input id="audit-to" type="date" className="w-auto" value={query.to ?? ''}
+                   onChange={(e) => setFilter('to', e.target.value)} />
+          </div>
+          {filtered && (
+            <Button variant="ghost" size="sm" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
+              Șterge filtrele
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+
+      {error && <ErrorState message={error} />}
+      {!entries && !error && <LoadingCards />}
+
+      {entries && entries.length === 0 && (
+        <Card>
+          <CardContent className="py-4 text-sm text-muted-foreground">
+            {filtered ? 'Nimic în jurnal pentru filtrele alese.' : 'Jurnalul e gol: nicio modificare încă.'}
           </CardContent>
         </Card>
+      )}
 
-        {error && <ErrorState message={error} />}
-        {!entries && !error && <LoadingCards />}
+      {entries && entries.length > 0 && (
+        <Card>
+          <CardContent className="py-1">
+            <ul className="divide-y" aria-label="Modificări, cele mai noi primele">
+              {entries.map((entry) => (
+                <AuditRow key={entry.id} entry={entry} />
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
-        {entries && entries.length === 0 && (
-          <Card>
-            <CardContent className="py-4 text-sm text-muted-foreground">
-              {filtered ? 'Nimic în jurnal pentru filtrele alese.' : 'Jurnalul e gol: nicio modificare încă.'}
-            </CardContent>
-          </Card>
-        )}
-
-        {entries && entries.length > 0 && (
-          <Card>
-            <CardContent className="py-1">
-              <ul className="divide-y" aria-label="Modificări, cele mai noi primele">
-                {entries.map((entry) => (
-                  <AuditRow key={entry.id} entry={entry} />
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-        )}
-
-        {moreError?.key === queryKey && entries && <LoadFailed message={moreError.message} onRetry={loadMore} />}
-        {nextBefore !== null && entries && (
-          <div className="flex justify-center">
-            <Button variant="outline" onClick={loadMore} disabled={loadingMore}>
-              {loadingMore ? 'Se încarcă...' : 'Mai vechi'}
-            </Button>
-          </div>
-        )}
-      </div>
-    </div>
+      {moreError?.key === queryKey && entries && <LoadFailed message={moreError.message} onRetry={loadMore} />}
+      {nextBefore !== null && entries && (
+        <div className="flex justify-center">
+          <Button variant="outline" onClick={loadMore} disabled={loadingMore}>
+            {loadingMore ? 'Se încarcă...' : 'Mai vechi'}
+          </Button>
+        </div>
+      )}
+    </Page>
   )
 }

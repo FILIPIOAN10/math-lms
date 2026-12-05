@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { EmptyArt } from '@/components/EmptyArt'
@@ -90,85 +91,83 @@ export function ChapterPracticePage() {
   const title = practice ? `Exersează: ${practice.code} · ${practice.title}` : 'Exersează capitolul'
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-4xl space-y-4">
-        <PageHeader
-          title={title}
-          description="Grile din testele tale despre capitolul acesta, întâi cele greșite. Nu se dă notă."
-          breadcrumbs={[{ label: 'Capitole EN', to: '/capitole' }, { label: practice?.code ?? 'Capitol', to: chapterHref }, { label: 'Exersează' }]}
-        />
-        <nav aria-label="Înapoi" className="flex flex-wrap gap-2">
-          <Link to={chapterHref} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-            ← Înapoi la lecție
-          </Link>
-          {back && (
-            <Button variant="outline" size="sm" onClick={() => backToTest(back, navigate)} data-testid="back-to-test">
-              ← {returnLabel(back)}
-            </Button>
-          )}
-        </nav>
-        {loadError && <ErrorState message={loadError} />}
-        {!practice && !loadError && <LoadingCards />}
+    <Page width="read">
+      <PageHeader
+        title={title}
+        description="Grile din testele tale despre capitolul acesta, întâi cele greșite. Nu se dă notă."
+        breadcrumbs={[{ label: 'Capitole EN', to: '/capitole' }, { label: practice?.code ?? 'Capitol', to: chapterHref }, { label: 'Exersează' }]}
+      />
+      <nav aria-label="Înapoi" className="flex flex-wrap gap-2">
+        <Link to={chapterHref} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+          ← Înapoi la lecție
+        </Link>
+        {back && (
+          <Button variant="outline" size="sm" onClick={() => backToTest(back, navigate)} data-testid="back-to-test">
+            ← {returnLabel(back)}
+          </Button>
+        )}
+      </nav>
+      {loadError && <ErrorState message={loadError} />}
+      {!practice && !loadError && <LoadingCards />}
 
-        {practice && practice.questions.length === 0 && (
-          <Card data-testid="practice-empty">
-            <CardContent className="flex flex-col items-center space-y-3 py-6 text-center">
-              <EmptyArt symbol="?" />
-              <p className="text-muted-foreground">
-                Încă nu sunt grile din capitolul acesta pe care să le poți exersa. Apar aici după ce predai un test cu
-                întrebări din el, sau când profesorul deschide un test pentru exersare.
-              </p>
-              <Link to={chapterHref} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+      {practice && practice.questions.length === 0 && (
+        <Card data-testid="practice-empty">
+          <CardContent className="flex flex-col items-center space-y-3 py-6 text-center">
+            <EmptyArt symbol="?" />
+            <p className="text-muted-foreground">
+              Încă nu sunt grile din capitolul acesta pe care să le poți exersa. Apar aici după ce predai un test cu
+              întrebări din el, sau când profesorul deschide un test pentru exersare.
+            </p>
+            <Link to={chapterHref} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              Înapoi la capitol
+            </Link>
+          </CardContent>
+        </Card>
+      )}
+
+      {practice && finished && (
+        <Card data-testid="practice-done">
+          <CardContent className="flex flex-col items-center space-y-3 py-6 text-center">
+            <p className="text-lg font-medium">
+              Ai răspuns corect la {right} din {practice.questions.length}.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {right === practice.questions.length
+                ? 'Foarte bine! Capitolul pare stăpânit.'
+                : 'Recitește teoria și modelele rezolvate, apoi încearcă din nou: întâi vin cele greșite.'}
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button onClick={again}>Încă o dată</Button>
+              <Link to={chapterHref} className={buttonVariants({ variant: 'outline' })}>
                 Înapoi la capitol
               </Link>
-            </CardContent>
-          </Card>
-        )}
+              {back && (
+                <Button variant="outline" onClick={() => backToTest(back, navigate)}>
+                  {returnLabel(back)}
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
-        {practice && finished && (
-          <Card data-testid="practice-done">
-            <CardContent className="flex flex-col items-center space-y-3 py-6 text-center">
-              <p className="text-lg font-medium">
-                Ai răspuns corect la {right} din {practice.questions.length}.
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {right === practice.questions.length
-                  ? 'Foarte bine! Capitolul pare stăpânit.'
-                  : 'Recitește teoria și modelele rezolvate, apoi încearcă din nou: întâi vin cele greșite.'}
-              </p>
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button onClick={again}>Încă o dată</Button>
-                <Link to={chapterHref} className={buttonVariants({ variant: 'outline' })}>
-                  Înapoi la capitol
-                </Link>
-                {back && (
-                  <Button variant="outline" onClick={() => backToTest(back, navigate)}>
-                    {returnLabel(back)}
-                  </Button>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {question && practice && (
-          <PracticeQuestionCard
-            key={question.itemId}
-            name="practice"
-            position={index}
-            total={practice.questions.length}
-            question={question}
-            selected={selected}
-            onSelect={setSelected}
-            result={result}
-            busy={busy}
-            error={error}
-            nextLabel={isLast ? 'Vezi cum ai mers' : 'Următoarea'}
-            onCheck={check}
-            onNext={next}
-          />
-        )}
-      </div>
-    </div>
+      {question && practice && (
+        <PracticeQuestionCard
+          key={question.itemId}
+          name="practice"
+          position={index}
+          total={practice.questions.length}
+          question={question}
+          selected={selected}
+          onSelect={setSelected}
+          result={result}
+          busy={busy}
+          error={error}
+          nextLabel={isLast ? 'Vezi cum ai mers' : 'Următoarea'}
+          onCheck={check}
+          onNext={next}
+        />
+      )}
+    </Page>
   )
 }

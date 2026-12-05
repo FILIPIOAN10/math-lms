@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { EmptyState } from '@/components/EmptyState'
@@ -502,8 +503,8 @@ export function AdminContentPage() {
   const closeDialog = () => setDialog(null)
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-3xl space-y-4">
+    <>
+      <Page width="work">
         {confirmDialog}
         <PageHeader
           title={chapter?.title ?? book?.title ?? cls?.name ?? 'Clase'}
@@ -644,7 +645,7 @@ export function AdminContentPage() {
             </div>
           )
         )}
-      </div>
+      </Page>
 
       {/* Dialogs */}
       {dialog?.kind === 'class' && (
@@ -708,7 +709,7 @@ export function AdminContentPage() {
           onCreated={(quiz) => navigate(`/admin/quizzes/${quiz.id}`)}
         />
       )}
-    </div>
+    </>
   )
 }
 

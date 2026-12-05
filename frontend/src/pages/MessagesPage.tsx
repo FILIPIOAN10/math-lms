@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { cacheGeneration, readCached, writeCached } from '@/lib/useCached'
 import { ArrowLeft, ImagePlus, MessageCircle, Send, X } from 'lucide-react'
@@ -202,7 +203,7 @@ export function MessagesPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4 p-4">
+    <Page width="wide">
       <PageHeader title="Mesaje" description="Conversații private cu profesorii, elevii și părinții." />
       {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
       <div className="grid min-h-[65vh] gap-3 md:grid-cols-[18rem_minmax(0,1fr)]">
@@ -242,7 +243,7 @@ export function MessagesPage() {
                       {item.unreadCount > 0 && <span className="rounded-full bg-primary px-1.5 text-xs text-white">{item.unreadCount}</span>}
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-muted-foreground">{item.preview || item.subject || 'Conversație nouă'}</span>
-                    <span className="mt-0.5 block text-[11px] text-muted-foreground">{formatDate(item.lastMessageAt)}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{formatDate(item.lastMessageAt)}</span>
                   </button>
                 </li>
               ))}
@@ -283,7 +284,7 @@ export function MessagesPage() {
                     <p className="mb-1 text-xs font-medium text-muted-foreground">{message.mine ? 'Tu' : message.senderName} · {formatDate(message.createdAt)}</p>
                     <MathContent className="whitespace-pre-wrap">{message.body}</MathContent>
                     {message.images.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{message.images.map((image) => <img key={image} src={messageImageUrl(image)} alt="Imagine atașată la mesaj" loading="lazy" className="max-h-48 max-w-full rounded-lg border object-contain" />)}</div>}
-                    <div className="mt-1 flex justify-end gap-2 text-[11px] text-muted-foreground">
+                    <div className="mt-1 flex justify-end gap-2 text-xs text-muted-foreground">
                       {message.mine && message.readByOther && <span>Văzut</span>}
                       {message.mine && !message.deletedAt && Date.now() - new Date(message.createdAt).getTime() <= 5 * 60 * 1000 && <button type="button" className="underline" onClick={() => void deleteOwnMessage(message.id)}>Șterge</button>}
                     </div>
@@ -314,6 +315,6 @@ export function MessagesPage() {
           )}
         </Card>
       </div>
-    </div>
+    </Page>
   )
 }

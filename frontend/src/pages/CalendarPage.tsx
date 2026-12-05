@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useConfirm } from '@/components/useConfirm'
 import { LoadFailed } from '@/components/LoadFailed'
@@ -202,7 +203,7 @@ export function CalendarPage() {
     : displayMonth.format(visibleDate)
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4" data-testid="calendar-page">
+    <Page width="work">
       {confirmDialog}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -266,8 +267,8 @@ export function CalendarPage() {
                           !inMonth && 'bg-muted/30 text-muted-foreground', selectedDate === key && 'bg-primary/5', 'nth-[7n]:border-r-0')}>
                         <span className={cn('inline-flex size-7 items-center justify-center rounded-full text-xs', today && 'bg-primary text-primary-foreground font-semibold')}>{date.getDate()}</span>
                         <span className="mt-1 flex flex-col gap-1">
-                          {dayEvents.slice(0, 2).map((event) => <span key={event.id} className={cn('truncate rounded border-l-2 bg-background/80 px-1 py-0.5 text-[10px] sm:text-xs', eventTone(event.type))}>{event.title}</span>)}
-                          {dayEvents.length > 2 && <span className="px-1 text-[10px] text-muted-foreground">+{dayEvents.length - 2} altele</span>}
+                          {dayEvents.slice(0, 2).map((event) => <span key={event.id} className={cn('truncate rounded border-l-2 bg-background/80 px-1 py-0.5 text-xs', eventTone(event.type))}>{event.title}</span>)}
+                          {dayEvents.length > 2 && <span className="px-1 text-xs text-muted-foreground">+{dayEvents.length - 2} altele</span>}
                         </span>
                       </button>
                     )
@@ -330,7 +331,7 @@ export function CalendarPage() {
           </Card>
         </>
       )}
-    </div>
+    </Page>
   )
 }
 

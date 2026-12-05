@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
@@ -39,14 +40,14 @@ export function SimulationIntroPage() {
     }
   }
 
-  if (error) return <ErrorState message={error} />
-  if (!history) return <LoadingCards />
+  if (error) return <Page width="read"><ErrorState message={error} /></Page>
+  if (!history) return <Page width="read"><LoadingCards /></Page>
 
   const running = history.simulations.find((s) => s.status === 'IN_PROGRESS')
   const canStart = Boolean(running) || history.leftThisWeek > 0
 
   return (
-    <div className="space-y-6">
+    <Page width="read">
       <PageHeader title="Simulare EN" description="Un subiect întreg, ca la examen, cu ceasul pornit." />
       <Card>
         <CardContent className="space-y-3 py-4">
@@ -75,7 +76,7 @@ export function SimulationIntroPage() {
           ? <p className="text-sm text-muted-foreground">Încă nicio simulare.</p>
           : <SimulationList simulations={history.simulations} linked grading={history.grading} />}
       </section>
-    </div>
+    </Page>
   )
 }
 

@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
@@ -245,88 +246,86 @@ export function StudentQuizListPage() {
   const savedTimed = saved?.savedTimed === true || savedClock !== null
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-4xl space-y-6">
-        <PageHeader title="Testele mele" description="Ce ai de făcut și ce ai dat până acum." />
+    <Page width="work">
+      <PageHeader title="Testele mele" description="Ce ai de făcut și ce ai dat până acum." />
 
-        {savedQuizTitle && (
-          <p
-            role="status"
-            data-testid="saved-notice"
-            className={cn(
-              'rounded-lg border p-3 text-sm',
-              savedTimed
-                ? 'border-warning/50 bg-warning/10 text-foreground'
-                : 'border-success/40 bg-success/10 text-success-foreground',
-            )}
-          >
-            Am salvat ce ai lucrat la „{savedQuizTitle}”.{' '}
-            {savedTimed ? (
-              <>
-                Cronometrul merge în continuare{savedClock ? `: mai ai ${formatTimeLeft(savedClock)}` : ''}. Revino cu
-                „Continuă” înainte să expire timpul; atunci lucrarea se predă singură cu ce ai salvat.
-              </>
+      {savedQuizTitle && (
+        <p
+          role="status"
+          data-testid="saved-notice"
+          className={cn(
+            'rounded-lg border p-3 text-sm',
+            savedTimed
+              ? 'border-warning/50 bg-warning/10 text-foreground'
+              : 'border-success/40 bg-success/10 text-success-foreground',
+          )}
+        >
+          Am salvat ce ai lucrat la „{savedQuizTitle}”.{' '}
+          {savedTimed ? (
+            <>
+              Cronometrul merge în continuare{savedClock ? `: mai ai ${formatTimeLeft(savedClock)}` : ''}. Revino cu
+              „Continuă” înainte să expire timpul; atunci lucrarea se predă singură cu ce ai salvat.
+            </>
+          ) : (
+            'Continui oricând cu „Continuă”.'
+          )}
+        </p>
+      )}
+      {error && <ErrorState message={error} />}
+      {loading && <LoadingCards />}
+
+      {!loading && (
+        <>
+          <section className="space-y-2" data-testid="quizzes-todo">
+            <h2 className="font-medium">De făcut</h2>
+            {todo.length === 0 ? (
+              <EmptyState
+                text={EMPTY.student.noTests}
+                title={done.length === 0 ? undefined : 'Nimic de făcut acum.'}
+              />
             ) : (
-              'Continui oricând cu „Continuă”.'
+              todo.map((card) => (
+                <QuizCardView key={card.quizId} card={card} now={loadedAt} showClass={showClass} clock={openTestClock(card)} />
+              ))
             )}
-          </p>
-        )}
-        {error && <ErrorState message={error} />}
-        {loading && <LoadingCards />}
+          </section>
 
-        {!loading && (
-          <>
-            <section className="space-y-2" data-testid="quizzes-todo">
-              <h2 className="font-medium">De făcut</h2>
-              {todo.length === 0 ? (
-                <EmptyState
-                  text={EMPTY.student.noTests}
-                  title={done.length === 0 ? undefined : 'Nimic de făcut acum.'}
+          <section className="space-y-2" data-testid="quizzes-done">
+            <h2 className="font-medium">Teste date</h2>
+            {done.length >= FILTER_FROM && (
+              <FilterBar
+                label="Caută test"
+                search={doneQuery}
+                onSearch={setDoneQuery}
+                active={filtering}
+                onClear={clearDoneFilters}
+                shown={shownDone.length}
+                total={done.length}
+              >
+                <FilterSelect
+                  label="Stare"
+                  value={doneState}
+                  onChange={setDoneState}
+                  options={[
+                    { value: '', label: 'Toate' },
+                    { value: 'graded', label: 'Cu notă' },
+                    { value: 'waiting', label: 'Așteaptă nota' },
+                    { value: 'practised', label: 'Doar exersate' },
+                  ]}
                 />
-              ) : (
-                todo.map((card) => (
-                  <QuizCardView key={card.quizId} card={card} now={loadedAt} showClass={showClass} clock={openTestClock(card)} />
-                ))
-              )}
-            </section>
-
-            <section className="space-y-2" data-testid="quizzes-done">
-              <h2 className="font-medium">Teste date</h2>
-              {done.length >= FILTER_FROM && (
-                <FilterBar
-                  label="Caută test"
-                  search={doneQuery}
-                  onSearch={setDoneQuery}
-                  active={filtering}
-                  onClear={clearDoneFilters}
-                  shown={shownDone.length}
-                  total={done.length}
-                >
-                  <FilterSelect
-                    label="Stare"
-                    value={doneState}
-                    onChange={setDoneState}
-                    options={[
-                      { value: '', label: 'Toate' },
-                      { value: 'graded', label: 'Cu notă' },
-                      { value: 'waiting', label: 'Așteaptă nota' },
-                      { value: 'practised', label: 'Doar exersate' },
-                    ]}
-                  />
-                </FilterBar>
-              )}
-              {done.length > 0 && shownDone.length === 0 && <NoMatches onClear={clearDoneFilters} />}
-              {done.length === 0 ? (
-                <EmptyState text={EMPTY.student.noAttempts} symbol="π" />
-              ) : (
-                shownDone.map((card) => (
-                  <QuizCardView key={card.quizId} card={card} now={loadedAt} showClass={showClass} clock={openTestClock(card)} />
-                ))
-              )}
-            </section>
-          </>
-        )}
-      </div>
-    </div>
+              </FilterBar>
+            )}
+            {done.length > 0 && shownDone.length === 0 && <NoMatches onClear={clearDoneFilters} />}
+            {done.length === 0 ? (
+              <EmptyState text={EMPTY.student.noAttempts} symbol="π" />
+            ) : (
+              shownDone.map((card) => (
+                <QuizCardView key={card.quizId} card={card} now={loadedAt} showClass={showClass} clock={openTestClock(card)} />
+              ))
+            )}
+          </section>
+        </>
+      )}
+    </Page>
   )
 }

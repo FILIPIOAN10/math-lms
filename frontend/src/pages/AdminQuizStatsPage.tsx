@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -248,9 +249,9 @@ export function AdminQuizStatsPage() {
   const common = stats ? commonMistakes(numbered, stats.gradedAttempts) : []
 
   return (
-    <div className="p-4">
+    <>
       {confirmDialog}
-      <div className="mx-auto max-w-3xl space-y-4">
+      <Page width="work">
         <PageHeader
           title={stats?.title ?? 'Statistici'}
           description={stats ? 'Din lucrările notate: fiecare elev o dată, cu cea mai mare notă.' : undefined}
@@ -434,7 +435,7 @@ export function AdminQuizStatsPage() {
             </Tabs>
           </>
         )}
-      </div>
-    </div>
+      </Page>
+    </>
   )
 }

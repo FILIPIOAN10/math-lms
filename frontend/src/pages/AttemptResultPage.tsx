@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AttemptResultView } from '@/components/AttemptResultView'
@@ -39,19 +40,17 @@ export function AttemptResultPage() {
   }, [attemptId])
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-3xl space-y-4">
-        <div className="flex items-center justify-between">
-          <Link to="/quizzes" className="text-sm text-muted-foreground hover:text-foreground hover:underline">
-            ← Testele mele
-          </Link>
-        </div>
-
-        {error && <ErrorState message={error} />}
-        {!result && !error && <LoadingCards />}
-
-        {result && <AttemptResultView result={result} />}
+    <Page width="read">
+      <div className="flex items-center justify-between">
+        <Link to="/quizzes" className="text-sm text-muted-foreground hover:text-foreground hover:underline">
+          ← Testele mele
+        </Link>
       </div>
-    </div>
+
+      {error && <ErrorState message={error} />}
+      {!result && !error && <LoadingCards />}
+
+      {result && <AttemptResultView result={result} />}
+    </Page>
   )
 }

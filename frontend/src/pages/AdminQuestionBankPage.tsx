@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { useNavigate } from 'react-router-dom'
@@ -47,15 +48,15 @@ export function AdminQuestionBankPage() {
   }
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-5xl space-y-4 pb-24">
+    <>
+      <Page width="work" className="pb-24">
         <PageHeader
           title="Banca de întrebări"
           description="Toate întrebările din testele tale. Dificultatea vine din răspunsurile elevilor (sub 10 răspunsuri: nouă); o poți schimba."
           breadcrumbs={[{ label: 'Teste', to: '/admin/quizzes' }, { label: 'Banca de întrebări' }]}
         />
         <QuestionBankBrowser selected={selected} onSelectedChange={setSelected} />
-      </div>
+      </Page>
       {selected.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 p-3 backdrop-blur" data-testid="bank-add-bar">
           <div className="mx-auto flex max-w-5xl flex-wrap items-end gap-3">
@@ -73,6 +74,6 @@ export function AdminQuestionBankPage() {
           </div>
         </div>
       )}
-    </div>
+    </>
   )
 }

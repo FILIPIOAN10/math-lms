@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -44,8 +45,8 @@ export function FormulaSheetPage() {
   }, [])
   useEffect(load, [load])
 
-  if (error) return <ErrorState message={error} />
-  if (!sheet) return <LoadingCards />
+  if (error) return <Page width="read"><ErrorState message={error} /></Page>
+  if (!sheet) return <Page width="read"><LoadingCards /></Page>
 
   const move = (id: number, direction: -1 | 1) => once(() => moveNow(id, direction))
   const remove = (entry: FormulaEntry) => once(() => removeNow(entry))
@@ -97,7 +98,7 @@ export function FormulaSheetPage() {
   const groups = groupByChapter(sheet.entries)
 
   return (
-    <div className="space-y-6">
+    <Page width="read">
       <PageHeader title="Fișa mea de formule"
         description="Formulele salvate din lecții (☆) și cele scrise de tine, pe capitole." />
       <div className="flex flex-wrap gap-2">
@@ -140,7 +141,7 @@ export function FormulaSheetPage() {
           ))}
         </section>
       ))}
-    </div>
+    </Page>
   )
 }
 

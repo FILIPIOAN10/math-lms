@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
@@ -86,64 +87,62 @@ export function AdminEnChapterSlotsPage() {
   }
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-4xl space-y-4">
-        <PageHeader
-          title="Legături automate"
-          description="Capitolul la care e trimis elevul, după locul întrebării în testul EN, când nu ai ales tu altul la întrebare. Se aplică imediat tuturor testelor."
-          breadcrumbs={[{ label: 'Capitole EN', to: '/admin/en-chapters' }, { label: 'Legături automate' }]}
-          actions={
-            <>
-              <Button variant="outline" onClick={() => { setLinks(saved ?? {}); setNotice(null) }} disabled={busy || changed === 0}>
-                Anulează modificările
-              </Button>
-              <Button onClick={() => void save()} disabled={busy || changed === 0}>
-                {busy ? 'Se salvează…' : changed === 0 ? 'Salvează' : `Salvează (${changed})`}
-              </Button>
-            </>
-          }
-        />
-        {loadError && <ErrorState message={loadError} />}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        {notice && <p role="status" className="text-sm text-success-foreground">{notice}</p>}
-        {!saved && !loadError && <LoadingCards />}
+    <Page width="work">
+      <PageHeader
+        title="Legături automate"
+        description="Capitolul la care e trimis elevul, după locul întrebării în testul EN, când nu ai ales tu altul la întrebare. Se aplică imediat tuturor testelor."
+        breadcrumbs={[{ label: 'Capitole EN', to: '/admin/en-chapters' }, { label: 'Legături automate' }]}
+        actions={
+          <>
+            <Button variant="outline" onClick={() => { setLinks(saved ?? {}); setNotice(null) }} disabled={busy || changed === 0}>
+              Anulează modificările
+            </Button>
+            <Button onClick={() => void save()} disabled={busy || changed === 0}>
+              {busy ? 'Se salvează…' : changed === 0 ? 'Salvează' : `Salvează (${changed})`}
+            </Button>
+          </>
+        }
+      />
+      {loadError && <ErrorState message={loadError} />}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {notice && <p role="status" className="text-sm text-success-foreground">{notice}</p>}
+      {!saved && !loadError && <LoadingCards />}
 
-        {saved && SUBJECTS.map((subject) => (
-          <HomeSection key={subject.roman} title={subject.title}>
-            <Card>
-              <CardContent className="divide-y py-1">
-                {QUESTIONS.map((n) => {
-                  const place = `${subject.roman}.${n}`
-                  return (
-                    <div key={place} className="space-y-2 py-2.5" data-testid={`slot-${place}`}>
-                      <div className="grid items-center gap-2 sm:grid-cols-[9rem_1fr]">
-                        <span className="text-sm font-medium">{subject.parts ? `Problema ${n}` : `Exercițiul ${n}`}</span>
-                        <EnChapterSelect id={`slot-${place}`} label={`Capitolul pentru ${place}`} value={links[place] ?? ''}
-                                         onChange={(v) => set(place, v)} chapters={chapters} emptyLabel="— fără legătură —" />
-                      </div>
-                      {subject.parts && (
-                        <div className="grid gap-2 sm:ml-36 sm:grid-cols-2">
-                          {['a', 'b'].map((part) => {
-                            const partPlace = `${place}.${part}`
-                            return (
-                              <label key={part} className="flex items-center gap-2 text-sm">
-                                <span className="w-6 shrink-0 font-semibold">{part})</span>
-                                <EnChapterSelect id={`slot-${partPlace}`} label={`Capitolul pentru ${place} ${part})`}
-                                                 value={links[partPlace] ?? ''} onChange={(v) => set(partPlace, v)}
-                                                 chapters={chapters} emptyLabel="Ca problema" />
-                              </label>
-                            )
-                          })}
-                        </div>
-                      )}
+      {saved && SUBJECTS.map((subject) => (
+        <HomeSection key={subject.roman} title={subject.title}>
+          <Card>
+            <CardContent className="divide-y py-1">
+              {QUESTIONS.map((n) => {
+                const place = `${subject.roman}.${n}`
+                return (
+                  <div key={place} className="space-y-2 py-2.5" data-testid={`slot-${place}`}>
+                    <div className="grid items-center gap-2 sm:grid-cols-[9rem_1fr]">
+                      <span className="text-sm font-medium">{subject.parts ? `Problema ${n}` : `Exercițiul ${n}`}</span>
+                      <EnChapterSelect id={`slot-${place}`} label={`Capitolul pentru ${place}`} value={links[place] ?? ''}
+                                       onChange={(v) => set(place, v)} chapters={chapters} emptyLabel="— fără legătură —" />
                     </div>
-                  )
-                })}
-              </CardContent>
-            </Card>
-          </HomeSection>
-        ))}
-      </div>
-    </div>
+                    {subject.parts && (
+                      <div className="grid gap-2 sm:ml-36 sm:grid-cols-2">
+                        {['a', 'b'].map((part) => {
+                          const partPlace = `${place}.${part}`
+                          return (
+                            <label key={part} className="flex items-center gap-2 text-sm">
+                              <span className="w-6 shrink-0 font-semibold">{part})</span>
+                              <EnChapterSelect id={`slot-${partPlace}`} label={`Capitolul pentru ${place} ${part})`}
+                                               value={links[partPlace] ?? ''} onChange={(v) => set(partPlace, v)}
+                                               chapters={chapters} emptyLabel="Ca problema" />
+                            </label>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </CardContent>
+          </Card>
+        </HomeSection>
+      ))}
+    </Page>
   )
 }

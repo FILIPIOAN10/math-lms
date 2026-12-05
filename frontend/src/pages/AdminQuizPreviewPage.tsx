@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { Fragment, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
@@ -41,67 +42,65 @@ export function AdminQuizPreviewPage() {
   const total = quiz?.items.reduce((sum, item) => sum + item.points, 0) ?? 0
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-3xl space-y-4">
-        <PageHeader
-          title={quiz?.title ?? 'Vezi ca elev'}
-          description={quiz?.description ?? undefined}
-          breadcrumbs={[
-            { label: 'Teste', to: '/admin/quizzes' },
-            { label: quiz?.title ?? 'Test', to: `/admin/quizzes/${id}` },
-            { label: 'Vezi ca elev' },
-          ]}
-        />
-        {error && <ErrorState message={error} />}
-        {!quiz && !error && <LoadingCards />}
-        {quiz && (
-          <>
-            <p data-testid="preview-note" className="rounded-lg border border-info/40 bg-info/10 p-3 text-sm">
-              Așa vede elevul testul: {quiz.items.length} {quiz.items.length === 1 ? 'întrebare' : 'întrebări'}, {total} p.
-              Răspunsurile corecte și baremul sunt ascunse, iar aici nu se salvează nimic.
-            </p>
-            {numberItems(quiz.items).map(({ item, label, local, heading }) => (
-              <Fragment key={item.id}>
-                {heading && <SectionHeadingView heading={heading} />}
-                <Card data-testid="preview-item">
-                  <CardContent className={cn('space-y-3 py-4', readingTextClass)}>
-                    <h2 className="text-sm font-medium">
-                      {label.includes('.') ? `${local}. (${item.points} p)` : `Întrebarea ${label} · ${item.points} p`}
-                    </h2>
-                    <MathContent>{item.statement}</MathContent>
-                    <QuestionImage itemId={item.id} image={item.image} />
-                    <PartsView parts={(item.parts ?? []).map((p) => ({ label: p.label, statement: p.statement, points: p.points }))} />
-                    {item.type === 'SINGLE_CHOICE' ? (
-                      <div className="space-y-2">
-                        {item.options.map((option, index) => (
-                          <label key={option.id} className={cn(optionRowClass, 'border-border')}>
-                            <input type="radio" name={`item-${item.id}`} className={optionRadioClass} disabled />
-                            <OptionLetter index={index} />
-                            <MathContent inline large>{option.text}</MathContent>
-                          </label>
-                        ))}
-                      </div>
-                    ) : item.type === 'NUMERIC' ? (
-                      <NumberAnswer id={`preview-${item.id}`} label={`Răspunsul la întrebarea ${label}`} value="" disabled onChange={() => undefined} />
-                    ) : (
-                      <p className="text-sm text-muted-foreground" data-testid="preview-open-note">
-                        Elevul rezolvă pe hârtie, apoi fotografiază rezolvarea și o încarcă aici.
-                        {(item.parts ?? []).some((p) => p.finalAnswer) && (
-                          <>
-                            {' '}Tastează și rezultatul final la{' '}
-                            {(item.parts ?? []).filter((p) => p.finalAnswer).map((p) => `${p.label})`).join(', ')}, fără
-                            să vadă rezultatul din barem.
-                          </>
-                        )}
-                      </p>
-                    )}
-                  </CardContent>
-                </Card>
-              </Fragment>
-            ))}
-          </>
-        )}
-      </div>
-    </div>
+    <Page width="read">
+      <PageHeader
+        title={quiz?.title ?? 'Vezi ca elev'}
+        description={quiz?.description ?? undefined}
+        breadcrumbs={[
+          { label: 'Teste', to: '/admin/quizzes' },
+          { label: quiz?.title ?? 'Test', to: `/admin/quizzes/${id}` },
+          { label: 'Vezi ca elev' },
+        ]}
+      />
+      {error && <ErrorState message={error} />}
+      {!quiz && !error && <LoadingCards />}
+      {quiz && (
+        <>
+          <p data-testid="preview-note" className="rounded-lg border border-info/40 bg-info/10 p-3 text-sm">
+            Așa vede elevul testul: {quiz.items.length} {quiz.items.length === 1 ? 'întrebare' : 'întrebări'}, {total} p.
+            Răspunsurile corecte și baremul sunt ascunse, iar aici nu se salvează nimic.
+          </p>
+          {numberItems(quiz.items).map(({ item, label, local, heading }) => (
+            <Fragment key={item.id}>
+              {heading && <SectionHeadingView heading={heading} />}
+              <Card data-testid="preview-item">
+                <CardContent className={cn('space-y-3 py-4', readingTextClass)}>
+                  <h2 className="text-sm font-medium">
+                    {label.includes('.') ? `${local}. (${item.points} p)` : `Întrebarea ${label} · ${item.points} p`}
+                  </h2>
+                  <MathContent>{item.statement}</MathContent>
+                  <QuestionImage itemId={item.id} image={item.image} />
+                  <PartsView parts={(item.parts ?? []).map((p) => ({ label: p.label, statement: p.statement, points: p.points }))} />
+                  {item.type === 'SINGLE_CHOICE' ? (
+                    <div className="space-y-2">
+                      {item.options.map((option, index) => (
+                        <label key={option.id} className={cn(optionRowClass, 'border-border')}>
+                          <input type="radio" name={`item-${item.id}`} className={optionRadioClass} disabled />
+                          <OptionLetter index={index} />
+                          <MathContent inline large>{option.text}</MathContent>
+                        </label>
+                      ))}
+                    </div>
+                  ) : item.type === 'NUMERIC' ? (
+                    <NumberAnswer id={`preview-${item.id}`} label={`Răspunsul la întrebarea ${label}`} value="" disabled onChange={() => undefined} />
+                  ) : (
+                    <p className="text-sm text-muted-foreground" data-testid="preview-open-note">
+                      Elevul rezolvă pe hârtie, apoi fotografiază rezolvarea și o încarcă aici.
+                      {(item.parts ?? []).some((p) => p.finalAnswer) && (
+                        <>
+                          {' '}Tastează și rezultatul final la{' '}
+                          {(item.parts ?? []).filter((p) => p.finalAnswer).map((p) => `${p.label})`).join(', ')}, fără
+                          să vadă rezultatul din barem.
+                        </>
+                      )}
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            </Fragment>
+          ))}
+        </>
+      )}
+    </Page>
   )
 }

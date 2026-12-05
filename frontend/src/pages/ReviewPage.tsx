@@ -1,3 +1,4 @@
+import { Page } from '@/components/Page'
 import { GoalProgressBar } from '@/components/Gamification'
 import { useCallback, useEffect, useState } from 'react'
 import { Flame } from 'lucide-react'
@@ -155,103 +156,101 @@ export function ReviewPage() {
   const calibration = calibrationLine(today?.calibration)
 
   return (
-    <div className="p-4">
-      <div className="mx-auto max-w-4xl space-y-4">
-        <PageHeader
-          title="Recapitulare"
-          description="Câte puțin în fiecare zi: întrebările greșite revin a doua zi, cele știute tot mai rar (după 3, 7, 14, 30 de zile)."
-        />
-        {loadError && <p className="text-sm text-destructive">{loadError}</p>}
-        {!today && !loadError && <LoadingCards />}
+    <Page width="read">
+      <PageHeader
+        title="Recapitulare"
+        description="Câte puțin în fiecare zi: întrebările greșite revin a doua zi, cele știute tot mai rar (după 3, 7, 14, 30 de zile)."
+      />
+      {loadError && <p className="text-sm text-destructive">{loadError}</p>}
+      {!today && !loadError && <LoadingCards />}
 
-        {goal && <GoalProgressBar goal={goal} />}
-        {today && (
-          <p data-testid="review-stats" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            <span>
-              Azi: <span className="font-medium text-foreground">{today.doneToday + answeredHere} / {total}</span>
-            </span>
-            <span>
-              Seria: <span className="font-medium text-foreground">{roCount(today.streak, 'zi', 'zile')}</span>
-              {today.streak > 0 && <Flame aria-hidden="true" className="ml-1 inline size-3.5 text-warm" fill="currentColor" />}
-            </span>
-            <span>
-              Stăpânite: <span className="font-medium text-foreground">{today.mastered} din {today.totalCards}</span>
-            </span>
-          </p>
-        )}
-        {calibration && (
-          <p data-testid="review-calibration" className="text-sm text-muted-foreground">{calibration}</p>
-        )}
+      {goal && <GoalProgressBar goal={goal} />}
+      {today && (
+        <p data-testid="review-stats" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          <span>
+            Azi: <span className="font-medium text-foreground">{today.doneToday + answeredHere} / {total}</span>
+          </span>
+          <span>
+            Seria: <span className="font-medium text-foreground">{roCount(today.streak, 'zi', 'zile')}</span>
+            {today.streak > 0 && <Flame aria-hidden="true" className="ml-1 inline size-3.5 text-warm" fill="currentColor" />}
+          </span>
+          <span>
+            Stăpânite: <span className="font-medium text-foreground">{today.mastered} din {today.totalCards}</span>
+          </span>
+        </p>
+      )}
+      {calibration && (
+        <p data-testid="review-calibration" className="text-sm text-muted-foreground">{calibration}</p>
+      )}
 
-        {finished && today && (
-          <Card>
-            <CardContent className="flex flex-col items-center space-y-3 py-6 text-center">
-              <EmptyArt symbol={today.totalCards === 0 ? '↻' : '✓'} />
-              {today.totalCards === 0 ? (
-                <p className="text-muted-foreground">
-                  Încă nu ai nimic de recapitulat. Întrebările apar aici după ce exersezi sau predai un test.
-                </p>
-              ) : today.doneToday > 0 ? (
-                <p className="text-lg font-medium">Gata pe azi! 🎉 Revino mâine pentru următoarele.</p>
-              ) : (
-                <p className="text-muted-foreground">Nimic de recapitulat azi. Ești la zi!</p>
-              )}
-              {today.totalCards > 0 && !exhausted && (
-                <div data-testid="review-extra" className="space-y-1">
-                  <Button onClick={() => void loadExtra()} disabled={busy}>
-                    {seen.length === 0 ? 'Încă 5 întrebări' : 'Încă 5'}
-                  </Button>
-                  <p className="text-xs text-muted-foreground">
-                    Din întrebările tale, cele mai slabe întâi. Exersare în plus: nu schimbă când revin în recapitulare.
-                  </p>
-                </div>
-              )}
-              {exhausted && (
-                <p data-testid="review-extra-none" className="text-sm text-muted-foreground">
-                  Ai trecut prin toate întrebările tale. Revino mâine!
-                </p>
-              )}
-              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-              <Link to="/quizzes" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Testele mele</Link>
-            </CardContent>
-          </Card>
-        )}
-
-        {today && question && (
-          <PracticeQuestionCard
-            key={question.itemId}
-            name="review"
-            position={index}
-            total={questions.length}
-            question={question}
-            selected={selected}
-            onSelect={setSelected}
-            result={result}
-            busy={busy}
-            error={error}
-            hideSource
-            beforeCheck={extra ? undefined : (
-              <ConfidenceTap value={confidence} onChange={setConfidence} disabled={busy} />
+      {finished && today && (
+        <Card>
+          <CardContent className="flex flex-col items-center space-y-3 py-6 text-center">
+            <EmptyArt symbol={today.totalCards === 0 ? '↻' : '✓'} />
+            {today.totalCards === 0 ? (
+              <p className="text-muted-foreground">
+                Încă nu ai nimic de recapitulat. Întrebările apar aici după ce exersezi sau predai un test.
+              </p>
+            ) : today.doneToday > 0 ? (
+              <p className="text-lg font-medium">Gata pe azi! 🎉 Revino mâine pentru următoarele.</p>
+            ) : (
+              <p className="text-muted-foreground">Nimic de recapitulat azi. Ești la zi!</p>
             )}
-            extraFeedback={result && (
-              <>
-                {result.enChapter?.ready && <RevisionNote chapter={result.enChapter} newTab />}
-                {!extra && result.correct && confidence === 'GUESS' && (
-                  <p data-testid="review-guessed" className="text-xs text-muted-foreground">
-                    Ai zis că ai ghicit, așa că întrebarea rămâne în aceeași cutie și mai vine o dată.
-                  </p>
-                )}
+            {today.totalCards > 0 && !exhausted && (
+              <div data-testid="review-extra" className="space-y-1">
+                <Button onClick={() => void loadExtra()} disabled={busy}>
+                  {seen.length === 0 ? 'Încă 5 întrebări' : 'Încă 5'}
+                </Button>
                 <p className="text-xs text-muted-foreground">
-                  {extra ? 'Exersare în plus: întrebarea revine în recapitulare tot când era programată.' : whereNext(result)}
+                  Din întrebările tale, cele mai slabe întâi. Exersare în plus: nu schimbă când revin în recapitulare.
                 </p>
-              </>
+              </div>
             )}
-            nextLabel={isLast ? 'Termină' : 'Următoarea'}
-            onCheck={check}
-            onNext={next}
-          />
-        )}
-      </div>
-    </div>
+            {exhausted && (
+              <p data-testid="review-extra-none" className="text-sm text-muted-foreground">
+                Ai trecut prin toate întrebările tale. Revino mâine!
+              </p>
+            )}
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <Link to="/quizzes" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Testele mele</Link>
+          </CardContent>
+        </Card>
+      )}
+
+      {today && question && (
+        <PracticeQuestionCard
+          key={question.itemId}
+          name="review"
+          position={index}
+          total={questions.length}
+          question={question}
+          selected={selected}
+          onSelect={setSelected}
+          result={result}
+          busy={busy}
+          error={error}
+          hideSource
+          beforeCheck={extra ? undefined : (
+            <ConfidenceTap value={confidence} onChange={setConfidence} disabled={busy} />
+          )}
+          extraFeedback={result && (
+            <>
+              {result.enChapter?.ready && <RevisionNote chapter={result.enChapter} newTab />}
+              {!extra && result.correct && confidence === 'GUESS' && (
+                <p data-testid="review-guessed" className="text-xs text-muted-foreground">
+                  Ai zis că ai ghicit, așa că întrebarea rămâne în aceeași cutie și mai vine o dată.
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                {extra ? 'Exersare în plus: întrebarea revine în recapitulare tot când era programată.' : whereNext(result)}
+              </p>
+            </>
+          )}
+          nextLabel={isLast ? 'Termină' : 'Următoarea'}
+          onCheck={check}
+          onNext={next}
+        />
+      )}
+    </Page>
   )
 }
