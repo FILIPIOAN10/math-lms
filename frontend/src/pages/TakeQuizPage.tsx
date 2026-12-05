@@ -17,7 +17,7 @@ import { PartsView } from '@/components/PartsView'
 import { parseOnly } from '@/lib/mistakes'
 import { numberItems, parseSection } from '@/lib/sections'
 import { clearFlags, loadFlags, saveFlags, toggled } from '@/lib/flags'
-import { Check, ChevronLeft, ChevronRight, CloudOff, EyeOff, Flag, GalleryHorizontal, LoaderCircle, Maximize } from 'lucide-react'
+import { ChevronLeft, ChevronRight, EyeOff, Flag, GalleryHorizontal, Maximize } from 'lucide-react'
 import {
   ApiError,
   getMyAssignments,
@@ -51,6 +51,7 @@ import { inkDraftKey, inkPageToFile } from '@/lib/inkDraft'
 import { cn } from '@/lib/utils'
 import { QuizIntro } from '@/components/take/QuizIntro'
 import { ResponsePhotos } from '@/components/take/ResponsePhotos'
+import { QuestionNav } from '@/components/take/QuestionNav'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { optionRadioClass, optionRowClass, readingTextClass } from '@/lib/formClasses'
 
@@ -603,7 +604,6 @@ export function TakeQuizPage() {
       }))
     : numberedAll
   const items = numbered.map((n) => n.item)
-  const answeredCount = items.filter(isAnswered).length
   const labelOf = new Map(numbered.map((n) => [n.item.id, n.label]))
   const unanswered = numbered.flatMap((n) => (isAnswered(n.item) ? [] : [{ item: n.item, number: n.label }]))
   const askAboutUnanswered = !practice && !timeUp && unanswered.length > 0
@@ -1009,73 +1009,25 @@ export function TakeQuizPage() {
         {error && <p className="text-sm text-destructive">{error}</p>}
       </div>
 
-      {/* Stays out of the way of the iPhone's home bar: viewport-fit=cover lets the page run under it. */}
-      <div data-testid="quiz-bar" className="fixed inset-x-0 bottom-0 border-t bg-background px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <div className="mx-auto max-w-3xl space-y-1.5">
-          <nav aria-label="Întrebări" className="flex gap-1.5 overflow-x-auto p-1">
-            {numbered.map(({ item, label }) => {
-              const done = isAnswered(item)
-              const unsentYet = sync.statusOf(item.id) !== undefined
-              const here = item.id === (currentItem ?? numbered[0]?.item.id)
-              const marked = flagged.has(item.id)
-              return (
-                <button
-                  key={item.id}
-                  ref={(el) => {
-                    if (el) navButtons.current.set(item.id, el)
-                    else navButtons.current.delete(item.id)
-                  }}
-                  type="button"
-                  aria-label={`Întrebarea ${label}, ${done ? 'cu răspuns' : 'fără răspuns'}${marked ? ', marcată să revii' : ''}${unsentYet ? ', netrimis încă' : ''}`}
-                  aria-current={here ? 'step' : undefined}
-                  onClick={() => goToItem(item.id)}
-                  className={cn(
-                    'relative h-11 min-w-11 shrink-0 rounded-lg border px-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-9 sm:min-w-9',
-                    done ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background hover:bg-muted',
-                    // Where the student is: a thick outline around the button, whether answered or not.
-                    here && 'ring-2 ring-foreground ring-offset-2 ring-offset-background',
-                  )}
-                >
-                  {label}
-                  {marked && (
-                    <Flag aria-hidden="true" data-testid="nav-flag" className="absolute -top-1.5 -left-1 size-3.5 text-warning" fill="currentColor" />
-                  )}
-                  {unsentYet && (
-                    <span aria-hidden="true" className="absolute -top-1 -right-1 size-2.5 rounded-full bg-warning ring-2 ring-background" />
-                  )}
-                </button>
-              )
-            })}
-          </nav>
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <div className="flex items-center gap-2">
-            <p data-testid="quiz-answered" className="text-sm text-muted-foreground">
-              {answeredCount} / {items.length}
-              {/* On a phone the words would push the two buttons onto a row of their own: a screen reader still has them. */}
-              <span className="max-sm:sr-only"> {practice ? 'întrebări rezolvate' : 'răspunsuri'}</span>
-              {sync.pendingCount > 0 && <span className="max-sm:sr-only"> · {sync.pendingCount} netrimise încă</span>}
-            </p>
-            <SaveStatus online={sync.online} waiting={sync.waiting} sending={sending} answered={answeredCount} />
-            </div>
-            <div className="ml-auto flex gap-2">
-              {/* The only way out of the test: the app header is hidden here, and an installed app may have no Back. */}
-              <Button
-                variant="outline"
-                onClick={askToLeave}
-                disabled={submitting || leaving || timeUp || uploading}
-                title={uploading ? 'Așteaptă să se încarce poza' : undefined}
-                data-testid="quiz-leave"
-                className="h-11 sm:h-8"
-              >
-                {leaving ? 'Se salvează...' : 'Salvează și ieși'}
-              </Button>
-              <Button onClick={() => setConfirming(true)} disabled={submitting || leaving} data-testid="quiz-submit" className="h-11 sm:h-8">
-                {submitting ? 'Se trimite...' : practice ? 'Termină exersarea' : 'Trimite lucrarea'}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <QuestionNav
+        questions={numbered.map(({ item, label }) => ({ id: item.id, label, answered: isAnswered(item) }))}
+        currentId={currentItem ?? numbered[0]?.item.id ?? null}
+        flagged={flagged}
+        statusOf={sync.statusOf}
+        buttons={navButtons.current}
+        onGo={goToItem}
+        practice={practice}
+        online={sync.online}
+        waiting={sync.waiting}
+        pendingCount={sync.pendingCount}
+        sending={sending}
+        leaving={leaving}
+        submitting={submitting}
+        leaveDisabled={submitting || leaving || timeUp || uploading}
+        uploading={uploading}
+        onLeave={askToLeave}
+        onSubmit={() => setConfirming(true)}
+      />
 
       <ConfirmDialog
         open={confirming}
@@ -1221,27 +1173,6 @@ export function TakeQuizPage() {
         />
       )}
     </div>
-  )
-}
-
-/**
- * The whole paper's state in one word next to the count, so the student never wonders whether their work is kept:
- * "Offline" (sent once the connection is back), "Se salvează…" while something is on its way, "Salvat" otherwise.
- * Only seen: the connection banner and each question's own line already tell a screen reader.
- */
-function SaveStatus({ online, waiting, sending, answered }: { online: boolean; waiting: boolean; sending: boolean; answered: number }) {
-  const [Icon, text, className] = !online || waiting
-    ? [CloudOff, online ? 'Se reîncearcă' : 'Offline', 'text-warning-foreground']
-    : sending
-      ? [LoaderCircle, 'Se salvează…', 'text-muted-foreground']
-      : answered > 0 ? [Check, 'Salvat', 'text-success-foreground'] : [null, '', '']
-  if (!Icon) return null
-  return (
-    <p data-testid="save-status" aria-hidden="true" title={text} className={cn('flex items-center gap-1 text-xs font-medium', className)}>
-      <Icon className={cn('size-3.5', Icon === LoaderCircle && 'animate-spin motion-reduce:animate-none')} />
-      {/* On a phone the icon alone: with the words the two buttons no longer fit beside the count. */}
-      <span className="max-sm:hidden">{text}</span>
-    </p>
   )
 }
 
