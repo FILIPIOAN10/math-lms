@@ -1,15 +1,13 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button, } from '@/components/ui/button'
-import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { Dialog } from '@/components/ui/dialog'
 import { rememberReturnTo } from '@/lib/returnTo'
 import { PhotoViewer } from '@/components/PhotoViewer'
 import { SectionHeadingView } from '@/components/SectionHeadingView'
 import { parseOnly } from '@/lib/mistakes'
 import { numberItems, parseSection } from '@/lib/sections'
 import { clearFlags, loadFlags, saveFlags, toggled } from '@/lib/flags'
-import { ChevronLeft, ChevronRight, EyeOff, Flag, GalleryHorizontal, Maximize } from 'lucide-react'
+import { ChevronLeft, ChevronRight, EyeOff, GalleryHorizontal, Maximize } from 'lucide-react'
 import {
   ApiError,
   getMyAssignments,
@@ -45,6 +43,7 @@ import { QuizIntro } from '@/components/take/QuizIntro'
 import { ResponsePhotos } from '@/components/take/ResponsePhotos'
 import { QuestionNav } from '@/components/take/QuestionNav'
 import { headingId, QuestionCard } from '@/components/take/QuestionCard'
+import { HandInDialog, LeaveDialogs, SessionLostDialog, UnsentDialog } from '@/components/take/TakeDialogs'
 import { usePageTitle } from '@/lib/usePageTitle'
 
 /** How long a typed number waits after the last key before it goes to the server. */
@@ -594,8 +593,6 @@ export function TakeQuizPage() {
       }))
     : numberedAll
   const items = numbered.map((n) => n.item)
-  const unanswered = numbered.flatMap((n) => (isAnswered(n.item) ? [] : [{ item: n.item, number: n.label }]))
-  const askAboutUnanswered = !practice && !timeUp && unanswered.length > 0
   const tone = clock.tone
   const uploading = Object.values(saving).some(Boolean)
   const sending = uploading || items.some((item) => sync.statusOf(item.id) === 'saving')
@@ -614,33 +611,6 @@ export function TakeQuizPage() {
     const target = numbered[shownIndex + by]
     if (target) goToItem(target.item.id)
   }
-
-  const dialogTitle = practice
-    ? 'Termini exersarea?'
-    : timeUp
-      ? 'Timpul a expirat'
-      : askAboutUnanswered
-        ? `Ai ${roCount(unanswered.length, 'întrebare', 'întrebări')} fără răspuns`
-        : 'Trimiți lucrarea?'
-  // An incomplete hand-in of the last try cannot be made up for with a retake: the dialog says so.
-  const triesLeft = preview && preview.maxAttempts !== null ? preview.maxAttempts - preview.attemptsUsed : null
-  const lastTryLine = triesLeft === null || triesLeft > 1 ? ''
-    : preview?.maxAttempts === 1
-      ? ' Ai o singură încercare: după ce trimiți, nu mai poți da testul din nou.'
-      : ' E ultima ta încercare: după ce trimiți, nu mai poți da testul din nou.'
-  // Questions still marked "Revin la ea", in paper order: the hand-in dialog reminds of them.
-  const flaggedLeft = !practice && !timeUp ? numbered.filter((n) => flagged.has(n.item.id)) : []
-  const flaggedLine = flaggedLeft.length === 0 ? ''
-    : ` Ai marcat să revii la ${flaggedLeft.length === 1 ? 'întrebarea' : 'întrebările'} ${flaggedLeft.map((n) => n.label).join(', ')}.`
-  const dialogBody = practice
-    ? 'Poți relua exersarea oricând.'
-    : timeUp
-      ? 'Se trimit răspunsurile salvate la timp.'
-      : askAboutUnanswered
-        ? `${unanswered.length === 1 ? 'Întrebarea' : 'Întrebările'} ${unanswered.map((u) => u.number).join(', ')} ${
-            unanswered.length === 1 ? 'nu are' : 'nu au'
-          } răspuns. Le poți completa acum sau poți trimite lucrarea așa. După trimitere nu mai poți modifica nimic.${lastTryLine}${flaggedLine}`
-        : `După trimitere nu mai poți modifica răspunsurile.${flaggedLine}`
 
   return (
     <div className="min-h-screen bg-muted p-4 pb-40">
@@ -848,127 +818,35 @@ export function TakeQuizPage() {
         onSubmit={() => setConfirming(true)}
       />
 
-      <ConfirmDialog
+      <HandInDialog
         open={confirming}
-        title={dialogTitle}
-        confirmLabel={practice ? 'Termină exersarea' : askAboutUnanswered ? 'Trimite oricum' : 'Trimite'}
-        // With questions left empty the safe way is back to them: that is the main button, handing in the quiet one.
-        quietConfirm={askAboutUnanswered}
+        practice={practice}
+        timeUp={timeUp}
+        questions={numbered.map(({ item, label }) => ({ id: item.id, label, answered: isAnswered(item), flagged: flagged.has(item.id) }))}
+        maxAttempts={preview?.maxAttempts ?? null}
+        attemptsUsed={preview?.attemptsUsed ?? 0}
         onConfirm={() => void submit()}
         onCancel={() => setConfirming(false)}
+        onJump={(id) => {
+          jumpTarget.current = document.getElementById(headingId(id))
+          setConfirming(false)
+          goToItem(id)
+        }}
         finalFocus={() => jumpTarget.current ?? true}
-        extraAction={
-          askAboutUnanswered ? (
-            <Button
-              onClick={() => {
-                const first = unanswered[0].item.id
-                jumpTarget.current = document.getElementById(headingId(first))
-                setConfirming(false)
-                goToItem(first)
-              }}
-            >
-              Mergi la întrebarea {unanswered[0].number}
-            </Button>
-          ) : flaggedLeft.length > 0 && (
-            <Button
-              variant="outline"
-              onClick={() => {
-                const first = flaggedLeft[0].item.id
-                jumpTarget.current = document.getElementById(headingId(first))
-                setConfirming(false)
-                goToItem(first)
-              }}
-            >
-              Mergi la întrebarea {flaggedLeft[0].label}
-            </Button>
-          )
-        }
-      >
-        {dialogBody}
-        {!practice && !timeUp && (unanswered.length > 0 || flaggedLeft.length > 0) && (
-          <div data-testid="hand-in-review" className="mt-3 space-y-2">
-            {[
-              { title: 'Fără răspuns', list: unanswered.map((u) => ({ id: u.item.id, label: u.number })), marked: false },
-              { title: 'Marcate „Revin la ea”', list: flaggedLeft.map((n) => ({ id: n.item.id, label: n.label })), marked: true },
-            ].filter((group) => group.list.length > 0).map((group) => (
-              <div key={group.title} role="group" aria-label={group.title} className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-xs font-medium text-foreground">{group.title}:</span>
-                {group.list.map(({ id, label }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-label={`Întrebarea ${label}`}
-                    onClick={() => {
-                      jumpTarget.current = document.getElementById(headingId(id))
-                      setConfirming(false)
-                      goToItem(id)
-                    }}
-                    className={cn(
-                      'inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-lg border px-2 text-sm font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:h-11 max-sm:min-w-11',
-                      group.marked && 'border-warning bg-warning/15',
-                    )}
-                  >
-                    {group.marked && <Flag aria-hidden="true" className="size-3 text-warning" fill="currentColor" />}
-                    {label}
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-        )}
-      </ConfirmDialog>
-
-      <ConfirmDialog
-        open={leaveStep === 'clock'}
-        title="Ieși din test?"
-        confirmLabel="Ieși"
-        cancelLabel="Rămân"
-        onConfirm={() => void leave()}
-        onCancel={() => setLeaveStep(null)}
-      >
-        Cronometrul nu se oprește{timeLeft !== null ? `: mai ai ${formatClock(timeLeft)}` : ''}. Poți reveni din „Testele
-        mele”; dacă nu revii la timp, lucrarea se trimite singură cu ce ai salvat.
-      </ConfirmDialog>
-
-      <ConfirmDialog
-        open={unsentOnLeave !== null}
-        title={`${unsentOnLeave === 1 ? '1 răspuns n-a ajuns' : `${unsentOnLeave} răspunsuri n-au ajuns`} încă la server`}
-        confirmLabel="Ieși oricum"
-        cancelLabel="Rămân"
-        onConfirm={backToList}
-        onCancel={() => setUnsentOnLeave(null)}
-        extraAction={<Button variant="outline" onClick={() => void leave()}>Mai așteaptă</Button>}
-      >
-        Pare că nu ai internet.{' '}
-        {unsentOnLeave === 1
-          ? 'Răspunsul rămâne pe acest dispozitiv și se trimite singur'
-          : 'Răspunsurile rămân pe acest dispozitiv și se trimit singure'}{' '}
-        când redeschizi testul de pe el{timeLeft !== null ? ', dacă mai e timp' : ''}. Ca să fie sigur, așteaptă să revină
-        conexiunea.
-      </ConfirmDialog>
-
-      <ConfirmDialog
-        open={unsent !== null}
-        title={`${unsent === 1 ? '1 răspuns n-a ajuns' : `${unsent} răspunsuri n-au ajuns`} la server`}
-        confirmLabel="Trimite fără ele"
-        onConfirm={() => void handIn()}
-        onCancel={() => setUnsent(null)}
-        extraAction={<Button variant="outline" onClick={() => void submit()}>Mai așteaptă</Button>}
-      >
-        Pare că nu ai internet. Așteaptă să revină conexiunea și încearcă din nou; dacă trimiți acum, întrebările marcate cu
-        punct galben se predau fără răspuns.
-      </ConfirmDialog>
-
-      <Dialog open={sessionLost} onOpenChange={(open) => !open && setSessionLost(false)} title="Sesiunea a expirat">
-        <p data-testid="session-lost" className="text-sm text-muted-foreground">
-          Răspunsurile tale sunt păstrate pe acest dispozitiv și se trimit singure după ce te conectezi din nou; revii
-          apoi la acest test.{timeLeft !== null && ' Cronometrul nu se oprește între timp.'}
-        </p>
-        <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <Button variant="outline" onClick={() => setSessionLost(false)}>Mai târziu</Button>
-          <Button onClick={signInAgain}>Conectează-te din nou</Button>
-        </div>
-      </Dialog>
+      />
+      <LeaveDialogs
+        askClock={leaveStep === 'clock'}
+        unsent={unsentOnLeave}
+        timeLeft={timeLeft}
+        onLeave={() => void leave()}
+        onStay={() => {
+          setLeaveStep(null)
+          setUnsentOnLeave(null)
+        }}
+        onLeaveAnyway={backToList}
+      />
+      <UnsentDialog unsent={unsent} onHandIn={() => void handIn()} onCancel={() => setUnsent(null)} onWait={() => void submit()} />
+      <SessionLostDialog open={sessionLost} timed={timeLeft !== null} onClose={() => setSessionLost(false)} onSignIn={signInAgain} />
 
       {attempt && (
         <PhotoViewer
