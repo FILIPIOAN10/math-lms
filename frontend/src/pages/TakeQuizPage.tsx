@@ -1,19 +1,11 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button, } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Dialog } from '@/components/ui/dialog'
 import { rememberReturnTo } from '@/lib/returnTo'
-import { OptionLetter } from '@/components/OptionLetter'
-import { MathContent } from '@/components/MathContent'
-import { MistakeNote } from '@/components/MistakeNote'
-import { NumberAnswer } from '@/components/NumberAnswer'
-import { QuestionImage } from '@/components/QuestionImage'
 import { PhotoViewer } from '@/components/PhotoViewer'
-import { RevisionNote } from '@/components/RevisionNote'
 import { SectionHeadingView } from '@/components/SectionHeadingView'
-import { PartsView } from '@/components/PartsView'
 import { parseOnly } from '@/lib/mistakes'
 import { numberItems, parseSection } from '@/lib/sections'
 import { clearFlags, loadFlags, saveFlags, toggled } from '@/lib/flags'
@@ -36,7 +28,7 @@ import {
 } from '@/lib/api'
 import { elapsedClock, formatClock, secondsLeft } from '@/lib/countdown'
 import { errorMessage } from '@/lib/errors'
-import { optionLetter, roCount } from '@/lib/format'
+import { roCount } from '@/lib/format'
 import { todoAssignments } from '@/lib/home'
 import { storedPending } from '@/lib/answerQueue'
 import { useAnswerSync } from '@/lib/useAnswerSync'
@@ -52,10 +44,8 @@ import { cn } from '@/lib/utils'
 import { QuizIntro } from '@/components/take/QuizIntro'
 import { ResponsePhotos } from '@/components/take/ResponsePhotos'
 import { QuestionNav } from '@/components/take/QuestionNav'
+import { headingId, QuestionCard } from '@/components/take/QuestionCard'
 import { usePageTitle } from '@/lib/usePageTitle'
-import { optionRadioClass, optionRowClass, readingTextClass } from '@/lib/formClasses'
-
-const headingId = (itemId: number) => `item-heading-${itemId}`
 
 /** How long a typed number waits after the last key before it goes to the server. */
 const NUMBER_PAUSE_MS = 800
@@ -604,7 +594,6 @@ export function TakeQuizPage() {
       }))
     : numberedAll
   const items = numbered.map((n) => n.item)
-  const labelOf = new Map(numbered.map((n) => [n.item.id, n.label]))
   const unanswered = numbered.flatMap((n) => (isAnswered(n.item) ? [] : [{ item: n.item, number: n.label }]))
   const askAboutUnanswered = !practice && !timeUp && unanswered.length > 0
   const tone = clock.tone
@@ -773,219 +762,49 @@ export function TakeQuizPage() {
         {shown.map(({ item, label, local, heading }) => (
           <Fragment key={item.id}>
           {heading && <SectionHeadingView heading={heading} />}
-          <Card className="scroll-mt-14" data-item-id={item.id}>
-            <CardContent className={cn('space-y-3 py-4', readingTextClass)}>
-              <div className="flex items-start justify-between gap-2">
-                <h2 id={headingId(item.id)} tabIndex={-1} className="scroll-mt-14 text-sm font-medium outline-none">
-                  {label.includes('.') ? `${local}. (${item.points} p)` : `Întrebarea ${label} · ${item.points} p`}
-                </h2>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  aria-pressed={flagged.has(item.id)}
-                  aria-label={`Revin la întrebarea ${label}`}
-                  data-testid={`flag-${item.id}`}
-                  onClick={() => toggleFlag(item.id)}
-                  className={cn('h-9 shrink-0 gap-1.5', flagged.has(item.id) && 'border-warning bg-warning/15 text-warning-foreground')}
-                >
-                  <Flag aria-hidden="true" className="size-3.5" fill={flagged.has(item.id) ? 'currentColor' : 'none'} />
-                  {flagged.has(item.id) ? 'Marcată' : 'Revin la ea'}
-                </Button>
-              </div>
-              <MathContent speakable options={item.options.map((o) => o.text)}>{item.statement}</MathContent>
-              <QuestionImage itemId={item.id} image={item.image} />
-              <PartsView parts={item.parts ?? []} />
-              {(item.parts ?? []).some((part) => part.asksResult) && (
-                <div className="space-y-3" data-testid="part-results">
-                  <p className="text-sm text-muted-foreground">
-                    Pe lângă rezolvarea din poză, scrie aici rezultatul final. Punctele le primești pentru rezolvare.
-                  </p>
-                  {(item.parts ?? []).filter((part) => part.asksResult).map((part) => (
-                    <div key={part.id} className="flex flex-wrap items-start gap-2" data-testid="part-result">
-                      <label htmlFor={`part-result-${part.id}`} className="pt-1.5 text-sm font-semibold">
-                        Rezultatul la {part.label})
-                      </label>
-                      <NumberAnswer
-                        id={`part-result-${part.id}`}
-                        testId="part-result-input"
-                        label={`Rezultatul final la cerința ${part.label}), întrebarea ${labelOf.get(item.id)}`}
-                        value={partResults[item.id]?.[part.id] ?? ''}
-                        disabled={timeUp}
-                        hint="Doar numărul, fără unitate de măsură: 12, 0,5 sau 1/2."
-                        warning="Nu pare un număr. Scrie doar numărul, fără litere sau unități."
-                        onChange={(value) => typePartResult(item.id, part.id, value)}
-                        onCommit={() => commitPartResults(item.id, partResults[item.id] ?? {})}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {item.type === 'SINGLE_CHOICE' ? (
-                <div className="space-y-2">
-                  {item.options.map((option, optionIndex) => {
-                    const fb = feedback[item.id]
-                    const isRight = fb?.correctOptionId === option.id
-                    const isWrongPick = fb?.correct === false && selected[item.id] === option.id
-                    return (
-                    <label
-                      key={option.id}
-                      className={`${optionRowClass} cursor-pointer ${
-                        isRight
-                          ? 'border-success bg-success/10'
-                          : isWrongPick
-                            ? 'border-destructive bg-destructive/10'
-                            : selected[item.id] === option.id
-                              ? 'border-primary bg-primary/5'
-                              : 'border-border hover:bg-muted'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name={`item-${item.id}`}
-                        className={optionRadioClass}
-                        checked={selected[item.id] === option.id}
-                        disabled={timeUp}
-                        onChange={() => choose(item.id, option.id)}
-                      />
-                      <OptionLetter index={optionIndex} />
-                      <MathContent inline large>{option.text}</MathContent>
-                      {/* A sign as well as a colour: the verdict must not depend on telling green from red. */}
-                      {isRight && (
-                        <span className="ml-auto font-semibold text-success-foreground">
-                          <span aria-hidden="true">✓</span>
-                          <span className="sr-only"> (răspunsul corect)</span>
-                        </span>
-                      )}
-                      {isWrongPick && (
-                        <span className="ml-auto font-semibold text-destructive">
-                          <span aria-hidden="true">✗</span>
-                          <span className="sr-only"> (alegerea ta, greșită)</span>
-                        </span>
-                      )}
-                    </label>
-                    )
-                  })}
-                  {feedback[item.id] && (
-                    <div data-testid="item-feedback" className="space-y-2 rounded-lg bg-muted p-3 text-sm">
-                      <p
-                        className={`font-medium ${
-                          feedback[item.id]?.correct ? 'text-success-foreground' : 'text-destructive'
-                        }`}
-                      >
-                        {feedback[item.id]?.correct
-                          ? '✓ Corect!'
-                          : `✗ Greșit — răspunsul corect e ${optionLetter(
-                              item.options.findIndex((o) => o.id === feedback[item.id]?.correctOptionId),
-                            )}), marcat cu ✓.`}
-                      </p>
-                      {feedback[item.id]?.mistake && <MistakeNote text={feedback[item.id]!.mistake!} />}
-                      {feedback[item.id]?.solution && (
-                        <div>
-                          <p className="text-xs font-medium text-muted-foreground">Rezolvare</p>
-                          <MathContent>{feedback[item.id]!.solution!}</MathContent>
-                        </div>
-                      )}
-                      {feedback[item.id]?.enChapter?.ready && <RevisionNote chapter={feedback[item.id]!.enChapter!} newTab />}
-                    </div>
-                  )}
-                </div>
-              ) : item.type === 'NUMERIC' ? (
-                <div className="space-y-2">
-                  <NumberAnswer
-                    id={`item-number-${item.id}`}
-                    label={`Răspunsul la întrebarea ${labelOf.get(item.id)}`}
-                    value={numbers[item.id] ?? ''}
-                    disabled={timeUp}
-                    onChange={(value) => typeNumber(item.id, value)}
-                    onCommit={practice ? undefined : () => commitNumber(item.id, numbers[item.id] ?? '')}
-                  >
-                    {practice && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        data-testid="item-number-check"
-                        disabled={(numbers[item.id] ?? '').trim() === ''}
-                        onClick={() => {
-                          delete sentNumbers.current[item.id] // the same number asked again still gets its verdict
-                          commitNumber(item.id, numbers[item.id] ?? '')
-                        }}
-                      >
-                        Verifică
-                      </Button>
-                    )}
-                  </NumberAnswer>
-                  {feedback[item.id] && (
-                    <div data-testid="item-feedback" className="space-y-2 rounded-lg bg-muted p-3 text-sm">
-                      <p className={`font-medium ${feedback[item.id]?.correct ? 'text-success-foreground' : 'text-destructive'}`}>
-                        {feedback[item.id]?.correct ? '✓ Corect!' : `✗ Greșit — răspunsul corect e ${feedback[item.id]?.correctNumber}.`}
-                      </p>
-                      {feedback[item.id]?.solution && (
-                        <div>
-                          <p className="text-xs font-medium text-muted-foreground">Rezolvare</p>
-                          <MathContent>{feedback[item.id]!.solution!}</MathContent>
-                        </div>
-                      )}
-                      {feedback[item.id]?.enChapter?.ready && <RevisionNote chapter={feedback[item.id]!.enChapter!} newTab />}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <ResponsePhotos
-                  attemptId={attempt.attemptId}
-                  itemId={item.id}
-                  label={labelOf.get(item.id) ?? ''}
-                  pages={pagesOf(item.id)}
-                  busy={Boolean(saving[item.id])}
-                  timeUp={timeUp}
-                  feedback={feedback[item.id]}
-                  onUpload={(file) => upload(item.id, file)}
-                  onRemove={(photoId) => removePhoto(item.id, photoId)}
-                  onView={(index) => setViewingOwn({ itemId: item.id, index })}
-                  onInk={() => setInkItem(item.id)}
-                />
-              )}
-
-              {practice && item.hintCount > 0 && (
-                <div data-testid="item-hints" className="space-y-2">
-                  {(hints[item.id] ?? []).map((text, i) => (
-                    <div
-                      key={i}
-                      data-testid="hint"
-                      className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm"
-                    >
-                      <p className="text-xs font-medium text-warning-foreground">
-                        Indiciul {i + 1} din {item.hintCount}
-                      </p>
-                      <MathContent>{text}</MathContent>
-                    </div>
-                  ))}
-                  {(hints[item.id] ?? []).length < item.hintCount && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      data-testid="hint-button"
-                      disabled={hintBusy[item.id]}
-                      onClick={() => askHint(item.id, (hints[item.id] ?? []).length + 1)}
-                    >
-                      {(hints[item.id] ?? []).length === 0 ? 'Vrei un indiciu?' : 'Încă un indiciu'} (
-                      {(hints[item.id] ?? []).length}/{item.hintCount})
-                    </Button>
-                  )}
-                </div>
-              )}
-
-              {item.type !== 'OPEN' ? (
-                <SyncLine status={sync.statusOf(item.id)} />
-              ) : (
-                saving[item.id] && <p className="text-xs text-muted-foreground">Se salvează...</p>
-              )}
-              {itemErrors[item.id] && <p className="text-sm text-destructive">{itemErrors[item.id]}</p>}
-            </CardContent>
-          </Card>
+          <QuestionCard
+            item={item}
+            label={label}
+            local={local}
+            practice={practice}
+            timeUp={timeUp}
+            flagged={flagged.has(item.id)}
+            onToggleFlag={() => toggleFlag(item.id)}
+            selected={selected[item.id]}
+            onChoose={(optionId) => choose(item.id, optionId)}
+            number={numbers[item.id] ?? ''}
+            onTypeNumber={(value) => typeNumber(item.id, value)}
+            onCommitNumber={() => commitNumber(item.id, numbers[item.id] ?? '')}
+            onCheckNumber={() => {
+              delete sentNumbers.current[item.id] // the same number asked again still gets its verdict
+              commitNumber(item.id, numbers[item.id] ?? '')
+            }}
+            partResults={partResults[item.id] ?? {}}
+            onTypePartResult={(partId, value) => typePartResult(item.id, partId, value)}
+            onCommitPartResults={() => commitPartResults(item.id, partResults[item.id] ?? {})}
+            feedback={feedback[item.id]}
+            hints={hints[item.id] ?? []}
+            hintBusy={Boolean(hintBusy[item.id])}
+            onAskHint={(n) => askHint(item.id, n)}
+            syncStatus={sync.statusOf(item.id)}
+            saving={Boolean(saving[item.id])}
+            error={itemErrors[item.id]}
+            photos={item.type === 'OPEN' && (
+                    <ResponsePhotos
+                      attemptId={attempt.attemptId}
+                      itemId={item.id}
+                      label={label}
+                      pages={pagesOf(item.id)}
+                      busy={Boolean(saving[item.id])}
+                      timeUp={timeUp}
+                      feedback={feedback[item.id]}
+                      onUpload={(file) => upload(item.id, file)}
+                      onRemove={(photoId) => removePhoto(item.id, photoId)}
+                      onView={(index) => setViewingOwn({ itemId: item.id, index })}
+                      onInk={() => setInkItem(item.id)}
+                    />
+            )}
+          />
           </Fragment>
         ))}
         </div>
@@ -1174,17 +993,4 @@ export function TakeQuizPage() {
       )}
     </div>
   )
-}
-
-/** Where a grilă answer is: on its way, or waiting for the connection. Nothing when the server has it. */
-function SyncLine({ status }: { status: 'saving' | 'queued' | undefined }) {
-  if (status === 'saving') return <p className="text-xs text-muted-foreground">Se salvează…</p>
-  if (status === 'queued') {
-    return (
-      <p className="text-xs font-medium text-warning-foreground" data-testid="item-queued">
-        ⏳ Încă netrimis — se trimite singur când revine internetul.
-      </p>
-    )
-  }
-  return null
 }
