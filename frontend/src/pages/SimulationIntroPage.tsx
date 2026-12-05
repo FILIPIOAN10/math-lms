@@ -1,15 +1,15 @@
 import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
 import { PageHeader } from '@/components/PageHeader'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { SimulationList } from '@/components/SimulationsSection'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { getSimulationHistory, startSimulation, type SimulationHistory, type SimulationSummary } from '@/lib/api'
+import { getSimulationHistory, startSimulation, type SimulationHistory } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
-import { formatDate } from '@/lib/format'
-import { SIMULATION_MINUTES, formatGrade, simulationLink } from '@/lib/simulation'
+import { SIMULATION_MINUTES } from '@/lib/simulation'
 import { usePageTitle } from '@/lib/usePageTitle'
 
 /**
@@ -77,30 +77,5 @@ export function SimulationIntroPage() {
           : <SimulationList simulations={history.simulations} linked grading={history.grading} />}
       </section>
     </Page>
-  )
-}
-
-/** The past simulations; `linked` (the student's own) opens the report or the self-grading. */
-export function SimulationList({ simulations, linked = false, grading }: {
-  simulations: SimulationSummary[]
-  linked?: boolean
-  grading?: 'SELF' | 'TEACHER'
-}) {
-  return (
-    <ul className="divide-y rounded-lg border" data-testid="simulation-list">
-      {simulations.map((s) => {
-        const link = linked ? simulationLink(s, grading) : null
-        return (
-          <li key={s.attemptId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-            <span>{formatDate(s.startedAt)}</span>
-            <span className="text-muted-foreground">
-              {s.grade !== null ? `Nota ${formatGrade(s.grade)}` : s.status === 'IN_PROGRESS' ? 'În lucru' : 'De corectat'}
-              {s.selfGraded ? ' · autoevaluată' : ''}
-            </span>
-            {link && <Link to={link.to} className={buttonVariants({ variant: 'outline', size: 'sm' })}>{link.label}</Link>}
-          </li>
-        )
-      })}
-    </ul>
   )
 }

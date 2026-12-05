@@ -10,6 +10,7 @@ import { AttemptStatusBadge } from '@/components/AttemptStatusBadge'
 import { ProgressChart } from '@/components/ProgressChart'
 import { AttemptModeBadge } from '@/components/AttemptModeBadge'
 import { AssignmentsSection } from '@/components/AssignmentsSection'
+import { SimulationsSection } from '@/components/SimulationsSection'
 import { HomeSection } from '@/components/home/HomeBits'
 import { MasteryList } from '@/components/MasteryList'
 import { EnMasteryList } from '@/components/EnMasteryList'
@@ -22,6 +23,7 @@ import {
   getChildMastery,
   type EnChapterMastery,
   getChildProgress,
+  getChildSimulations,
   listMyChildren,
   type ChapterMastery,
   type MyAttemptDto,
@@ -186,6 +188,7 @@ export function ParentChildPage() {
               emptyText="Nicio temă dată clasei copilului."
             />
           )}
+          <SimulationsSection key={id} load={() => getChildSimulations(id)} />
           <ChildMistakesSummary childId={id} />
           {badges && badges.length > 0 && (
             <HomeSection title="Insigne">

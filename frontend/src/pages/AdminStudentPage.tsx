@@ -28,6 +28,7 @@ import {
   getStudentProfile,
   getStudentProgress,
   getStudentReview,
+  getStudentSimulations,
   type ChapterMastery,
   type MyAttemptDto,
   type ProgressPointDto,
@@ -39,6 +40,7 @@ import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
 import { scoreLine } from '@/lib/grades'
 import { LoadingCards } from '@/components/LoadingCards'
+import { SimulationsSection } from '@/components/SimulationsSection'
 
 /** Where the teacher reads (and, while it waits, grades) one paper: the grading screen opened on it. */
 const paperHref = (attemptId: number) => `/admin/grading?attempt=${attemptId}`
@@ -206,6 +208,12 @@ export function AdminStudentPage() {
             </div>
           </details>
 
+          <SimulationsSection
+            key={studentId}
+            load={() => getStudentSimulations(Number(studentId))}
+            action={(s) => s.status === 'IN_PROGRESS' ? null
+              : { to: paperHref(s.attemptId), label: s.status === 'SUBMITTED' ? 'Corectează' : 'Vezi lucrarea' }}
+          />
           <StudentMistakesSection studentId={Number(studentId)} />
           <section className="space-y-2">
             <h2 className="font-medium">Lucrări</h2>
