@@ -13,7 +13,7 @@ import {
   hasNavigation,
   isNavActive,
   NAV_COUNTS_CHANGED,
-  navItems,
+  sideNavGroups,
   roleLabel,
   secondaryNavItems,
   tabBarItems,
@@ -140,7 +140,7 @@ function TabBar({ role, counts, pathname }: { role: Role; counts: Counts; pathna
   return (
     <nav
       aria-label="Meniu principal"
-      className="fixed inset-x-0 bottom-0 z-20 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/70 md:hidden"
     >
       <div ref={bar} className="relative mx-auto flex max-w-lg">
         {main.map((item) => {
@@ -216,7 +216,11 @@ function TabBar({ role, counts, pathname }: { role: Role; counts: Counts; pathna
 /** A side-menu link: on a tablet's rail only its icon (centred, the name in `title` and for screen readers), on a
  * computer icon and name. */
 const SIDE_LINK =
-  'relative flex h-10 shrink-0 items-center justify-center rounded-lg text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:justify-start lg:gap-3 lg:px-3'
+  'relative flex h-10 shrink-0 items-center justify-center rounded-lg text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:h-9 lg:justify-start lg:gap-3 lg:px-3'
+/** 20px on the rail, where the icon is all there is; 18px beside a name. */
+const SIDE_ICON = 'size-5 shrink-0 lg:size-[18px]'
+/** A group's heading in the side menu; on the rail a thin line stands for it. */
+const GROUP_TITLE = 'hidden px-3 pb-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase lg:block'
 /** The name next to a side-menu icon: hidden on the tablet's rail, where the icon stands alone. */
 const SIDE_LABEL = 'md:max-lg:sr-only'
 /** A count on the rail sits on the icon's corner; beside a name it goes to the right edge. */
@@ -370,7 +374,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen bg-muted">
-      <header className="sticky top-0 z-20 border-b bg-background md:fixed md:inset-y-0 md:left-0 md:w-16 md:border-r md:border-b-0 lg:w-60">
+      <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70 md:fixed md:inset-y-0 md:left-0 md:w-16 md:border-r md:border-b-0 lg:w-60">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 sm:gap-x-3 md:h-full md:min-h-0 md:max-w-none md:flex-col md:flex-nowrap md:items-stretch md:gap-1 md:px-2 md:py-3 lg:px-4 lg:py-4">
           <Link to="/" title="Math LMS" className="flex items-center gap-2 text-base font-semibold md:justify-center md:pb-2 lg:justify-start lg:px-3 lg:pt-1 lg:pb-3">
             <span aria-hidden="true" className="hero-surface flex size-7 items-center justify-center rounded-lg bg-primary text-xs font-bold text-white">
@@ -403,29 +407,39 @@ export function AppShell() {
               aria-label="Navigare principală"
               className="hidden md:flex md:flex-col md:gap-1"
             >
-              {navItems(user.role).map((item) => {
-                const active = !moreActive && isNavActive(item, pathname)
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    data-testid={item.testId}
-                    data-tour={item.to}
-                    aria-current={active ? 'page' : undefined}
-                    title={item.label}
-                    className={cn(SIDE_LINK, active ? SIDE_ACTIVE : SIDE_IDLE)}
-                  >
-                    <item.icon aria-hidden="true" className="size-5 shrink-0 lg:size-4" />
-                    <span className={SIDE_LABEL}>{item.label}</span>
-                    {item.count && <CountBadge kind={item.count} n={counts[item.count]} className={SIDE_COUNT} />}
-                  </Link>
-                )
-              })}
+              {sideNavGroups(user.role).map((group, gi) => (
+                <div
+                  key={group.title ?? 'main'}
+                  role={group.title ? 'group' : undefined}
+                  aria-label={group.title ?? undefined}
+                  className={cn('flex flex-col gap-0.5', gi > 0 && 'mt-2 border-t pt-2 lg:mt-4 lg:border-t-0 lg:pt-0')}
+                >
+                  {group.title && <p aria-hidden="true" className={GROUP_TITLE}>{group.title}</p>}
+                  {group.items.map((item) => {
+                    const active = !moreActive && isNavActive(item, pathname)
+                    return (
+                      <Link
+                        key={item.to}
+                        to={item.to}
+                        data-testid={item.testId}
+                        data-tour={item.to}
+                        aria-current={active ? 'page' : undefined}
+                        title={item.label}
+                        className={cn(SIDE_LINK, active ? SIDE_ACTIVE : SIDE_IDLE)}
+                      >
+                        <item.icon aria-hidden="true" className={SIDE_ICON} />
+                        <span className={SIDE_LABEL}>{item.label}</span>
+                        {item.count && <CountBadge kind={item.count} n={counts[item.count]} className={SIDE_COUNT} />}
+                      </Link>
+                    )
+                  })}
+                </div>
+              ))}
             </nav>
           )}
           {more.length > 0 && (
             <nav aria-label="Mai mult" className="hidden md:mt-2 md:flex md:flex-col md:gap-1 md:border-t md:pt-2 lg:mt-4 lg:border-t-0 lg:pt-0">
-              <p aria-hidden="true" className="hidden px-3 pb-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase lg:block">Mai mult</p>
+              <p aria-hidden="true" className={GROUP_TITLE}>Mai mult</p>
               {more.map((item) => {
                 const active = isNavActive(item, pathname)
                 return (
@@ -436,7 +450,7 @@ export function AppShell() {
                     title={item.label}
                     className={cn(SIDE_LINK, active ? SIDE_ACTIVE : SIDE_IDLE)}
                   >
-                    <item.icon aria-hidden="true" className="size-5 shrink-0 lg:size-4" />
+                    <item.icon aria-hidden="true" className={SIDE_ICON} />
                     <span className={SIDE_LABEL}>{item.label}</span>
                   </Link>
                 )

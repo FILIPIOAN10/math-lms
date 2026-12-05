@@ -89,7 +89,9 @@ describe('AppShell', () => {
     auth.value.user = user({})
     renderShell('/quizzes')
 
-    expect(navLabels()).toEqual(['Acasă', 'Testele mele', 'Mesaje', 'Calendar', 'Recapitulare', 'Caiet de greșeli', 'Simulare EN', 'Fișa de formule', 'Progresul meu', 'Planul EN', 'Capitole EN', 'Conținut'])
+    expect(navLabels()).toEqual(['Acasă', 'Testele mele', 'Recapitulare', 'Caiet de greșeli', 'Mesaje', 'Calendar', 'Simulare EN', 'Fișa de formule', 'Progresul meu', 'Planul EN', 'Capitole EN', 'Conținut'])
+    // The side menu reads as two short groups, not one column of twelve.
+    expect(within(nav()).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Lucru', 'Pregătire EN'])
     expect(within(nav()).getByRole('link', { name: 'Testele mele' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav()).getByRole('link', { name: 'Acasă' })).not.toHaveAttribute('aria-current')
     expect(screen.getByText('pagina teste')).toBeInTheDocument()
@@ -136,7 +138,8 @@ describe('AppShell', () => {
   it('gives staff links to classes, work, messages and the calendar', () => {
     auth.value.user = user({ role: 'ADMIN' })
     renderShell()
-    expect(navLabels()).toEqual(['Acasă', 'Clase', 'Teste', 'Corectură', 'Elevi', 'Mesaje', 'Calendar'])
+    expect(navLabels()).toEqual(['Acasă', 'Teste', 'Corectură', 'Mesaje', 'Calendar', 'Clase', 'Elevi'])
+    expect(within(within(nav()).getByRole('group', { name: 'Clasă' })).getAllByRole('link').map((l) => l.textContent)).toEqual(['Clase', 'Elevi'])
   })
 
   it("keeps the teacher's area lit on the pages it groups", () => {

@@ -118,6 +118,46 @@ export function navItems(role: Role): NavItem[] {
   return NAV[role]
 }
 
+/** One titled group of the side menu; `title` null = no heading (a role with few links). */
+export interface NavGroup {
+  title: string | null
+  items: NavItem[]
+}
+
+/**
+ * How the side menu groups a role's links, by address: short groups (at most 7) with a heading read faster than one
+ * long column. The tab bar and the search keep NAV's order.
+ */
+const SIDE_GROUPS: Partial<Record<Role, { title: string; paths: string[] }[]>> = {
+  STUDENT: [
+    { title: 'Lucru', paths: ['/', '/quizzes', '/review', '/caiet-greseli', '/mesaje', '/calendar'] },
+    { title: 'Pregătire EN', paths: ['/simulare', '/fisa-formule', '/progress', '/plan', '/capitole', '/content'] },
+  ],
+  ADMIN: [
+    { title: 'Lucru', paths: ['/', '/admin/quizzes', '/admin/grading', '/mesaje', '/calendar'] },
+    { title: 'Clasă', paths: ['/admin/content', '/admin/students'] },
+  ],
+  TEACHER: [
+    { title: 'Lucru', paths: ['/', '/admin/quizzes', '/admin/grading', '/mesaje', '/calendar'] },
+    { title: 'Clasă', paths: ['/admin/content', '/admin/students'] },
+  ],
+}
+
+/** The side menu's groups for a role. A link no group names still shows, at the end of the last group. */
+export function sideNavGroups(role: Role): NavGroup[] {
+  const items = NAV[role]
+  const groups = SIDE_GROUPS[role]
+  if (!groups) return [{ title: null, items }]
+  const byPath = new Map(items.map((item) => [item.to, item]))
+  const result = groups.map((g) => ({
+    title: g.title,
+    items: g.paths.map((p) => byPath.get(p)).filter((item): item is NavItem => item !== undefined),
+  }))
+  const placed = new Set(groups.flatMap((g) => g.paths))
+  result[result.length - 1].items.push(...items.filter((item) => !placed.has(item.to)))
+  return result.filter((g) => g.items.length > 0)
+}
+
 /** Whether the role has more than one page to go between - a single link (the parent's Acasă) needs no menu. */
 export function hasNavigation(role: Role): boolean {
   return NAV[role].length > 1
