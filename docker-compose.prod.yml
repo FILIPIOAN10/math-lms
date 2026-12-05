@@ -181,6 +181,9 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       CHAT_MODEL: ${TUTOR_CHAT_MODEL:-gemini-3.8-flash}
       EMBEDDING_MODEL: ${TUTOR_EMBEDDING_MODEL:-gemini-embedding-001}
+      # „Teme recapitulative": tries per solution with the strong model, then with the stand-in (tutor/.env.example)
+      SOLVE_STRONG_ATTEMPTS: ${SOLVE_STRONG_ATTEMPTS:-2}
+      SOLVE_FALLBACK_ATTEMPTS: ${SOLVE_FALLBACK_ATTEMPTS:-3}
       EN_CHAPTER_IMAGES_DIR: /app/uploads/en-chapters
     volumes:
       - uploads:/app/uploads:ro

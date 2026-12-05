@@ -43,3 +43,6 @@ monitoring/secrets/*
 
 # Plain PostgreSQL dumps can contain student accounts, grades and photos.
 *.dump
+
+# Local tree dumps (3.5 MB): kept on disk, never committed
+structura_proiect*.txt

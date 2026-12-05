@@ -1214,3 +1214,176 @@ orice test început de el, sau o copie a ei), nici o grilă fără răspunsul co
 testul creat, tema pentru un singur elev, refuzurile, comparația), `FollowUpRankingTest`; Vitest:
 `FollowUpTestDialog.test.tsx`, `FollowUpComparison.test.tsx`, `AdminGradingPage.test.tsx` („Test asemănător”),
 `catchUp.test.ts`.
+
+### 65. Mesaje (`/mesaje`) — ca elev, ca profesor, apoi ca alt elev și alt părinte
+Conversații private elev/părinte ↔ profesor, cu poze atașate. Pozele stau în `uploads/messages` (în volumul `uploads`;
+până la 0.20.1 stăteau într-un folder în afara lui și trimiterea dădea „Operația a eșuat”).
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Elev A → **Mesaje** → **Mesaj nou** → alegi profesorul → scrii → **Trimite** | Mesajul apare în conversație |
+| 2 | La profesor, pe **Mesaje**, fără reîncărcare | Mesajul apare în cel mult 5 secunde, cu bulina de necitit |
+| 3 | Profesorul → agrafa **Atașează imagini** → o poză JPG/PNG (cel mult 3) → scrie ceva → **Trimite** | La elev apar textul și poza; pe server fișierul apare în `uploads/messages` |
+| 4 | Elevul apasă pe poză | Se deschide mare (potrivit pe ecran / mărime reală, rotire, ← → între pozele mesajului) |
+| 5 | Elevul scrie ceva fără să trimită → **Acasă** → revine în conversație | Ciorna e tot acolo |
+| 6 | Copiezi adresa conversației (`/mesaje/123`) și o deschizi ca elev B, apoi ca un părinte care nu e al elevului A | „Nu există” / eroare, niciodată mesajele |
+| 7 | Ștergi contul elevului A (Contul meu → ștergere, confirmată din email) | Pozele trimise în conversațiile lui dispar din `uploads/messages`; exportul datelor dinainte le conține sub `messages/` |
+
+**Teste automate:** `MessagingIntegrationTest`, `MessagingAccessTest`, `GdprErasureRulesTest`, `GdprExportServiceTest`,
+`StorageDirsTest`; Vitest: `MessagesPage.test.tsx`.
+
+### 66. Anunțuri pentru clasă — ca profesor, ca elev, apoi ca părinte
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Profesor → **Clase** → „⋯” pe clasă → **Pe capitole** → „Anunțuri pentru clasă” → **Anunț nou** | Formularul anunțului |
+| 2 | Anunțul 1: text, debifezi „Îl văd și părinții” → **Salvează** | Anunțul apare în listă |
+| 3 | Anunțul 2: alt text, lași bifat „Îl văd și părinții” → **Salvează** | Al doilea anunț |
+| 4 | Anunțul 3: „Dispare după” = peste 2–3 minute (o dată în trecut e refuzată: „Data de expirare trebuie să fie în viitor.”) → **Salvează** → aștepți | După oră, anunțul 3 nu mai apare nicăieri |
+| 5 | Părintele → **Acasă** și `/anunturi` | Doar anunțul 2 |
+| 6 | Elevul → **Acasă** → **Am citit** → altă pagină → înapoi pe Acasă | Anunțul citit nu reapare |
+| 7 | Profesorul → **Modifică** pe anunțul 2 → text nou | La elev, după reîncărcare, textul nou |
+
+### 67. Test live — ca profesor (proiector) și 2 elevi (telefoane)
+Din 0.21.0 rezultatele apar **singure** când au răspuns toți elevii intrați sau a expirat timpul (+1 s), iar
+următoarea întrebare vine **singură după 5 s** (niciodată după ultima). Space doar grăbește. Pe server, Caddy trimite
+evenimentele live fără gzip și fără buffer (`flush_interval -1`, `docs/DEPLOY.md`).
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Profesor → **Teste** → „⋯” pe un test cu grile → **Pornește la clasă** → clasa, timp 90 s → **Pornește** | Codul de 6 cifre și QR-ul pe ecran |
+| 2 | Elevii A și B → `/live` → „Codul de pe tablă” → **Intră** | „Ai intrat. Așteaptă prima întrebare…”; la profesor „Au intrat: 2” |
+| 3 | Profesorul → **Prima întrebare (Space)** | Întrebarea apare la ambii elevi deodată, cu numărătoarea |
+| 4 | Răspund amândoi | Rezultatele apar singure pe proiector și pe telefoane („Corect!” / „Răspunsul corect era B.”), apoi „Următoarea întrebare în 5… 4…” și întrebarea următoare vine singură |
+| 5 | La o întrebare răspunde doar elevul A | Rezultatele apar abia când expiră cele 90 s |
+| 6 | În timpul rezultatelor: **R** („Mai discutăm”) | Întrebarea se redeschide, cu timp nou; răspunsurile date rămân |
+| 7 | Elevul B apasă F5 în timpul unei întrebări | Revine la întrebarea curentă (cu răspunsul lui, dacă l-a dat), nu la ecranul cu codul |
+| 8 | Telefoanele nu ating nimic | Se schimbă singure, fără F5 (dacă se schimbă doar la F5: evenimentele sunt ținute de proxy) |
+| 9 | După ultima întrebare | Nu mai trece singur; profesorul apasă **Esc** → „Închei testul live?” → o dată **Anulează**, apoi **Încheie** → la elevi „Sesiunea s-a încheiat” |
+
+**Teste automate:** `LiveSessionIntegrationTest` (inclusiv rezultatele și trecerea automată); Vitest:
+`LivePlayerPage.test.tsx`, `LivePresenterPage.test.tsx`, `LivePages.test.tsx`.
+
+### 68. Simulare EN (`/simulare`) — ca elev, ca părinte, ca profesor, apoi ca alt profesor
+Subiectul se trage din banca profesorului clasei (6 întrebări pe subiect; răspunsurile scurte lipsă se completează din
+grile). Nota = 1 + 9 × puncte ÷ punctajul lucrării (62 din 90 → 7,20).
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Elev → **Simulare EN** → **Încep simularea** | Testul de 120 de minute, cu SUBIECTUL I–III; „Îți mai rămân” scade cu 1 |
+| 2 | Pleci de pe pagină și revii → **Continuă simularea** | Aceeași simulare, nu una nouă |
+| 3 | Răspunzi la câteva întrebări → **Predă** | Raportul simulării |
+| 4 | Corectarea elevului (setarea „Elevul își corectează singur”): **Corectează-te** → puncte la fiecare problemă (nu peste punctajul ei) → **Salvează corectura** | Nota în raport, după formula de mai sus; „Unde ai pierdut puncte”, „Timpul pe subiecte” |
+| 5 | Părintele → pagina copilului | Secțiunea **Simulări EN**: data, nota, punctele, minutele, „autoevaluată” |
+| 6 | Profesorul → **Elevi** → numele elevului | Aceeași secțiune, cu **Vezi lucrarea** (sau **Corectează** cât timp așteaptă corectura profesorului) |
+| 7 | Alt profesor (rol Profesor, altă clasă) deschide pagina elevului sau lucrarea | Eroare / „nu există” |
+
+**Teste automate:** `EnSimulationIntegrationTest`, `EnSimulationGeneratorTest`; Vitest: `SimulationIntroPage.test.tsx`,
+`SimulationPages.test.tsx`, `SimulationReportPage.test.tsx`, `SimulationSelfGradePage.test.tsx`,
+`SimulationsSection.test.tsx`.
+
+### 69. Fișa de formule (`/fisa-formule`) — ca elev
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Elev → **Fișa de formule** → **Repetă** | Prima formulă de repetat |
+| 2 | La fiecare: **Arată formula** → **Știu** / **Nu știu** | Până la „Gata pe azi!” |
+| 3 | A doua zi → **Repetă** | Revin doar cele „Nu știu”; cele știute revin peste câteva zile |
+| 4 | Pe fișă → **Tipărește** → A4 | Totul încape, nimic tăiat |
+
+### 70. Caietul de greșeli (`/caiet-greseli`) — ca 2 elevi
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Elev A dă un test și greșește 2 întrebări → **Caiet de greșeli** → „De lucrat” | Cele 2 greșeli |
+| 2 | Reîncearcă una și răspunde corect | Trece la „Învățate”; cealaltă rămâne la „De lucrat” |
+| 3 | Elev B → caietul lui | Nu vede greșelile elevului A |
+| 4 | **Tipărește** | Pagina de tipar, pe A4 |
+
+### 71. Calendar (`/calendar`) — ca profesor, ca elev, apoi ca părinte
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Profesor → **Teste** → „Teme” → temă pentru clasă cu termen mâine la 23:30 | Tema în listă |
+| 2 | `/calendar` la elev, la părinte și la profesor | Tema e în ziua de **mâine**, nu poimâine; la profesor și numărul de predări |
+| 3 | Elevul predă tema | La profesor numărul de predări crește |
+
+### 72. Școli și director (`/admin/scoli`, `/director/clase/…`) — ca administrator, apoi ca director
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Admin → **Mai mult** → **Școli** → **Școală nouă** → nume + „Localitatea” → **Creează** | Școala în listă |
+| 2 | La școală, „Email (cont de profesor sau director)”: emailul unui profesor → **Pune în școală**; apoi al unui cont Director | Amândoi în școală; clasele profesorului intră odată cu el |
+| 3 | Ca director → **Clasele școlii** | Elevi, medie și simulări pe clase; o clasă deschisă arată doar cifre, fără butoane de modificare |
+| 4 | Adresa unei clase din altă școală (`/director/clase/ID`) | Eroare |
+
+### 73. Culegere (`/admin/quizzes`, fila „Culegere”) — ca administrator
+Culegerea nu cheamă AI și nu are stări „în lucru”/„gata”: exercițiile vin rezolvate în arhivă.
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | **Încarcă culegerea (.zip)** → `teme-culegere.zip` | „Am adăugat N exerciții noi” |
+| 2 | Aceeași arhivă încă o dată | Că existau deja, nimic dublat |
+| 3 | Un exercițiu → corectezi → **Aprobă** | Exercițiul aprobat |
+| 4 | **Jurnal** → consumul AI | Nu crește de la culegere |
+
+### 74. Lucrare pe hârtie (`/admin/tipar/…`, scanare, `/p/…`) — ca profesor, apoi ca elev
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Profesor → **Teste** → „⋯” → **Tipărește** → clasa, „Variante” = 2, data, școala → **Pregătește foile** → **Tipărește testul** | Fiecare variantă cu QR-ul ei |
+| 2 | **Scanează după test** → **Scanez** la un elev → răspunsurile la grile | Formularul elevului |
+| 3 | Bifezi ultimul răspuns și apeși imediat **Trimite lucrarea** | Butonul așteaptă „Se salvează…”, apoi „Lucrarea a intrat la corectare.” |
+| 4 | **Corectează** → notezi | Nota apare la elev în „Testele mele” |
+| 5 | Telefonul elevului scanează QR-ul (`/p/…`) → fotografiază paginile → **Trimite lucrarea** | Lucrarea trimisă; un QR al altei clase: „Codul nu se potrivește cu un test al clasei tale.” |
+
+### 75. Teme diferențiate — ca profesor, apoi ca elevi
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | **Teste** → „Teme” → **Temă diferențiată** → clasa, termen, capitolele EN, „Întrebări pentru fiecare elev”, titlul → **Vezi nivelurile** | Elevii împărțiți pe niveluri |
+| 2 | **Mută pe …** la un elev | „(mutat)” lângă el |
+| 3 | **Dă tema** | Fiecare elev are în „Testele mele” testul nivelului lui (cel mutat, al nivelului nou) |
+| 4 | Pagina temei (`/admin/teme-diferentiate/…`) | Nivelurile și „(mutat de tine)” |
+
+### 76. Rezumatul săptămânal (`/saptamana`) — ca elev, apoi ca părinte
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Elev → `/saptamana` înainte de primul rezumat | „Rezumatul vine lunea dimineața.” |
+| 2 | Luni după 08:00 | La elev „Săptămâna ta”; la părinte „Săptămâna copilului” (`/parent/children/ID/saptamana`) |
+| 3 | Emailul cu rezumatul (doar cu `NOTIFY_WEEKLY_DIGEST=true`) → linkul de dezabonare (`/dezabonare`) | Dezabonat; rezumatul din aplicație rămâne |
+
+### 77. Notificări pe telefon — ca elev (telefon), apoi ca profesor
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Pe iPhone, întâi Safari → Partajează → Adaugă pe ecranul principal | Aplicația instalată |
+| 2 | **Acasă** → „Primește notificări pe telefon” → **Activează** (sau Contul meu → **Activează pe acest dispozitiv**) → accepți | Telefonul în lista de dispozitive din Contul meu |
+| 3 | Profesorul notează o lucrare a elevului | Notificarea pe telefon |
+| 4 | Scoți dispozitivul din listă → profesorul notează alta | Nicio notificare |
+
+### 78. Banca de întrebări — ca profesor, apoi ca alt profesor
+Banca e făcută automat din întrebările testelor tale (nu există „salvează în bancă”).
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | **Teste** → **Adaugă test** → îl deschizi → **Din bancă** → bifezi o întrebare → **Adaugă** | Întrebarea în testul nou |
+| 2 | O modifici în testul nou, apoi deschizi testul original | Originalul e neschimbat |
+| 3 | Alt profesor (rol Profesor) → **Mai mult** → **Banca de întrebări** | Nu vede întrebările tale (administratorul le vede pe toate) |
+
+### 79. Rapoarte pentru ședință — ca profesor, apoi ca părinte
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | **Clase** → „⋯” → **Rapoarte pentru ședință** → „De la” / „Până la” | Raportul fiecărui elev |
+| 2 | „Comentariul profesorului” la un elev | „Salvat” |
+| 3 | **Trimite părinților** → confirmi „Trimiți rapoartele părinților?” | Starea trece din „Netrimis” în trimis |
+| 4 | Părintele → pagina copilului → rapoarte → raportul | Comentariul tău |
+| 5 | **Tipărește** (la profesor și **Descarcă toate**) → A4 | Raportul încape pe o pagină |
+
+### 80. Setările simulărilor pe clasă — ca profesor, apoi ca elev
+Cine corectează SUBIECTUL al III-lea la simulări și câte simulări poate porni un elev pe săptămână (implicit: elevul,
+2 pe săptămână).
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Profesor → **Clase** → „⋯” pe clasă → **Simulări EN** | „Elevul își corectează singur” bifat, 2 pe săptămână |
+| 2 | Alegi **Le corectez eu**, 1 pe săptămână → **Salvează** | Fereastra se închide; redeschisă, arată ce ai salvat |
+| 3 | Elev → **Simulare EN** | „La final, profesorul îți corectează problemele”; „Poți face 1 pe săptămână” |
+| 4 | Elevul predă o simulare | Fără „Corectează-te”; lucrarea apare la profesor în **Corectare** și pe pagina elevului cu **Corectează** |
+| 5 | Profesorul o corectează | Nota apare în raportul elevului și în „Simulări EN” la părinte |
+| 6 | Pune 0 pe săptămână | Elevul: „Profesorul nu a pornit simulările pentru clasa ta.” |
+| 7 | Peste 14, sau un profesor al altei clase care deschide setările prin API | Refuzat („…între 0 și 14…” / 404) |
+
+**Teste automate:** `SimulationSettingsDialog.test.tsx`; backend: `EnSimulationIntegrationTest`.

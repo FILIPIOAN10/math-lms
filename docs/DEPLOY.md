@@ -240,9 +240,12 @@ Modelul configurat pentru notare trebuie să fie disponibil pe endpointul UE. Ap
   epuizat); detaliile tehnice sunt în logul backend-ului (`Gemini answered …`).
 - **Cheia nu e în backup** (`deploy/backup.sh` salvează baza și pozele): dacă se pierde, creezi alta din Google Cloud și o ștergi pe cea veche.
 
-## 9. Fișierele în S3 (F11) — poze elevi, imagini subiecte, capitole EN, pagini import AI
+## 9. Fișierele în S3 (F11) — poze elevi, imagini subiecte, capitole EN, pagini import AI, poze din mesaje
 
-Implicit fișierele stau în volumul `uploads` de pe disc. Cu `FILE_STORAGE_PROVIDER=s3` stau într-un **bucket S3 privat**
+Implicit fișierele stau în volumul `uploads` de pe disc, câte un folder pentru fiecare fel: `uploads/quiz-photos`
+(`QUIZ_PHOTOS_DIR`), `uploads/question-images` (`QUESTION_IMAGES_DIR`), `uploads/en-chapters` (`EN_CHAPTER_IMAGES_DIR`) și
+`uploads/messages` (`MESSAGE_IMAGES_DIR`, pozele atașate la mesaje, din 0.20.1). Nu le muta în afara volumului: în rest
+containerul backend e read-only, iar salvarea ar eșua doar pe server (`StorageDirsTest` verifică asta). Cu `FILE_STORAGE_PROVIDER=s3` stau într-un **bucket S3 privat**
 (cheia = `uploads/<folder>/<nume>`, aceleași nume ca pe disc; baza nu se schimbă). Nimic nu e public: aplicația citește fișierul și
 îl servește ea, după ce verifică cine îl cere.
 
