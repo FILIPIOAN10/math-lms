@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button, } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Dialog } from '@/components/ui/dialog'
@@ -12,7 +12,6 @@ import { NumberAnswer } from '@/components/NumberAnswer'
 import { QuestionImage } from '@/components/QuestionImage'
 import { PhotoViewer } from '@/components/PhotoViewer'
 import { RevisionNote } from '@/components/RevisionNote'
-import { baremLessons } from '@/lib/enChapters'
 import { SectionHeadingView } from '@/components/SectionHeadingView'
 import { PartsView } from '@/components/PartsView'
 import { parseOnly } from '@/lib/mistakes'
@@ -51,55 +50,11 @@ import { InkEditorDialog } from '@/components/ink/InkEditorDialog'
 import { inkDraftKey, inkPageToFile } from '@/lib/inkDraft'
 import { cn } from '@/lib/utils'
 import { QuizIntro } from '@/components/take/QuizIntro'
+import { ResponsePhotos } from '@/components/take/ResponsePhotos'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { optionRadioClass, optionRowClass, readingTextClass } from '@/lib/formClasses'
 
 const headingId = (itemId: number) => `item-heading-${itemId}`
-
-/**
- * A button that opens the file picker - with `capture`, the phone's camera directly (S2). The input sits inside the
- * label (visually hidden but focusable), so the whole button is the click target and the keyboard focus ring.
- */
-function PhotoPicker({
-  testId,
-  capture = false,
-  primary,
-  disabled,
-  onPick,
-  children,
-}: {
-  testId: string
-  capture?: boolean
-  primary: boolean
-  disabled: boolean
-  onPick: (file: File) => void
-  children: ReactNode
-}) {
-  return (
-    <label
-      className={cn(
-        buttonVariants({ variant: primary ? 'default' : 'outline' }),
-        'h-10 cursor-pointer px-4 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50',
-        disabled && 'pointer-events-none opacity-50',
-      )}
-    >
-      <input
-        type="file"
-        className="sr-only"
-        data-testid={testId}
-        accept="image/*"
-        capture={capture ? 'environment' : undefined}
-        disabled={disabled}
-        onChange={(e) => {
-          const file = e.target.files?.[0]
-          if (file) onPick(file)
-          e.target.value = '' // lets the student pick the same file again after an error
-        }}
-      />
-      {children}
-    </label>
-  )
-}
 
 /** How long a typed number waits after the last key before it goes to the server. */
 const NUMBER_PAUSE_MS = 800
@@ -978,97 +933,19 @@ export function TakeQuizPage() {
                   )}
                 </div>
               ) : (
-                <div className="space-y-3 text-sm">
-                  <p className="text-muted-foreground">
-                    Rezolvă pe hârtie, apoi fotografiază rezolvarea și încarc-o aici — până la {MAX_PHOTOS} pagini, în ordine.
-                  </p>
-                  {pagesOf(item.id).length > 0 && (
-                    <ul className="flex flex-wrap gap-3" aria-label={`Pozele tale pentru întrebarea ${labelOf.get(item.id)}`}>
-                      {pagesOf(item.id).map((photoId, index) => (
-                        <li key={photoId} className="flex flex-col items-start gap-1" data-testid="item-photo-page">
-                          <button
-                            type="button"
-                            onClick={() => setViewingOwn({ itemId: item.id, index })}
-                            className="cursor-zoom-in rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                          >
-                            <img
-                              src={ownPhotoUrl(attempt.attemptId, item.id, photoId)}
-                              alt={`Pagina ${index + 1} a rezolvării, întrebarea ${labelOf.get(item.id)}`}
-                              className="h-32 w-auto rounded-lg border bg-background object-contain"
-                            />
-                          </button>
-                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                            Pagina {index + 1}
-                            <Button
-                              type="button"
-                              size="xs"
-                              variant="ghost"
-                              disabled={saving[item.id] || timeUp}
-                              onClick={() => removePhoto(item.id, photoId)}
-                              aria-label={`Șterge pagina ${index + 1}`}
-                            >
-                              Șterge
-                            </Button>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {pagesOf(item.id).length < MAX_PHOTOS ? (
-                    <div className="flex flex-wrap gap-2">
-                      {/* On a phone `capture` opens the camera straight away; on a computer it is a file picker. */}
-                      <PhotoPicker
-                        testId="item-camera"
-                        capture
-                        primary={pagesOf(item.id).length === 0}
-                        disabled={saving[item.id] || timeUp}
-                        onPick={(file) => upload(item.id, file)}
-                      >
-                        <span aria-hidden="true">📷</span>
-                        <span>Fă o poză</span>
-                      </PhotoPicker>
-                      <PhotoPicker
-                        testId="item-photo"
-                        primary={false}
-                        disabled={saving[item.id] || timeUp}
-                        onPick={(file) => upload(item.id, file)}
-                      >
-                        <span aria-hidden="true">🖼️</span>
-                        <span>{pagesOf(item.id).length > 0 ? 'Adaugă încă o pagină' : 'Alege o poză din galerie'}</span>
-                      </PhotoPicker>
-                      {/* 6.2: write the solution on the screen; each drawn page goes up like a photo. */}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="h-10 px-4"
-                        data-testid="item-ink"
-                        disabled={saving[item.id] || timeUp}
-                        onClick={() => setInkItem(item.id)}
-                      >
-                        <span aria-hidden="true">✍️</span>
-                        <span>Scrie pe ecran</span>
-                      </Button>
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground">
-                      Ai {MAX_PHOTOS} pagini, cât se poate trimite. Șterge una ca să pui alta în locul ei.
-                    </p>
-                  )}
-                  {pagesOf(item.id).length > 0 && (
-                    <p role="status" className="text-success-foreground">
-                      ✓ Poză încărcată · {roCount(pagesOf(item.id).length, 'pagină trimisă', 'pagini trimise')}.
-                    </p>
-                  )}
-                  {feedback[item.id]?.solution && (
-                    <div data-testid="item-feedback" className="space-y-1 rounded-lg bg-muted p-3">
-                      <p className="text-xs font-medium text-muted-foreground">Barem — compară-l cu rezolvarea ta</p>
-                      <MathContent>{feedback[item.id]!.solution!}</MathContent>
-                    </div>
-                  )}
-                  {feedback[item.id] && baremLessons(feedback[item.id]!).map(({ chapter, parts }) => (
-                    <RevisionNote key={chapter.id} chapter={chapter} parts={parts} newTab />
-                  ))}
-                </div>
+                <ResponsePhotos
+                  attemptId={attempt.attemptId}
+                  itemId={item.id}
+                  label={labelOf.get(item.id) ?? ''}
+                  pages={pagesOf(item.id)}
+                  busy={Boolean(saving[item.id])}
+                  timeUp={timeUp}
+                  feedback={feedback[item.id]}
+                  onUpload={(file) => upload(item.id, file)}
+                  onRemove={(photoId) => removePhoto(item.id, photoId)}
+                  onView={(index) => setViewingOwn({ itemId: item.id, index })}
+                  onInk={() => setInkItem(item.id)}
+                />
               )}
 
               {practice && item.hintCount > 0 && (
