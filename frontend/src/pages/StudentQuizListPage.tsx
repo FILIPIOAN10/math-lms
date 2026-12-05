@@ -5,7 +5,6 @@ import { EMPTY } from '@/lib/emptyStates'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
-import { Card, CardContent } from '@/components/ui/card'
 import { AttemptModeBadge } from '@/components/AttemptModeBadge'
 import { AttemptStatusBadge } from '@/components/AttemptStatusBadge'
 import { NewResultBadge } from '@/components/NewResultBadge'
@@ -26,7 +25,7 @@ import { cn } from '@/lib/utils'
 import { elapsedClock, formatTimeLeft, runningClock } from '@/lib/countdown'
 import { useNow } from '@/lib/useNow'
 import { PageHeader } from '@/components/PageHeader'
-import { LoadingCards } from '@/components/LoadingCards'
+import { ListCard, ListRow } from '@/components/ListCard'
 import { ClockLine } from '@/components/TestClock'
 import { FilterBar, FilterSelect, NoMatches } from '@/components/FilterBar'
 import { FILTER_FROM, matchesQuery } from '@/lib/search'
@@ -114,73 +113,71 @@ function QuizCardView({ card, now, showClass, clock }: {
   const onlyAttempt = card.attempts.length === 1 && card.attempts[0] === shown
 
   return (
-    <Card className="hover-lift">
-      {/* On a phone the grade and the buttons go under the title instead of squeezing it. */}
-      <CardContent data-testid="quiz-card" className="flex flex-wrap items-center justify-between gap-3 py-3">
-        <div className="min-w-0 flex-1 basis-56 space-y-1">
-          <p className="truncate font-medium">{card.title}</p>
-          {open && card.description && <p className="truncate text-sm text-muted-foreground">{card.description}</p>}
-          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            {statePill(card)}
-            {card.newResult && <NewResultBadge />}
-            {!open && assignment?.late && <StatePill tone="warning">Predată cu întârziere</StatePill>}
-            {showClass && assignment && <span>{assignment.schoolClassName}</span>}
-            {/* A running clock hands the paper in before any homework deadline: it replaces both the deadline and the full time. */}
-            {open && assignment && !isHandedIn(assignment) && clock === null && (
-              <span>Termen: {formatDate(assignment.dueAt)} ({dueCountdown(assignment.dueAt, now)})</span>
-            )}
-            {!open && shown?.submittedAt && <span>{formatDay(shown.submittedAt)}</span>}
-            {card.maxAttempts !== null && card.maxAttempts > 1 && card.attemptsUsed > 0 && (
-              <span data-testid="quiz-attempts">{card.attemptsUsed} din {card.maxAttempts} încercări</span>
-            )}
-            {clock !== null ? (
-              <ClockLine seconds={clock} testId="quiz-time-left" />
-            ) : open && card.timeLimitMinutes !== null && (
-              <span data-testid="quiz-time-limit" className="text-xs font-medium">⏱ {formatMinutes(card.timeLimitMinutes)}</span>
-            )}
-          </p>
-        </div>
-        <div data-testid="quiz-actions" className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
-          {grade !== null && (
-            <span data-testid="quiz-grade" className="mr-1 text-sm text-muted-foreground">
-              nota <span className={cn('text-lg font-semibold tabular-nums', GRADE_TEXT[gradeBand(grade)])}>{formatGrade(grade)}</span>
-              {card.gradedCount > 1 && <span className="ml-1 text-xs">cea mai mare din {card.gradedCount}</span>}
-            </span>
+    // On a phone the grade and the buttons go under the title instead of squeezing it (ListRow wraps).
+    <ListRow data-testid="quiz-card">
+      <div className="min-w-0 flex-1 basis-56 space-y-1">
+        <p className="truncate font-medium">{card.title}</p>
+        {open && card.description && <p className="truncate text-sm text-muted-foreground">{card.description}</p>}
+        <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          {statePill(card)}
+          {card.newResult && <NewResultBadge />}
+          {!open && assignment?.late && <StatePill tone="warning">Predată cu întârziere</StatePill>}
+          {showClass && assignment && <span>{assignment.schoolClassName}</span>}
+          {/* A running clock hands the paper in before any homework deadline: it replaces both the deadline and the full time. */}
+          {open && assignment && !isHandedIn(assignment) && clock === null && (
+            <span>Termen: {formatDate(assignment.dueAt)} ({dueCountdown(assignment.dueAt, now)})</span>
           )}
-          {card.practiceAllowed && (
-            <Link
-              to={`${takeUrl}?mode=practice`}
-              data-testid="quiz-practice"
-              className={buttonVariants({ size: 'sm', variant: 'outline' })}
-            >
-              {card.practiceOpen ? 'Continuă exersarea' : 'Exersează'}
+          {!open && shown?.submittedAt && <span>{formatDay(shown.submittedAt)}</span>}
+          {card.maxAttempts !== null && card.maxAttempts > 1 && card.attemptsUsed > 0 && (
+            <span data-testid="quiz-attempts">{card.attemptsUsed} din {card.maxAttempts} încercări</span>
+          )}
+          {clock !== null ? (
+            <ClockLine seconds={clock} testId="quiz-time-left" />
+          ) : open && card.timeLimitMinutes !== null && (
+            <span data-testid="quiz-time-limit" className="text-xs font-medium">⏱ {formatMinutes(card.timeLimitMinutes)}</span>
+          )}
+        </p>
+      </div>
+      <div data-testid="quiz-actions" className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+        {grade !== null && (
+          <span data-testid="quiz-grade" className="mr-1 text-sm text-muted-foreground">
+            nota <span className={cn('text-lg font-semibold tabular-nums', GRADE_TEXT[gradeBand(grade)])}>{formatGrade(grade)}</span>
+            {card.gradedCount > 1 && <span className="ml-1 text-xs">cea mai mare din {card.gradedCount}</span>}
+          </span>
+        )}
+        {card.practiceAllowed && (
+          <Link
+            to={`${takeUrl}?mode=practice`}
+            data-testid="quiz-practice"
+            className={buttonVariants({ size: 'sm', variant: 'outline' })}
+          >
+            {card.practiceOpen ? 'Continuă exersarea' : 'Exersează'}
+          </Link>
+        )}
+        {open ? (
+          // Time up: the server hands the paper in with what was saved, there is nothing left to continue.
+          clock !== 0 && (
+            <Link to={takeUrl} data-testid="quiz-open" className={buttonVariants({ size: 'sm' })}>
+              {card.state === 'in-progress' ? 'Continuă' : 'Începe'}
             </Link>
-          )}
-          {open ? (
-            // Time up: the server hands the paper in with what was saved, there is nothing left to continue.
-            clock !== 0 && (
-              <Link to={takeUrl} data-testid="quiz-open" className={buttonVariants({ size: 'sm' })}>
-                {card.state === 'in-progress' ? 'Continuă' : 'Începe'}
+          )
+        ) : (
+          <>
+            {card.available && card.state !== 'waiting' && card.blockedBy === null && (
+              <Link to={takeUrl} data-testid="quiz-open" className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+                Dă din nou
               </Link>
-            )
-          ) : (
-            <>
-              {card.available && card.state !== 'waiting' && card.blockedBy === null && (
-                <Link to={takeUrl} data-testid="quiz-open" className={buttonVariants({ size: 'sm', variant: 'outline' })}>
-                  Dă din nou
-                </Link>
-              )}
-              {shown && (
-                <Link to={`/quizzes/attempts/${shown.attemptId}/result`} className={buttonVariants({ size: 'sm' })}>
-                  Vezi rezultatul
-                </Link>
-              )}
-            </>
-          )}
-        </div>
-        {card.attempts.length > 0 && !onlyAttempt && <AttemptHistory attempts={card.attempts} />}
-      </CardContent>
-    </Card>
+            )}
+            {shown && (
+              <Link to={`/quizzes/attempts/${shown.attemptId}/result`} className={buttonVariants({ size: 'sm' })}>
+                Vezi rezultatul
+              </Link>
+            )}
+          </>
+        )}
+      </div>
+      {card.attempts.length > 0 && !onlyAttempt && <AttemptHistory attempts={card.attempts} />}
+    </ListRow>
   )
 }
 
@@ -272,7 +269,7 @@ export function StudentQuizListPage() {
         </p>
       )}
       {error && <ErrorState message={error} />}
-      {loading && <LoadingCards />}
+      {loading && <ListCard label="Testele mele" loading />}
 
       {!loading && (
         <>
@@ -284,9 +281,11 @@ export function StudentQuizListPage() {
                 title={done.length === 0 ? undefined : 'Nimic de făcut acum.'}
               />
             ) : (
-              todo.map((card) => (
-                <QuizCardView key={card.quizId} card={card} now={loadedAt} showClass={showClass} clock={openTestClock(card)} />
-              ))
+              <ListCard label="De făcut">
+                {todo.map((card) => (
+                  <QuizCardView key={card.quizId} card={card} now={loadedAt} showClass={showClass} clock={openTestClock(card)} />
+                ))}
+              </ListCard>
             )}
           </section>
 
@@ -318,10 +317,12 @@ export function StudentQuizListPage() {
             {done.length > 0 && shownDone.length === 0 && <NoMatches onClear={clearDoneFilters} />}
             {done.length === 0 ? (
               <EmptyState text={EMPTY.student.noAttempts} symbol="π" />
-            ) : (
-              shownDone.map((card) => (
-                <QuizCardView key={card.quizId} card={card} now={loadedAt} showClass={showClass} clock={openTestClock(card)} />
-              ))
+            ) : shownDone.length > 0 && (
+              <ListCard label="Teste date">
+                {shownDone.map((card) => (
+                  <QuizCardView key={card.quizId} card={card} now={loadedAt} showClass={showClass} clock={openTestClock(card)} />
+                ))}
+              </ListCard>
             )}
           </section>
         </>

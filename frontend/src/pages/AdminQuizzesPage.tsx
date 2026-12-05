@@ -6,12 +6,12 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
 import { ShuffleSwitches } from '@/components/ShuffleSwitches'
-import { Card, CardContent } from '@/components/ui/card'
 import { ImportItemsDialog } from '@/components/ImportItemsDialog'
 import { PageHeader } from '@/components/PageHeader'
 import { FilterBar, FilterSelect, NoMatches } from '@/components/FilterBar'
 import { PrintTestDialog } from '@/components/PrintTestDialog'
 import { StartLiveDialog } from '@/components/StartLiveDialog'
+import { ListCard, ListRow } from '@/components/ListCard'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
 import { TemplatePickerDialog } from '@/components/TemplatePickerDialog'
 import { BankImportDialog } from '@/components/BankImportDialog'
@@ -554,7 +554,7 @@ export function AdminQuizzesPage() {
             {notice && <PublishedNotice notice={notice} onClose={() => setNotice(null)} />}
             {listError && <ErrorState message={listError} />}
             {error && <p className="text-sm text-destructive">{error}</p>}
-            {loading && <LoadingCards />}
+            {loading && <ListCard label="Teste" loading />}
             {!loading && !listError && quizzes.length === 0 && <EmptyState text={EMPTY.teacher.noQuizzes} />}
             {quizzes.length >= FILTER_FROM && (
               <FilterBar
@@ -583,10 +583,10 @@ export function AdminQuizzesPage() {
               </FilterBar>
             )}
             {quizzes.length > 0 && visibleQuizzes.length === 0 && <NoMatches onClear={clearFilters} />}
-            <div className="space-y-2">
-              {visibleQuizzes.map((q) => (
-                <Card key={q.id} className="hover-lift">
-                  <CardContent data-testid="quiz-row" className="flex flex-wrap items-center justify-between gap-3 py-3">
+            {visibleQuizzes.length > 0 && (
+              <ListCard label="Teste">
+                {visibleQuizzes.map((q) => (
+                  <ListRow key={q.id} data-testid="quiz-row">
                     <div className="min-w-0 flex-1 basis-56 space-y-0.5">
                       <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                         <Link to={`/admin/quizzes/${q.id}`} className="truncate font-medium hover:underline">
@@ -646,10 +646,10 @@ export function AdminQuizzesPage() {
                         ]}
                       />
                     </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+                  </ListRow>
+                ))}
+              </ListCard>
+            )}
           </>
         )}
       </Page>
