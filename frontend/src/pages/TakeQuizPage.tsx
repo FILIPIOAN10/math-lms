@@ -1,24 +1,21 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Button, } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { rememberReturnTo } from '@/lib/returnTo'
 import { PhotoViewer } from '@/components/PhotoViewer'
 import { SectionHeadingView } from '@/components/SectionHeadingView'
 import { parseOnly } from '@/lib/mistakes'
 import { numberItems, parseSection } from '@/lib/sections'
 import { clearFlags, loadFlags, saveFlags, toggled } from '@/lib/flags'
-import { ChevronLeft, ChevronRight, } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import {
   ApiError,
   getMyAssignments,
   getQuizPreview,
   ownPhotoUrl,
-  revealQuizHint,
-  saveQuizAnswer,
   startQuizAttempt,
   submitQuizAttempt,
   MAX_PHOTOS,
-  type AnswerFeedback,
   type AttemptMode,
   type QuizPreview,
   type StartedAttemptDto,
@@ -28,8 +25,6 @@ import { elapsedClock, secondsLeft } from '@/lib/countdown'
 import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
 import { todoAssignments } from '@/lib/home'
-import { storedPending } from '@/lib/answerQueue'
-import { useAnswerSync } from '@/lib/useAnswerSync'
 import { useFocusMode } from '@/lib/useFocusMode'
 import { useQuizClock } from '@/lib/useQuizClock'
 import { useQuizPhotos } from '@/lib/useQuizPhotos'
@@ -45,19 +40,7 @@ import { headingId, QuestionCard } from '@/components/take/QuestionCard'
 import { TakeHeader, TopBanner } from '@/components/take/TakeHeader'
 import { HandInDialog, LeaveDialogs, SessionLostDialog, UnsentDialog } from '@/components/take/TakeDialogs'
 import { usePageTitle } from '@/lib/usePageTitle'
-
-/** How long a typed number waits after the last key before it goes to the server. */
-const NUMBER_PAUSE_MS = 800
-
-/** An open problem's typed results as the server keeps them: trimmed, and a blank box is no result. */
-function typedPartResults(typed: Record<number, string>): Record<number, string> {
-  return Object.fromEntries(Object.entries(typed).map(([id, v]) => [id, v.trim()] as const).filter(([, v]) => v !== ''))
-}
-
-/** One text per set of typed results, whatever order the boxes were filled in: to tell "already sent" from "changed". */
-function partResultsKey(typed: Record<number, string>): string {
-  return JSON.stringify(Object.entries(typedPartResults(typed)).sort(([a], [b]) => Number(a) - Number(b)))
-}
+import { useQuizAnswers } from '@/lib/useQuizAnswers'
 
 /**
  * Taking one quiz. Nothing is created until the student presses "Începe" (the start call creates
@@ -92,15 +75,17 @@ export function TakeQuizPage() {
     simulation ? `/simulare/${attemptId}/raport` : `/quizzes/attempts/${attemptId}/result`
 
   const [attempt, setAttempt] = useState<StartedAttemptDto | null>(null)
-  const [selected, setSelected] = useState<Record<number, number>>({})
-  const [numbers, setNumbers] = useState<Record<number, string>>({}) // itemId -> the number typed
-  // itemId -> part id -> the final result typed for that requirement of an open problem (V72)
-  const [partResults, setPartResults] = useState<Record<number, Record<number, string>>>({})
-  const [feedback, setFeedback] = useState<Record<number, AnswerFeedback | undefined>>({}) // practice only
-  const [hints, setHints] = useState<Record<number, string[]>>({}) // itemId -> hints revealed so far (practice only)
-  const [hintBusy, setHintBusy] = useState<Record<number, boolean>>({})
-  const [saving, setSaving] = useState<Record<number, boolean>>({})
-  const [itemErrors, setItemErrors] = useState<Record<number, string | undefined>>({})
+  const {
+    selected, numbers, partResults, feedback, setFeedback, hints, hintBusy, saving, itemErrors, setItemBusy, setItemError,
+    sync, restore, askHint, choose, typeNumber, commitNumber, checkNumber, typePartResult, commitPartResults, commitTypedNumbers,
+  } = useQuizAnswers({
+    attempt,
+    practice,
+    onSendFailed: (e) => noteSessionLost(e),
+    onRejected: (e) => {
+      if (isTimeUpConflict(e)) void submitBecauseTimeIsUp() // the server says time is up
+    },
+  })
   const [starting, setStarting] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [confirming, setConfirming] = useState(false)
@@ -109,14 +94,6 @@ export function TakeQuizPage() {
   const [homeworkDue, setHomeworkDue] = useState<string | null>(null)
   const [receivedAt, setReceivedAt] = useState(0)
   const autoSubmitted = useRef(false)
-  // The choice the server has for each grilă: where the radio goes back to if the server refuses a newer one.
-  const confirmed = useRef<Record<number, number>>({})
-  // The number last queued for each numeric question, and the pause that sends it once the student stops typing.
-  const sentNumbers = useRef<Record<number, string>>({})
-  const numberTimers = useRef(new Map<number, number>())
-  // The same for an open problem's typed results: the set last queued (see partResultsKey), and its pause.
-  const sentPartResults = useRef<Record<number, string>>({})
-  const partResultTimers = useRef(new Map<number, number>())
   // Hand-in found answers that never reached the server: how many (the dialog asks what to do).
   const [unsent, setUnsent] = useState<number | null>(null)
   // "Salvează și ieși": the clock warning first (timed test), then - only if some grile are still waiting - how many.
@@ -274,50 +251,6 @@ export function TakeQuizPage() {
     if (currentItem !== null) navButtons.current.get(currentItem)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [currentItem])
 
-  // Feature 2: grilă answers go through a queue kept in this browser, so a lost connection loses nothing.
-  const sync = useAnswerSync({
-    attemptId: attempt?.attemptId ?? null,
-    send: async (answer, clientId) => {
-      try {
-        return await saveQuizAnswer(attempt!.attemptId, answer.itemId, answer.partValues ?? answer.value ?? answer.optionId!,
-          { clientId, clientSeq: answer.seq })
-      } catch (e) {
-        noteSessionLost(e)
-        throw e
-      }
-    },
-    onSaved: (answer, result) => {
-      if (answer.partValues) return // typed results bring no verdict: a practice keeps the barem its photo brought
-      if (answer.optionId !== null) confirmed.current[answer.itemId] = answer.optionId
-      setFeedback((s) => ({ ...s, [answer.itemId]: result ?? undefined })) // null in a graded test: nothing is revealed
-    },
-    onRejected: (answer, e) => {
-      // A real refusal (not the connection): the radio goes back to what the server has. A typed number stays in its box.
-      if (answer.optionId !== null) {
-        const kept = confirmed.current[answer.itemId]
-        setSelected((s) => {
-          const next = { ...s }
-          if (kept === undefined) delete next[answer.itemId]
-          else next[answer.itemId] = kept
-          return next
-        })
-      } else if (answer.partValues) {
-        delete sentPartResults.current[answer.itemId] // what is in the boxes stays, and is sent again when changed
-      } else {
-        delete sentNumbers.current[answer.itemId]
-      }
-      setItemError(answer.itemId, errorMessage(e))
-      if (isTimeUpConflict(e)) void submitBecauseTimeIsUp() // the server says time is up
-    },
-  })
-
-  function setItemBusy(itemId: number, busy: boolean) {
-    setSaving((s) => ({ ...s, [itemId]: busy }))
-  }
-  function setItemError(itemId: number, message: string | undefined) {
-    setItemErrors((s) => ({ ...s, [itemId]: message }))
-  }
-
   // The photographed pages of the open questions (lib/useQuizPhotos).
   const { photos, setPhotos, pagesOf, upload, removePhoto } = useQuizPhotos(attempt?.attemptId ?? null, {
     setBusy: setItemBusy,
@@ -367,37 +300,8 @@ export function TakeQuizPage() {
           throw e
         }
       }
-      const restoredChoices: Record<number, number> = {}
-      const restoredNumbers: Record<number, string> = {}
-      const restoredPartResults: Record<number, Record<number, string>> = {}
-      const restoredPhotos: Record<number, number[]> = {}
-      const restoredFeedback: Record<number, AnswerFeedback | undefined> = {}
-      for (const answer of data.answers) {
-        if (answer.selectedOptionId !== null) restoredChoices[answer.itemId] = answer.selectedOptionId
-        if (answer.numericAnswer) restoredNumbers[answer.itemId] = answer.numericAnswer
-        if (answer.partAnswers && Object.keys(answer.partAnswers).length > 0) {
-          restoredPartResults[answer.itemId] = { ...answer.partAnswers }
-        }
-        if (answer.photoIds.length > 0) restoredPhotos[answer.itemId] = answer.photoIds
-        if (answer.feedback) restoredFeedback[answer.itemId] = answer.feedback
-      }
-      confirmed.current = { ...restoredChoices }
-      sentNumbers.current = { ...restoredNumbers }
-      sentPartResults.current = Object.fromEntries(
-        Object.entries(restoredPartResults).map(([itemId, typed]) => [itemId, partResultsKey(typed)]))
-      // Answers this browser made but never got onto the server (a reload while offline): shown, and sent again.
-      const waitingHere = storedPending(data.attemptId)
-      for (const waiting of waitingHere) {
-        if (waiting.partValues) restoredPartResults[waiting.itemId] = { ...waiting.partValues }
-        else if (waiting.optionId !== null) restoredChoices[waiting.itemId] = waiting.optionId
-        else restoredNumbers[waiting.itemId] = waiting.value ?? ''
-      }
-      setSelected(restoredChoices)
-      setNumbers(restoredNumbers)
-      setPartResults(restoredPartResults)
-      setPhotos(restoredPhotos)
-      setFeedback(restoredFeedback)
-      setHints(Object.fromEntries(data.revealedHints.map((r) => [r.itemId, r.hints])))
+      const waitingHere = restore(data)
+      setPhotos(Object.fromEntries(data.answers.filter((a) => a.photoIds.length > 0).map((a) => [a.itemId, a.photoIds])))
       setReceivedAt(elapsedClock())
       setAttempt(data)
       // Back after a reload or a closed tab: say plainly that nothing was lost, and that a timed test did not wait.
@@ -422,88 +326,6 @@ export function TakeQuizPage() {
     } finally {
       setStarting(false)
     }
-  }
-
-  /** Asks the server for hint `number` of an item (practice only); it keeps the order and records the usage. */
-  async function askHint(itemId: number, number: number) {
-    if (!attempt) return
-    setItemError(itemId, undefined)
-    setHintBusy((s) => ({ ...s, [itemId]: true }))
-    try {
-      const hint = await revealQuizHint(attempt.attemptId, itemId, number)
-      setHints((s) => {
-        const next = [...(s[itemId] ?? [])]
-        next[hint.number - 1] = hint.text
-        return { ...s, [itemId]: next }
-      })
-    } catch (e) {
-      setItemError(itemId, errorMessage(e))
-    } finally {
-      setHintBusy((s) => ({ ...s, [itemId]: false }))
-    }
-  }
-
-  /** The choice shows at once and waits in the queue until the server has it (see useAnswerSync). */
-  function choose(itemId: number, optionId: number) {
-    if (!attempt) return
-    setSelected((s) => ({ ...s, [itemId]: optionId }))
-    setFeedback((s) => ({ ...s, [itemId]: undefined })) // a practice verdict was about the previous choice
-    setItemError(itemId, undefined)
-    sync.enqueue(itemId, optionId)
-  }
-
-  /** Sends the number in the box, unless it is what the server already has or has on its way. */
-  function commitNumber(itemId: number, value: string) {
-    window.clearTimeout(numberTimers.current.get(itemId))
-    numberTimers.current.delete(itemId)
-    if ((sentNumbers.current[itemId] ?? '') === value.trim()) return
-    sentNumbers.current[itemId] = value.trim()
-    sync.enqueue(itemId, value.trim())
-  }
-
-  /**
-   * Sends an open problem's typed results - always all of them, so the server keeps exactly what the boxes show -
-   * unless that is what it already has or has on its way.
-   */
-  function commitPartResults(itemId: number, typed: Record<number, string>) {
-    window.clearTimeout(partResultTimers.current.get(itemId))
-    partResultTimers.current.delete(itemId)
-    const key = partResultsKey(typed)
-    if ((sentPartResults.current[itemId] ?? partResultsKey({})) === key) return
-    sentPartResults.current[itemId] = key
-    sync.enqueue(itemId, typedPartResults(typed))
-  }
-
-  /** A typed result saves itself after a pause, in a practice too: nothing is marked from it, so half a number is harmless. */
-  function typePartResult(itemId: number, partId: number, value: string) {
-    const typed = { ...(partResults[itemId] ?? {}), [partId]: value }
-    setPartResults((s) => ({ ...s, [itemId]: typed }))
-    setItemError(itemId, undefined)
-    window.clearTimeout(partResultTimers.current.get(itemId))
-    partResultTimers.current.set(itemId, window.setTimeout(() => commitPartResults(itemId, typed), NUMBER_PAUSE_MS))
-  }
-
-  /** Before handing in or leaving: a number or a result still in its pause goes now. */
-  function commitTypedNumbers() {
-    for (const itemId of numberTimers.current.keys()) commitNumber(itemId, numbers[itemId] ?? '')
-    for (const itemId of partResultTimers.current.keys()) commitPartResults(itemId, partResults[itemId] ?? {})
-  }
-
-  // Leaving the page during the pause: the number goes now, and nothing stays ticking behind a closed page.
-  const commitOnLeave = useRef(commitTypedNumbers)
-  useLayoutEffect(() => {
-    commitOnLeave.current = commitTypedNumbers
-  })
-  useEffect(() => () => commitOnLeave.current(), [])
-
-  /** In a test a number saves itself after a pause. In a practice only "Verifică" sends it: half a number must not be marked. */
-  function typeNumber(itemId: number, value: string) {
-    setNumbers((s) => ({ ...s, [itemId]: value }))
-    setFeedback((s) => ({ ...s, [itemId]: undefined }))
-    setItemError(itemId, undefined)
-    if (practice) return
-    window.clearTimeout(numberTimers.current.get(itemId))
-    numberTimers.current.set(itemId, window.setTimeout(() => commitNumber(itemId, value), NUMBER_PAUSE_MS))
   }
 
   /**
@@ -663,10 +485,7 @@ export function TakeQuizPage() {
             number={numbers[item.id] ?? ''}
             onTypeNumber={(value) => typeNumber(item.id, value)}
             onCommitNumber={() => commitNumber(item.id, numbers[item.id] ?? '')}
-            onCheckNumber={() => {
-              delete sentNumbers.current[item.id] // the same number asked again still gets its verdict
-              commitNumber(item.id, numbers[item.id] ?? '')
-            }}
+            onCheckNumber={() => checkNumber(item.id)}
             partResults={partResults[item.id] ?? {}}
             onTypePartResult={(partId, value) => typePartResult(item.id, partId, value)}
             onCommitPartResults={() => commitPartResults(item.id, partResults[item.id] ?? {})}
