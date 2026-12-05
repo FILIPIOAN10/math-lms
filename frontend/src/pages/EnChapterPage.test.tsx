@@ -1,0 +1,84 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { EnChapterPage } from '@/pages/EnChapterPage'
+import { ApiError, type EnChapterPage as EnChapterPageDto, type EnChapterSummary } from '@/lib/api'
+
+const auth = vi.hoisted(() => ({ value: { user: { role: 'STUDENT' } } }))
+vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth.value }))
+// Its own section with its own calls, tested on its own.
+vi.mock('@/components/WrittenLessonSection', () => ({ WrittenLessonSection: () => null }))
+
+const api = vi.hoisted(() => ({
+  getEnChapter: vi.fn(), getEnChapterLesson: vi.fn(), listEnChapters: vi.fn(), showEnChapterLesson: vi.fn(),
+  markEnLessonPageReviewed: vi.fn(),
+}))
+vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
+
+const chapter = (over: Partial<EnChapterPageDto> = {}): EnChapterPageDto => ({
+  id: 3, code: 'A3', title: 'Procente', area: 'ALGEBRA', notes: null, parentId: null, rootId: 3, bookPage: 40,
+  sections: [
+    { id: 31, code: 'AIS1', title: 'Procente', parentId: 3, bookPage: 40, notes: 'Un procent este o sutime dintr-un întreg.' },
+    { id: 32, code: 'AIS2', title: 'Aflarea unui număr', parentId: 3, bookPage: 41, notes: null },
+  ],
+  photos: [{ id: 101 }, { id: 102 }],
+  examples: [{ id: 7, statement: 'Cât este 20% din 50?', solution: '10', image: null }],
+  revisionTopic: null,
+  ...over,
+})
+const summary = (id: number, code: string, title: string): EnChapterSummary => ({
+  id, code, title, area: 'ALGEBRA', position: id, parentId: null, bookPage: null, photoCount: 1, exampleCount: 0,
+})
+
+function renderPage(url = '/capitole/3') {
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <Routes><Route path="/capitole/:id" element={<EnChapterPage />} /></Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('EnChapterPage', () => {
+  beforeEach(() => {
+    Object.values(api).forEach((fn) => fn.mockReset())
+    api.getEnChapterLesson.mockRejectedValue(new ApiError(404, 'no lesson'))
+    api.listEnChapters.mockResolvedValue([summary(2, 'A2', 'Fracții'), summary(3, 'A3', 'Procente'), summary(4, 'A4', 'Ecuații')])
+  })
+
+  it('shows the written theory, the worked examples and the way on to the next chapter', async () => {
+    api.getEnChapter.mockResolvedValue(chapter())
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: 'A3 · Procente', level: 1 })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '1. Procente' })).toBeInTheDocument()
+    expect(screen.getByText('Cât este 20% din 50?')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Arată rezolvarea' }))
+    expect(screen.getByText('10')).toBeInTheDocument()
+
+    expect(screen.getByTestId('chapter-practice')).toHaveAttribute('href', '/capitole/3/exersare')
+    expect(await screen.findByRole('link', { name: /Capitolul următor: A4 · Ecuații/ })).toHaveAttribute('href', '/capitole/4')
+    expect(screen.getByRole('link', { name: /Capitolul anterior: A2 · Fracții/ })).toHaveAttribute('href', '/capitole/2')
+  })
+
+  it('keeps the pages of the book behind "Vezi mai mult"', async () => {
+    api.getEnChapter.mockResolvedValue(chapter())
+    renderPage()
+    const more = await screen.findByRole('button', { name: 'Vezi mai mult: paginile cărții (2)' })
+    expect(screen.queryByAltText('Materia, pagina 40')).not.toBeInTheDocument()
+    await userEvent.click(more)
+    expect(screen.getByAltText('Materia, pagina 40')).toBeInTheDocument()
+  })
+
+  it('says so when the teacher has not put anything in yet', async () => {
+    api.getEnChapter.mockResolvedValue(chapter({ sections: [], photos: [], examples: [] }))
+    renderPage()
+    expect(await screen.findByText('Profesorul n-a pus încă materia pentru acest capitol.')).toBeInTheDocument()
+  })
+
+  it('shows the error when the chapter does not load', async () => {
+    api.getEnChapter.mockRejectedValue(new ApiError(500, 'Capitolul nu s-a încărcat.'))
+    renderPage()
+    expect(await screen.findByTestId('error-state')).toHaveTextContent('Capitolul nu s-a încărcat.')
+  })
+})

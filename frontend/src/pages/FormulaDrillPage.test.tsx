@@ -9,7 +9,7 @@ const api = vi.hoisted(() => ({ getFormulaDrill: vi.fn(), answerFormulaDrill: vi
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
 const card = (id: number, name: string, over: Partial<FormulaEntry> = {}): FormulaEntry => ({
-  id, formulaId: null, slug: null, chapterId: 1, chapterCode: 'A3', chapterTitle: 'Procente', name, latex: 'p\% \cdot x',
+  id, formulaId: null, slug: null, chapterId: 1, chapterCode: 'A3', chapterTitle: 'Procente', name, latex: 'p = a / 100',
   note: null, position: id, box: 1, dueOn: null, own: false, ...over,
 })
 
