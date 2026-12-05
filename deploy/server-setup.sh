@@ -205,8 +205,17 @@ if $START; then
     log "Starting Caddy for $DOMAIN (certificates are issued automatically; ports 80 and 443 must be open and the DNS A record must point here)"
     cat > "$DEPLOY_PATH/Caddyfile" <<EOF
 $DOMAIN {
-	encode gzip
-	reverse_proxy 127.0.0.1:$PORT
+	# Live mode (Server-Sent Events): every event goes out at once. No gzip here, it would hold events back.
+	@live path_regexp live ^/api/(admin/)?live/[0-9]+/events$
+	handle @live {
+		reverse_proxy 127.0.0.1:$PORT {
+			flush_interval -1
+		}
+	}
+	handle {
+		encode gzip
+		reverse_proxy 127.0.0.1:$PORT
+	}
 }
 EOF
     docker rm -f caddy >/dev/null 2>&1 || true
