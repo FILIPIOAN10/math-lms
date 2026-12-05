@@ -29,6 +29,7 @@ import { isStaff } from '@/lib/roles'
 import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
 import { LoadingRows } from '@/components/LoadingCards'
+import { PhotoViewer } from '@/components/PhotoViewer'
 
 const FILTERS = [
   { value: 'all', label: 'Toate' },
@@ -72,6 +73,8 @@ export function MessagesPage() {
   const [showContacts, setShowContacts] = useState(false)
   const [draft, setDraft] = useState('')
   const [images, setImages] = useState<File[]>([])
+  // The pictures of one message, shown large; null = closed.
+  const [viewer, setViewer] = useState<{ urls: string[]; index: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(() => readCached(listKey('all')) === undefined)
   const [error, setError] = useState<string | null>(null)
@@ -283,7 +286,12 @@ export function MessagesPage() {
                   <article key={message.id} className={`max-w-[90%] rounded-2xl px-3 py-2 text-sm ${message.mine ? 'ml-auto bg-primary/10' : 'bg-muted'}`}>
                     <p className="mb-1 text-xs font-medium text-muted-foreground">{message.mine ? 'Tu' : message.senderName} · {formatDate(message.createdAt)}</p>
                     <MathContent className="whitespace-pre-wrap">{message.body}</MathContent>
-                    {message.images.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{message.images.map((image) => <img key={image} src={messageImageUrl(image)} alt="Imagine atașată la mesaj" loading="lazy" className="max-h-48 max-w-full rounded-lg border object-contain" />)}</div>}
+                    {message.images.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{message.images.map((image, index) => (
+                      <button key={image} type="button" aria-label={`Deschide imaginea ${index + 1} atașată la mesaj`} className="cursor-zoom-in rounded-lg"
+                        onClick={() => setViewer({ urls: message.images.map(messageImageUrl), index })}>
+                        <img src={messageImageUrl(image)} alt="Imagine atașată la mesaj" loading="lazy" className="max-h-48 max-w-full rounded-lg border object-contain" />
+                      </button>
+                    ))}</div>}
                     <div className="mt-1 flex justify-end gap-2 text-xs text-muted-foreground">
                       {message.mine && message.readByOther && <span>Văzut</span>}
                       {message.mine && !message.deletedAt && Date.now() - new Date(message.createdAt).getTime() <= 5 * 60 * 1000 && <button type="button" className="underline" onClick={() => void deleteOwnMessage(message.id)}>Șterge</button>}
@@ -315,6 +323,14 @@ export function MessagesPage() {
           )}
         </Card>
       </div>
+      <PhotoViewer
+        urls={viewer?.urls ?? []}
+        alt={(page) => `Imaginea ${page} atașată la mesaj`}
+        title={(page, total) => `Imaginea ${page} din ${total}`}
+        index={viewer?.index ?? null}
+        onIndexChange={(index) => setViewer((v) => (v ? { ...v, index } : v))}
+        onClose={() => setViewer(null)}
+      />
     </Page>
   )
 }

@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MessagesPage } from '@/pages/MessagesPage'
@@ -62,6 +63,18 @@ describe('MessagesPage', () => {
     poll() // a new message
     expect(await screen.findByText('Ai terminat?')).toBeInTheDocument()
     await waitFor(() => expect(api.markConversationRead).toHaveBeenCalledTimes(2))
+  })
+
+  it('opens an attached picture large when it is clicked', async () => {
+    api.getConversationMessages.mockResolvedValue([{ ...message(1, 'bine tu?'), images: ['a.png', 'b.png'] }])
+    render(
+      <MemoryRouter initialEntries={['/mesaje/5']}>
+        <Routes><Route path="/mesaje/:id" element={<MessagesPage />} /></Routes>
+      </MemoryRouter>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Deschide imaginea 2 atașată la mesaj' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Imaginea 2 din 2')
   })
 
   it('shows the last conversation list at once when coming back while the refresh is still in flight', async () => {
