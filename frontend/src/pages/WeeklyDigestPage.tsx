@@ -11,6 +11,7 @@ import { roCount } from '@/lib/format'
 import { digestWeekLabel } from '@/lib/gamification'
 import { scoreLine } from '@/lib/grades'
 import { useCached } from '@/lib/useCached'
+import { StaleNote } from '@/components/StaleNote'
 
 function Stat({ value, label }: { value: number; label: string }) {
   return (
@@ -47,6 +48,7 @@ export function WeeklyDigestPage() {
           breadcrumbs={parent ? [{ label: 'Acasă', to: '/' }, { label: 'Copilul', to: `/parent/children/${childId}` }] : undefined}
         />
         {error && <ErrorState message={error} />}
+        {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
         {digest === undefined && !error && <LoadingCards />}
         {digest === null && (
           <HomeEmpty>Primul rezumat vine luni dimineață, cu tot ce s-a lucrat în săptămâna dinainte.</HomeEmpty>

@@ -35,6 +35,7 @@ import { digestWeekLabel, showDigestCard } from '@/lib/gamification'
 import { useAuth } from '@/context/AuthContext'
 import { LoadingCards } from '@/components/LoadingCards'
 import { useCached } from '@/lib/useCached'
+import { StaleNote } from '@/components/StaleNote'
 import { HeroCard } from '@/components/HeroCard'
 import { getMistakeNotebook } from '@/lib/api'
 import { homeMistakesLine } from '@/lib/mistakeNotebook'
@@ -277,6 +278,7 @@ export function StudentHome() {
     <HomeColumns
       main={
         <>
+      {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
       <AnnouncementsStrip role="STUDENT" />
       {game && <NewBadges badges={game.badges} />}
       {firstRun && (

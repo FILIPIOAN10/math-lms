@@ -29,6 +29,7 @@ import { formatDate, roCount } from '@/lib/format'
 import { firstRunSteps, upcomingDeadlines, type FirstRunStep } from '@/lib/home'
 import { LoadingCards } from '@/components/LoadingCards'
 import { useCached } from '@/lib/useCached'
+import { StaleNote } from '@/components/StaleNote'
 import { cn } from '@/lib/utils'
 import { ExplanationRequestsSection } from '@/components/ExplanationRequestsSection'
 
@@ -154,6 +155,7 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
   return (
     <div className="space-y-6">
       {confirmDialog}
+      {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
       {firstRun && <FirstRunChecklist steps={firstRun} />}
       <HomeColumns
         // On a computer the counts head the side column, so it is never empty; on a phone they come first.

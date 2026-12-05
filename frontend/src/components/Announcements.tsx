@@ -61,24 +61,25 @@ export function AnnouncementCard({
   )
 }
 
-/** Loads the reader's announcements and lets them mark one read, the list kept in step. */
+/**
+ * Loads the reader's announcements and lets them mark one read. The mark goes into the stored copy too, so coming
+ * back to Acasă before the server answers does not show it unread again; a failed mark is undone.
+ */
 function useAnnouncements(role: Reader) {
   const cached = useCached<Announcement[]>(`announcements:${role}`, () => getMyAnnouncements(role))
-  const [override, setOverride] = useState<Announcement[] | null>(null)
-  useEffect(() => {
-    setOverride(null)
-  }, [role, cached.data])
-  const list = override ?? cached.data
+  const list = cached.data
   const error = cached.error && !cached.data ? errorMessage(cached.error) : null
   const retry = () => void cached.reload()
+  const setRead = (id: number, read: boolean) =>
+    cached.update((l) => l.map((a) => (a.id === id ? { ...a, read } : a)))
   const read = (id: number) => {
-    setOverride((o) => (o ?? cached.data)?.map((a) => (a.id === id ? { ...a, read: true } : a)) ?? null)
+    setRead(id, true)
     markAnnouncementRead(role, id).catch((e) => {
-      setOverride((o) => (o ?? cached.data)?.map((a) => (a.id === id ? { ...a, read: false } : a)) ?? null)
+      setRead(id, false)
       toast({ message: errorMessage(e), tone: 'danger' })
     })
   }
-  return { list, error, read, retry }
+  return { list, error, read, retry, stale: cached.stale }
 }
 
 /**

@@ -9,6 +9,8 @@ let generation = 0
  * Shows what was loaded last time at once, then refreshes it in the background - so going back to a page does not
  * show the skeleton again. The key holds everything the result depends on (`quizzes:${classId}`); null = load nothing.
  * `data` is null only before the first load for that key: show the skeleton then. After a save, call `reload()`.
+ * `stale`: a refresh failed but the last data is still shown - put a StaleNote under the title so nobody takes it as
+ * current. `update(fn)` changes the data on screen AND the stored copy (a change made here, before the server answers).
  * Not for a test in progress or its answers: those must always come from the server.
  */
 export function useCached<T>(key: string | null, load: () => Promise<T>) {
@@ -41,7 +43,17 @@ export function useCached<T>(key: string | null, load: () => Promise<T>) {
     void reload()
   }, [key, reload])
 
-  return { data, error, reload }
+  const update = useCallback(
+    (fn: (current: T) => T) => {
+      if (!key || !store.has(key)) return
+      const next = fn(store.get(key) as T)
+      store.set(key, next)
+      if (current.current === key) setData(next)
+    },
+    [key],
+  )
+
+  return { data, error, reload, update, stale: error !== null && data !== null }
 }
 
 function cachedValue<T>(key: string | null): T | null {

@@ -1,4 +1,5 @@
 import { useCached } from '@/lib/useCached'
+import { StaleNote } from '@/components/StaleNote'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
@@ -26,6 +27,7 @@ export function PrincipalHome({ load = listPrincipalClasses }: { load?: typeof l
 
   return (
     <section className="space-y-3" data-testid="principal-home">
+      {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
       <h2 className="text-lg font-semibold">Clasele școlii</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {classes.map((c) => (

@@ -189,4 +189,17 @@ describe('ParentChildPage', () => {
     expect(screen.getByText('Fracții')).toBeInTheDocument()
     expect(screen.queryByTestId('skeleton-card')).not.toBeInTheDocument()
   })
+
+  it('when the chapter levels fail, still shows the EN chapters and the badges, next to the error', async () => {
+    api.getChildMastery.mockRejectedValue(new Error('down'))
+    api.getChildEnMastery.mockResolvedValue([enChapter('A3', 'Procente și fracții', 60)])
+    api.getChildBadges.mockResolvedValue([
+      { code: 'PERFECT_TEST', title: 'Test perfect', detail: 'Test 3', earnedAt: '2026-11-06T11:40:00Z', seen: true },
+    ])
+    renderPage()
+
+    expect(await screen.findByText('Statisticile pe capitole nu s-au încărcat.')).toBeInTheDocument()
+    expect(await screen.findByTestId('child-chapters')).toHaveTextContent('Procente și fracții')
+    expect(screen.getByTestId('badge-grid')).toBeInTheDocument()
+  })
 })

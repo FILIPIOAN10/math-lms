@@ -44,6 +44,7 @@ import { LoadingCards } from '@/components/LoadingCards'
 import { selectClass } from '@/lib/formClasses'
 import { ReleaseField } from '@/components/ReleaseField'
 import { useCached } from '@/lib/useCached'
+import { StaleNote } from '@/components/StaleNote'
 
 /** The homework list as last loaded, and when: the „in 3 days” labels count from that moment. */
 interface TeacherAssignmentsData {
@@ -452,6 +453,7 @@ export function AdminAssignmentsPage() {
           </p>
         )}
         {loadError && <ErrorState message={loadError} />}
+        {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
         {extrasError && <LoadFailed message={extrasError} onRetry={() => { setExtrasError(null); loadExtras() }} />}
         {error && <p className="text-sm text-destructive">{error}</p>}
         {loading && <LoadingCards />}

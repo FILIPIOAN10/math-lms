@@ -1,5 +1,6 @@
 import { LoadFailed } from '@/components/LoadFailed'
 import { useCached } from '@/lib/useCached'
+import { StaleNote } from '@/components/StaleNote'
 import { AnnouncementsStrip } from '@/components/Announcements'
 import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
@@ -156,6 +157,7 @@ export function ParentHome() {
   const monday = showDigestCard()
   return (
     <div className="space-y-3">
+      {cached.stale && <StaleNote onRetry={retry} />}
       <AnnouncementsStrip role="PARENT" />
       <UpcomingCalendarCard />
       {checklist}

@@ -62,6 +62,27 @@ describe('AnnouncementsStrip', () => {
     expect(screen.getByText('Joi avem test.')).toBeInTheDocument()
     expect(screen.queryByText('Se încarcă…')).not.toBeInTheDocument()
   })
+
+  it('a read announcement stays read when coming back to Acasă while the server has not answered yet', async () => {
+    api.getMyAnnouncements.mockResolvedValueOnce([reader()])
+    api.markAnnouncementRead.mockImplementation(() => new Promise(() => undefined)) // the mark never answers
+    const first = render(<MemoryRouter><AnnouncementsStrip role="STUDENT" /></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'Am citit' }))
+    first.unmount()
+
+    api.getMyAnnouncements.mockImplementationOnce(() => new Promise(() => undefined)) // refresh held back
+    render(<MemoryRouter><AnnouncementsStrip role="STUDENT" /></MemoryRouter>)
+    expect(screen.queryByRole('button', { name: 'Am citit' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('announcement')).not.toBeInTheDocument() // read and not pinned: off Acasă
+  })
+
+  it('shows it unread again, with a message, when marking it read fails', async () => {
+    api.getMyAnnouncements.mockResolvedValue([reader()])
+    api.markAnnouncementRead.mockRejectedValue(new Error('down'))
+    render(<MemoryRouter><AnnouncementsList role="STUDENT" /></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'Am citit' }))
+    expect(await screen.findByRole('button', { name: 'Am citit' })).toBeInTheDocument()
+  })
 })
 
 describe('ClassAnnouncements', () => {

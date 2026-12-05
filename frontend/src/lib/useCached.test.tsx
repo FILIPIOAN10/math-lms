@@ -53,6 +53,33 @@ describe('useCached', () => {
     expect(result.current.error).toBeNull()
   })
 
+  it('says the data is stale when a refresh fails after a first load, and keeps the data', async () => {
+    const load = vi.fn<() => Promise<string>>().mockResolvedValueOnce('ok').mockRejectedValueOnce(new Error('down'))
+    const { result } = renderHook(() => useCached('stale', load))
+    await waitFor(() => expect(result.current.data).toBe('ok'))
+    expect(result.current.stale).toBe(false)
+    await act(() => result.current.reload())
+    expect(result.current.stale).toBe(true)
+    expect(result.current.data).toBe('ok')
+  })
+
+  it('is not stale when the very first load fails (that is an error, not old data)', async () => {
+    const { result } = renderHook(() => useCached('first', () => Promise.reject(new Error('down'))))
+    await waitFor(() => expect(result.current.error).toBeInstanceOf(Error))
+    expect(result.current.stale).toBe(false)
+  })
+
+  it('update() changes the stored copy too, so the next visit shows the change before the server answers', async () => {
+    const first = renderHook(() => useCached('list', () => Promise.resolve([1])))
+    await waitFor(() => expect(first.result.current.data).toEqual([1]))
+    act(() => first.result.current.update((l) => [...l, 2]))
+    expect(first.result.current.data).toEqual([1, 2])
+    first.unmount()
+
+    const second = renderHook(() => useCached('list', () => new Promise<number[]>(() => undefined)))
+    expect(second.result.current.data).toEqual([1, 2])
+  })
+
   it('does nothing without a key', () => {
     const load = vi.fn(() => Promise.resolve(1))
     const { result } = renderHook(() => useCached(null, load))

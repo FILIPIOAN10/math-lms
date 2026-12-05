@@ -36,18 +36,13 @@ import { PageHeader } from '@/components/PageHeader'
 import { SentReportsSection } from '@/components/reports/SentReportsSection'
 import { LoadingCards } from '@/components/LoadingCards'
 import { useCached } from '@/lib/useCached'
+import { StaleNote } from '@/components/StaleNote'
 
 interface ChildCore {
   attempts: MyAttemptDto[]
   progress: ProgressPointDto[]
   assignments: StudentAssignment[]
   childName: string | null
-}
-
-interface ChildChapters {
-  mastery: ChapterMastery[]
-  enMastery: EnChapterMastery[]
-  badges: Badge[]
 }
 
 /** What a parent came for, in plain words: the homework still to hand in, and the chapters to go back to, by name. */
@@ -122,14 +117,10 @@ export function ParentChildPage() {
     return { attempts, progress, assignments, childName }
   })
 
-  const chapters = useCached<ChildChapters>(`child-chapters:${childId}`, async () => {
-    const [mastery, enMastery, badges] = await Promise.all([
-      getChildMastery(id),
-      getChildEnMastery(id),
-      getChildBadges(id).catch(() => [] as Badge[]),
-    ])
-    return { mastery, enMastery, badges }
-  })
+  // Apart, so one that fails does not hide the other two (the badges only ever fail quietly).
+  const masteryC = useCached<ChapterMastery[]>(`child-mastery:${childId}`, () => getChildMastery(id))
+  const enMasteryC = useCached<EnChapterMastery[]>(`child-en-mastery:${childId}`, () => getChildEnMastery(id))
+  const badgesC = useCached<Badge[]>(`child-badges:${childId}`, () => getChildBadges(id))
 
   const error = core.error && !core.data ? errorMessage(core.error) : null
   const attempts = core.data?.attempts ?? null
@@ -137,10 +128,17 @@ export function ParentChildPage() {
   const assignments = core.data?.assignments ?? null
   const childName = core.data?.childName ?? null
 
-  const mastery = chapters.data?.mastery ?? null
-  const enMastery = chapters.data?.enMastery ?? null
-  const badges = chapters.data?.badges ?? null
-  const extrasFailed = Boolean(chapters.error && !chapters.data)
+  const mastery = masteryC.data
+  const enMastery = enMasteryC.data
+  const badges = badgesC.data
+  const extrasFailed = Boolean((masteryC.error && !mastery) || (enMasteryC.error && !enMastery))
+  const stale = core.stale || masteryC.stale || enMasteryC.stale
+  const retryStale = () => {
+    void core.reload()
+    void masteryC.reload()
+    void enMasteryC.reload()
+  }
+  const showEn = Boolean(enMastery && enMastery.some((r) => r.questions > 0))
 
   const tests = attempts?.filter((a) => a.mode !== 'PRACTICE') ?? []
   const practice = attempts?.filter((a) => a.mode === 'PRACTICE') ?? []
@@ -160,6 +158,7 @@ export function ParentChildPage() {
         />
 
         {error && <ErrorState message={error} />}
+        {!error && stale && <StaleNote onRetry={retryStale} />}
 
         {!error && (
           <>
@@ -196,21 +195,26 @@ export function ParentChildPage() {
             {extrasFailed && (
               <LoadFailed
                 message="Statisticile pe capitole nu s-au încărcat."
-                onRetry={() => void chapters.reload()}
+                onRetry={() => {
+                  void masteryC.reload()
+                  void enMasteryC.reload()
+                }}
               />
             )}
-            {mastery && (
+            {(mastery || showEn) && (
               <details data-testid="child-chapters" className="space-y-4">
                 <summary className="cursor-pointer font-medium">Pe capitole, în detaliu</summary>
                 <div className="mt-3 space-y-4">
-                  <HomeSection title="Pe capitole">
-                    <Card>
-                      <CardContent className="py-4">
-                        <MasteryList rows={mastery} />
-                      </CardContent>
-                    </Card>
-                  </HomeSection>
-                  {enMastery && enMastery.some((r) => r.questions > 0) && (
+                  {mastery && (
+                    <HomeSection title="Pe capitole">
+                      <Card>
+                        <CardContent className="py-4">
+                          <MasteryList rows={mastery} />
+                        </CardContent>
+                      </Card>
+                    </HomeSection>
+                  )}
+                  {enMastery && showEn && (
                     <HomeSection title="Pe capitolele EN">
                       <Card>
                         <CardContent className="py-4">
