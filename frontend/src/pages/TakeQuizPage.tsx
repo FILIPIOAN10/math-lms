@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button, } from '@/components/ui/button'
 import { rememberReturnTo } from '@/lib/returnTo'
 import { PhotoViewer } from '@/components/PhotoViewer'
@@ -7,7 +7,7 @@ import { SectionHeadingView } from '@/components/SectionHeadingView'
 import { parseOnly } from '@/lib/mistakes'
 import { numberItems, parseSection } from '@/lib/sections'
 import { clearFlags, loadFlags, saveFlags, toggled } from '@/lib/flags'
-import { ChevronLeft, ChevronRight, EyeOff, GalleryHorizontal, Maximize } from 'lucide-react'
+import { ChevronLeft, ChevronRight, } from 'lucide-react'
 import {
   ApiError,
   getMyAssignments,
@@ -24,25 +24,25 @@ import {
   type StartedAttemptDto,
   type StudentItemDto,
 } from '@/lib/api'
-import { elapsedClock, formatClock, secondsLeft } from '@/lib/countdown'
+import { elapsedClock, secondsLeft } from '@/lib/countdown'
 import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
 import { todoAssignments } from '@/lib/home'
 import { storedPending } from '@/lib/answerQueue'
 import { useAnswerSync } from '@/lib/useAnswerSync'
 import { useFocusMode } from '@/lib/useFocusMode'
-import { TIMER_ANNOUNCEMENTS, TIMER_CLASSES, useQuizClock } from '@/lib/useQuizClock'
+import { useQuizClock } from '@/lib/useQuizClock'
 import { useQuizPhotos } from '@/lib/useQuizPhotos'
 import { readOnePerScreen, saveOnePerScreen, startsInSideScroller, swipeDirection } from '@/lib/onePerScreen'
 import { toast } from '@/lib/toast'
 import { useItemTimer } from '@/lib/useItemTimer'
 import { InkEditorDialog } from '@/components/ink/InkEditorDialog'
 import { inkDraftKey, inkPageToFile } from '@/lib/inkDraft'
-import { cn } from '@/lib/utils'
 import { QuizIntro } from '@/components/take/QuizIntro'
 import { ResponsePhotos } from '@/components/take/ResponsePhotos'
 import { QuestionNav } from '@/components/take/QuestionNav'
 import { headingId, QuestionCard } from '@/components/take/QuestionCard'
+import { TakeHeader, TopBanner } from '@/components/take/TakeHeader'
 import { HandInDialog, LeaveDialogs, SessionLostDialog, UnsentDialog } from '@/components/take/TakeDialogs'
 import { usePageTitle } from '@/lib/usePageTitle'
 
@@ -614,105 +614,23 @@ export function TakeQuizPage() {
 
   return (
     <div className="min-h-screen bg-muted p-4 pb-40">
-      {timeLeft !== null && (
-        <>
-          <div
-            role="timer"
-            data-testid="quiz-timer"
-            data-tone={tone}
-            className={`fixed inset-x-0 top-0 z-10 border-b p-2 text-center text-sm font-semibold transition-colors ${TIMER_CLASSES[tone]}`}
-          >
-            {timeUp ? 'Timpul a expirat — se trimite lucrarea...' : (
-              <span className={tone === 'danger' ? 'soft-pulse' : undefined}>⏱ Timp rămas: {formatClock(timeLeft)}</span>
-            )}
-          </div>
-          <div aria-live="polite" className="sr-only" data-testid="quiz-timer-announcement">
-            {timeUp ? '' : TIMER_ANNOUNCEMENTS[tone]}
-          </div>
-        </>
-      )}
-      {practice && (
-        <div
-          data-testid="quiz-practice-banner"
-          className="fixed inset-x-0 top-0 z-10 border-b bg-accent p-2 text-center text-sm font-semibold text-accent-foreground"
-        >
-          Exersare — răspunsurile se verifică pe loc, fără notă
-        </div>
-      )}
+      <TopBanner timeLeft={timeLeft} timeUp={timeUp} tone={tone} practice={practice} />
       <div className={`mx-auto max-w-3xl space-y-4 ${timeLeft !== null || practice ? 'pt-10' : ''}`}>
-        <div>
-          <h1 className="text-2xl font-semibold">{attempt.quiz.title}</h1>
-          {attempt.quiz.description && (
-            <p className="text-sm text-muted-foreground">{attempt.quiz.description}</p>
-          )}
-          {numbered.length > 1 && (
-            <Button
-              variant="outline"
-              size="sm"
-              aria-pressed={onePerScreen}
-              onClick={switchOnePerScreen}
-              data-testid="one-per-screen"
-              className={cn('mt-2', onePerScreen && 'border-primary bg-primary/10 text-primary')}
-            >
-              <GalleryHorizontal aria-hidden="true" />
-              O întrebare pe ecran
-            </Button>
-          )}
-          {/* Fullscreen only when asked (and where the browser has it: not on an iPhone). */}
-          {!practice && typeof document !== 'undefined' && document.fullscreenEnabled && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-2 ml-2"
-              data-testid="fullscreen"
-              onClick={() => {
-                if (document.fullscreenElement) void document.exitFullscreen?.()
-                else void document.documentElement.requestFullscreen?.().catch(() => undefined)
-              }}
-            >
-              <Maximize aria-hidden="true" />
-              Ecran complet
-            </Button>
-          )}
-          {timesLeft > 0 && testRunning && (
-            <p data-testid="focus-lost" role="status" className="mt-2 flex items-center gap-2 rounded-lg bg-background px-3 py-2 text-sm text-muted-foreground">
-              <EyeOff aria-hidden="true" className="size-4 shrink-0" />
-              <span>
-                Ai ieșit din test {timesLeft === 1 ? 'o dată' : `de ${timesLeft} ori`}.
-                {attempt.focusTracked ? ' Profesorul vede câte ieșiri au fost la acest test.' : ' Răspunsurile rămân salvate.'}
-              </span>
-            </p>
-          )}
-          {filtered && (
-            <p data-testid="practice-only" className="mt-1 text-sm">
-              Exersezi doar ce ai greșit: {roCount(items.length, 'întrebare', 'întrebări')} ·{' '}
-              <Link to={`/quizzes/${quizId}/take?mode=practice`} replace className="text-primary hover:underline">
-                Exersează tot testul
-              </Link>
-            </p>
-          )}
-        </div>
-
-        {sync.storageFailed && (
-          <p role="alert" data-testid="storage-warning" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-            Răspunsurile nu se pot păstra pe acest dispozitiv (memoria browserului e plină sau blocată). Nu închide și nu
-            reîncărca pagina până nu se trimit.
-          </p>
-        )}
-        {(!sync.online || sync.waiting) && (
-          <div
-            role="status"
-            data-testid="connection-banner"
-            className={cn(
-              'sticky z-10 rounded-lg border border-warning/50 bg-[color-mix(in_oklab,var(--warning)_20%,var(--background))] p-3 text-sm font-medium text-foreground',
-              timeLeft !== null || practice ? 'top-12' : 'top-2',
-            )}
-          >
-            {sync.online
-              ? `Se reîncearcă trimiterea: ${roCount(sync.pendingCount, 'răspuns netrimis', 'răspunsuri netrimise')}.`
-              : 'Fără internet — răspunsurile se trimit singure când revine conexiunea.'}
-          </div>
-        )}
+        <TakeHeader
+          title={attempt.quiz.title}
+          description={attempt.quiz.description}
+          practice={practice}
+          timed={timeLeft !== null}
+          onePerScreen={numbered.length > 1 ? onePerScreen : null}
+          onSwitchOnePerScreen={switchOnePerScreen}
+          timesLeft={testRunning ? timesLeft : 0}
+          focusTracked={attempt.focusTracked === true}
+          practiceOnly={filtered ? { count: items.length, allHref: `/quizzes/${quizId}/take?mode=practice` } : null}
+          storageFailed={sync.storageFailed}
+          online={sync.online}
+          waiting={sync.waiting}
+          pendingCount={sync.pendingCount}
+        />
 
         <div
           className="space-y-4"
