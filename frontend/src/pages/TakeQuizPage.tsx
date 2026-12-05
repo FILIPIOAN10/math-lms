@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { rememberReturnTo } from '@/lib/returnTo'
@@ -10,25 +10,17 @@ import { clearFlags } from '@/lib/flags'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import {
   ApiError,
-  getMyAssignments,
-  getQuizPreview,
   ownPhotoUrl,
   startQuizAttempt,
   submitQuizAttempt,
   MAX_PHOTOS,
   type AttemptMode,
-  type QuizPreview,
   type StartedAttemptDto,
   type StudentItemDto,
 } from '@/lib/api'
-import { elapsedClock, secondsLeft } from '@/lib/countdown'
 import { errorMessage } from '@/lib/errors'
-import { roCount } from '@/lib/format'
-import { todoAssignments } from '@/lib/home'
 import { useFocusMode } from '@/lib/useFocusMode'
-import { useQuizClock } from '@/lib/useQuizClock'
 import { useQuizPhotos } from '@/lib/useQuizPhotos'
-import { toast } from '@/lib/toast'
 import { useItemTimer } from '@/lib/useItemTimer'
 import { InkEditorDialog } from '@/components/ink/InkEditorDialog'
 import { inkDraftKey, inkPageToFile } from '@/lib/inkDraft'
@@ -40,6 +32,8 @@ import { TakeHeader, TopBanner } from '@/components/take/TakeHeader'
 import { HandInDialog, LeaveDialogs, SessionLostDialog, UnsentDialog } from '@/components/take/TakeDialogs'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { useQuizAnswers } from '@/lib/useQuizAnswers'
+import { useQuizPreview } from '@/lib/useQuizPreview'
+import { useAttemptTimer } from '@/lib/useAttemptTimer'
 import { headingId, useQuestionNavigation } from '@/lib/useQuestionNavigation'
 
 /**
@@ -86,13 +80,11 @@ export function TakeQuizPage() {
       if (isTimeUpConflict(e)) void submitBecauseTimeIsUp() // the server says time is up
     },
   })
+  const { preview, homeworkDue } = useQuizPreview(quizId, practice) // shown before start, so nothing is a surprise
   const [starting, setStarting] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [preview, setPreview] = useState<QuizPreview | null>(null) // shown before start, so nothing is a surprise
-  const [homeworkDue, setHomeworkDue] = useState<string | null>(null)
-  const [receivedAt, setReceivedAt] = useState(0)
   const autoSubmitted = useRef(false)
   // Hand-in found answers that never reached the server: how many (the dialog asks what to do).
   const [unsent, setUnsent] = useState<number | null>(null)
@@ -119,37 +111,11 @@ export function TakeQuizPage() {
     window.location.assign('/login')
   }
 
-  useEffect(() => {
-    let cancelled = false
-    // Both purely informative: the quiz still starts without them.
-    getQuizPreview(quizId)
-      .then((p) => !cancelled && setPreview(p))
-      .catch(() => undefined)
-    if (!practice) {
-      getMyAssignments()
-        .then((list) => !cancelled && setHomeworkDue(todoAssignments(list).find((a) => a.quizId === quizId)?.dueAt ?? null))
-        .catch(() => undefined)
-    }
-    return () => {
-      cancelled = true
-    }
-  }, [quizId, practice])
-
   // 3.4 Focus mode: while a graded test runs, leaving the tab is counted and closing it asks first (lib/useFocusMode).
   const testRunning = attempt !== null && !practice && attempt.status === 'IN_PROGRESS'
   const timesLeft = useFocusMode(testRunning ? attempt.attemptId : null)
 
-  const clock = useQuizClock(attempt?.deadlineAt ?? null, attempt?.serverNow ?? null, receivedAt)
-  const { timeLeft, timeUp } = clock
-
-  /**
-   * A 409 on an answer means "time is up" only for a timed attempt whose countdown has run out. Any other conflict
-   * (e.g. the same answer saved twice at once from two tabs) is shown on the item and the student keeps working.
-   */
-  function isTimeUpConflict(e: unknown): boolean {
-    return e instanceof ApiError && e.status === 409 && attempt?.deadlineAt != null
-      && secondsLeft(attempt.deadlineAt, attempt.serverNow, receivedAt, elapsedClock()) === 0
-  }
+  const { timeLeft, timeUp, tone, isTimeUpConflict, markReceived } = useAttemptTimer(attempt, () => void submitBecauseTimeIsUp())
 
   /** Hands in what was saved, without asking: time is up. Tried once; if it fails the manual button remains. */
   async function submitBecauseTimeIsUp() {
@@ -178,11 +144,6 @@ export function TakeQuizPage() {
       setSubmitting(false)
     }
   }
-
-  useEffect(() => {
-    if (timeUp) void submitBecauseTimeIsUp()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timeUp])
 
   const { currentItem, onePerScreen, flagged, toggleFlag, navButtons, goToItem, switchOnePerScreen, swipeHandlers } =
     useQuestionNavigation(attempt)
@@ -227,27 +188,10 @@ export function TakeQuizPage() {
           throw e
         }
       }
-      const waitingHere = restore(data)
+      restore(data)
       setPhotos(Object.fromEntries(data.answers.filter((a) => a.photoIds.length > 0).map((a) => [a.itemId, a.photoIds])))
-      setReceivedAt(elapsedClock())
+      markReceived()
       setAttempt(data)
-      // Back after a reload or a closed tab: say plainly that nothing was lost, and that a timed test did not wait.
-      if (data.answers.length > 0 || waitingHere.length > 0) {
-        toast({
-          message: `Am recuperat răspunsurile tale.${data.deadlineAt ? ' Timpul a continuat să curgă.' : ''}`,
-          tone: 'success',
-          key: 'quiz-restored',
-        })
-      }
-      if (waitingHere.length > 0) {
-        toast({
-          message: waitingHere.length === 1
-            ? '1 răspuns se va trimite când revine internetul.'
-            : `${roCount(waitingHere.length, 'răspuns', 'răspunsuri')} se vor trimite când revine internetul.`,
-          tone: 'warning',
-          key: 'quiz-restored-pending',
-        })
-      }
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -342,7 +286,6 @@ export function TakeQuizPage() {
       }))
     : numberedAll
   const items = numbered.map((n) => n.item)
-  const tone = clock.tone
   const uploading = Object.values(saving).some(Boolean)
   const sending = uploading || items.some((item) => sync.statusOf(item.id) === 'saving')
   // One question on screen: the one moved to, the first one to start with.

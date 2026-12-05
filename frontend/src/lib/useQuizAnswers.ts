@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { revealQuizHint, saveQuizAnswer, type AnswerFeedback, type StartedAttemptDto } from '@/lib/api'
-import { storedPending, type PendingAnswer } from '@/lib/answerQueue'
+import { storedPending } from '@/lib/answerQueue'
 import { errorMessage } from '@/lib/errors'
+import { roCount } from '@/lib/format'
+import { toast } from '@/lib/toast'
 import { useAnswerSync } from '@/lib/useAnswerSync'
 
 /** How long a typed number waits after the last key before it goes to the server. */
@@ -97,8 +99,8 @@ export function useQuizAnswers({
   }
 
 
-  /** After a start or a resume: the server's answers, then the ones waiting on this device (returned, to tell the student). */
-  function restore(data: StartedAttemptDto): PendingAnswer[] {
+  /** After a start or a resume: the server's answers, then the ones waiting on this device - and a word that they are back. */
+  function restore(data: StartedAttemptDto) {
     const restoredChoices: Record<number, number> = {}
     const restoredNumbers: Record<number, string> = {}
     const restoredPartResults: Record<number, Record<number, string>> = {}
@@ -127,7 +129,23 @@ export function useQuizAnswers({
     setPartResults(restoredPartResults)
     setFeedback(restoredFeedback)
     setHints(Object.fromEntries(data.revealedHints.map((r) => [r.itemId, r.hints])))
-    return waitingHere
+    // Back after a reload or a closed tab: say plainly that nothing was lost, and that a timed test did not wait.
+    if (data.answers.length > 0 || waitingHere.length > 0) {
+      toast({
+        message: `Am recuperat răspunsurile tale.${data.deadlineAt ? ' Timpul a continuat să curgă.' : ''}`,
+        tone: 'success',
+        key: 'quiz-restored',
+      })
+    }
+    if (waitingHere.length > 0) {
+      toast({
+        message: waitingHere.length === 1
+          ? '1 răspuns se va trimite când revine internetul.'
+          : `${roCount(waitingHere.length, 'răspuns', 'răspunsuri')} se vor trimite când revine internetul.`,
+        tone: 'warning',
+        key: 'quiz-restored-pending',
+      })
+    }
   }
 
   /** Asks the server for hint `number` of an item (practice only); it keeps the order and records the usage. */
