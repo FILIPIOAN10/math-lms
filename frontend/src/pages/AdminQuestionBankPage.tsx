@@ -58,7 +58,7 @@ export function AdminQuestionBankPage() {
         <QuestionBankBrowser selected={selected} onSelectedChange={setSelected} />
       </Page>
       {selected.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 p-3 backdrop-blur" data-testid="bank-add-bar">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 p-3 backdrop-blur md:left-16 lg:left-60" data-testid="bank-add-bar">
           <div className="mx-auto flex max-w-5xl flex-wrap items-end gap-3">
             <div className="min-w-56 flex-1 space-y-1">
               <Label htmlFor="bank-target">Adaugă {selected.length === 1 ? 'întrebarea bifată' : `cele ${selected.length} întrebări`} în testul</Label>

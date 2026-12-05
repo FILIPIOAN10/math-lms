@@ -213,8 +213,14 @@ function TabBar({ role, counts, pathname }: { role: Role; counts: Counts; pathna
   )
 }
 
+/** A side-menu link: on a tablet's rail only its icon (centred, the name in `title` and for screen readers), on a
+ * computer icon and name. */
 const SIDE_LINK =
-  'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:h-10 lg:gap-3'
+  'relative flex h-10 shrink-0 items-center justify-center rounded-lg text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:justify-start lg:gap-3 lg:px-3'
+/** The name next to a side-menu icon: hidden on the tablet's rail, where the icon stands alone. */
+const SIDE_LABEL = 'md:max-lg:sr-only'
+/** A count on the rail sits on the icon's corner; beside a name it goes to the right edge. */
+const SIDE_COUNT = 'absolute top-0.5 right-1 ml-0 min-w-4 px-1 text-center text-[10px] leading-4 lg:static lg:ml-auto lg:min-w-0 lg:px-1.5 lg:text-xs'
 
 /** Light or dark in one press; "follow the system" stays in Contul meu. */
 function ThemeToggle({ className }: { className?: string }) {
@@ -295,7 +301,7 @@ function AccountMenu({ fullName, role, onLogout }: { fullName: string; role: Rol
 }
 
 /** The current side-menu link: tinted, bold, and a bar on its left edge (the tint alone was easy to miss). */
-const SIDE_ACTIVE = 'bg-primary/10 text-primary font-semibold lg:shadow-[inset_3px_0_0_var(--color-primary)]'
+const SIDE_ACTIVE = 'bg-primary/10 text-primary font-semibold shadow-[inset_3px_0_0_var(--color-primary)]'
 const SIDE_IDLE = 'text-muted-foreground hover:bg-muted hover:text-foreground'
 
 /** Plays the page's short fade-in when the user moves to another page (only when motion is welcome, see index.css). */
@@ -321,9 +327,11 @@ function usePageEnter(pathname: string) {
  * account with the logout button. Who may see a page is still decided by the route guard inside, so with nobody
  * (or a not-yet-approved account) signed in this renders only the page and lets the guard redirect.
  *
- * One header, three shapes: on a computer (`lg`) it is a side menu - the links in a column, the rarer pages under
- * "Mai mult" (only the links scroll), and the account pinned at the bottom, its menu holding the theme and "Ieșire"; on a tablet a top bar with the links in a row under the
- * name; on a phone a top bar and the tab bar at the bottom (TabBar). Ctrl+K (or the search button) opens the search.
+ * One header, three shapes: on a computer (`lg`) it is a 240px side menu - the links in a column, the rarer pages under
+ * "Mai mult" (only the links scroll), and the account pinned at the bottom, its menu holding the theme and "Ieșire"; on
+ * a tablet (`md`) the same column as a 64px rail of icons, each name in its `title` and for screen readers, so the page
+ * keeps its width; on a phone a top bar and the tab bar at the bottom (TabBar). Ctrl+K (or the search button) opens the
+ * search.
  */
 export function AppShell() {
   const { user, logout, refreshUser } = useAuth()
@@ -362,23 +370,23 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen bg-muted">
-      <header className="sticky top-0 z-20 border-b bg-background lg:fixed lg:inset-y-0 lg:left-0 lg:w-60 lg:border-r lg:border-b-0">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 sm:gap-x-3 lg:h-full lg:min-h-0 lg:max-w-none lg:flex-col lg:flex-nowrap lg:items-stretch lg:gap-1 lg:px-4 lg:py-4">
-          <Link to="/" className="flex items-center gap-2 text-base font-semibold lg:px-3 lg:pt-1 lg:pb-3">
+      <header className="sticky top-0 z-20 border-b bg-background md:fixed md:inset-y-0 md:left-0 md:w-16 md:border-r md:border-b-0 lg:w-60">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 sm:gap-x-3 md:h-full md:min-h-0 md:max-w-none md:flex-col md:flex-nowrap md:items-stretch md:gap-1 md:px-2 md:py-3 lg:px-4 lg:py-4">
+          <Link to="/" title="Math LMS" className="flex items-center gap-2 text-base font-semibold md:justify-center md:pb-2 lg:justify-start lg:px-3 lg:pt-1 lg:pb-3">
             <span aria-hidden="true" className="hero-surface flex size-7 items-center justify-center rounded-lg bg-primary text-xs font-bold text-white">
               x²
             </span>
-            Math LMS
+            <span className={SIDE_LABEL}>Math LMS</span>
           </Link>
           {/* The search and the bell: on the right of the top bar, side by side at the top of the side menu. */}
-          <div className="ml-auto flex items-center gap-1 lg:mb-2 lg:ml-0">
+          <div className="ml-auto flex items-center gap-1 md:mb-2 md:ml-0 md:flex-col lg:flex-row">
             <button
               type="button"
               onClick={() => setSearching(true)}
               aria-label="Caută"
               aria-keyshortcuts="Control+K"
               data-testid="open-search"
-              className="flex size-11 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:size-9 lg:h-9 lg:w-auto lg:min-w-0 lg:flex-1 lg:justify-start lg:gap-2 lg:bg-muted lg:px-3 lg:text-sm"
+              className="flex size-11 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:size-10 lg:h-9 lg:w-auto lg:min-w-0 lg:flex-1 lg:justify-start lg:gap-2 lg:bg-muted lg:px-3 lg:text-sm"
             >
               <Search aria-hidden="true" className="size-4 shrink-0" />
               <span aria-hidden="true" className="hidden flex-1 text-left lg:inline">Caută…</span>
@@ -389,11 +397,11 @@ export function AppShell() {
           </div>
           {/* On a computer only this part scrolls, so the account below stays in view on a short window; under lg the
               wrapper is `contents` and the links keep their place in the top bar. */}
-          <div className="contents lg:-mx-1 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-1 lg:overflow-y-auto lg:px-1">
+          <div className="contents md:-mx-1 md:flex md:min-h-0 md:flex-1 md:flex-col md:gap-1 md:overflow-y-auto md:px-1">
           {withNav && (
             <nav
               aria-label="Navigare principală"
-              className="order-last -mx-1 hidden w-full gap-1 overflow-x-auto [scrollbar-width:none] md:flex lg:order-none lg:mx-0 lg:flex-col lg:overflow-visible"
+              className="hidden md:flex md:flex-col md:gap-1"
             >
               {navItems(user.role).map((item) => {
                 const active = !moreActive && isNavActive(item, pathname)
@@ -404,19 +412,20 @@ export function AppShell() {
                     data-testid={item.testId}
                     data-tour={item.to}
                     aria-current={active ? 'page' : undefined}
+                    title={item.label}
                     className={cn(SIDE_LINK, active ? SIDE_ACTIVE : SIDE_IDLE)}
                   >
-                    <item.icon aria-hidden="true" className="size-4" />
-                    {item.label}
-                    {item.count && <CountBadge kind={item.count} n={counts[item.count]} className="lg:ml-auto" />}
+                    <item.icon aria-hidden="true" className="size-5 shrink-0 lg:size-4" />
+                    <span className={SIDE_LABEL}>{item.label}</span>
+                    {item.count && <CountBadge kind={item.count} n={counts[item.count]} className={SIDE_COUNT} />}
                   </Link>
                 )
               })}
             </nav>
           )}
           {more.length > 0 && (
-            <nav aria-label="Mai mult" className="hidden lg:mt-4 lg:flex lg:flex-col lg:gap-1">
-              <p aria-hidden="true" className="px-3 pb-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Mai mult</p>
+            <nav aria-label="Mai mult" className="hidden md:mt-2 md:flex md:flex-col md:gap-1 md:border-t md:pt-2 lg:mt-4 lg:border-t-0 lg:pt-0">
+              <p aria-hidden="true" className="hidden px-3 pb-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase lg:block">Mai mult</p>
               {more.map((item) => {
                 const active = isNavActive(item, pathname)
                 return (
@@ -424,51 +433,53 @@ export function AppShell() {
                     key={item.to}
                     to={item.to}
                     aria-current={active ? 'page' : undefined}
+                    title={item.label}
                     className={cn(SIDE_LINK, active ? SIDE_ACTIVE : SIDE_IDLE)}
                   >
-                    <item.icon aria-hidden="true" className="size-4" />
-                    {item.label}
+                    <item.icon aria-hidden="true" className="size-5 shrink-0 lg:size-4" />
+                    <span className={SIDE_LABEL}>{item.label}</span>
                   </Link>
                 )
               })}
             </nav>
           )}
           </div>
-          <div className="flex items-center gap-2 lg:shrink-0 lg:flex-col lg:items-stretch lg:border-t lg:pt-3">
+          <div className="flex items-center gap-2 md:shrink-0 md:flex-col md:items-stretch md:border-t md:pt-3">
             <div className="hidden lg:block">
               <AccountMenu fullName={user.fullName} role={user.role} onLogout={logout} />
             </div>
-            {/* Tablet and phone: the account link, the theme and "Ieșire" stay in the top bar as before. */}
+            {/* Tablet and phone: the account link, the theme and "Ieșire" - in the top bar, or one under another on the rail. */}
             <Link
               to="/account"
               title="Contul meu"
               data-tour="account"
-              className="flex items-center gap-2 rounded-lg px-2 py-1 leading-tight outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 lg:hidden"
+              className="flex items-center gap-2 rounded-lg px-2 py-1 leading-tight outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 md:justify-center lg:hidden"
             >
               <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
                 {initials(user.fullName)}
               </span>
-              {/* On a phone the round initials stand for the account: the words would push the row onto two lines. */}
-              <span className="sr-only sm:hidden">Contul meu</span>
-              <span className="hidden min-w-0 text-right sm:block lg:text-left">
+              {/* On a phone and on the rail the round initials stand for the account: the words would not fit. */}
+              <span className="sr-only sm:max-md:hidden">Contul meu</span>
+              <span className="hidden min-w-0 text-right sm:max-md:block">
                 <span className="sr-only">Contul meu: </span>
                 <span className="block truncate text-sm font-medium">{user.fullName}</span>
                 <span className="block text-xs text-muted-foreground">{roleLabel(user.role)}</span>
               </span>
             </Link>
-            <div className="flex items-center gap-1 lg:hidden">
+            <div className="flex items-center gap-1 md:flex-col lg:hidden">
               {/* On a phone the theme is in Contul meu: the top bar keeps room for the search and "Ieșire". */}
               <ThemeToggle className="max-sm:hidden" />
-              <Button variant="outline" size="sm" onClick={logout} data-testid="logout">
-                Ieșire
+              <Button variant="outline" size="sm" onClick={logout} data-testid="logout" title="Ieșire" className="md:size-9 md:px-0">
+                <LogOut aria-hidden="true" className="hidden md:block" />
+                <span className="md:sr-only">Ieșire</span>
               </Button>
             </div>
           </div>
         </div>
       </header>
-      {/* On a phone the bottom padding keeps the end of every page clear of the tab bar; on a computer the left one
-          keeps it clear of the side menu. */}
-      <main className={cn('lg:pl-60', withNav && 'pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0')}>
+      {/* On a phone the bottom padding keeps the end of every page clear of the tab bar; on a tablet and a computer
+          the left one keeps it clear of the rail or the side menu. */}
+      <main className={cn('md:pl-16 lg:pl-60', withNav && 'pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0')}>
         {/* The header stays put while the next page's code downloads. */}
         <Suspense fallback={<div className="mx-auto max-w-3xl p-4"><LoadingCards /></div>}>
           <PageRetryContext.Provider value={() => setRetries((n) => n + 1)}>

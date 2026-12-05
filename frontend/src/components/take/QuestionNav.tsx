@@ -47,7 +47,7 @@ export function QuestionNav({
   const answered = questions.filter((q) => q.answered).length
   // Stays out of the way of the iPhone's home bar: viewport-fit=cover lets the page run under it.
   return (
-    <div data-testid="quiz-bar" className="fixed inset-x-0 bottom-0 border-t bg-background px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+    <div data-testid="quiz-bar" className="fixed inset-x-0 bottom-0 border-t bg-background px-3 md:left-16 lg:left-60 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       <div className="mx-auto max-w-3xl space-y-1.5">
         <nav aria-label="Întrebări" className="flex gap-1.5 overflow-x-auto p-1">
           {questions.map(({ id, label, answered: done }) => {
