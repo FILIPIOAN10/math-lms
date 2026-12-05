@@ -1,3 +1,4 @@
+import { DataTable, Td, Th, Tr } from '@/components/DataTable'
 import { useEffect, useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Card, CardContent } from '@/components/ui/card'
@@ -49,30 +50,28 @@ export function AiUsageCard({ getAiUsage = getAiUsageRequest }: { getAiUsage?: t
     <Card>
       <CardContent className="space-y-2 py-4">
         <h2 className="text-sm font-medium">Consum AI luna aceasta</h2>
-        <div className="overflow-x-auto">
-          <table aria-label="Consum AI luna aceasta" className="w-full text-sm">
+        <DataTable label="Consum AI luna aceasta">
             <thead>
-              <tr className="text-left text-xs text-muted-foreground">
-                <th scope="col" className="py-1 pr-3 font-medium">Ce</th>
-                <th scope="col" className="py-1 pr-3 font-medium">Model</th>
-                <th scope="col" className="py-1 pr-3 text-right font-medium">Apeluri</th>
-                <th scope="col" className="py-1 pr-3 text-right font-medium">Tokeni intrare</th>
-                <th scope="col" className="py-1 text-right font-medium">Tokeni ieșire</th>
+              <tr>
+                <Th>Ce</Th>
+                <Th>Model</Th>
+                <Th numeric>Apeluri</Th>
+                <Th numeric>Tokeni intrare</Th>
+                <Th numeric>Tokeni ieșire</Th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={`${r.feature}-${r.model}`} className="border-t">
-                  <th scope="row" className="py-1 pr-3 text-left font-normal">{FEATURE_LABELS[r.feature] ?? r.feature}</th>
-                  <td className="py-1 pr-3 text-muted-foreground">{r.model}</td>
-                  <td className="py-1 pr-3 text-right tabular-nums">{number.format(r.calls)}</td>
-                  <td className="py-1 pr-3 text-right tabular-nums">{number.format(r.inputTokens)}</td>
-                  <td className="py-1 text-right tabular-nums">{number.format(r.outputTokens)}</td>
-                </tr>
+                <Tr key={`${r.feature}-${r.model}`}>
+                  <Th scope="row">{FEATURE_LABELS[r.feature] ?? r.feature}</Th>
+                  <Td className="text-muted-foreground">{r.model}</Td>
+                  <Td numeric>{number.format(r.calls)}</Td>
+                  <Td numeric>{number.format(r.inputTokens)}</Td>
+                  <Td numeric>{number.format(r.outputTokens)}</Td>
+                </Tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </DataTable>
         <p className="text-xs text-muted-foreground">
           Fiecare apel plătit, și cele al căror răspuns a fost respins. Tokenii de ieșire includ „gândirea” modelului și
           costă de câteva ori mai mult decât cei de intrare.

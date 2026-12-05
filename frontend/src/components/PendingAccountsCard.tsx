@@ -1,3 +1,4 @@
+import { DataTable, Td, Th, Tr } from '@/components/DataTable'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
@@ -67,26 +68,25 @@ export function PendingAccountsCard({ onApproved }: { onApproved?: () => void })
       </CardHeader>
       <CardContent className="space-y-3">
         {actionError && <p className="text-sm text-destructive">{actionError}</p>}
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
+        <DataTable label="Conturi de aprobat">
             <thead>
-              <tr className="border-b text-left text-muted-foreground">
-                <th className="py-2 pr-4 font-medium">Nume</th>
-                <th className="py-2 pr-4 font-medium">Email</th>
-                <th className="py-2 pr-4 font-medium">A cerut</th>
-                <th className="py-2 pr-4 font-medium">Rol la aprobare</th>
-                <th className="py-2 font-medium">Acțiuni</th>
+              <tr>
+                <Th>Nume</Th>
+                <Th>Email</Th>
+                <Th>A cerut</Th>
+                <Th>Rol la aprobare</Th>
+                <Th>Acțiuni</Th>
               </tr>
             </thead>
             <tbody>
               {pending.map((u) => {
                 const busy = busyIds.has(u.id)
                 return (
-                  <tr key={u.id} className="border-b last:border-0">
-                    <td className="py-3 pr-4">{u.fullName}</td>
-                    <td className="py-3 pr-4">{u.email}</td>
-                    <td className="py-3 pr-4 text-muted-foreground">{u.requestedRole ? roleLabel(u.requestedRole) : '—'}</td>
-                    <td className="py-3 pr-4">
+                  <Tr key={u.id}>
+                    <Td>{u.fullName}</Td>
+                    <Td>{u.email}</Td>
+                    <Td className="text-muted-foreground">{u.requestedRole ? roleLabel(u.requestedRole) : '—'}</Td>
+                    <Td>
                       <select
                         className={selectClass}
                         aria-label={`Rolul lui ${u.fullName}`}
@@ -100,8 +100,8 @@ export function PendingAccountsCard({ onApproved }: { onApproved?: () => void })
                           </option>
                         ))}
                       </select>
-                    </td>
-                    <td className="py-3">
+                    </Td>
+                    <Td>
                       <div className="flex gap-2">
                         <Button size="sm" disabled={busy} onClick={() => decide(u.id, true)}>
                           Aprobă
@@ -110,13 +110,12 @@ export function PendingAccountsCard({ onApproved }: { onApproved?: () => void })
                           Respinge
                         </Button>
                       </div>
-                    </td>
-                  </tr>
+                    </Td>
+                  </Tr>
                 )
               })}
             </tbody>
-          </table>
-        </div>
+          </DataTable>
       </CardContent>
     </Card>
   )

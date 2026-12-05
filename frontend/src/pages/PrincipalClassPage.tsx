@@ -1,3 +1,4 @@
+import { DataTable, Td, Th, Tr } from '@/components/DataTable'
 import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -51,26 +52,24 @@ export function PrincipalClassPage({ load = getPrincipalClass }: { load?: typeof
             {detail.tests.length === 0 ? (
               <p className="text-sm text-muted-foreground">Clasa nu are încă teste.</p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+              <DataTable label="Testele clasei">
                   <thead>
-                    <tr className="text-left text-muted-foreground">
-                      <th className="py-1 font-medium">Test</th>
-                      <th className="py-1 text-right font-medium">Lucrări notate</th>
-                      <th className="py-1 text-right font-medium">Media</th>
+                    <tr>
+                      <Th>Test</Th>
+                      <Th numeric>Lucrări notate</Th>
+                      <Th numeric>Media</Th>
                     </tr>
                   </thead>
                   <tbody>
                     {detail.tests.map((t) => (
-                      <tr key={t.quizId} className="border-t">
-                        <td className="py-1.5">{t.title}</td>
-                        <td className="py-1.5 text-right tabular-nums">{t.papers}</td>
-                        <td className="py-1.5 text-right tabular-nums">{formatPercent(t.average)}</td>
-                      </tr>
+                      <Tr key={t.quizId}>
+                        <Td>{t.title}</Td>
+                        <Td numeric>{t.papers}</Td>
+                        <Td numeric>{formatPercent(t.average)}</Td>
+                      </Tr>
                     ))}
                   </tbody>
-                </table>
-              </div>
+                </DataTable>
             )}
           </section>
         </>

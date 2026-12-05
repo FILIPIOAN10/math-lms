@@ -1,3 +1,4 @@
+import { DataTable, Td, Th, Tr } from '@/components/DataTable'
 import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
@@ -11,41 +12,41 @@ import { formatGrade, formatRange } from '@/lib/enPrediction'
 export function ClassGoalsTable({ rows }: { rows: ClassGoalRow[] }) {
   return (
     <Card>
-      <CardContent className="overflow-x-auto p-0">
-        <table aria-label="Nota estimată la EN și ținta" className="w-full border-collapse text-sm">
+      <CardContent className="p-0">
+        <DataTable label="Nota estimată la EN și ținta">
           <thead>
-            <tr className="text-left text-muted-foreground">
-              <th scope="col" className="px-3 py-2 font-medium">Elev</th>
-              <th scope="col" className="px-3 py-2 font-medium">Prognoză</th>
-              <th scope="col" className="px-3 py-2 font-medium">Țintă</th>
-              <th scope="col" className="px-3 py-2 font-medium"><span className="sr-only">Ritm</span></th>
+            <tr>
+              <Th>Elev</Th>
+              <Th numeric>Prognoză</Th>
+              <Th numeric>Țintă</Th>
+              <Th><span className="sr-only">Ritm</span></Th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.studentId} className="border-t">
-                <th scope="row" className="px-3 py-2 text-left font-medium whitespace-nowrap">
+              <Tr key={r.studentId}>
+                <Th scope="row">
                   <Link to={`/admin/students/${r.studentId}`} className="hover:underline">{r.fullName}</Link>
-                </th>
-                <td className="px-3 py-2 tabular-nums"
+                </Th>
+                <Td numeric
                     title={r.low !== null && r.high !== null ? formatRange(r.low, r.high) : undefined}>
                   {r.grade === null ? <span className="text-muted-foreground">prea puține răspunsuri</span> : '~' + formatGrade(r.grade)}
-                </td>
-                <td className="px-3 py-2 tabular-nums">
+                </Td>
+                <Td numeric>
                   {r.target === null ? <span className="text-muted-foreground">fără țintă</span> : formatGrade(r.target)}
-                </td>
-                <td className="px-3 py-2">
+                </Td>
+                <Td>
                   {r.behind && (
                     <Badge variant="destructive"
                            title={r.expectedToday === null ? undefined : `Azi ar trebui să fie pe la ~${formatGrade(r.expectedToday)}`}>
                       în urmă
                     </Badge>
                   )}
-                </td>
-              </tr>
+                </Td>
+              </Tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       </CardContent>
     </Card>
   )

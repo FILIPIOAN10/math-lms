@@ -1,3 +1,4 @@
+import { DataTable, Td, Th, Tr } from '@/components/DataTable'
 import { Page } from '@/components/Page'
 import { useEffect, useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
@@ -263,15 +264,14 @@ export function AdminStudentsPage() {
             {!loading && !error && students.length > 0 && visible.length === 0 && <NoMatches onClear={clearFilters} />}
 
             {!loading && !error && visible.length > 0 && (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-sm">
+              <DataTable label="Elevi și părinți">
                   <thead>
-                    <tr className="border-b text-left text-muted-foreground">
-                      <th className="py-2 pr-4 font-medium">Elev</th>
-                      <th className="py-2 pr-4 font-medium">Clasa</th>
-                      <th className="py-2 pr-4 font-medium">Ultima notă</th>
-                      <th className="py-2 font-medium">Părinte</th>
-                      {isAdmin && <th className="w-10 py-2"><span className="sr-only">Acțiuni</span></th>}
+                    <tr>
+                      <Th>Elev</Th>
+                      <Th>Clasa</Th>
+                      <Th>Ultima notă</Th>
+                      <Th>Părinte</Th>
+                      {isAdmin && <Th className="w-10"><span className="sr-only">Acțiuni</span></Th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -286,8 +286,8 @@ export function AdminStudentsPage() {
                       const canPick = isAdmin && parents.length > 0 && editing
                       const inviteOnly = !isAdmin || parents.length === 0
                       return (
-                        <tr key={s.id} className="border-b last:border-0">
-                          <td className="py-3 pr-4">
+                        <Tr key={s.id}>
+                          <Td>
                             <div className="flex items-center gap-2.5">
                               <span
                                 aria-hidden="true"
@@ -302,8 +302,8 @@ export function AdminStudentsPage() {
                                 <span className="block text-xs text-muted-foreground">{s.email}</span>
                               </div>
                             </div>
-                          </td>
-                          <td className="py-3 pr-4" data-testid={`student-classes-${s.id}`}>
+                          </Td>
+                          <Td data-testid={`student-classes-${s.id}`}>
                             {rows[s.id]?.classes.length ? (
                               <span className="flex flex-wrap gap-1">
                                 {rows[s.id].classes.map((name) => (
@@ -315,11 +315,11 @@ export function AdminStudentsPage() {
                             ) : (
                               <span className="text-muted-foreground">—</span>
                             )}
-                          </td>
-                          <td className="py-3 pr-4" data-testid={`student-grade-${s.id}`}>
+                          </Td>
+                          <Td data-testid={`student-grade-${s.id}`}>
                             <LastGrade row={rows[s.id]} />
-                          </td>
-                          <td className="py-3">
+                          </Td>
+                          <Td>
                             {s.parentName && (
                               <div className="mb-1 flex flex-wrap items-center gap-2">
                                 <span>{s.parentName}</span>
@@ -420,21 +420,20 @@ export function AdminStudentsPage() {
                                 </p>
                               </div>
                             )}
-                          </td>
+                          </Td>
                           {isAdmin && (
-                            <td className="py-3 pl-2 text-right" data-testid={`student-menu-${s.id}`}>
+                            <Td numeric data-testid={`student-menu-${s.id}`}>
                               <RowMenu
                                 label={`Mai multe acțiuni pentru ${s.fullName}`}
                                 items={[{ label: 'Șterge elevul', destructive: true, testId: `remove-student-${s.id}`, onClick: () => void handleRemove(s) }]}
                               />
-                            </td>
+                            </Td>
                           )}
-                        </tr>
+                        </Tr>
                       )
                     })}
                   </tbody>
-                </table>
-              </div>
+                </DataTable>
             )}
           </CardContent>
         </Card>
