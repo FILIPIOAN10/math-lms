@@ -52,6 +52,12 @@ describe('LivePresenterPage', () => {
     expect(await screen.findByTestId('live-statement')).toHaveTextContent('Cât face 2 + 2?')
   })
 
+  it('after the reveal says when the next question comes by itself', async () => {
+    api.getLiveTeacherState.mockResolvedValue(state({ phase: 'REVEAL', question, nextAt: Date.now() + 2_500 }))
+    renderPage()
+    expect(await screen.findByTestId('live-next')).toHaveTextContent('Următoarea întrebare în 3 s')
+  })
+
   it('after the reveal shows how the answers split', async () => {
     api.getLiveTeacherState.mockResolvedValue(state({
       phase: 'REVEAL', question, answered: 2,

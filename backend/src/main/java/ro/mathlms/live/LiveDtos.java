@@ -58,7 +58,7 @@ public final class LiveDtos {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record StudentStateDto(Long sessionId, String quizTitle, Phase phase, int index, int total,
                                   QuestionDto question, Long deadline, MyAnswerDto myAnswer, Long correctOptionId,
-                                  String correctValue) {
+                                  String correctValue, Long nextAt) {
     }
 
     public record OptionCountDto(Long optionId, String letter, String text, int count, boolean correct) {
@@ -75,7 +75,7 @@ public final class LiveDtos {
     /** What the projector shows. {@code reveal} only in the REVEAL phase. */
     public record TeacherStateDto(Long sessionId, String code, String className, String quizTitle, Phase phase,
                                   int index, int total, QuestionDto question, Long deadline, Integer timerSeconds,
-                                  List<String> joined, int answered, RevealDto reveal) {
+                                  List<String> joined, int answered, RevealDto reveal, Long nextAt) {
     }
 
     public record QuestionReportDto(Long itemId, String statement, int answered, int correct) {

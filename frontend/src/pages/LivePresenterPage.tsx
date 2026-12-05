@@ -230,7 +230,10 @@ export function LivePresenterPage() {
       )}
 
       {state.phase !== 'ENDED' && (
-        <footer className="mt-6 flex flex-wrap justify-end gap-3">
+        <footer className="mt-6 flex flex-wrap items-center justify-end gap-3">
+          {state.phase === 'REVEAL' && state.nextAt != null && (
+            <p className="mr-auto text-xl text-neutral-300" data-testid="live-next">Următoarea întrebare în {secondsLeft(state.nextAt, now)} s</p>
+          )}
           {state.phase === 'QUESTION' && <Button size="lg" onClick={() => act('reveal')} disabled={busy}>Arată rezultatele (Space)</Button>}
           {state.phase === 'REVEAL' && <Button size="lg" variant="outline" className="text-black" onClick={() => act('reopen')} disabled={busy}>Mai discutăm (R)</Button>}
           {(state.phase === 'LOBBY' || state.phase === 'REVEAL') && !last && (

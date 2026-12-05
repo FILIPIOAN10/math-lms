@@ -2,6 +2,8 @@ package ro.mathlms.live;
 
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -75,6 +77,19 @@ public class LiveSessionService {
     static final Duration TTL = Duration.ofHours(4);
     /** An answer sent as the countdown ends still counts: the phone and the server do not share a clock. */
     static final long GRACE_MS = 1_000;
+    /** How long the results stay on screen before the next question comes by itself. */
+    static final long AUTO_NEXT_MS = 5_000;
+    /**
+     * Moves the live state on only if it is still where the caller saw it (same phase, same question): the teacher's
+     * Space, the last answer and the clock may all try the same step at once, and a question must never be skipped.
+     */
+    private static final DefaultRedisScript<Long> MOVE_IF = new DefaultRedisScript<>(
+            "if redis.call('HGET', KEYS[1], 'phase') ~= ARGV[1] or redis.call('HGET', KEYS[1], 'index') ~= ARGV[2] then\n"
+                    + "  return 0\n"
+                    + "end\n"
+                    + "redis.call('HSET', KEYS[1], unpack(ARGV, 4))\n"
+                    + "redis.call('PEXPIRE', KEYS[1], ARGV[3])\n"
+                    + "return 1\n", Long.class);
     private static final String[] LETTERS = {"A", "B", "C", "D", "E", "F", "G", "H"};
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -116,8 +131,13 @@ public class LiveSessionService {
                            Integer timerSeconds, Instant startedAt, Instant endedAt) {
     }
 
-    /** The live state in Redis: what is on screen now. */
-    private record Live(Phase phase, int index, Long itemId, Long deadline, Long shownAt) {
+    /** The live state in Redis: what is on screen now. {@code revealedAt}: when the results went up (REVEAL only). */
+    private record Live(Phase phase, int index, Long itemId, Long deadline, Long shownAt, Long revealedAt) {
+
+        /** When the next question comes by itself: the results' time is up; never after the last question. */
+        Long nextAt(int total) {
+            return phase == Phase.REVEAL && revealedAt != null && index + 1 < total ? revealedAt + AUTO_NEXT_MS : null;
+        }
     }
 
     private static String key(Long id) {
@@ -148,31 +168,48 @@ public class LiveSessionService {
 
     private Live live(Session session) {
         if (session.endedAt() != null) {
-            return new Live(Phase.ENDED, -1, null, null, null);
+            return new Live(Phase.ENDED, -1, null, null, null, null);
         }
         Map<Object, Object> hash = redis.opsForHash().entries(key(session.id()));
         if (hash.isEmpty()) { // Redis lost it (restart): back to the lobby rather than a dead session
-            Live lobby = new Live(Phase.LOBBY, -1, null, null, null);
+            Live lobby = new Live(Phase.LOBBY, -1, null, null, null, null);
             save(session.id(), lobby);
             return lobby;
         }
         return new Live(Phase.valueOf((String) hash.get("phase")), Integer.parseInt((String) hash.get("index")),
-                longOrNull(hash.get("itemId")), longOrNull(hash.get("deadline")), longOrNull(hash.get("shownAt")));
+                longOrNull(hash.get("itemId")), longOrNull(hash.get("deadline")), longOrNull(hash.get("shownAt")),
+                longOrNull(hash.get("revealedAt")));
     }
 
     private static Long longOrNull(Object value) {
         return value == null || ((String) value).isEmpty() ? null : Long.valueOf((String) value);
     }
 
-    private void save(Long id, Live live) {
-        Map<String, String> hash = new HashMap<>();
+    private static Map<String, String> fields(Live live) {
+        Map<String, String> hash = new LinkedHashMap<>();
         hash.put("phase", live.phase().name());
         hash.put("index", String.valueOf(live.index()));
         hash.put("itemId", live.itemId() == null ? "" : live.itemId().toString());
         hash.put("deadline", live.deadline() == null ? "" : live.deadline().toString());
         hash.put("shownAt", live.shownAt() == null ? "" : live.shownAt().toString());
-        redis.opsForHash().putAll(key(id), hash);
+        hash.put("revealedAt", live.revealedAt() == null ? "" : live.revealedAt().toString());
+        return hash;
+    }
+
+    private void save(Long id, Live live) {
+        redis.opsForHash().putAll(key(id), fields(live));
         redis.expire(key(id), TTL);
+    }
+
+    /** Saves {@code next} only if the state is still {@code from} (see MOVE_IF); false: someone else moved it first. */
+    private boolean move(Long id, Live from, Live next) {
+        List<String> args = new ArrayList<>(List.of(from.phase().name(), String.valueOf(from.index()),
+                String.valueOf(TTL.toMillis())));
+        fields(next).forEach((k, v) -> {
+            args.add(k);
+            args.add(v);
+        });
+        return Long.valueOf(1).equals(redis.execute(MOVE_IF, List.of(key(id)), args.toArray()));
     }
 
     /** The questions asked live, in the test's order: grile with a right option and number questions with a number. */
@@ -245,7 +282,7 @@ public class LiveSessionService {
                         """, new MapSqlParameterSource("teacher", scope.currentUserId())
                         .addValue("classId", request.classId()).addValue("quizId", quiz.getId())
                         .addValue("code", code).addValue("timer", request.timerSeconds()), Long.class);
-                save(id, new Live(Phase.LOBBY, -1, null, null, null));
+                save(id, new Live(Phase.LOBBY, -1, null, null, null, null));
                 redis.opsForValue().set(codeKey(code), id.toString(), TTL);
                 return new StartedDto(id, code);
             } catch (DuplicateKeyException taken) {
@@ -264,25 +301,73 @@ public class LiveSessionService {
         if (index >= questions.size()) {
             throw conflict("Nu mai sunt întrebări: încheie sesiunea.");
         }
-        show(session, index, questions.get(index).getId());
+        show(session, now, index, questions.get(index).getId());
         return teacherState(id);
     }
 
-    private void show(Session session, int index, Long itemId) {
+    /** Puts a question on screen, unless someone else moved the session on first (then nothing happens). */
+    private boolean show(Session session, Live from, int index, Long itemId) {
         long at = clock.millis();
         Long deadline = session.timerSeconds() == null ? null : at + session.timerSeconds() * 1000L;
-        save(session.id(), new Live(Phase.QUESTION, index, itemId, deadline, at));
+        if (!move(session.id(), from, new Live(Phase.QUESTION, index, itemId, deadline, at, null))) {
+            return false;
+        }
         events.publish(session.id(), "phase", Map.of("phase", Phase.QUESTION.name(), "index", index), false);
+        return true;
+    }
+
+    /** Shows the results of the open question, unless they are already up (then false). */
+    private boolean showResults(Long id, Live now) {
+        if (now.phase() != Phase.QUESTION || !move(id, now,
+                new Live(Phase.REVEAL, now.index(), now.itemId(), now.deadline(), now.shownAt(), clock.millis()))) {
+            return false;
+        }
+        events.publish(id, "phase", Map.of("phase", Phase.REVEAL.name(), "index", now.index()), false);
+        return true;
+    }
+
+    /**
+     * Every second, for each running session: the results go up once everyone answered or the time is up (the grace
+     * second included), and the next question comes {@link #AUTO_NEXT_MS} after them. The teacher's Space only goes
+     * faster.
+     */
+    @Scheduled(fixedDelayString = "${app.live.tick-ms:1000}", initialDelayString = "${app.live.tick-initial-delay-ms:1000}")
+    public void tick() {
+        List<Long> running = jdbc.queryForList(
+                "select id from live_sessions where ended_at is null and started_at > :since",
+                new MapSqlParameterSource("since", Timestamp.from(clock.instant().minus(TTL))), Long.class);
+        long at = clock.millis();
+        for (Long id : running) {
+            Session session = session(id).orElse(null);
+            if (session == null || session.endedAt() != null || !Boolean.TRUE.equals(redis.hasKey(key(id)))) {
+                continue; // no live state (Redis lost it): nothing to move on
+            }
+            Live now = live(session);
+            if (now.phase() == Phase.QUESTION && now.itemId() != null
+                    && ((now.deadline() != null && at > now.deadline() + GRACE_MS) || everyoneAnswered(id, now.itemId()))) {
+                showResults(id, now);
+            } else if (now.phase() == Phase.REVEAL) {
+                List<QuizItem> questions = questions(session.quizId());
+                Long nextAt = now.nextAt(questions.size());
+                if (nextAt != null && at >= nextAt) {
+                    show(session, now, now.index() + 1, questions.get(now.index() + 1).getId());
+                }
+            }
+        }
+    }
+
+    /** Every student who joined has answered the question (and someone joined). */
+    private boolean everyoneAnswered(Long id, Long itemId) {
+        int joined = joined(id).size();
+        return joined > 0 && count(id, itemId) >= joined;
     }
 
     public TeacherStateDto reveal(Long id) {
         Session session = running(id);
         Live now = live(session);
-        if (now.phase() != Phase.QUESTION) {
+        if (!showResults(id, now)) {
             throw conflict("Nicio întrebare deschisă.");
         }
-        save(id, new Live(Phase.REVEAL, now.index(), now.itemId(), now.deadline(), now.shownAt()));
-        events.publish(id, "phase", Map.of("phase", Phase.REVEAL.name(), "index", now.index()), false);
         return teacherState(id);
     }
 
@@ -293,7 +378,7 @@ public class LiveSessionService {
         if (now.phase() != Phase.REVEAL) {
             throw conflict("Redeschizi o întrebare după ce ai arătat rezultatele.");
         }
-        show(session, now.index(), now.itemId());
+        show(session, now, now.index(), now.itemId());
         return teacherState(id);
     }
 
@@ -373,7 +458,7 @@ public class LiveSessionService {
         return new TeacherStateDto(id, session.endedAt() == null ? session.code() : null, session.className(),
                 session.quizTitle(), now.phase(), now.index(), questions.size(),
                 item == null ? null : question(item, options.getOrDefault(item.getId(), List.of())),
-                now.deadline(), session.timerSeconds(), joined, answered, reveal);
+                now.deadline(), session.timerSeconds(), joined, answered, reveal, now.nextAt(questions.size()));
     }
 
     private int count(Long id, Long itemId) {
@@ -525,7 +610,7 @@ public class LiveSessionService {
                 : questions.stream().filter(i -> i.getId().equals(now.itemId())).findFirst().orElse(null);
         if (item == null || now.phase() == Phase.LOBBY || now.phase() == Phase.ENDED) {
             return new StudentStateDto(id, session.quizTitle(), now.phase(), now.index(), questions.size(), null, null,
-                    null, null, null);
+                    null, null, null, null);
         }
         List<QuizOption> options = options(List.of(item)).getOrDefault(item.getId(), List.of());
         boolean revealed = now.phase() == Phase.REVEAL;
@@ -539,7 +624,8 @@ public class LiveSessionService {
                 question(item, options), now.deadline(), mine,
                 revealed ? options.stream().filter(QuizOption::isCorrect).map(QuizOption::getId).findFirst().orElse(null)
                         : null,
-                revealed && item.getType() == QuizItemType.NUMERIC ? item.getNumericAnswer() : null);
+                revealed && item.getType() == QuizItemType.NUMERIC ? item.getNumericAnswer() : null,
+                now.nextAt(questions.size()));
     }
 
     /**
@@ -586,6 +672,9 @@ public class LiveSessionService {
                 .addValue("ms", now.shownAt() == null ? null : (int) Math.min(Integer.MAX_VALUE, at - now.shownAt())));
         if (inserted > 0) {
             events.publish(id, "count", Map.of("answered", count(id, item.getId())), true);
+            if (everyoneAnswered(id, item.getId())) {
+                showResults(id, now); // the last one answered: nobody waits for the clock
+            }
         }
         return new AcceptedDto(inserted > 0);
     }

@@ -56,6 +56,15 @@ describe('LivePlayerPage', () => {
     expect(await screen.findByTestId('live-feedback')).toHaveTextContent('Răspunsul corect era B.')
   })
 
+  it('with the results says when the next question comes', async () => {
+    api.getLiveStudentState.mockResolvedValue(state({
+      phase: 'REVEAL', myAnswer: { optionId: 52, correct: true }, correctOptionId: 52, nextAt: Date.now() + 4_200,
+    }))
+    renderPlayer()
+    expect(await screen.findByTestId('live-feedback')).toHaveTextContent('Corect!')
+    expect(screen.getByTestId('live-next')).toHaveTextContent('Următoarea întrebare în 5 s')
+  })
+
   it('a session that does not load offers to type the code again', async () => {
     api.getLiveStudentState.mockRejectedValue(new ApiError(403, 'Nu ești în această sesiune.'))
     renderPlayer()

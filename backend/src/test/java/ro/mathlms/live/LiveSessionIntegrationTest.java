@@ -54,7 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = {"app.quiz.expiry-job.initial-delay-ms=3600000", "app.quiz.expiry-job.interval-ms=3600000",
-        "rate.limit.enabled=true"})
+        "rate.limit.enabled=true", "app.live.tick-initial-delay-ms=3600000"})
 @AutoConfigureMockMvc
 class LiveSessionIntegrationTest {
 
@@ -70,6 +70,7 @@ class LiveSessionIntegrationTest {
     @Autowired private ItemResponseRepository responseRepository;
     @Autowired private StringRedisTemplate redis;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private LiveSessionService liveService;
 
     private String stamp;
     private User prof;
@@ -224,6 +225,7 @@ class LiveSessionIntegrationTest {
 
         answer(ana, id, number.getId(), null, "1/2").andExpect(status().isConflict()); // not the current question
         answer(dan, id, choice.getId(), right.getId(), null).andExpect(status().isNotFound()); // did not join
+        join(dan, code); // joined, but never answers: the results wait for the teacher
         assertThat(json(answer(ana, id, choice.getId(), right.getId(), null).andExpect(status().isOk()))
                 .get("accepted").asBoolean()).isTrue();
         assertThat(json(answer(ana, id, choice.getId(), wrong.getId(), null).andExpect(status().isOk()))
@@ -269,7 +271,7 @@ class LiveSessionIntegrationTest {
         answer(ana, id, number.getId(), null, "0,75").andExpect(status().isOk());
         answer(ion, id, number.getId(), null, "3/4").andExpect(status().isOk());
         answer(dan, id, number.getId(), null, "0.75").andExpect(status().isOk());
-        teacher("reveal", id).andExpect(status().isOk());
+        teacher("reveal", id).andExpect(status().isConflict()); // everyone answered: already shown by itself
 
         JsonNode reveal = json(mockMvc.perform(get("/api/admin/live/" + id + "/state").with(as(prof, "TEACHER")))
                 .andExpect(status().isOk())).get("reveal");
@@ -289,8 +291,7 @@ class LiveSessionIntegrationTest {
         teacher("next", id).andExpect(status().isOk());
         answer(ana, id, choice.getId(), right.getId(), null).andExpect(status().isOk());
         answer(ion, id, choice.getId(), wrong.getId(), null).andExpect(status().isOk());
-        teacher("reveal", id).andExpect(status().isOk());
-        teacher("next", id).andExpect(status().isOk());
+        teacher("next", id).andExpect(status().isOk()); // both answered: the results were shown by themselves
         answer(ana, id, number.getId(), null, "0,5").andExpect(status().isOk());
         teacher("end", id).andExpect(status().isOk());
 
@@ -316,5 +317,53 @@ class LiveSessionIntegrationTest {
         // ended: nobody joins or answers any more, and the teacher cannot move it on
         postJson("/api/live/join", Map.of("code", code), dan, "STUDENT").andExpect(status().isNotFound());
         teacher("next", id).andExpect(status().isConflict());
+    }
+
+    @Test
+    void theResultsShowWhenEveryoneAnsweredOrTimeIsUpAndTheNextQuestionFollowsByItself() throws Exception {
+        JsonNode started = start();
+        long id = started.get("sessionId").asLong();
+        String code = started.get("code").asString();
+        join(ana, code);
+        join(ion, code);
+        teacher("next", id).andExpect(status().isOk());
+
+        // one of two answered: still open
+        answer(ana, id, choice.getId(), right.getId(), null).andExpect(status().isOk());
+        liveService.tick();
+        assertThat(state(ana, id).get("phase").asString()).isEqualTo("QUESTION");
+
+        // the second answer shows the results at once, with when the next question comes
+        answer(ion, id, choice.getId(), wrong.getId(), null).andExpect(status().isOk());
+        JsonNode revealed = state(ana, id);
+        assertThat(revealed.get("phase").asString()).isEqualTo("REVEAL");
+        assertThat(revealed.get("myAnswer").get("correct").asBoolean()).isTrue();
+        long nextAt = revealed.get("nextAt").asLong();
+        assertThat(nextAt).isBetween(System.currentTimeMillis(), System.currentTimeMillis() + LiveSessionService.AUTO_NEXT_MS);
+        JsonNode projector = json(mockMvc.perform(get("/api/admin/live/" + id + "/state").with(as(prof, "TEACHER")))
+                .andExpect(status().isOk()));
+        assertThat(projector.get("nextAt").asLong()).isEqualTo(nextAt);
+
+        // not yet time: it stays; past it: the next question
+        liveService.tick();
+        assertThat(state(ana, id).get("phase").asString()).isEqualTo("REVEAL");
+        redis.opsForHash().put("live:" + id, "revealedAt", String.valueOf(System.currentTimeMillis() - LiveSessionService.AUTO_NEXT_MS - 1));
+        liveService.tick();
+        JsonNode second = state(ion, id);
+        assertThat(second.get("phase").asString()).isEqualTo("QUESTION");
+        assertThat(second.get("index").asInt()).isEqualTo(1);
+        assertThat(second.has("nextAt")).isFalse();
+
+        // nobody answers, the time runs out: the results show by themselves
+        redis.opsForHash().put("live:" + id, "deadline", String.valueOf(System.currentTimeMillis() - LiveSessionService.GRACE_MS - 1));
+        liveService.tick();
+        JsonNode timeUp = state(ion, id);
+        assertThat(timeUp.get("phase").asString()).isEqualTo("REVEAL");
+        assertThat(timeUp.get("correctValue").asString()).isEqualTo("1/2");
+        // the last question: nothing comes after it, the teacher ends the session
+        assertThat(timeUp.has("nextAt")).isFalse();
+        redis.opsForHash().put("live:" + id, "revealedAt", String.valueOf(System.currentTimeMillis() - LiveSessionService.AUTO_NEXT_MS - 1));
+        liveService.tick();
+        assertThat(state(ion, id).get("phase").asString()).isEqualTo("REVEAL");
     }
 }

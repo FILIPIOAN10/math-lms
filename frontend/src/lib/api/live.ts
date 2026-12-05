@@ -37,6 +37,8 @@ export interface LiveTeacherState {
   joined: string[]
   answered: number
   reveal: LiveReveal | null
+  /** With the results up: when the next question comes by itself (epoch ms); none after the last one. */
+  nextAt?: number | null
 }
 
 /** A student's phone: fields not yet known (the answer before the reveal) are left out. */
@@ -51,6 +53,8 @@ export interface LiveStudentState {
   myAnswer?: { optionId?: number; value?: string; correct?: boolean }
   correctOptionId?: number
   correctValue?: string
+  /** With the results up: when the next question comes by itself (epoch ms). */
+  nextAt?: number
 }
 
 export interface LiveReport {

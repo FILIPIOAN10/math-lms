@@ -108,6 +108,7 @@ export function LivePlayerPage() {
   const answered = state.myAnswer != null
   const left = state.phase === 'QUESTION' ? secondsLeft(state.deadline, now) : null
   const closed = left === 0
+  const nextIn = state.phase === 'REVEAL' ? secondsLeft(state.nextAt, now) : null
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col gap-4 p-4" data-testid="live-player">
@@ -161,6 +162,7 @@ export function LivePlayerPage() {
             )}
             {state.phase === 'REVEAL' && !answered && 'Nu ai răspuns la această întrebare.'}
           </div>
+          {nextIn !== null && <p className="text-center text-sm text-muted-foreground" data-testid="live-next">Următoarea întrebare în {nextIn} s</p>}
         </>
       )}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
