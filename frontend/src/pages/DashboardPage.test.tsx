@@ -471,12 +471,13 @@ describe('DashboardPage — teacher', () => {
     expect(screen.queryByRole('region', { name: 'Scurtături' })).not.toBeInTheDocument()
   })
 
-  it('puts the deadlines beside the papers to grade, for a wide screen', async () => {
+  it('puts the papers to grade first in the main column, the deadlines under them', async () => {
     renderHome()
 
     const main = await screen.findByTestId('home-main')
-    expect(within(main).getByRole('region', { name: 'Termene' })).toBeInTheDocument()
-    expect(within(screen.getByTestId('home-side')).getByRole('region', { name: 'De corectat' })).toBeInTheDocument()
+    const queue = within(main).getByRole('region', { name: 'De corectat' })
+    const deadlines = within(main).getByRole('region', { name: 'Termene' })
+    expect(queue.compareDocumentPosition(deadlines) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('heads the side column with the counts, so it is never empty on a wide screen', async () => {

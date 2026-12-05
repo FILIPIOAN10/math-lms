@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Award, CalendarDays, ChevronRight, NotebookPen, Timer, type LucideIcon } from 'lucide-react'
 import { AnnouncementsStrip } from '@/components/Announcements'
 import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
@@ -58,76 +59,99 @@ interface StudentData {
 /** How often the clocks on the page move: minutes are all they show. */
 const CLOCK_TICK_MS = 15_000
 
-/** New grades, in one row however many there are: they are news, and must not push the homework off the screen. */
-function NewGrades({ results }: { results: MyAttemptDto[] }) {
-  const only = results.length === 1 ? results[0] : null
+/**
+ * One row of "Pentru tine": an icon, what it is, one grey line, and the way in. The link is stretched over the whole row
+ * (after:absolute), so a tap anywhere opens it while a screen reader still hears a short name.
+ */
+function ForYouRow({ icon: Icon, title, line, to, action, testId, badge }: {
+  icon: LucideIcon
+  title: string
+  line: ReactNode
+  to: string
+  action: string
+  testId: string
+  badge?: ReactNode
+}) {
   return (
-    <Card data-testid="home-new-result">
-      <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
-        <div className="min-w-0 flex-1 basis-48 space-y-1">
-          <p className="flex items-center gap-2">
-            <NewResultBadge />
-            <span className="truncate font-medium">{only ? only.quizTitle : roCount(results.length, 'notă nouă', 'note noi')}</span>
-          </p>
-          <p className="truncate text-sm text-muted-foreground">
-            {only
-              ? only.score !== null && scoreLine(only.score, only.maxScore)
-              : results.map((a) => a.quizTitle).join(' · ')}
-          </p>
-        </div>
-        <Link to={only ? `/quizzes/attempts/${only.attemptId}/result` : '/quizzes'} className={buttonVariants({ size: 'sm' })}>
-          {only ? 'Vezi rezultatul' : 'Vezi notele'}
-        </Link>
-      </CardContent>
-    </Card>
+    <li data-testid={testId} className="relative flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50">
+      <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <Icon className="size-[18px]" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="flex min-w-0 items-center gap-2">
+          {badge}
+          <span className="truncate font-medium">{title}</span>
+        </p>
+        <p className="truncate text-sm text-muted-foreground">{line}</p>
+      </div>
+      <Link
+        to={to}
+        className="flex shrink-0 items-center gap-1 rounded-md text-sm font-medium text-primary outline-none after:absolute after:inset-0 focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <span className="max-sm:sr-only">{action}</span>
+        <ChevronRight aria-hidden="true" className="size-4" />
+      </Link>
+    </li>
   )
 }
 
-/** 6.1: open mistakes, one tap from the notebook; only when there are some. */
-function MistakesCard({ line }: { line: string }) {
+/**
+ * "Pentru tine": the news and the extras in one card, one row each, instead of a card per item that pushes the homework
+ * down. New grades (when they are not already the big card), last week's summary, open mistakes, the EN simulation.
+ */
+function ForYouCard({ newResults, digest, mistakesLine }: {
+  newResults: MyAttemptDto[]
+  digest: WeeklyDigest | null
+  mistakesLine: string | null
+}) {
+  const only = newResults.length === 1 ? newResults[0] : null
   return (
-    <Card data-testid="home-mistakes">
-      <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
-        <div className="min-w-0 flex-1 basis-48">
-          <p className="font-medium">Caietul de greșeli</p>
-          <p className="text-sm text-muted-foreground">{line}</p>
-        </div>
-        <Link to="/caiet-greseli" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Reîncearcă-le</Link>
-      </CardContent>
-    </Card>
-  )
-}
-
-/** 6.3: a whole EN paper with the clock running, one tap away. */
-function SimulationCard() {
-  return (
-    <Card data-testid="home-simulation">
-      <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
-        <div className="min-w-0 flex-1 basis-48">
-          <p className="font-medium">Simulare EN</p>
-          <p className="text-sm text-muted-foreground">Un subiect întreg în 120 de minute, cu nota ca la examen.</p>
-        </div>
-        <Link to="/simulare" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Vezi simularea</Link>
-      </CardContent>
-    </Card>
-  )
-}
-
-/** Monday and Tuesday: last week's summary is news, one tap away. */
-function DigestCard({ digest }: { digest: WeeklyDigest }) {
-  return (
-    <Card data-testid="home-digest">
-      <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
-        <div className="min-w-0 flex-1 basis-48">
-          <p className="font-medium">Săptămâna ta ({digestWeekLabel(digest.weekStart, digest.weekEnd)})</p>
-          <p className="text-sm text-muted-foreground">
-            {digest.quiet ? 'O săptămână liniștită. Începe azi cu câteva întrebări.'
-              : `${roCount(digest.questions, 'întrebare', 'întrebări')}, ${roCount(digest.testsHandedIn, 'test predat', 'teste predate')}.`}
-          </p>
-        </div>
-        <Link to="/saptamana" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Vezi rezumatul</Link>
-      </CardContent>
-    </Card>
+    <HomeSection title="Pentru tine">
+      <Card className="gap-0 py-0">
+        <ul className="divide-y divide-border">
+          {newResults.length > 0 && (
+            <ForYouRow
+              testId="home-new-result"
+              icon={Award}
+              badge={<NewResultBadge />}
+              title={only ? only.quizTitle : roCount(newResults.length, 'notă nouă', 'note noi')}
+              line={only ? only.score !== null && scoreLine(only.score, only.maxScore) : newResults.map((a) => a.quizTitle).join(' · ')}
+              to={only ? `/quizzes/attempts/${only.attemptId}/result` : '/quizzes'}
+              action={only ? 'Vezi rezultatul' : 'Vezi notele'}
+            />
+          )}
+          {digest && (
+            <ForYouRow
+              testId="home-digest"
+              icon={CalendarDays}
+              title={`Săptămâna ta (${digestWeekLabel(digest.weekStart, digest.weekEnd)})`}
+              line={digest.quiet ? 'O săptămână liniștită. Începe azi cu câteva întrebări.'
+                : `${roCount(digest.questions, 'întrebare', 'întrebări')}, ${roCount(digest.testsHandedIn, 'test predat', 'teste predate')}.`}
+              to="/saptamana"
+              action="Vezi rezumatul"
+            />
+          )}
+          {mistakesLine && (
+            <ForYouRow
+              testId="home-mistakes"
+              icon={NotebookPen}
+              title="Caietul de greșeli"
+              line={mistakesLine}
+              to="/caiet-greseli"
+              action="Reîncearcă-le"
+            />
+          )}
+          <ForYouRow
+            testId="home-simulation"
+            icon={Timer}
+            title="Simulare EN"
+            line="Un subiect întreg în 120 de minute, cu nota ca la examen."
+            to="/simulare"
+            action="Vezi simularea"
+          />
+        </ul>
+      </Card>
+    </HomeSection>
   )
 }
 
@@ -188,10 +212,11 @@ function AllClearHero({ review }: { review: ReviewToday | null }) {
 }
 
 /**
- * The student's start page answers "what do I do now?": a timed test they left while its clock runs comes first (it
- * hands itself in when the time is up), then homework still to hand in (soonest first), tests started and not handed
- * in. With none of those the big card is today's review, else a new grade, else "Totul e la zi". Then any new grades,
- * how the last graded test went and how many wait for the teacher.
+ * The student's start page answers "what do I do now?": right under the announcements, a timed test they left while its
+ * clock runs (it hands itself in when the time is up), then homework still to hand in (soonest first), tests started
+ * and not handed in. With none of those the big card is today's review, else a new grade, else "Totul e la zi". Then
+ * "Pentru tine" (new grades, the week, mistakes, the simulation), badges and "Primii pași"; the side column has the
+ * daily goal, the review, weak spots and the last grade.
  */
 export function StudentHome() {
   // Shown at once on the way back to the home page, then refreshed (lib/useCached). `receivedAt` travels with the
@@ -280,19 +305,6 @@ export function StudentHome() {
         <>
       {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
       <AnnouncementsStrip role="STUDENT" />
-      {game && <NewBadges badges={game.badges} />}
-      {firstRun && (
-        <FirstRunChecklist
-          steps={firstRun}
-          hidden={user?.checklistHidden === true}
-          onHide={() => hideChecklist().catch(() => undefined)}
-          doneText="Ai făcut primul test, prima recapitulare și ți-ai ales obiectivele."
-          storageKey=":student"
-        />
-      )}
-      {digest && <DigestCard digest={digest} />}
-      {mistakesLine && <MistakesCard line={mistakesLine} />}
-      <SimulationCard />
       {runningElsewhere.map((a, i) => {
         const left = clocks.get(a.attemptId)!
         const go = (
@@ -368,7 +380,17 @@ export function StudentHome() {
           })}
         </HomeSection>
       )}
-      {newResults.length > 0 && hero !== 'grade' && <NewGrades results={newResults} />}
+      <ForYouCard newResults={hero === 'grade' ? [] : newResults} digest={digest} mistakesLine={mistakesLine} />
+      {game && <NewBadges badges={game.badges} />}
+      {firstRun && (
+        <FirstRunChecklist
+          steps={firstRun}
+          hidden={user?.checklistHidden === true}
+          onHide={() => hideChecklist().catch(() => undefined)}
+          doneText="Ai făcut primul test, prima recapitulare și ți-ai ales obiectivele."
+          storageKey=":student"
+        />
+      )}
         </>
       }
       side={

@@ -176,6 +176,39 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
         }
         main={
           <>
+            {/* The papers waiting for a grade come first: they are the teacher's next task. */}
+            {data.toGrade.length > 0 && (
+              <HomeSection
+                title="De corectat"
+                action={
+                  <Link to="/admin/grading" className={buttonVariants({ size: 'sm' })}>
+                    Corectează
+                  </Link>
+                }
+              >
+                <Card>
+                  <CardContent className="divide-y py-1">
+                    {data.toGrade.slice(0, GRADING_PREVIEW).map((a) => (
+                      <Link
+                        key={a.attemptId}
+                        to={`/admin/grading?attempt=${a.attemptId}`}
+                        className="group -mx-2 flex flex-wrap items-center justify-between gap-x-3 rounded-md px-2 py-2 text-sm outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
+                      >
+                        <span className="font-medium group-hover:underline">{a.studentName}</span>
+                        <span className="text-muted-foreground">
+                          {a.quizTitle} · {formatDate(a.submittedAt)}
+                        </span>
+                      </Link>
+                    ))}
+                    {data.toGrade.length > GRADING_PREVIEW && (
+                      <p className="py-2 text-sm text-muted-foreground">
+                        și încă {data.toGrade.length - GRADING_PREVIEW}…
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
+              </HomeSection>
+            )}
             {keysToCheck.length > 0 && (
               <HomeSection title="De verificat">
                 {keysToCheck.map((k) => (
@@ -308,41 +341,8 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
           </>
         }
         side={
-          data.toGrade.length > 0 || canApprove ? (
+          canApprove ? (
             <>
-                {data.toGrade.length > 0 && (
-                  <HomeSection
-                    title="De corectat"
-                    action={
-                      <Link to="/admin/grading" className={buttonVariants({ size: 'sm' })}>
-                        Corectează
-                      </Link>
-                    }
-                  >
-                    <Card>
-                      <CardContent className="divide-y py-1">
-                        {data.toGrade.slice(0, GRADING_PREVIEW).map((a) => (
-                          <Link
-                            key={a.attemptId}
-                            to={`/admin/grading?attempt=${a.attemptId}`}
-                            className="group -mx-2 flex flex-wrap items-center justify-between gap-x-3 rounded-md px-2 py-2 text-sm outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
-                          >
-                            <span className="font-medium group-hover:underline">{a.studentName}</span>
-                            <span className="text-muted-foreground">
-                              {a.quizTitle} · {formatDate(a.submittedAt)}
-                            </span>
-                          </Link>
-                        ))}
-                        {data.toGrade.length > GRADING_PREVIEW && (
-                          <p className="py-2 text-sm text-muted-foreground">
-                            și încă {data.toGrade.length - GRADING_PREVIEW}…
-                          </p>
-                        )}
-                      </CardContent>
-                    </Card>
-                  </HomeSection>
-                )}
-
                 {/* Both pages are the admins': a TEACHER would only bounce back here. On a computer they are in the side
                     menu under "Mai mult" already. */}
                 {canApprove && (
