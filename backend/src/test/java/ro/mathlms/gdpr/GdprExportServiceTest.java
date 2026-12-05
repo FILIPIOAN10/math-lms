@@ -44,15 +44,17 @@ class GdprExportServiceTest {
     private final ro.mathlms.studyplan.EnGoalService goalService = mock(ro.mathlms.studyplan.EnGoalService.class);
     private final ro.mathlms.notification.NotificationService notifications =
             mock(ro.mathlms.notification.NotificationService.class);
+    private final ro.mathlms.messaging.ConversationRepository conversations = mock(ro.mathlms.messaging.ConversationRepository.class);
+    private final ro.mathlms.messaging.MessageRepository messages = mock(ro.mathlms.messaging.MessageRepository.class);
     private final GdprExportService service = new GdprExportService(
             userRepository, enrollmentRepository, attemptRepository, responseRepository,
             mock(ro.mathlms.review.ReviewAnswerRepository.class),
-            fileService, new ObjectMapper(), "uploads/quiz-photos", mock(ro.mathlms.tutor.StudentTutorService.class),
+            fileService, new ObjectMapper(), "uploads/quiz-photos", "uploads/messages", mock(ro.mathlms.tutor.StudentTutorService.class),
             mock(ro.mathlms.quiz.ExplanationRequests.class), partRepository, goalService, notifications,
             mock(ro.mathlms.gamification.BadgeService.class), mock(ro.mathlms.gamification.DailyGoalService.class),
             mock(ro.mathlms.digest.WeeklyDigestService.class), mock(ro.mathlms.push.PushSubscriptionRepository.class),
-            mock(ro.mathlms.push.NotificationPreferenceRepository.class), mock(ro.mathlms.messaging.ConversationRepository.class),
-            mock(ro.mathlms.messaging.MessageRepository.class), mock(ro.mathlms.formulas.FormulaSheetService.class));
+            mock(ro.mathlms.push.NotificationPreferenceRepository.class), conversations,
+            messages, mock(ro.mathlms.formulas.FormulaSheetService.class));
 
     private static <T> T withId(T entity, long id) {
         ReflectionTestUtils.setField(entity, "id", id);
@@ -154,5 +156,24 @@ class GdprExportServiceTest {
             }
         }
         return out;
+    }
+
+    /** A picture sent in a message is the student's too: read from the message folder (inside the uploads volume). */
+    @Test
+    void messagePicturesComeFromTheMessageFolder() throws Exception {
+        User student = withId(new User("elev@scoala.ro", "Elev Pop", Role.STUDENT), 1L);
+        ro.mathlms.messaging.Conversation conversation = withId(new ro.mathlms.messaging.Conversation(
+                2L, 1L, 1L, null, null, null, java.time.Instant.EPOCH), 40L);
+        ro.mathlms.messaging.Message message = withId(new ro.mathlms.messaging.Message(40L, 1L, "uite", java.time.Instant.EPOCH), 9L);
+        message.setImages(new String[] {"poza.jpg"});
+        when(userRepository.findByEmail("elev@scoala.ro")).thenReturn(Optional.of(student));
+        when(conversations.findAllByParticipantOrSubjectStudent(1L)).thenReturn(List.of(conversation));
+        when(messages.findAllByConversationIdInOrderByCreatedAtAscIdAsc(List.of(40L))).thenReturn(List.of(message));
+        when(fileService.loadImage(eq("uploads/messages"), eq("poza.jpg"))).thenReturn(new ByteArrayResource("PIC".getBytes()));
+
+        Map<String, byte[]> entries = unzip(service.exportZip("elev@scoala.ro"));
+
+        assertThat(entries).containsKey("messages/poza.jpg");
+        assertThat(new String(entries.get("messages/poza.jpg"))).isEqualTo("PIC");
     }
 }

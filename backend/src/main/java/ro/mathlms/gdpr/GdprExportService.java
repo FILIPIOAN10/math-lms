@@ -56,6 +56,7 @@ public class GdprExportService {
     private final FileService fileService;
     private final ObjectMapper objectMapper;
     private final String quizPhotosDir;
+    private final String messageImagesDir;
     private final StudentTutorService studentTutor;
     private final ExplanationRequests explanationRequests;
     private final QuizItemPartRepository partRepository;
@@ -73,7 +74,8 @@ public class GdprExportService {
     public GdprExportService(UserRepository userRepository, EnrollmentRepository enrollmentRepository,
                              QuizAttemptRepository attemptRepository, ItemResponseRepository responseRepository,
                              ReviewAnswerRepository reviewAnswerRepository, FileService fileService, ObjectMapper objectMapper,
-                             @Value("${app.storage.quiz-photos-dir}") String quizPhotosDir, StudentTutorService studentTutor,
+                             @Value("${app.storage.quiz-photos-dir}") String quizPhotosDir,
+                             @Value("${app.storage.message-images-dir}") String messageImagesDir, StudentTutorService studentTutor,
                              ExplanationRequests explanationRequests, QuizItemPartRepository partRepository,
                              EnGoalService goalService, NotificationService notifications,
                              ro.mathlms.gamification.BadgeService badges,
@@ -101,6 +103,7 @@ public class GdprExportService {
         this.fileService = fileService;
         this.objectMapper = objectMapper;
         this.quizPhotosDir = quizPhotosDir;
+        this.messageImagesDir = messageImagesDir;
         this.studentTutor = studentTutor;
         this.explanationRequests = explanationRequests;
         this.partRepository = partRepository;
@@ -294,7 +297,7 @@ public class GdprExportService {
     private void addPhoto(ZipOutputStream zip, String key, String prefix) throws IOException {
         Resource photo;
         try {
-            photo = fileService.loadImage(prefix.equals("messages/") ? "messages" : quizPhotosDir, key);
+            photo = fileService.loadImage(prefix.equals("messages/") ? messageImagesDir : quizPhotosDir, key);
         } catch (IOException missing) {
             return;
         }

@@ -71,6 +71,7 @@ public class GdprErasureService {
     private final FileService fileService;
     private final RefreshTokenService refreshTokenService;
     private final String quizPhotosDir;
+    private final String messageImagesDir;
     private final InviteLinkRepository inviteLinkRepository;
     private final Clock clock;
     private final SchoolClassRepository schoolClassRepository;
@@ -93,6 +94,7 @@ public class GdprErasureService {
                               ResponsePhotoRepository photoRepository,
                               QuizAttemptRepository attemptRepository, FileService fileService, RefreshTokenService refreshTokenService,
                               @Value("${app.storage.quiz-photos-dir}") String quizPhotosDir,
+                              @Value("${app.storage.message-images-dir}") String messageImagesDir,
                               InviteLinkRepository inviteLinkRepository, Clock clock,
                               SchoolClassRepository schoolClassRepository, QuizRepository quizRepository,
                               GdprExportRepository exportRepository, TotpRecoveryCodeRepository recoveryCodeRepository,
@@ -115,6 +117,7 @@ public class GdprErasureService {
         this.fileService = fileService;
         this.refreshTokenService = refreshTokenService;
         this.quizPhotosDir = quizPhotosDir;
+        this.messageImagesDir = messageImagesDir;
         this.inviteLinkRepository = inviteLinkRepository;
         this.clock = clock;
         this.schoolClassRepository = schoolClassRepository;
@@ -268,7 +271,7 @@ public class GdprErasureService {
         if (keys.isEmpty()) return;
         Runnable delete = () -> keys.forEach(key -> {
             try {
-                fileService.deleteImage("messages", key);
+                fileService.deleteImage(messageImagesDir, key);
             } catch (IOException e) {
                 log.warn("Erased message photo {} could not be deleted: {}", key, e.toString());
             }

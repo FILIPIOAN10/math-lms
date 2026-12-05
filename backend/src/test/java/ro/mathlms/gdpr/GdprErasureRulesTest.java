@@ -50,15 +50,17 @@ class GdprErasureRulesTest {
     private final SchoolClassRepository classes = mock(SchoolClassRepository.class);
     private final QuizRepository quizzes = mock(QuizRepository.class);
     private final InviteLinkRepository links = mock(InviteLinkRepository.class);
+    private final ro.mathlms.messaging.ConversationRepository conversations = mock(ro.mathlms.messaging.ConversationRepository.class);
+    private final ro.mathlms.messaging.MessageRepository messages = mock(ro.mathlms.messaging.MessageRepository.class);
 
     private final GdprErasureService service = new GdprErasureService(users, encoder, tokens, mock(EmailService.class),
             mock(EnrollmentRepository.class), mock(ItemResponseRepository.class), photos,
-            mock(QuizAttemptRepository.class), files, mock(RefreshTokenService.class), "quiz-photos",
+            mock(QuizAttemptRepository.class), files, mock(RefreshTokenService.class), "quiz-photos", "uploads/messages",
             links, Clock.systemUTC(), classes, quizzes, mock(GdprExportRepository.class),
             mock(ro.mathlms.auth.TotpRecoveryCodeRepository.class), mock(ro.mathlms.tutor.StudentTutorService.class),
             mock(ro.mathlms.audit.AuditLog.class), mock(ro.mathlms.studyplan.EnGoalService.class),
             mock(ro.mathlms.push.PushSubscriptionRepository.class), mock(ro.mathlms.push.NotificationPreferenceRepository.class),
-            mock(ro.mathlms.messaging.ConversationRepository.class), mock(ro.mathlms.messaging.MessageRepository.class),
+            conversations, messages,
             mock(ro.mathlms.formulas.FormulaSheetService.class), mock(ro.mathlms.mistakes.MistakeNotebookService.class));
 
     @AfterEach
@@ -140,5 +142,27 @@ class GdprErasureRulesTest {
                 .forEach(s -> s.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
 
         verify(files, never()).deleteImage(anyString(), anyString());
+    }
+
+    @Test
+    void messagePicturesAreDeletedFromTheMessageFolderAfterTheCommit() throws Exception {
+        User student = account(6, Role.STUDENT);
+        when(tokens.verify("t", TokenPurpose.ERASE_ACCOUNT)).thenReturn(student.getEmail());
+        when(links.findOpenForStudent(anyLong(), org.mockito.ArgumentMatchers.any())).thenReturn(List.of());
+        ro.mathlms.messaging.Conversation conversation = new ro.mathlms.messaging.Conversation(
+                2L, 6L, 6L, null, null, null, java.time.Instant.now());
+        org.springframework.test.util.ReflectionTestUtils.setField(conversation, "id", 40L);
+        ro.mathlms.messaging.Message message = new ro.mathlms.messaging.Message(40L, 6L, "uite", java.time.Instant.now());
+        message.setImages(new String[] {"poza.jpg"});
+        when(conversations.findAllByParticipantOrSubjectStudent(6L)).thenReturn(List.of(conversation));
+        when(messages.findAllByConversationIdInOrderByCreatedAtAscIdAsc(List.of(40L))).thenReturn(List.of(message));
+        TransactionSynchronizationManager.initSynchronization();
+
+        service.confirmErasure("t");
+
+        verify(files, never()).deleteImage(anyString(), anyString()); // still inside the transaction
+        TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+        verify(files).deleteImage("uploads/messages", "poza.jpg");
+        verify(files, never()).deleteImage("messages", "poza.jpg");
     }
 }
