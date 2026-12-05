@@ -3,10 +3,12 @@ package ro.mathlms.messaging;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.mock.web.MockPart;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -22,7 +24,12 @@ import ro.mathlms.user.UserRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -48,6 +55,7 @@ class MessagingIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private SchoolClassRepository classRepository;
     @Autowired private EnrollmentRepository enrollmentRepository;
+    @Value("${app.storage.message-images-dir}") private String messageImagesDir;
 
     private User teacher;
     private User otherTeacher;
@@ -106,6 +114,34 @@ class MessagingIntegrationTest {
                 .andExpect(status().isOk()));
         assertThat(thread.findValuesAsString("body")).contains("Nu înțeleg exercițiul 4.", "Uită-te la exemplul 2.");
         mockMvc.perform(get("/api/messages/conversations/" + id).with(as(teacher))).andExpect(status().isOk());
+    }
+
+    @Test
+    void aPictureAttachedToAMessageIsStoredInTheUploadsFolderAndOpensForBothSides() throws Exception {
+        long id = startAsAna();
+        MockPart body = new MockPart("body", "Am atașat poza.".getBytes(StandardCharsets.UTF_8));
+        body.getHeaders().setContentType(MediaType.TEXT_PLAIN);
+        MockMultipartFile picture = new MockMultipartFile("images", "t2.png", MediaType.IMAGE_PNG_VALUE, png());
+
+        JsonNode sent = json(mockMvc.perform(multipart("/api/messages/conversations/" + id + "/messages")
+                .file(picture).part(body).with(as(teacher)).with(csrf()))
+                .andExpect(status().isCreated()));
+
+        String url = sent.get("images").get(0).asString();
+        String name = url.substring(url.lastIndexOf('/') + 1);
+        // In the configured folder (inside the uploads volume in prod), not a folder of its own next to the app.
+        assertThat(Files.exists(Path.of(messageImagesDir, name))).isTrue();
+        assertThat(messageImagesDir).startsWith("uploads/");
+        mockMvc.perform(get(url).with(as(ana))).andExpect(status().isOk());
+        mockMvc.perform(get(url).with(as(teacher))).andExpect(status().isOk());
+        mockMvc.perform(get(url).with(as(outsider))).andExpect(status().isNotFound());
+    }
+
+    private static byte[] png() throws Exception {
+        BufferedImage image = new BufferedImage(40, 30, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", out);
+        return out.toByteArray();
     }
 
     @Test

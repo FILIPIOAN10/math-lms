@@ -1,5 +1,6 @@
 package ro.mathlms.messaging;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,7 +42,6 @@ public class MessagingService {
     private static final Logger log = LoggerFactory.getLogger(MessagingService.class);
     private static final int PAGE_SIZE = 30;
     private static final Duration DELETE_WINDOW = Duration.ofMinutes(5);
-    private static final String IMAGE_PATH = "messages";
 
     private final ConversationRepository conversations;
     private final MessageRepository messages;
@@ -54,13 +54,17 @@ public class MessagingService {
     private final QuizItemRepository quizItems;
     private final MessagingAccess access;
     private final FileService files;
+    /** Where message pictures live: inside the uploads volume (app.storage.message-images-dir). */
+    private final String imageDir;
     private final Clock clock;
 
     public MessagingService(ConversationRepository conversations, MessageRepository messages,
                             ConversationReadRepository reads, NotificationRepository notificationRepository,
                             NotificationService notificationService, UserRepository users,
                             EnrollmentRepository enrollments, SchoolClassRepository schoolClasses,
-                            QuizItemRepository quizItems, MessagingAccess access, FileService files, Clock clock) {
+                            QuizItemRepository quizItems, MessagingAccess access, FileService files, Clock clock,
+                            @Value("${app.storage.message-images-dir}") String imageDir) {
+        this.imageDir = imageDir;
         this.conversations = conversations;
         this.messages = messages;
         this.reads = reads;
@@ -219,14 +223,16 @@ public class MessagingService {
         try {
             for (MultipartFile upload : uploads) {
                 MultipartFile clean = ImageUploadSanitizer.sanitize(upload, ImageUploadSanitizer.STUDENT_PHOTO_MAX_BYTES);
-                stored.add(files.uploadImage(IMAGE_PATH, clean));
+                stored.add(files.uploadImage(imageDir, clean));
             }
             message.setImages(stored.toArray(String[]::new));
         } catch (RuntimeException | IOException e) {
             for (String name : stored) {
-                try { files.deleteImage(IMAGE_PATH, name); } catch (IOException cleanup) { e.addSuppressed(cleanup); }
+                try { files.deleteImage(imageDir, name); } catch (IOException cleanup) { e.addSuppressed(cleanup); }
             }
             if (e instanceof RuntimeException runtime) throw runtime;
+            // A 500 from ResponseStatusException is not logged by Spring: say here why the picture could not be stored.
+            log.error("Could not store a message picture in {}", imageDir, e);
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Imaginea nu a putut fi salvată.", e);
         }
         conversation.messageAdded(now);
@@ -256,7 +262,7 @@ public class MessagingService {
         message.delete(clock.instant());
         if (!imageNames.isEmpty()) AfterTransaction.afterCommit(() -> imageNames.forEach(name -> {
             try {
-                files.deleteImage(IMAGE_PATH, name);
+                files.deleteImage(imageDir, name);
             } catch (IOException e) {
                 log.warn("Deleted message photo {} could not be removed: {}", name, e.toString());
             }
@@ -291,7 +297,7 @@ public class MessagingService {
         access.requireCanRead(actor, conversation);
         boolean used = messages.imageBelongsToConversation(conversationId, name);
         if (!used || name.contains("/") || name.contains("\\")) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        return files.loadImage(IMAGE_PATH, name);
+        return files.loadImage(imageDir, name);
     }
 
     private ConversationDto summary(User actor, Conversation conversation) {
