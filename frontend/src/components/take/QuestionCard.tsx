@@ -12,10 +12,8 @@ import { RevisionNote } from '@/components/RevisionNote'
 import type { AnswerFeedback, StudentItemDto } from '@/lib/api'
 import { optionLetter } from '@/lib/format'
 import { optionRadioClass, optionRowClass, readingTextClass } from '@/lib/formClasses'
+import { headingId } from '@/lib/useQuestionNavigation'
 import { cn } from '@/lib/utils'
-
-/** The id of a question's heading: the bar, the hand-in dialog and one-per-screen move the focus to it. */
-export const headingId = (itemId: number) => `item-heading-${itemId}`
 
 /**
  * One question of a test being taken: its number and points, "Revin la ea", the statement, and the answer - a grilă,

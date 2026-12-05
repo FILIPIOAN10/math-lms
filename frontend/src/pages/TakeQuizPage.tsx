@@ -6,7 +6,7 @@ import { PhotoViewer } from '@/components/PhotoViewer'
 import { SectionHeadingView } from '@/components/SectionHeadingView'
 import { parseOnly } from '@/lib/mistakes'
 import { numberItems, parseSection } from '@/lib/sections'
-import { clearFlags, loadFlags, saveFlags, toggled } from '@/lib/flags'
+import { clearFlags } from '@/lib/flags'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import {
   ApiError,
@@ -28,7 +28,6 @@ import { todoAssignments } from '@/lib/home'
 import { useFocusMode } from '@/lib/useFocusMode'
 import { useQuizClock } from '@/lib/useQuizClock'
 import { useQuizPhotos } from '@/lib/useQuizPhotos'
-import { readOnePerScreen, saveOnePerScreen, startsInSideScroller, swipeDirection } from '@/lib/onePerScreen'
 import { toast } from '@/lib/toast'
 import { useItemTimer } from '@/lib/useItemTimer'
 import { InkEditorDialog } from '@/components/ink/InkEditorDialog'
@@ -36,11 +35,12 @@ import { inkDraftKey, inkPageToFile } from '@/lib/inkDraft'
 import { QuizIntro } from '@/components/take/QuizIntro'
 import { ResponsePhotos } from '@/components/take/ResponsePhotos'
 import { QuestionNav } from '@/components/take/QuestionNav'
-import { headingId, QuestionCard } from '@/components/take/QuestionCard'
+import { QuestionCard } from '@/components/take/QuestionCard'
 import { TakeHeader, TopBanner } from '@/components/take/TakeHeader'
 import { HandInDialog, LeaveDialogs, SessionLostDialog, UnsentDialog } from '@/components/take/TakeDialogs'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { useQuizAnswers } from '@/lib/useQuizAnswers'
+import { headingId, useQuestionNavigation } from '@/lib/useQuestionNavigation'
 
 /**
  * Taking one quiz. Nothing is created until the student presses "Începe" (the start call creates
@@ -184,72 +184,14 @@ export function TakeQuizPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeUp])
 
-  // The question being read: the card crossing a band just above the middle of the screen. The bottom bar shows it
-  // apart from "answered", so a student always knows where they are; null until the first scroll means the first one.
-  // The last card(s) of a test can never scroll up into that band, so at the very bottom of the page the last one wins.
-  const [currentItem, setCurrentItem] = useState<number | null>(null)
+  const { currentItem, onePerScreen, flagged, toggleFlag, navButtons, goToItem, switchOnePerScreen, swipeHandlers } =
+    useQuestionNavigation(attempt)
   // 6.2 „Scrie pe ecran”: the question whose drawing editor is open.
   const [inkItem, setInkItem] = useState<number | null>(null)
   const flushItemTime = useItemTimer(simulation && testRunning ? attempt.attemptId : null,
     currentItem ?? attempt?.quiz.items[0]?.id ?? null)
-  // "O întrebare pe ecran" (lib/onePerScreen): only the current question is drawn, Înainte / Înapoi and a swipe move.
-  const [onePerScreen, setOnePerScreen] = useState(readOnePerScreen)
-  // The question whose heading takes the focus once it is drawn (after a move in one-per-screen, or a switch of mode).
-  const focusAfterRender = useRef<number | null>(null)
-  const swipeStart = useRef<{ x: number; y: number } | null>(null)
-  // "Revin la ea": the questions marked to come back to, kept per attempt on this device (lib/flags).
-  const [flagged, setFlagged] = useState<Set<number>>(new Set())
   // The student's own photo pages, large on the same page (a new tab would leave the test behind).
   const [viewingOwn, setViewingOwn] = useState<{ itemId: number; index: number } | null>(null)
-  const flagsAttempt = attempt?.attemptId ?? null
-  useEffect(() => {
-    setFlagged(flagsAttempt === null ? new Set() : loadFlags(flagsAttempt))
-  }, [flagsAttempt])
-  function toggleFlag(itemId: number) {
-    if (flagsAttempt === null) return
-    const next = toggled(flagged, itemId)
-    setFlagged(next)
-    saveFlags(flagsAttempt, next)
-  }
-  const navButtons = useRef(new Map<number, HTMLButtonElement>())
-  useEffect(() => {
-    // One question on screen: the current one is whichever was moved to, nothing to watch.
-    if (!attempt || onePerScreen) return
-    const lastCard = () => {
-      const page = document.documentElement
-      const atBottom = page.scrollHeight > window.innerHeight && window.innerHeight + window.scrollY >= page.scrollHeight - 4
-      return atBottom ? [...document.querySelectorAll<HTMLElement>('[data-item-id]')].at(-1) : undefined
-    }
-    const onScroll = () => {
-      const last = lastCard()
-      if (last) setCurrentItem(Number(last.dataset.itemId))
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(
-      (entries) => {
-        const seen = lastCard() ?? entries.filter((e) => e.isIntersecting).at(-1)?.target
-        if (seen) setCurrentItem(Number((seen as HTMLElement).dataset.itemId))
-      },
-      { rootMargin: '-30% 0px -60% 0px' },
-    )
-    document.querySelectorAll('[data-item-id]').forEach((card) => observer?.observe(card))
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      observer?.disconnect()
-    }
-  }, [attempt, onePerScreen])
-  useEffect(() => {
-    const target = focusAfterRender.current
-    if (target === null) return
-    focusAfterRender.current = null
-    const heading = document.getElementById(headingId(target))
-    heading?.scrollIntoView?.({ block: 'start' })
-    heading?.focus({ preventScroll: true })
-  }, [currentItem, onePerScreen])
-  // A long test scrolls the bar sideways: keep the current question's button in it.
-  useEffect(() => {
-    if (currentItem !== null) navButtons.current.get(currentItem)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-  }, [currentItem])
 
   // The photographed pages of the open questions (lib/useQuizPhotos).
   const { photos, setPhotos, pagesOf, upload, removePhoto } = useQuizPhotos(attempt?.attemptId ?? null, {
@@ -268,21 +210,6 @@ export function TakeQuizPage() {
   function isAnswered(item: StudentItemDto): boolean {
     if (item.type === 'NUMERIC') return (numbers[item.id] ?? '').trim() !== ''
     return item.type === 'SINGLE_CHOICE' ? selected[item.id] !== undefined : (photos[item.id]?.length ?? 0) > 0
-  }
-
-  /** Scrolls an item into view and moves focus to its heading, so keyboard and screen-reader users land there too. */
-  function goToItem(itemId: number) {
-    if (onePerScreen) {
-      focusAfterRender.current = itemId
-      setCurrentItem(itemId)
-      return
-    }
-    const heading = document.getElementById(headingId(itemId))
-    if (!heading) return
-    setCurrentItem(itemId)
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    heading.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
-    heading.focus({ preventScroll: true })
   }
 
   async function start() {
@@ -423,12 +350,6 @@ export function TakeQuizPage() {
   const shown = onePerScreen
     ? numbered.slice(shownIndex, shownIndex + 1).map((n) => ({ ...n, heading: n.item.section ? parseSection(n.item.section) : null }))
     : numbered
-  function switchOnePerScreen() {
-    const next = !onePerScreen
-    saveOnePerScreen(next)
-    focusAfterRender.current = currentItem ?? numbered[0]?.item.id ?? null
-    setOnePerScreen(next)
-  }
   function step(by: 1 | -1) {
     const target = numbered[shownIndex + by]
     if (target) goToItem(target.item.id)
@@ -444,7 +365,7 @@ export function TakeQuizPage() {
           practice={practice}
           timed={timeLeft !== null}
           onePerScreen={numbered.length > 1 ? onePerScreen : null}
-          onSwitchOnePerScreen={switchOnePerScreen}
+          onSwitchOnePerScreen={() => switchOnePerScreen(numbered[0]?.item.id ?? null)}
           timesLeft={testRunning ? timesLeft : 0}
           focusTracked={attempt.focusTracked === true}
           practiceOnly={filtered ? { count: items.length, allHref: `/quizzes/${quizId}/take?mode=practice` } : null}
@@ -456,18 +377,7 @@ export function TakeQuizPage() {
 
         <div
           className="space-y-4"
-          onTouchStart={onePerScreen ? (e) => {
-            const touch = e.touches[0]
-            swipeStart.current = touch && !startsInSideScroller(e.target, e.currentTarget) ? { x: touch.clientX, y: touch.clientY } : null
-          } : undefined}
-          onTouchEnd={onePerScreen ? (e) => {
-            const start = swipeStart.current
-            const touch = e.changedTouches[0]
-            swipeStart.current = null
-            if (!start || !touch) return
-            const direction = swipeDirection(touch.clientX - start.x, touch.clientY - start.y)
-            if (direction) step(direction === 'next' ? 1 : -1)
-          } : undefined}
+          {...swipeHandlers(step)}
         >
         {shown.map(({ item, label, local, heading }) => (
           <Fragment key={item.id}>
