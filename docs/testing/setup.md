@@ -20,6 +20,25 @@ cd math-lms/frontend && npm run dev
 - Frontend: http://localhost:5173
 - Health backend: http://localhost:8080/actuator/health
 
+**Emailurile în Mailpit (inbox fals, fără Gmail).** Pentru „Am uitat parola”, înregistrarea, invitațiile, exportul etc. pe local,
+pornește Mailpit și backend-ul cu SMTP-ul spre el (PowerShell, din `math-lms/`):
+
+```powershell
+docker compose --profile e2e up -d mailpit
+cd backend
+$env:SMTP_HOST='localhost'; $env:SMTP_PORT='1025'; $env:SMTP_USER='e2e@mathlms.test'; $env:SMTP_PASS='e2e'; .\mvnw.cmd spring-boot:run
+```
+
+- Inboxul: http://localhost:8025. Orice email trimis de aplicație apare acolo, la orice adresă (și `@mathlms.local`, și
+  adrese inventate ca `elev1@mathlms.test`); deschizi mesajul și apeși linkul.
+- Variabilele bat `backend/.env` doar în fereastra aceea. Pentru Gmail, pornește backend-ul dintr-o fereastră nouă, fără ele.
+- Un cont nou se face doar cu link de invitație: Clase → **Invită elevi** (elevul intră direct în clasă) sau, la admin,
+  Elevi și părinți → **Link general (cu aprobare)**. Deschide linkul în Incognito, înregistrează-te, confirmă din Mailpit.
+- „Am uitat parola” pe un cont seed îi schimbă parola; ca s-o refaci `Admin123!` (testele E2E au nevoie de ea):
+  ```powershell
+  docker exec -i mathlms-postgres psql -U mathlms -d mathlms -c "UPDATE users SET password = '`$2b`$10`$m4o.4XuUThq9WDeJynErLuS5nirO61RZ8TUGYT6N7uqrGUIjNBouy' WHERE email LIKE '%@mathlms.local';"
+  ```
+
 **De pe telefon** (ex. linkul de confirmare din email deschis pe telefon): linkurile din emailuri folosesc `FRONTEND_BASE_URL`, implicit
 `http://localhost:5173`, iar „localhost” pe telefon e telefonul, nu calculatorul — de aici eroarea Safari „couldn't connect to the server”.
 Ca să meargă în rețeaua de acasă (telefonul și PC-ul pe același Wi-Fi):

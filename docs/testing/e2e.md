@@ -20,7 +20,7 @@ din emailuri dintr-un inbox fals, Mailpit. Fără el, aceste teste sunt sărite 
 ```powershell
 docker compose --profile e2e up -d mailpit        # inboxul: http://localhost:8025
 cd backend
-$env:SMTP_HOST='localhost'; $env:SMTP_PORT='1025'; $env:SMTP_USER='e2e@mathlms.test'; $env:SMTP_PASS='e2e'; .mvnw.cmd spring-boot:run
+$env:SMTP_HOST='localhost'; $env:SMTP_PORT='1025'; $env:SMTP_USER='e2e@mathlms.test'; $env:SMTP_PASS='e2e'; .\mvnw.cmd spring-boot:run
 ```
 
 Variabilele din fereastră bat `backend/.env`, deci backend-ul pornit așa trimite tot spre Mailpit, nu spre Gmail. Pentru
