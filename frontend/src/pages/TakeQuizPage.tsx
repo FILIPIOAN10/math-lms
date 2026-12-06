@@ -335,7 +335,7 @@ export function TakeQuizPage() {
             label={label}
             local={local}
             practice={practice}
-            timeUp={timeUp}
+            timeUp={timeUp || submitting}
             flagged={flagged.has(item.id)}
             onToggleFlag={() => toggleFlag(item.id)}
             selected={selected[item.id]}
@@ -361,7 +361,7 @@ export function TakeQuizPage() {
                       label={label}
                       pages={pagesOf(item.id)}
                       busy={Boolean(saving[item.id])}
-                      timeUp={timeUp}
+                      timeUp={timeUp || submitting}
                       feedback={feedback[item.id]}
                       onUpload={(file) => upload(item.id, file)}
                       onRemove={(photoId) => removePhoto(item.id, photoId)}

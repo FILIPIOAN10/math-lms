@@ -1091,7 +1091,23 @@ describe('TakeQuizPage', () => {
       await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Trimite' }))
       await waitFor(() => expect(api.submitQuizAttempt).toHaveBeenCalledWith(50))
       expect(await screen.findByText('rezultatul')).toBeInTheDocument()
-    })  })
+    })
+
+    it('locks the answers once the hand-in has started, so nothing changes after it', async () => {
+      api.startQuizAttempt.mockResolvedValue(started('TEST', [
+        { itemId: 100, selectedOptionId: 1000, photoUploaded: false, feedback: null, photoIds: [] },
+      ]))
+      api.submitQuizAttempt.mockReturnValue(new Promise(() => undefined)) // still on its way
+      renderPage('')
+      await begin('Începe testul')
+
+      await userEvent.click(screen.getByRole('button', { name: 'Trimite lucrarea' }))
+      await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Trimite' }))
+
+      await waitFor(() => expect(screen.getByLabelText('b) Varianta B')).toBeDisabled())
+      expect(screen.getByLabelText('a) Varianta A')).toBeDisabled()
+    })
+  })
 
   describe('a bad connection (Feature 2)', () => {
     const offline = () => new TypeError('Failed to fetch')
