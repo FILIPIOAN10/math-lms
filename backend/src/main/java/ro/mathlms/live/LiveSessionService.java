@@ -7,6 +7,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -105,12 +107,13 @@ public class LiveSessionService {
     private final StringRedisTemplate redis;
     private final LiveEvents events;
     private final Clock clock;
+    private final TransactionTemplate transactions;
 
     public LiveSessionService(TeacherScope scope, QuizRepository quizRepository, QuizItemRepository itemRepository,
                               QuizOptionRepository optionRepository, QuizAttemptRepository attemptRepository,
                               ItemResponseRepository responseRepository, EnrollmentRepository enrollmentRepository,
                               UserRepository userRepository, NamedParameterJdbcTemplate jdbc, StringRedisTemplate redis,
-                              LiveEvents events, Clock clock) {
+                              LiveEvents events, Clock clock, PlatformTransactionManager transactionManager) {
         this.scope = scope;
         this.quizRepository = quizRepository;
         this.itemRepository = itemRepository;
@@ -123,6 +126,7 @@ public class LiveSessionService {
         this.redis = redis;
         this.events = events;
         this.clock = clock;
+        this.transactions = new TransactionTemplate(transactionManager);
     }
 
     // --- the session row and its live state ---
@@ -248,6 +252,16 @@ public class LiveSessionService {
         return session;
     }
 
+    /**
+     * Holds the session's row until the transaction ends: whoever moves the session (an answer, the results, the next
+     * question, the end, the clock) does it alone, so an answer cannot slip in between a phase check and the results.
+     * Taken before the session is read, so what is read after it is current.
+     */
+    private void lock(Long id) {
+        jdbc.queryForList("select id from live_sessions where id = :id for update",
+                new MapSqlParameterSource("id", id));
+    }
+
     private Session running(Long id) {
         Session session = teachersSession(id);
         if (session.endedAt() != null) {
@@ -293,7 +307,9 @@ public class LiveSessionService {
     }
 
     /** The next question (the first one from the lobby). There is none after the last: end the session then. */
+    @Transactional
     public TeacherStateDto next(Long id) {
+        lock(id);
         Session session = running(id);
         Live now = live(session);
         List<QuizItem> questions = questions(session.quizId());
@@ -336,22 +352,28 @@ public class LiveSessionService {
         List<Long> running = jdbc.queryForList(
                 "select id from live_sessions where ended_at is null and started_at > :since",
                 new MapSqlParameterSource("since", Timestamp.from(clock.instant().minus(TTL))), Long.class);
-        long at = clock.millis();
         for (Long id : running) {
-            Session session = session(id).orElse(null);
-            if (session == null || session.endedAt() != null || !Boolean.TRUE.equals(redis.hasKey(key(id)))) {
-                continue; // no live state (Redis lost it): nothing to move on
-            }
-            Live now = live(session);
-            if (now.phase() == Phase.QUESTION && now.itemId() != null
-                    && ((now.deadline() != null && at > now.deadline() + GRACE_MS) || everyoneAnswered(id, now.itemId()))) {
-                showResults(id, now);
-            } else if (now.phase() == Phase.REVEAL) {
-                List<QuizItem> questions = questions(session.quizId());
-                Long nextAt = now.nextAt(questions.size());
-                if (nextAt != null && at >= nextAt) {
-                    show(session, now, now.index() + 1, questions.get(now.index() + 1).getId());
-                }
+            transactions.executeWithoutResult(status -> tick(id));
+        }
+    }
+
+    /** One session's tick, in its own transaction holding the session's row (see {@link #lock}). */
+    private void tick(Long id) {
+        lock(id);
+        long at = clock.millis();
+        Session session = session(id).orElse(null);
+        if (session == null || session.endedAt() != null || !Boolean.TRUE.equals(redis.hasKey(key(id)))) {
+            return; // no live state (Redis lost it): nothing to move on
+        }
+        Live now = live(session);
+        if (now.phase() == Phase.QUESTION && now.itemId() != null
+                && ((now.deadline() != null && at > now.deadline() + GRACE_MS) || everyoneAnswered(id, now.itemId()))) {
+            showResults(id, now);
+        } else if (now.phase() == Phase.REVEAL) {
+            List<QuizItem> questions = questions(session.quizId());
+            Long nextAt = now.nextAt(questions.size());
+            if (nextAt != null && at >= nextAt) {
+                show(session, now, now.index() + 1, questions.get(now.index() + 1).getId());
             }
         }
     }
@@ -362,7 +384,9 @@ public class LiveSessionService {
         return joined > 0 && count(id, itemId) >= joined;
     }
 
+    @Transactional
     public TeacherStateDto reveal(Long id) {
+        lock(id);
         Session session = running(id);
         Live now = live(session);
         if (!showResults(id, now)) {
@@ -372,7 +396,9 @@ public class LiveSessionService {
     }
 
     /** „Mai discutăm”: the question opens again (a new countdown); the answers given stay as they were. */
+    @Transactional
     public TeacherStateDto reopen(Long id) {
+        lock(id);
         Session session = running(id);
         Live now = live(session);
         if (now.phase() != Phase.REVEAL) {
@@ -390,8 +416,12 @@ public class LiveSessionService {
     public ReportDto end(Long id) {
         Session session = running(id);
         Instant now = clock.instant();
-        jdbc.update("update live_sessions set ended_at = :now where id = :id",
+        // Only one end gets through (a double tap on „Încheie”): the second waits for the first and finds it ended.
+        int closed = jdbc.update("update live_sessions set ended_at = :now where id = :id and ended_at is null",
                 new MapSqlParameterSource("now", Timestamp.from(now)).addValue("id", id));
+        if (closed == 0) {
+            throw conflict("Sesiunea s-a încheiat.");
+        }
         Quiz quiz = quizRepository.findById(session.quizId()).orElseThrow(LiveSessionService::notFound);
         Map<Long, QuizItem> items = questions(session.quizId()).stream()
                 .collect(Collectors.toMap(QuizItem::getId, i -> i, (a, b) -> a, LinkedHashMap::new));
@@ -632,8 +662,10 @@ public class LiveSessionService {
      * One answer to the question on screen, while it is open and before its deadline; the first answer stays (a second
      * one is ignored: {@code accepted} false). Another question, or a closed one, is a 409.
      */
+    @Transactional
     public AcceptedDto answer(Long id, String email, AnswerRequest request) {
         User student = student(email);
+        lock(id);
         Session session = studentsSession(id, student);
         if (session.endedAt() != null) {
             throw conflict("Sesiunea s-a încheiat.");

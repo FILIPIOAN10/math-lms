@@ -36,8 +36,13 @@ import ro.mathlms.user.UserRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -317,6 +322,32 @@ class LiveSessionIntegrationTest {
         // ended: nobody joins or answers any more, and the teacher cannot move it on
         postJson("/api/live/join", Map.of("code", code), dan, "STUDENT").andExpect(status().isNotFound());
         teacher("next", id).andExpect(status().isConflict());
+    }
+
+    @Test
+    void aDoubleTapOnEndEndsOnceAndWritesOneAttemptPerStudent() throws Exception {
+        JsonNode started = start();
+        long id = started.get("sessionId").asLong();
+        join(ana, started.get("code").asString());
+        teacher("next", id).andExpect(status().isOk());
+        answer(ana, id, choice.getId(), right.getId(), null).andExpect(status().isOk());
+
+        // both at once: one ends the session, the other waits on its row and finds it ended
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Callable<Integer> end = () -> teacher("end", id).andReturn().getResponse().getStatus();
+            List<Future<Integer>> taps = pool.invokeAll(List.of(end, end));
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> tap : taps) {
+                statuses.add(tap.get());
+            }
+            assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+        } finally {
+            pool.shutdown();
+        }
+        teacher("end", id).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select count(*) from quiz_attempts where live_session_id = ? and student_id = ?",
+                Integer.class, id, ana.getId())).isEqualTo(1);
     }
 
     @Test
