@@ -114,15 +114,23 @@ abstract class E2eBase {
      * menu (opened first), on a narrow one it is a button in the top bar. Both carry data-testid="logout".
      */
     protected void clickLogout() {
-        driver.findElements(By.cssSelector("[data-testid='account-menu']")).stream()
-                .filter(WebElement::isDisplayed)
-                .findFirst()
-                .ifPresent(WebElement::click);
-        wait.until(d -> d.findElements(By.cssSelector("[data-testid='logout']")).stream()
-                .filter(WebElement::isDisplayed)
-                .findFirst()
-                .orElse(null))
-                .click();
+        // The account menu sometimes misses a click made while the page is still settling (it renders, then the
+        // shell re-renders around it): press it again until "Ieșire" shows, instead of failing on the first try.
+        wait.until(d -> {
+            WebElement logout = d.findElements(By.cssSelector("[data-testid='logout']")).stream()
+                    .filter(WebElement::isDisplayed)
+                    .findFirst()
+                    .orElse(null);
+            if (logout != null) {
+                return logout;
+            }
+            d.findElements(By.cssSelector("[data-testid='account-menu']")).stream()
+                    .filter(WebElement::isDisplayed)
+                    .filter(menu -> !"true".equals(menu.getAttribute("aria-expanded")))
+                    .findFirst()
+                    .ifPresent(WebElement::click);
+            return null;
+        }).click();
     }
 
     protected WebElement byTestId(String testId) {

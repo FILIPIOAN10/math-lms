@@ -106,12 +106,13 @@ class LoginPageE2eTest extends E2eBase {
 
     @Test
     void eachRoleHasItsMenu() {
-        assertThat(topMenu(ADMIN)).containsExactly("Acasă", "Clase", "Teste", "Corectură", "Elevi");
-        assertThat(topMenu(TEACHER)).containsExactly("Acasă", "Clase", "Teste", "Corectură", "Elevi");
+        // Staff: the Lucru group, then Clasă (the admin's "Mai mult" links are a separate nav)
+        assertThat(topMenu(ADMIN)).containsExactly("Acasă", "Teste", "Corectură", "Mesaje", "Calendar", "Clase", "Elevi");
+        assertThat(topMenu(TEACHER)).containsExactly("Acasă", "Teste", "Corectură", "Mesaje", "Calendar", "Clase", "Elevi");
         assertThat(topMenu(STUDENT))
                 .containsExactly("Acasă", "Testele mele", "Recapitulare", "Mesaje", "Calendar"); // Exersez + Examen EN closed
-        // A parent has one page, Acasă: no menu at all
-        assertThat(topMenu(PARENT)).isEmpty();
+        // A parent: Acasă plus the messages and calendar for their children
+        assertThat(topMenu(PARENT)).containsExactly("Acasă", "Mesaje", "Calendar");
     }
 
     @Test
