@@ -80,7 +80,7 @@ public class SchoolClassService {
                 .orElseThrow(() -> new ContentNotFoundException("Teacher", teacherId));
         schoolClass.assignTeacher(teacher.getId());
         auditLog.record(AuditEvent.of(AuditAction.CLASS_UPDATED, id, schoolClass.getName())
-                .about(teacher).details("clasa a fost dată profesorului " + teacher.getFullName()));
+                .about(teacher).details("clasa a fost dată altui profesor")); // the name lives on the user row only
         return repository.save(schoolClass);
     }
 

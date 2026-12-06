@@ -61,7 +61,8 @@ class GdprErasureRulesTest {
             mock(ro.mathlms.audit.AuditLog.class), mock(ro.mathlms.studyplan.EnGoalService.class),
             mock(ro.mathlms.push.PushSubscriptionRepository.class), mock(ro.mathlms.push.NotificationPreferenceRepository.class),
             conversations, messages,
-            mock(ro.mathlms.formulas.FormulaSheetService.class), mock(ro.mathlms.mistakes.MistakeNotebookService.class));
+            mock(ro.mathlms.formulas.FormulaSheetService.class), mock(ro.mathlms.mistakes.MistakeNotebookService.class),
+            mock(org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate.class));
 
     @AfterEach
     void clearSynchronization() {

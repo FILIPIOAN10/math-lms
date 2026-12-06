@@ -4,6 +4,8 @@ import ro.mathlms.common.AfterTransaction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -87,6 +89,7 @@ public class GdprErasureService {
     private final MessageRepository messages;
     private final ro.mathlms.formulas.FormulaSheetService formulaSheet;
     private final ro.mathlms.mistakes.MistakeNotebookService mistakeNotebook;
+    private final NamedParameterJdbcTemplate jdbc;
 
     public GdprErasureService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                               VerificationTokenService tokenService, EmailService emailService,
@@ -103,7 +106,9 @@ public class GdprErasureService {
                               NotificationPreferenceRepository pushPreferences,
                               ConversationRepository conversations, MessageRepository messages,
                               ro.mathlms.formulas.FormulaSheetService formulaSheet,
-                              ro.mathlms.mistakes.MistakeNotebookService mistakeNotebook) {
+                              ro.mathlms.mistakes.MistakeNotebookService mistakeNotebook,
+                              NamedParameterJdbcTemplate jdbc) {
+        this.jdbc = jdbc;
         this.formulaSheet = formulaSheet;
         this.mistakeNotebook = mistakeNotebook;
         this.userRepository = userRepository;
@@ -206,6 +211,13 @@ public class GdprErasureService {
         pushPreferences.deleteAllByUserId(userId);
         formulaSheet.eraseStudent(userId); // 6.5: their sheet, own formulas and notes
         mistakeNotebook.eraseStudent(userId); // 6.1: the notebook, with their own notes on each mistake
+        // The bell's texts name tests and people, badges and goals and digests are the person's own activity (V86-V90):
+        // their foreign keys cascade only when the user row goes, and a tombstone keeps it.
+        var who = new MapSqlParameterSource("id", userId);
+        jdbc.update("delete from notifications where user_id = :id", who);
+        jdbc.update("delete from student_badges where student_id = :id", who);
+        jdbc.update("delete from daily_goals where student_id = :id", who);
+        jdbc.update("delete from weekly_digests where student_id = :id", who);
         List<Conversation> privateConversations = conversations.findAllByParticipantOrSubjectStudent(userId);
         if (!privateConversations.isEmpty()) {
             List<Long> conversationIds = privateConversations.stream().map(Conversation::getId).toList();

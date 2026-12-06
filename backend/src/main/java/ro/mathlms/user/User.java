@@ -370,6 +370,7 @@ public class User {
         this.parent = null;
         this.emailVerified = false;
         this.extraTimePercent = 0; // an accommodation is about the person: it goes with them
+        this.officeHoursNote = null; // free text a teacher wrote for parents: it may name them
         this.erased = true;
         this.erasedAt = Instant.now();
     }
