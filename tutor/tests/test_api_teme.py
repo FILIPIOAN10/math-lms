@@ -14,10 +14,30 @@ from tutor.api import create_app, recap_service, similar_service, solve_service
 from tutor.config import Settings
 from tutor.help_chain import Found
 from tutor.recap import RecapService
-from tutor.solver import SimilarService, SolveService, SolveUnavailable
+from tutor.solver import Asked, SimilarService, SolveService, SolveUnavailable
 
 TOKEN = "s3cret-token"
 HEADERS = {"X-Tutor-Token": TOKEN}
+
+
+@pytest.fixture(autouse=True)
+def usage_rows(monkeypatch) -> list[tuple]:
+    """The ai_usage rows a failed solve writes, caught instead of a real database."""
+    rows: list[tuple] = []
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def execute(self, sql, params):
+            assert sql.startswith("INSERT INTO ai_usage")
+            rows.append(params)
+
+    monkeypatch.setattr("tutor.api.psycopg.connect", lambda dsn: FakeConnection())
+    return rows
 
 
 def jpeg_b64() -> str:
@@ -55,6 +75,34 @@ def test_solve_with_no_answer_from_the_model_is_a_502_with_a_safe_message():
 
     assert response.status_code == 502
     assert response.json() == {"detail": "Modelul nu a dat o rezolvare; încearcă din nou mai târziu."}
+
+
+def test_a_failed_solve_still_records_the_tokens_it_paid_for(usage_rows):
+    ask = FakeAsk(lambda request, model: Asked(None, model, 7, 3))
+
+    response = app_with(ask).post("/solve", json={"statement": "x"}, headers=HEADERS)
+
+    assert response.status_code == 502
+    # two solutions, each the strong model and then the stand-in: four paid calls
+    assert usage_rows == [("tutor-solve", "tutor", 4 * 7, 4 * 3)]
+
+
+def test_failed_similar_exercises_record_the_writer_tokens(usage_rows):
+    ask = FakeAsk(lambda request, model: Asked(None, model, 7, 3))
+    body = {"statement": "Aflați $x$.", "steps": ["x = 4"], "answers": [{"label": "x", "text": "4", "sympy": "4"}]}
+
+    response = app_with(ask).post("/similar-exercises", json=body, headers=HEADERS)
+
+    assert response.status_code == 502
+    assert usage_rows == [("tutor-similar", "tutor", 2 * 7, 2 * 3)]
+
+
+def test_a_failure_with_no_tokens_writes_nothing(usage_rows):
+    response = app_with(FakeAsk(lambda request, model: Asked(None, model, 0, 0))).post(
+        "/solve", json={"statement": "x"}, headers=HEADERS)
+
+    assert response.status_code == 502
+    assert usage_rows == []
 
 
 @pytest.mark.parametrize("path", ["/solve", "/similar-exercises", "/recap"])

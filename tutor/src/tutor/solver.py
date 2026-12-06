@@ -132,7 +132,13 @@ def generation_schema(with_figure: bool) -> dict:
 
 
 class SolveError(Exception):
-    """The model gave nothing usable, even after the stand-in model (the message is safe to show)."""
+    """The model gave nothing usable, even after the stand-in model; keeps the tokens already paid for (the message
+    is safe to show)."""
+
+    def __init__(self, message: str, input_tokens: int = 0, output_tokens: int = 0):
+        super().__init__(message)
+        self.input_tokens = input_tokens
+        self.output_tokens = output_tokens
 
 
 class SolveUnavailable(Exception):
@@ -324,7 +330,11 @@ class SolveService:
         with ThreadPoolExecutor(2) as pool:
             first, second = pool.map(lambda t: self.solve_once(statement, images, t), (1.0, 0.6))
         if first.data is None or second.data is None:
-            raise SolveError("Modelul nu a dat o rezolvare; încearcă din nou mai târziu.")
+            raise SolveError(
+                "Modelul nu a dat o rezolvare; încearcă din nou mai târziu.",
+                input_tokens=first.input_tokens + second.input_tokens,
+                output_tokens=first.output_tokens + second.output_tokens,
+            )
         runs = [_run(first), _run(second)]
         return Solved(status=compare(_comparable(runs[0]), _comparable(runs[1])), runs=runs,
                       input_tokens=first.input_tokens + second.input_tokens,
@@ -357,7 +367,8 @@ class SimilarService:
         items = [item for item in items if isinstance(item, dict) and item.get("statement")] \
             if isinstance(items, list) else []
         if not items:
-            raise SolveError("Modelul nu a scris exerciții noi; încearcă din nou mai târziu.")
+            raise SolveError("Modelul nu a scris exerciții noi; încearcă din nou mai târziu.",
+                             input_tokens=written.input_tokens, output_tokens=written.output_tokens)
         with ThreadPoolExecutor(min(len(items[:count]), 3)) as pool:
             checked = list(pool.map(lambda item: self._check(item, original, with_figure), items[:count]))
         return Generated(exercises=[exercise for exercise, _, _ in checked],

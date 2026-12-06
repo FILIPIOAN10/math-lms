@@ -28,10 +28,12 @@ Run:  uv run uvicorn tutor.api:app --port 8001
 import base64
 import binascii
 import hmac
+import logging
 from collections.abc import Callable
 from functools import lru_cache
 from typing import Annotated, Literal
 
+import psycopg
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
@@ -246,6 +248,22 @@ def recap_service() -> RecapService:
     return RecapService.from_settings(get_settings())
 
 
+def record_failed_usage(settings: Settings, feature: str, error: SolveError) -> None:
+    """A failed solve still paid for its tokens: write them to ai_usage, where the admin reads the AI bill. A database
+    problem here is logged and never hides the 502 the caller gets."""
+    if error.input_tokens == 0 and error.output_tokens == 0:
+        return
+    try:
+        with psycopg.connect(settings.psycopg_dsn) as conn:
+            conn.execute(
+                "INSERT INTO ai_usage (feature, model, input_tokens, output_tokens, created_at)"
+                " VALUES (%s, %s, %s, %s, CURRENT_TIMESTAMP)",
+                (feature, "tutor", error.input_tokens, error.output_tokens),
+            )
+    except psycopg.Error:
+        logging.getLogger(__name__).exception("Could not record failed tutor usage")
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(title="math-lms tutor", docs_url=None, redoc_url=None, openapi_url=None)
@@ -319,6 +337,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             solved = service.solve(request.statement, _jpegs(request.images))
         except SolveError as e:
+            record_failed_usage(settings, "tutor-solve", e)
             raise HTTPException(502, str(e)) from e
         return SolveResponse(
             status=solved.status, runs=solved.runs, input_tokens=solved.input_tokens,
@@ -333,6 +352,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 request.statement, request.steps, [Answer(**a.model_dump()) for a in request.answers],
                 images=_jpegs(request.images), count=request.count, with_figure=request.with_figure)
         except SolveError as e:
+            record_failed_usage(settings, "tutor-similar", e)
             raise HTTPException(502, str(e)) from e
         return SimilarResponse(
             exercises=generated.exercises, input_tokens=generated.input_tokens, output_tokens=generated.output_tokens,
