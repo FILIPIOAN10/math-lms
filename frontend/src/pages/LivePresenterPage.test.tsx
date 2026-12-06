@@ -52,6 +52,14 @@ describe('LivePresenterPage', () => {
     expect(await screen.findByTestId('live-statement')).toHaveTextContent('Cât face 2 + 2?')
   })
 
+  it('leaves the results to the server when the countdown runs out (it waits for a late answer first)', async () => {
+    api.getLiveTeacherState.mockResolvedValue(state({ phase: 'QUESTION', question, deadline: Date.now() - 1000, timerSeconds: 20 }))
+    renderPage()
+    expect(await screen.findByTestId('live-statement')).toHaveTextContent('Cât face 2 + 2?')
+    await new Promise((resolve) => setTimeout(resolve, 600)) // a few ticks of the page's clock
+    expect(api.liveAction).not.toHaveBeenCalled()
+  })
+
   it('after the reveal says when the next question comes by itself', async () => {
     api.getLiveTeacherState.mockResolvedValue(state({ phase: 'REVEAL', question, nextAt: Date.now() + 2_500 }))
     renderPage()

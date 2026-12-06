@@ -32,7 +32,6 @@ export function LivePresenterPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [now, setNow] = useState(() => Date.now())
-  const autoRevealed = useRef<string | null>(null)
 
   const refresh = useCallback(() => {
     getLiveTeacherState(id)
@@ -75,17 +74,9 @@ export function LivePresenterPage() {
     }
   }, [id, refresh])
 
+  // When the countdown runs out the server shows the results by itself, after its grace second (a late answer still
+  // counts), and the page hears it through followLive; Space still shows them sooner.
   const left = state?.phase === 'QUESTION' ? secondsLeft(state.deadline, now) : null
-  // the countdown ran out: show the results once, as the teacher would
-  useEffect(() => {
-    if (left === 0 && state?.question && !busy) {
-      const key = `${state.question.id}:${state.deadline}`
-      if (autoRevealed.current !== key) {
-        autoRevealed.current = key
-        void act('reveal')
-      }
-    }
-  }, [left, state, busy, act])
 
   const { confirm, dialog } = useConfirm()
   // while the question is open the keys belong to the dialog, not to the session
