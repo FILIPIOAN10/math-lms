@@ -24,6 +24,8 @@ import { HomeSection } from '@/components/home/HomeBits'
 import { MasteryList } from '@/components/MasteryList'
 import { EnMasteryList } from '@/components/EnMasteryList'
 import { LoadingCards } from '@/components/LoadingCards'
+import { EnPredictionCard } from '@/components/EnPredictionCard'
+import { WeakSpotsSection } from '@/components/WeakSpotsSection'
 
 /** The student's own progress: their level per chapter (tests and practice), and how every graded test went over time. */
 export function StudentProgressPage() {
@@ -60,6 +62,10 @@ export function StudentProgressPage() {
   return (
     <Page width="work">
       <PageHeader title="Progresul meu" description="Cât de bine stăpânești fiecare capitol și cum au mers testele notate." />
+
+      {/* Moved here from Acasă: the EN estimate and the three weakest chapters (each loads its own data). */}
+      <EnPredictionCard />
+      <WeakSpotsSection />
 
       {game && (
         <HomeSection title="Obiectivul zilnic">

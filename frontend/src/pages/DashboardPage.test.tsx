@@ -46,6 +46,7 @@ const api = vi.hoisted(() => ({
   getChildLatestDigest: vi.fn(),
   hideChecklist: vi.fn(),
   markBadgesSeen: vi.fn(),
+  getMistakeNotebook: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -67,6 +68,12 @@ const point = (over: Partial<ProgressPointDto>): ProgressPointDto => ({
   attemptId: 7, quizId: 3, quizTitle: 'Simulare EN', submittedAt: inDays(-1), score: 8, maxScore: 11, percent: 73, ...over,
 })
 
+/** The student's home has drawn its data (the placeholders are gone). */
+async function homeLoaded() {
+  await waitFor(() => expect(screen.queryAllByTestId('skeleton-card')).toHaveLength(0))
+  await waitFor(() => expect(api.getReviewToday).toHaveBeenCalled())
+}
+
 function renderHome() {
   return render(
     <MemoryRouter>
@@ -85,6 +92,7 @@ beforeEach(() => {
   api.getChildLatestDigest.mockResolvedValue(null)
   api.hideChecklist.mockResolvedValue(undefined)
   api.markBadgesSeen.mockResolvedValue(undefined)
+  api.getMistakeNotebook.mockResolvedValue({ open: 0, learned: 0, chapters: [] })
   api.getMyAnnouncements.mockResolvedValue([])
   api.markAnnouncementRead.mockResolvedValue(undefined)
 })
@@ -98,7 +106,7 @@ describe('DashboardPage — student', () => {
     api.getReviewToday.mockResolvedValue({ limit: 10, doneToday: 0, remainingToday: 0, streak: 0, totalCards: 0, mastered: 0, questions: [] })
   })
 
-  it('a new student gets "Primii pași" from their own data and picks a daily goal there', async () => {
+  it('a new student gets "Primii pași" from their own data, as one line first', async () => {
     api.getGamification.mockResolvedValue({ badges: [], dailyGoal: null })
     api.getMyEnGoal.mockResolvedValue({ target: 8, examDate: null, daysLeft: null })
     renderHome()
@@ -111,21 +119,25 @@ describe('DashboardPage — student', () => {
     const steps = screen.getByTestId('first-run')
     expect(within(steps).getByText('Fă primul test')).toBeInTheDocument()
     expect(within(steps).getByTestId('first-run-done-steps')).toHaveTextContent('Alege-ți ținta la EN')
-    expect(screen.getByTestId('daily-goal')).toHaveTextContent('Alege-ți obiectivul zilnic')
+    // The goal is chosen on Progresul meu now; Acasă has no goal card to fill in.
+    expect(screen.queryByTestId('daily-goal')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('daily-goal-line')).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Ascunde' }))
     expect(api.hideChecklist).toHaveBeenCalledTimes(1)
     expect(screen.queryByTestId('first-run')).not.toBeInTheDocument()
   })
 
-  it('a new badge shows once, with the daily goal ring', async () => {
+  it('a new badge shows once, with the daily goal as one line', async () => {
     api.getGamification.mockResolvedValue({
       badges: [{ code: 'PERFECT_TEST', title: 'Test perfect', detail: 'Fracții', earnedAt: inDays(0), seen: false }],
       dailyGoal: { kind: 'QUESTIONS', target: 10, done: 4, reached: false },
     })
     renderHome()
     expect(await screen.findByText('Insignă nouă: Test perfect')).toBeInTheDocument()
-    expect(screen.getByTestId('daily-goal')).toHaveTextContent('4 din 10 întrebări azi')
+    const goal = screen.getByTestId('daily-goal-line')
+    expect(goal).toHaveTextContent('Obiectivul zilnic: 4 din 10 întrebări azi')
+    expect(goal).toHaveAttribute('href', '/progress')
   })
 
   it('greets the student by name', async () => {
@@ -239,22 +251,38 @@ describe('DashboardPage — student', () => {
     expect(screen.getAllByTestId('skeleton-card').length).toBeGreaterThan(0)
   })
 
-  it('shows no number where the grade goes before the first grade', async () => {
-    renderHome()
+  it('"Pentru tine" shows only what there is to do (no fixed Simulare EN row), and nothing when there is nothing', async () => {
+    const first = renderHome()
+    await homeLoaded()
+    expect(screen.queryByRole('heading', { name: 'Pentru tine' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('home-simulation')).not.toBeInTheDocument()
+    first.unmount()
 
-    const grade = await screen.findByTestId('latest-grade')
-    expect(grade).toHaveTextContent('Nicio notă încă')
-    expect(grade.textContent).not.toMatch(/[0-9]/)
+    api.getMistakeNotebook.mockResolvedValue({
+      open: 3, learned: 0, chapters: [{ chapterId: 1, code: 'A4', title: 'Fracții', open: 3, learned: 0, entries: [] }],
+    })
+    renderHome()
+    expect(await screen.findByTestId('home-mistakes')).toHaveTextContent('3 greșeli de lucrat din A4')
+    expect(screen.queryByTestId('home-simulation')).not.toBeInTheDocument()
   })
 
-  it('says quietly that nothing waits for the teacher, instead of a big 0', async () => {
+  it('shows no Rezultate section before the first grade', async () => {
+    renderHome()
+    await homeLoaded()
+
+    expect(screen.queryByTestId('latest-grade')).not.toBeInTheDocument()
+    expect(screen.queryByText('Nicio notă încă', { exact: false })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Rezultate' })).not.toBeInTheDocument()
+  })
+
+  it('says nothing when nothing waits for the teacher, instead of a big 0', async () => {
     api.getMyProgress.mockResolvedValue([point({})])
     api.getMyAttempts.mockResolvedValue([])
     renderHome()
 
     await screen.findByTestId('latest-grade')
     expect(screen.queryByTestId('awaiting-grading')).not.toBeInTheDocument()
-    expect(screen.getByText('Nimic nu așteaptă corectura.')).toBeInTheDocument()
+    expect(screen.queryByText('Nimic nu așteaptă corectura.')).not.toBeInTheDocument()
   })
 
   it('S3: collapses several new grades into one row that leads to the list', async () => {
@@ -339,7 +367,7 @@ describe('DashboardPage — student', () => {
     api.getReviewToday.mockReturnValue(new Promise((resolve) => { answer = resolve }))
     renderHome()
 
-    await screen.findByTestId('latest-grade')
+    await waitFor(() => expect(screen.queryAllByTestId('skeleton-card')).toHaveLength(0))
     expect(screen.queryByTestId('home-all-clear')).not.toBeInTheDocument()
     answer({ limit: 10, doneToday: 0, remainingToday: 2, streak: 0, totalCards: 3, mastered: 0, questions: [] })
     expect(await screen.findByText('2 întrebări de recapitulat azi')).toBeInTheDocument()
@@ -349,7 +377,7 @@ describe('DashboardPage — student', () => {
     api.getMyAttempts.mockResolvedValue([attempt({ newResult: false })])
     renderHome()
 
-    await screen.findByTestId('latest-grade')
+    await homeLoaded()
     expect(screen.queryByTestId('home-new-result')).not.toBeInTheDocument()
   })
 
@@ -834,10 +862,12 @@ describe('DashboardPage — student review', () => {
     expect(within(card).getByRole('link', { name: 'Începe recapitularea' })).toHaveAttribute('href', '/review')
   })
 
-  it('says when today is done', async () => {
+  it('shows no review card once today is done', async () => {
     api.getReviewToday.mockResolvedValue({ limit: 10, doneToday: 4, remainingToday: 0, streak: 5, totalCards: 9, mastered: 0, questions: [] })
     renderHome()
-    expect(await screen.findByTestId('home-review')).toHaveTextContent('Gata pe azi ✓')
+    await homeLoaded()
+    expect(screen.queryByTestId('home-review')).not.toBeInTheDocument()
+    expect(screen.queryByText('Gata pe azi ✓')).not.toBeInTheDocument()
   })
 
   it('shows nothing before the student has any question to review', async () => {

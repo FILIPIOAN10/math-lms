@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Award, CalendarDays, ChevronRight, NotebookPen, Timer, type LucideIcon } from 'lucide-react'
+import { Award, CalendarDays, ChevronRight, NotebookPen, Target, type LucideIcon } from 'lucide-react'
 import { AnnouncementsStrip } from '@/components/Announcements'
 import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
@@ -16,6 +16,7 @@ import {
   getMyProgress,
   getReviewToday,
   hideChecklist,
+  type DailyGoal,
   type Gamification,
   type MyAttemptDto,
   type WeeklyDigest,
@@ -26,13 +27,13 @@ import {
 import { errorMessage } from '@/lib/errors'
 import { formatDate, roCount } from '@/lib/format'
 import { scoreLine } from '@/lib/grades'
-import { EmptyArt, StreakPill } from '@/components/EmptyArt'
+import { StreakPill } from '@/components/EmptyArt'
 import { GradeFigure } from '@/components/GradeFigure'
 import { NewResultBadge } from '@/components/NewResultBadge'
 import { latestGrade, studentFirstRunSteps, todoAssignments } from '@/lib/home'
 import { FirstRunChecklist } from '@/components/home/FirstRunChecklist'
-import { DailyGoalCard, NewBadges } from '@/components/Gamification'
-import { digestWeekLabel, showDigestCard } from '@/lib/gamification'
+import { NewBadges } from '@/components/Gamification'
+import { digestWeekLabel, goalLine, showDigestCard } from '@/lib/gamification'
 import { useAuth } from '@/context/AuthContext'
 import { LoadingCards } from '@/components/LoadingCards'
 import { useCached } from '@/lib/useCached'
@@ -44,8 +45,6 @@ import { ClockLine, ClockPill } from '@/components/TestClock'
 import { clockNote, elapsedClock, runningClock } from '@/lib/countdown'
 import { useNow } from '@/lib/useNow'
 import { cn } from '@/lib/utils'
-import { WeakSpotsSection } from '@/components/WeakSpotsSection'
-import { EnPredictionCard } from '@/components/EnPredictionCard'
 import { UpcomingCalendarCard } from '@/components/calendar/UpcomingCalendarCard'
 
 interface StudentData {
@@ -105,53 +104,45 @@ function ForYouCard({ newResults, digest, mistakesLine }: {
   mistakesLine: string | null
 }) {
   const only = newResults.length === 1 ? newResults[0] : null
+  // At most two rows, in this order; nothing to say = no card at all.
+  const rows = [
+    newResults.length > 0 && (
+      <ForYouRow key="result" testId="home-new-result" icon={Award} badge={<NewResultBadge />}
+        title={only ? only.quizTitle : roCount(newResults.length, 'notă nouă', 'note noi')}
+        line={only ? only.score !== null && scoreLine(only.score, only.maxScore) : newResults.map((a) => a.quizTitle).join(' · ')}
+        to={only ? `/quizzes/attempts/${only.attemptId}/result` : '/quizzes'}
+        action={only ? 'Vezi rezultatul' : 'Vezi notele'} />
+    ),
+    mistakesLine && (
+      <ForYouRow key="mistakes" testId="home-mistakes" icon={NotebookPen} title="Caietul de greșeli"
+        line={mistakesLine} to="/caiet-greseli" action="Reîncearcă-le" />
+    ),
+    digest && (
+      <ForYouRow key="digest" testId="home-digest" icon={CalendarDays}
+        title={`Săptămâna ta (${digestWeekLabel(digest.weekStart, digest.weekEnd)})`}
+        line={digest.quiet ? 'O săptămână liniștită. Începe azi cu câteva întrebări.'
+          : `${roCount(digest.questions, 'întrebare', 'întrebări')}, ${roCount(digest.testsHandedIn, 'test predat', 'teste predate')}.`}
+        to="/saptamana" action="Vezi rezumatul" />
+    ),
+  ].filter(Boolean).slice(0, 2)
+  if (rows.length === 0) return null
   return (
     <HomeSection title="Pentru tine">
       <Card className="gap-0 py-0">
-        <ul className="divide-y divide-border">
-          {newResults.length > 0 && (
-            <ForYouRow
-              testId="home-new-result"
-              icon={Award}
-              badge={<NewResultBadge />}
-              title={only ? only.quizTitle : roCount(newResults.length, 'notă nouă', 'note noi')}
-              line={only ? only.score !== null && scoreLine(only.score, only.maxScore) : newResults.map((a) => a.quizTitle).join(' · ')}
-              to={only ? `/quizzes/attempts/${only.attemptId}/result` : '/quizzes'}
-              action={only ? 'Vezi rezultatul' : 'Vezi notele'}
-            />
-          )}
-          {digest && (
-            <ForYouRow
-              testId="home-digest"
-              icon={CalendarDays}
-              title={`Săptămâna ta (${digestWeekLabel(digest.weekStart, digest.weekEnd)})`}
-              line={digest.quiet ? 'O săptămână liniștită. Începe azi cu câteva întrebări.'
-                : `${roCount(digest.questions, 'întrebare', 'întrebări')}, ${roCount(digest.testsHandedIn, 'test predat', 'teste predate')}.`}
-              to="/saptamana"
-              action="Vezi rezumatul"
-            />
-          )}
-          {mistakesLine && (
-            <ForYouRow
-              testId="home-mistakes"
-              icon={NotebookPen}
-              title="Caietul de greșeli"
-              line={mistakesLine}
-              to="/caiet-greseli"
-              action="Reîncearcă-le"
-            />
-          )}
-          <ForYouRow
-            testId="home-simulation"
-            icon={Timer}
-            title="Simulare EN"
-            line="Un subiect întreg în 120 de minute, cu nota ca la examen."
-            to="/simulare"
-            action="Vezi simularea"
-          />
-        </ul>
+        <ul className="divide-y divide-border">{rows}</ul>
       </Card>
     </HomeSection>
+  )
+}
+
+/** The daily goal as one quiet line; the full card, with "Schimbă", is on Progresul meu. */
+function DailyGoalLine({ goal }: { goal: DailyGoal }) {
+  return (
+    <Link to="/progress" data-testid="daily-goal-line"
+          className="flex items-center gap-2 rounded-lg px-1 py-1 text-sm text-muted-foreground hover:text-foreground">
+      <Target aria-hidden="true" className="size-4 shrink-0" />
+      <span>{goal.reached ? 'Obiectivul de azi e atins 🎉' : `Obiectivul zilnic: ${goalLine(goal)}`}</span>
+    </Link>
   )
 }
 
@@ -396,47 +387,35 @@ export function StudentHome() {
       }
       side={
         <>
-      {game && <DailyGoalCard goal={game.dailyGoal} onChange={(dailyGoal) => setGame({ ...game, dailyGoal })} />}
       <UpcomingCalendarCard />
-      <EnPredictionCard />
-      {review && review.totalCards > 0 && hero !== 'review' && (
+      {game?.dailyGoal && <DailyGoalLine goal={game.dailyGoal} />}
+      {review && review.remainingToday > 0 && hero !== 'review' && (
         <HomeSection title="Recapitulare">
           <Card data-testid="home-review">
             <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4 text-sm">
-              {review.remainingToday > 0 ? (
-                <p className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{roCount(review.remainingToday, 'întrebare', 'întrebări')} de recapitulat azi</span>
-                  {review.streak > 0 && <StreakPill>seria {roCount(review.streak, 'zi', 'zile')}</StreakPill>}
-                </p>
-              ) : (
-                <p className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-success-foreground">Gata pe azi ✓</span>
-                  {review.streak > 0 && <StreakPill>seria {roCount(review.streak, 'zi', 'zile')}</StreakPill>}
-                </p>
-              )}
-              {review.remainingToday > 0 && (
-                <Link to="/review" className={buttonVariants({ size: 'sm' })}>Începe recapitularea</Link>
-              )}
+              <p className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">{roCount(review.remainingToday, 'întrebare', 'întrebări')} de recapitulat azi</span>
+                {review.streak > 0 && <StreakPill>seria {roCount(review.streak, 'zi', 'zile')}</StreakPill>}
+              </p>
+              <Link to="/review" className={buttonVariants({ size: 'sm' })}>Începe recapitularea</Link>
             </CardContent>
           </Card>
         </HomeSection>
       )}
-      <WeakSpotsSection />
-      <HomeSection
-        title="Rezultate"
-        action={
-          <Link to="/progress" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-            Vezi progresul
-          </Link>
-        }
-      >
-        {/* Nothing waiting is a quiet line under the grade, not a card with a big 0 next to it. */}
-        <div className={awaiting > 0 ? 'grid gap-3 sm:grid-cols-[2fr_1fr]' : 'space-y-2'}>
-          <Card data-testid="latest-grade">
-            <CardContent className="space-y-1 py-4">
-              <p className="text-xs font-medium text-muted-foreground">Ultima notă</p>
-              {last ? (
-                <>
+      {(last || awaiting > 0) && (
+        <HomeSection
+          title="Rezultate"
+          action={
+            <Link to="/progress" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+              Vezi progresul
+            </Link>
+          }
+        >
+          <div className="space-y-3">
+            {last && (
+              <Card data-testid="latest-grade">
+                <CardContent className="space-y-1 py-4">
+                  <p className="text-xs font-medium text-muted-foreground">Ultima notă</p>
                   <GradeFigure score={last.score} maxScore={last.maxScore} />
                   <p className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
                     <span className="min-w-0 truncate">
@@ -449,29 +428,17 @@ export function StudentHome() {
                       Vezi rezultatul
                     </Link>
                   </p>
-                </>
-              ) : (
-                <div className="flex items-center gap-3">
-                  {/* The plain x², not a number: anything numeric in this spot reads as a grade. */}
-                  <EmptyArt />
-                  <p className="text-sm text-muted-foreground">Nicio notă încă. Apare după primul test corectat.</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-          {awaiting > 0 ? (
-            <Card>
-              <CardContent className="space-y-1 py-4">
-                <p className="text-xs font-medium text-muted-foreground">În corectare</p>
-                <p data-testid="awaiting-grading" className="text-3xl font-semibold">{awaiting}</p>
-                <p className="text-sm text-muted-foreground">Le corectează profesorul.</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <p className="text-sm text-muted-foreground">Nimic nu așteaptă corectura.</p>
-          )}
-        </div>
-      </HomeSection>
+                </CardContent>
+              </Card>
+            )}
+            {awaiting > 0 && (
+              <p data-testid="awaiting-grading" className="text-sm text-muted-foreground">
+                {roCount(awaiting, 'lucrare e', 'lucrări sunt')} la profesor, în corectare.
+              </p>
+            )}
+          </div>
+        </HomeSection>
+      )}
         </>
       }
     />
