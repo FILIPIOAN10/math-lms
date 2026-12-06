@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { GradeByItem } from '@/components/GradeByItem'
-import type { AdminAttemptDetail, AdminItemReview } from '@/lib/api'
+import { ApiError, type AdminAttemptDetail, type AdminItemReview } from '@/lib/api'
 
 const item = (itemId: number, over: Partial<AdminItemReview> = {}): AdminItemReview => ({
   itemId, position: itemId, type: 'OPEN', statement: `Enunț ${itemId}`, points: 5, barem: `Barem ${itemId}`,
@@ -87,6 +87,27 @@ describe('GradeByItem', () => {
 
     expect(await screen.findByText('Propunere AI: 4 / 5 p')).toBeInTheDocument()
     expect(getAiProposals).toHaveBeenCalledTimes(3)
+  })
+
+  it('says when the proposals could not load: no retrying after a refusal, "Reîncearcă" loads them again', async () => {
+    const done = { itemId: 2, status: 'DONE' as const, points: 4, parts: [], reason: 'Gata.', confidence: 'HIGH' as const, error: null }
+    const getAiProposals = vi.fn()
+      .mockRejectedValueOnce(new ApiError(403, 'Nu ai acces.'))
+      .mockResolvedValue([done])
+    render(
+      <GradeByItem
+        quizTitle="Simulare EN" attemptIds={[50]} onExit={vi.fn()} aiOn aiPollMs={0} getAiProposals={getAiProposals}
+        getAttemptForGrading={(id: number) => Promise.resolve(paper(id, 'Ana'))}
+        attemptPhotoUrl={(a, i, p) => `/photo/${a}/${i}/${p}`}
+      />,
+    )
+
+    expect(await screen.findByText(/Propunerile AI nu s-au încărcat/)).toBeInTheDocument()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(getAiProposals).toHaveBeenCalledTimes(1)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reîncearcă' }))
+    expect(await screen.findByText('Propunere AI: 4 / 5 p')).toBeInTheDocument()
   })
 
   it('puts the photo beside the points, for a wide screen, and keeps one column without a photo', async () => {

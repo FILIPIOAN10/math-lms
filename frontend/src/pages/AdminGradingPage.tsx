@@ -52,8 +52,10 @@ import {
   type AdminItemReview,
   type TutorLessonLink,
   type QuizAttemptStatus,
+  ApiError,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { PageRetryContext } from '@/lib/pageRetry'
 import { scoreLine } from '@/lib/grades'
 import { roCount } from '@/lib/format'
 import { FILTER_FROM, matchesQuery } from '@/lib/search'
@@ -614,34 +616,39 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
   })
   // The test of the open paper (the detail itself does not name it; the list it was opened from does).
   const detailQuizId = attempts.find((a) => a.attemptId === paperId)?.quizId ?? null
-  const pending = Object.values(proposals).some((p) => p.status === 'QUEUED' || p.status === 'RUNNING')
-  // Once per paper opened...
-  useEffect(() => {
-    if (!aiOn || paperId === null) return
-    let cancelled = false
-    getAiProposals(paperId)
-      .then((list) => !cancelled && setProposals(Object.fromEntries(list.map((p) => [p.itemId, p]))))
-      .catch(() => undefined) // no proposals shown, grading works as before
-    return () => {
-      cancelled = true
-    }
-  }, [aiOn, paperId])
-  // ...then again every aiPollMs while the AI is still working on some (each answer re-arms the timer; a failed poll
-  // re-arms it through pollTick, or the proposals would stay "în lucru" for good).
+  // The open paper's AI proposals: loaded once, then again every aiPollMs while the AI is still working on some. A
+  // failed load says so and retries by itself (at most three times, never after a refusal); "Reîncearcă" and a new
+  // request start it again through pollTick.
+  const [proposalError, setProposalError] = useState<string | null>(null)
   const [pollTick, setPollTick] = useState(0)
   useEffect(() => {
-    if (!aiOn || paperId === null || !pending) return
+    setProposalError(null)
+    if (!aiOn || paperId === null) return
     let cancelled = false
-    const timer = setTimeout(() => {
-      getAiProposals(paperId)
-        .then((list) => !cancelled && setProposals(Object.fromEntries(list.map((p) => [p.itemId, p]))))
-        .catch(() => !cancelled && setPollTick((t) => t + 1)) // a missed poll is retried by the next one
-    }, aiPollMs)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let failures = 0
+    async function load() {
+      try {
+        const list = await getAiProposals(paperId!)
+        if (cancelled) return
+        failures = 0
+        setProposalError(null)
+        setProposals(Object.fromEntries(list.map((p) => [p.itemId, p])))
+        if (list.some((p) => p.status === 'QUEUED' || p.status === 'RUNNING')) timer = setTimeout(() => void load(), aiPollMs)
+      } catch (e) {
+        if (cancelled) return
+        setProposalError(`Propunerile AI nu s-au încărcat. ${errorMessage(e)}`)
+        failures += 1
+        const refused = e instanceof ApiError && e.status >= 400 && e.status < 500
+        if (!refused && failures < 3) timer = setTimeout(() => void load(), aiPollMs)
+      }
+    }
+    void load()
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [aiOn, paperId, pending, aiPollMs, proposals, pollTick])
+  }, [aiOn, paperId, aiPollMs, pollTick])
   async function askAi(itemId: number) {
     if (paperId === null) return
     const asked = paperId
@@ -650,6 +657,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
       // Two papers of a test share their questions: the answer must not land on the paper opened meanwhile.
       if (openPaper.current !== asked) return
       setProposals((all) => ({ ...all, [itemId]: queued }))
+      setPollTick((t) => t + 1) // follow it until the AI is done
     } catch (e) {
       if (openPaper.current === asked) setError(errorMessage(e))
     }
@@ -682,6 +690,11 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
         />
 
         {loadError && <ErrorState message={loadError} />}
+        {aiOn && proposalError && (
+          <PageRetryContext.Provider value={() => setPollTick((t) => t + 1)}>
+            <ErrorState message={proposalError} kind="server" />
+          </PageRetryContext.Provider>
+        )}
         {error && <p className="text-sm text-destructive">{error}</p>}
         {notice && !detail && !byItem && <p role="status" className="text-sm text-success-foreground">{notice}</p>}
         {undoable && !byItem && (
@@ -812,11 +825,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
                   <AiAutoProposalsSwitch
                     key={detailQuizId}
                     quizId={detailQuizId}
-                    onQueued={() => {
-                      getAiProposals(detail.attemptId)
-                        .then((list) => setProposals(Object.fromEntries(list.map((p) => [p.itemId, p]))))
-                        .catch(() => undefined)
-                    }}
+                    onQueued={() => setPollTick((t) => t + 1)}
                   />
                 </CardContent>
               </Card>

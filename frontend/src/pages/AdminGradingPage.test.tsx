@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminGradingPage } from '@/pages/AdminGradingPage'
-import type { AdminAttemptDetail, AdminAttemptSummary } from '@/lib/api'
+import { ApiError, type AdminAttemptDetail, type AdminAttemptSummary, type AiProposal } from '@/lib/api'
 import { NAV_COUNTS_CHANGED } from '@/lib/roles'
 
 const api = vi.hoisted(() => ({
@@ -788,14 +788,17 @@ describe('AdminGradingPage', () => {
     })
 
     it('says the AI is still working, and shows the proposal once it is ready', async () => {
+      let ready: (list: AiProposal[]) => void = () => undefined
       api.getAiProposals
         .mockResolvedValueOnce([{ itemId: 101, status: 'RUNNING', points: null, parts: [], reason: null, confidence: null, error: null }])
+        .mockImplementationOnce(() => new Promise((resolve) => { ready = resolve })) // the next look, answered later
         .mockResolvedValue([done])
       render(<MemoryRouter initialEntries={['/admin/grading']}><AdminGradingPage aiPollMs={0} /></MemoryRouter>)
       api.getAttemptForGrading.mockResolvedValue(enProblem())
       await userEvent.click(await screen.findByTestId('attempt-open'))
 
       expect(await screen.findByText(/AI-ul citește rezolvarea/)).toBeInTheDocument()
+      await act(async () => ready([done]))
       expect(await screen.findByText('Propunere AI: 4 / 5 p')).toBeInTheDocument()
       const calls = api.getAiProposals.mock.calls.length
       await new Promise((r) => setTimeout(r, 50))
@@ -815,10 +818,26 @@ describe('AdminGradingPage', () => {
       expect(api.getAiProposals.mock.calls.length).toBeGreaterThanOrEqual(3)
     })
 
+    it('says when the proposals could not load: no retrying after a refusal, "Reîncearcă" loads them again', async () => {
+      api.getAiProposals.mockRejectedValueOnce(new ApiError(403, 'Nu ai acces.')).mockResolvedValue([done])
+      render(<MemoryRouter initialEntries={['/admin/grading']}><AdminGradingPage aiPollMs={0} /></MemoryRouter>)
+      api.getAttemptForGrading.mockResolvedValue(enProblem())
+      await userEvent.click(await screen.findByTestId('attempt-open'))
+
+      expect(await screen.findByText(/Propunerile AI nu s-au încărcat/)).toBeInTheDocument()
+      await new Promise((r) => setTimeout(r, 50))
+      expect(api.getAiProposals).toHaveBeenCalledTimes(1) // a refusal is not asked again by itself
+
+      await userEvent.click(screen.getByRole('button', { name: 'Reîncearcă' }))
+      expect(await screen.findByText('Propunere AI: 4 / 5 p')).toBeInTheDocument()
+      expect(screen.queryByText(/Propunerile AI nu s-au încărcat/)).not.toBeInTheDocument()
+    })
+
     it('says why a proposal failed and asks again', async () => {
-      api.getAiProposals.mockResolvedValue([{ itemId: 101, status: 'FAILED', points: null, parts: [], reason: null,
-        confidence: null, error: 'Google nu răspunde acum.' }])
-      api.requestAiProposal.mockResolvedValue({ itemId: 101, status: 'QUEUED', points: null, parts: [], reason: null, confidence: null, error: null })
+      const queued = { itemId: 101, status: 'QUEUED' as const, points: null, parts: [], reason: null, confidence: null, error: null }
+      api.getAiProposals.mockResolvedValueOnce([{ itemId: 101, status: 'FAILED', points: null, parts: [], reason: null,
+        confidence: null, error: 'Google nu răspunde acum.' }]).mockResolvedValue([queued]) // asked again: in the queue
+      api.requestAiProposal.mockResolvedValue(queued)
       await openAttempt(enProblem())
 
       expect(await screen.findByTestId('ai-proposal')).toHaveTextContent('Google nu răspunde acum.')

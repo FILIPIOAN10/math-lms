@@ -16,11 +16,13 @@ import {
   gradeOpenItem as gradeOpenItemRequest,
   gradeOpenItemParts as gradeOpenItemPartsRequest,
   requestAiProposal as requestAiProposalRequest,
+  ApiError,
   type AdminAttemptDetail,
   type AiProposal,
   type AdminItemReview,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { PageRetryContext } from '@/lib/pageRetry'
 import { roCount } from '@/lib/format'
 import { numberItems, parseSection } from '@/lib/sections'
 import { cn } from '@/lib/utils'
@@ -123,41 +125,41 @@ export function GradeByItem({
     }
   }, [attemptIds, getAttemptForGrading])
 
-  // The AI's proposals by paper, then by question - loaded when a paper is first shown.
+  // The AI's proposals by paper, then by question: loaded when a paper is shown, then again every aiPollMs while the
+  // AI still works on one of its answers. A failed load says so and retries by itself (at most three times, never
+  // after a refusal); "Reîncearcă" and a new request start it again through pollTick.
   const [proposals, setProposals] = useState<Record<number, Record<number, AiProposal>>>({})
   const shownPaper = papers ? papers[Math.min(index, papers.length - 1)]?.attemptId ?? null : null
-  useEffect(() => {
-    if (!aiOn || shownPaper === null || proposals[shownPaper]) return
-    let cancelled = false
-    getAiProposals(shownPaper)
-      .then((list) => !cancelled && setProposals((all) => ({
-        ...all, [shownPaper]: Object.fromEntries(list.map((p) => [p.itemId, p])),
-      })))
-      .catch(() => undefined) // no proposal shown, grading works as before
-    return () => {
-      cancelled = true
-    }
-  }, [aiOn, shownPaper, proposals, getAiProposals])
-  // While the AI still works on one of this paper's answers, look again every aiPollMs; a failed look re-arms the
-  // timer through pollTick, so a proposal never stays "în lucru" after a lost connection.
-  const waiting = shownPaper !== null
-    && Object.values(proposals[shownPaper] ?? {}).some((p) => p.status === 'QUEUED' || p.status === 'RUNNING')
+  const [proposalError, setProposalError] = useState<string | null>(null)
   const [pollTick, setPollTick] = useState(0)
   useEffect(() => {
-    if (!aiOn || shownPaper === null || !waiting) return
+    setProposalError(null)
+    if (!aiOn || shownPaper === null) return
     let cancelled = false
-    const timer = setTimeout(() => {
-      getAiProposals(shownPaper)
-        .then((list) => !cancelled && setProposals((all) => ({
-          ...all, [shownPaper]: Object.fromEntries(list.map((p) => [p.itemId, p])),
-        })))
-        .catch(() => !cancelled && setPollTick((t) => t + 1))
-    }, aiPollMs)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let failures = 0
+    async function load() {
+      try {
+        const list = await getAiProposals(shownPaper!)
+        if (cancelled) return
+        failures = 0
+        setProposalError(null)
+        setProposals((all) => ({ ...all, [shownPaper!]: Object.fromEntries(list.map((p) => [p.itemId, p])) }))
+        if (list.some((p) => p.status === 'QUEUED' || p.status === 'RUNNING')) timer = setTimeout(() => void load(), aiPollMs)
+      } catch (e) {
+        if (cancelled) return
+        setProposalError(`Propunerile AI nu s-au încărcat. ${errorMessage(e)}`)
+        failures += 1
+        const refused = e instanceof ApiError && e.status >= 400 && e.status < 500
+        if (!refused && failures < 3) timer = setTimeout(() => void load(), aiPollMs)
+      }
+    }
+    void load()
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [aiOn, shownPaper, waiting, proposals, pollTick, getAiProposals, aiPollMs])
+  }, [aiOn, shownPaper, aiPollMs, pollTick, getAiProposals])
 
   if (error && !papers) return <ErrorState message={error} />
   if (!papers) return <LoadingCards cards={1} />
@@ -251,6 +253,11 @@ export function GradeByItem({
           ✓ {roCount(finalized, 'lucrare finalizată', 'lucrări finalizate')}.
         </p>
       )}
+      {aiOn && proposalError && (
+        <PageRetryContext.Provider value={() => setPollTick((t) => t + 1)}>
+          <ErrorState message={proposalError} kind="server" />
+        </PageRetryContext.Provider>
+      )}
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       {papers.length === 0 ? (
@@ -302,9 +309,12 @@ export function GradeByItem({
             aiProposal={proposals[paper.attemptId]?.[current.item.itemId] ?? null}
             onRequestAiProposal={() => {
               requestAiProposal(paper.attemptId, current.item.itemId)
-                .then((queued) => setProposals((all) => ({
-                  ...all, [paper.attemptId]: { ...all[paper.attemptId], [queued.itemId]: queued },
-                })))
+                .then((queued) => {
+                  setProposals((all) => ({
+                    ...all, [paper.attemptId]: { ...all[paper.attemptId], [queued.itemId]: queued },
+                  }))
+                  setPollTick((t) => t + 1) // follow it until the AI is done
+                })
                 .catch((e) => setError(errorMessage(e)))
             }}
             onPrevious={index > 0 ? () => void goTo(index - 1) : undefined}
