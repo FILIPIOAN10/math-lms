@@ -103,7 +103,12 @@ describe('DashboardPage — student', () => {
     api.getMyEnGoal.mockResolvedValue({ target: 8, examDate: null, daysLeft: null })
     renderHome()
 
-    const steps = await screen.findByTestId('first-run')
+    // One quiet line with the next step; the whole list only on "Vezi toți".
+    const line = await screen.findByTestId('first-run')
+    expect(line).toHaveTextContent(/Primii pași · 1 din 4 · Fă primul test/)
+    expect(within(line).getByRole('link', { name: 'Începe' })).toHaveAttribute('href', '/quizzes')
+    await userEvent.click(within(line).getByRole('button', { name: 'Vezi toți' }))
+    const steps = screen.getByTestId('first-run')
     expect(within(steps).getByText('Fă primul test')).toBeInTheDocument()
     expect(within(steps).getByTestId('first-run-done-steps')).toHaveTextContent('Alege-ți ținta la EN')
     expect(screen.getByTestId('daily-goal')).toHaveTextContent('Alege-ți obiectivul zilnic')

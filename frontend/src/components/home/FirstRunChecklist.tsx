@@ -42,6 +42,8 @@ interface Props {
   doneText?: string
   /** Keeps the "seen" / "celebrated" marks of a student and a teacher on the same browser apart. */
   storageKey?: string
+  /** One line with the next step until "Vezi toți" (the student's Acasă, where the big card comes first). */
+  compact?: boolean
 }
 
 /**
@@ -56,8 +58,10 @@ export function FirstRunChecklist({
   onHide,
   doneText = 'Clasa, elevii, testul și tema sunt la locul lor.',
   storageKey = '',
+  compact = false,
 }: Props) {
   const [hidden, setHidden] = useState(() => hiddenOnServer || stored(FIRST_RUN_HIDDEN + storageKey))
+  const [expanded, setExpanded] = useState(!compact)
   const done = steps.filter((s) => s.done).length
   const allDone = done === steps.length
   // Decided once, on the first render: re-renders must not flip the card on or off.
@@ -92,6 +96,23 @@ export function FirstRunChecklist({
   const doneSteps = steps.filter((s) => s.done)
   const todo = steps.filter((s) => !s.done)
   const next = todo[0]
+
+  if (!expanded && next) {
+    return (
+      <Card data-testid="first-run">
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
+          <p className="min-w-0 text-sm">
+            <span className="text-muted-foreground">Primii pași · {done} din {steps.length} · </span>
+            <span className="font-medium">{next.label}</span>
+          </p>
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="sm" onClick={() => setExpanded(true)}>Vezi toți</Button>
+            <Link to={next.to} className={buttonVariants({ size: 'sm' })}>Începe</Link>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
 
   return (
     <HomeSection

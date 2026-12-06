@@ -389,6 +389,7 @@ export function StudentHome() {
           onHide={() => hideChecklist().catch(() => undefined)}
           doneText="Ai făcut primul test, prima recapitulare și ți-ai ales obiectivele."
           storageKey=":student"
+          compact
         />
       )}
         </>
