@@ -286,6 +286,14 @@ public class AiImportService implements AiQueue {
             throw new AiImportConflictException("Am încercat deja de " + MAX_ATTEMPTS
                     + " ori. Fă poze mai clare și încarcă-le din nou.");
         }
+        // A failed read was paid for when it was sent; reading a reused one again is a new read of its pages.
+        if (reused) {
+            long used = repository.pagesSince(ai.getTeacherId(), startOfToday());
+            if (used + ai.getPageCount() > properties.dailyPageLimit()) {
+                throw new AiImportConflictException("Ai atins limita de azi ("
+                        + RoCount.of(properties.dailyPageLimit(), "pagină", "pagini") + "). Mâine poți citi din nou.");
+            }
+        }
         ai.requeue();
         return dto(repository.save(ai), false);
     }

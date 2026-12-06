@@ -36,10 +36,11 @@ class AiImportServiceTest {
     private final AiImportRepository repository = mock(AiImportRepository.class);
     private final FileService fileService = mock(FileService.class);
     private final PageExtractor extractor = mock(PageExtractor.class);
+    private final UserRepository users = mock(UserRepository.class);
     private AiImport queued;
 
     private AiImportService service(String provider, boolean enabled) {
-        return new AiImportService(repository, mock(UserRepository.class), mock(SchoolClassRepository.class),
+        return new AiImportService(repository, users, mock(SchoolClassRepository.class),
                 mock(ChapterRepository.class), mock(QuizAdminService.class), fileService, mock(AuditLog.class),
                 List.of(extractor), new AiImportProperties(enabled, provider, 5, 50, "pages", 7), new ObjectMapper(),
                 Clock.fixed(NOW, ZoneOffset.UTC), mock(PlatformTransactionManager.class),
@@ -105,6 +106,29 @@ class AiImportServiceTest {
         assertThat(queued.getModel()).isEqualTo("gpt-x");
         assertThat(queued.getInputTokens()).isEqualTo(1200);
         assertThat(queued.getItemsJson()).contains("Rezolvă");
+    }
+
+    @Test
+    void readingAReusedImportAgainCountsAgainstTheDailyLimit() {
+        ro.mathlms.user.User prof = mock(ro.mathlms.user.User.class);
+        when(prof.getId()).thenReturn(1L);
+        when(users.findByEmail("prof@scoala.ro")).thenReturn(Optional.of(prof));
+        AiImport source = new AiImport(1L, null, null, 3, "[{\"key\":\"p1.jpg\",\"type\":\"image/jpeg\"}]", NOW);
+        org.springframework.test.util.ReflectionTestUtils.setField(source, "id", 8L);
+        AiImport reused = new AiImport(1L, null, null, 3, "[{\"key\":\"p1.jpg\",\"type\":\"image/jpeg\"}]", NOW);
+        org.springframework.test.util.ReflectionTestUtils.setField(reused, "id", 9L);
+        reused.reuse(source, "[]", NOW);
+        when(repository.findByIdAndTeacherId(9L, 1L)).thenReturn(Optional.of(reused));
+        when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
+
+        when(repository.pagesSince(any(), any())).thenReturn(48L); // 48 + 3 > 50
+        assertThatThrownBy(() -> service("openai", true).retry("prof@scoala.ro", 9L))
+                .isInstanceOf(AiImportConflictException.class).hasMessageContaining("limita de azi");
+        assertThat(reused.getStatus()).isEqualTo(AiImportStatus.DONE);
+
+        when(repository.pagesSince(any(), any())).thenReturn(47L); // 47 + 3 = 50: still allowed
+        service("openai", true).retry("prof@scoala.ro", 9L);
+        assertThat(reused.getStatus()).isEqualTo(AiImportStatus.QUEUED);
     }
 
     @Test
