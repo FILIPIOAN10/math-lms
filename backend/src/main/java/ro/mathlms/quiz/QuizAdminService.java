@@ -487,7 +487,9 @@ public class QuizAdminService {
     public QuizItem copyItemInto(Long itemId, Long quizId, int position) {
         Quiz target = getQuiz(quizId);
         requireNotTaken(target, "nu mai poți adăuga întrebări");
-        QuizItem copy = copyItem(getItem(itemId), target, position);
+        QuizItem source = getItem(itemId);
+        requireAnsweredIfPublished(target, source);
+        QuizItem copy = copyItem(source, target, position);
         dropScoreCaches();
         return copy;
     }
@@ -504,7 +506,9 @@ public class QuizAdminService {
         int position = existing.isEmpty() ? 0 : existing.get(existing.size() - 1).getPosition() + 1;
         int added = 0;
         for (Long itemId : new java.util.LinkedHashSet<>(itemIds)) {
-            QuizItem copy = copyItem(getItem(itemId), target, position++);
+            QuizItem source = getItem(itemId);
+            requireAnsweredIfPublished(target, source);
+            QuizItem copy = copyItem(source, target, position++);
             added++;
             if (seenByStudents(target)) {
                 recordQuestion(AuditAction.QUESTION_ADDED, copy,
@@ -514,6 +518,14 @@ public class QuizAdminService {
         }
         dropScoreCaches();
         return added;
+    }
+
+    /** A grilă without its right option cannot be copied into a published test (see {@link #saveOptionsIfSingleChoice}). */
+    private void requireAnsweredIfPublished(Quiz target, QuizItem item) {
+        if (target.getStatus() == QuizStatus.PUBLISHED && item.getType() == QuizItemType.SINGLE_CHOICE
+                && optionRepository.findByItemIdOrderByPosition(item.getId()).stream().noneMatch(QuizOption::isCorrect)) {
+            throw new InvalidQuizException("O grilă aleasă nu are răspunsul corect și testul e publicat.");
+        }
     }
 
     /** A question with everything it holds, as a new one in {@code target}. */
@@ -1247,6 +1259,10 @@ public class QuizAdminService {
         long correct = options.stream().filter(OptionRequest::correct).count();
         if (correct > 1) {
             throw new InvalidQuizException("O grilă are un singur răspuns corect.");
+        }
+        // A draft may wait for its barem; students already see a published test, so its grile need the answer now.
+        if (correct == 0 && item.getQuiz().getStatus() == QuizStatus.PUBLISHED) {
+            throw new InvalidQuizException("Testul e publicat: bifează varianta corectă.");
         }
         return options.stream()
                 .map(o -> {

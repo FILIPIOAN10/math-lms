@@ -239,6 +239,41 @@ class QuizAdminServiceTest {
     }
 
     @Test
+    void aPublishedTestTakesNoGrilaWithoutItsRightOption() {
+        quiz.publish();
+        when(quizRepository.findById(1L)).thenReturn(Optional.of(quiz));
+        when(itemRepository.save(any(QuizItem.class))).thenAnswer(i -> i.getArgument(0));
+        when(optionRepository.save(any(QuizOption.class))).thenAnswer(i -> i.getArgument(0));
+
+        assertThatThrownBy(() -> service.addItem(1L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "x", 5, null,
+                List.of(new OptionRequest(0, "A", false), new OptionRequest(1, "B", false)))))
+                .isInstanceOf(InvalidQuizException.class).hasMessageContaining("bifează varianta corectă");
+        verify(optionRepository, never()).save(any());
+
+        // with the answer ticked it goes in
+        service.addItem(1L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "x", 5, null,
+                List.of(new OptionRequest(0, "A", true), new OptionRequest(1, "B", false))));
+        verify(optionRepository, times(2)).save(any());
+    }
+
+    @Test
+    void aGrilaWithoutItsRightOptionIsNotCopiedIntoAPublishedTest() {
+        quiz.publish();
+        when(quizRepository.findById(1L)).thenReturn(Optional.of(quiz));
+        QuizItem unanswered = new QuizItem(new Quiz("Ciornă", null), 0, QuizItemType.SINGLE_CHOICE, "x", 5, null);
+        org.springframework.test.util.ReflectionTestUtils.setField(unanswered, "id", 77L);
+        when(itemRepository.findById(77L)).thenReturn(Optional.of(unanswered));
+        when(optionRepository.findByItemIdOrderByPosition(77L)).thenReturn(List.of(
+                new QuizOption(unanswered, 0, "A", false), new QuizOption(unanswered, 1, "B", false)));
+
+        assertThatThrownBy(() -> service.importItems(1L, List.of(77L)))
+                .isInstanceOf(InvalidQuizException.class).hasMessageContaining("nu are răspunsul corect");
+        assertThatThrownBy(() -> service.copyItemInto(77L, 1L, 0))
+                .isInstanceOf(InvalidQuizException.class);
+        verify(itemRepository, never()).save(any());
+    }
+
+    @Test
     void addOpenItemIgnoresOptions() {
         when(quizRepository.findById(1L)).thenReturn(Optional.of(quiz));
         when(itemRepository.save(any(QuizItem.class))).thenAnswer(i -> i.getArgument(0));
