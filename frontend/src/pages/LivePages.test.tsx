@@ -139,10 +139,10 @@ describe('7.1 student', () => {
     api.answerLive.mockResolvedValue({ accepted: true })
     renderAt('/live/9', <Route path="/live/:sessionId" element={<LivePlayerPage />} />)
 
-    await user.click(await screen.findByRole('button', { name: 'Varianta A' }))
+    await user.click(await screen.findByRole('button', { name: 'A 3' }))
     expect(api.answerLive).toHaveBeenCalledWith(9, { itemId: 5, optionId: 51 })
     expect(await screen.findByTestId('live-feedback')).toHaveTextContent('Răspuns trimis ✓')
-    expect(screen.getByRole('button', { name: 'Varianta B' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'B 4' })).toBeDisabled()
 
     act(() => live.onChange?.('phase'))
     await waitFor(() => expect(screen.getByTestId('live-feedback')).toHaveTextContent('Răspunsul corect era B.'))

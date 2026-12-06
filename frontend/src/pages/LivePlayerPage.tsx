@@ -137,12 +137,12 @@ export function LivePlayerPage() {
                 return (
                   <button key={o.id} type="button" disabled={answered || sending || closed || state.phase !== 'QUESTION'}
                           onClick={() => send({ optionId: o.id })}
-                          aria-label={`Varianta ${o.letter}`}
                           className={cn('flex min-h-24 flex-col items-center justify-center gap-1 rounded-xl p-3 text-white disabled:opacity-60',
                             LIVE_COLORS[i % 4].button, mine && 'opacity-100 ring-4 ring-foreground disabled:opacity-100',
                             right && 'ring-4 ring-emerald-400 disabled:opacity-100')}>
                     <span className="text-2xl" aria-hidden>{LIVE_COLORS[i % 4].shape}</span>
                     <span className="text-lg font-bold">{o.letter}</span>
+                    {/* read as "A 3", not "A3"; a space between flex items is not drawn */}{' '}
                     <span className="text-sm"><MathContent inline>{o.text}</MathContent></span>
                   </button>
                 )

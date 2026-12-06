@@ -44,10 +44,10 @@ describe('LivePlayerPage', () => {
     renderPlayer()
 
     expect(await screen.findByText(/întrebarea 1 din 3/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Varianta B' }))
+    await userEvent.click(screen.getByRole('button', { name: 'B 4' }))
     expect(api.answerLive).toHaveBeenCalledWith(9, { itemId: 5, optionId: 52 })
     expect(await screen.findByTestId('live-feedback')).toHaveTextContent('Răspuns trimis ✓')
-    expect(screen.getByRole('button', { name: 'Varianta A' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'A 3' })).toBeDisabled()
   })
 
   it('after the reveal says what the right answer was', async () => {
