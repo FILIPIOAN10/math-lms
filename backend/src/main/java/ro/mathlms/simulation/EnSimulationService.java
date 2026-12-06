@@ -156,6 +156,8 @@ public class EnSimulationService {
     @Transactional(noRollbackFor = SimulationException.class) // the teacher's notice stays when the bank is short
     public StartedSimulationDto start(String studentEmail) {
         User student = requireStudent(studentEmail);
+        // Two taps start one simulation: the second waits here, then finds the first one running and resumes it.
+        userRepository.lockById(student.getId());
         for (QuizAttempt a : attemptRepository.findByStudentIdOrderByStartedAtDesc(student.getId())) {
             if (a.isSimulation() && a.getStatus() == QuizAttemptStatus.IN_PROGRESS
                     && !a.isOverdue(Instant.now(clock), Duration.ZERO)) {

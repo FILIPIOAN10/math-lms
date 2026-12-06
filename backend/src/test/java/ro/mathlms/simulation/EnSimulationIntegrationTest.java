@@ -182,6 +182,28 @@ class EnSimulationIntegrationTest {
     }
 
     @Test
+    void twoTapsAtOnceStartOneSimulation() throws Exception {
+        bank(6);
+        jdbc.update("UPDATE school_classes SET simulations_per_week = 1 WHERE id = ?", schoolClass.getId());
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.Callable<Long> tap = () -> {
+            go.await();
+            return start(ana);
+        };
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(tap);
+            var second = pool.submit(tap);
+            go.countDown();
+            assertThat(second.get()).isEqualTo(first.get());
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(jdbc.queryForObject("select count(*) from quiz_attempts where student_id = ? and simulation",
+                Integer.class, ana.getId())).isEqualTo(1);
+    }
+
+    @Test
     void aBankShortOfProblemsIsAClearRefusalAndTheTeacherIsTold() throws Exception {
         bank(3);
         mockMvc.perform(post("/api/student/simulations").with(csrf()).with(as(ana)))
