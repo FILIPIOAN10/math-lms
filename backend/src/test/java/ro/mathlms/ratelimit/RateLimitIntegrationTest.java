@@ -12,6 +12,9 @@ import ro.mathlms.TestcontainersConfiguration;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -73,6 +76,25 @@ class RateLimitIntegrationTest {
         }
 
         wrongLogin(fromNewAddress(), 401);
+    }
+
+    @Test
+    void theSixthTwoFactorChangeInFifteenMinutesIsRefusedWith429() throws Exception {
+        RequestPostProcessor thief = user("sesiune-furata." + System.nanoTime() + "@scoala.ro")
+                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_STUDENT"),
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("STATUS_ACTIVE"));
+        for (int i = 0; i < 5; i++) {
+            int status = mockMvc.perform(post("/api/me/2fa/disable").with(thief).with(csrf()).with(fromNewAddress())
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"000000\"}"))
+                    .andReturn().getResponse().getStatus();
+            assertThat(status).isNotEqualTo(429); // the request itself runs (and fails on the code or the account)
+        }
+
+        // keyed by the account, so a new address does not help
+        mockMvc.perform(post("/api/me/2fa/disable").with(thief).with(csrf()).with(fromNewAddress())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"000000\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"));
     }
 
     @Test

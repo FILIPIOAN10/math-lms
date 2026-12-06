@@ -38,6 +38,9 @@ public class RateLimitConfig {
                 new RateLimitRule("refresh", "POST", "/api/auth/refresh", 30, minute, RateLimitKeyType.IP, true),
                 // Guessing the current password from a stolen session, and erasure requests that each send an email.
                 new RateLimitRule("change-password", "POST", "/api/me/password", 5, Duration.ofMinutes(15), RateLimitKeyType.USER),
+                // Guessing a 6-digit code from a stolen session: one budget for enable, disable and new recovery codes.
+                new RateLimitRule("two-factor-manage", "POST", "/api/me/2fa/*", 5, Duration.ofMinutes(15),
+                        RateLimitKeyType.USER, true),
                 new RateLimitRule("messages-send", "POST", "/api/messages/conversations/*/messages", 30,
                         Duration.ofMinutes(10), RateLimitKeyType.USER, true),
                 // Calendar clients poll their private feed without a signed-in LMS session.
