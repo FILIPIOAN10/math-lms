@@ -607,6 +607,11 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
     window.dispatchEvent(new Event(NAV_COUNTS_CHANGED))
   }
   const paperId = detail?.attemptId ?? null
+  // The paper on screen now, for an answer that comes back after the teacher moved on.
+  const openPaper = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    openPaper.current = paperId
+  })
   // The test of the open paper (the detail itself does not name it; the list it was opened from does).
   const detailQuizId = attempts.find((a) => a.attemptId === paperId)?.quizId ?? null
   const pending = Object.values(proposals).some((p) => p.status === 'QUEUED' || p.status === 'RUNNING')
@@ -639,11 +644,14 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
   }, [aiOn, paperId, pending, aiPollMs, proposals, pollTick])
   async function askAi(itemId: number) {
     if (paperId === null) return
+    const asked = paperId
     try {
-      const queued = await requestAiProposal(paperId, itemId)
+      const queued = await requestAiProposal(asked, itemId)
+      // Two papers of a test share their questions: the answer must not land on the paper opened meanwhile.
+      if (openPaper.current !== asked) return
       setProposals((all) => ({ ...all, [itemId]: queued }))
     } catch (e) {
-      setError(errorMessage(e))
+      if (openPaper.current === asked) setError(errorMessage(e))
     }
   }
 

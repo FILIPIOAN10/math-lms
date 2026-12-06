@@ -1,5 +1,5 @@
 import { readToasts } from '@/lib/toast'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -835,6 +835,26 @@ describe('AdminGradingPage', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Cere propunere AI' }))
 
       expect(api.requestAiProposal).toHaveBeenCalledWith(50, 101)
+    })
+
+    it('drops an answer that comes back after the teacher moved to the next paper of the same test', async () => {
+      api.listAttemptsForGrading.mockResolvedValue([row({ attemptId: 50, studentName: 'Ana' }), row({ attemptId: 51, studentName: 'Radu' })])
+      api.getAttemptForGrading.mockImplementation((id: number) =>
+        Promise.resolve({ ...enProblem(), attemptId: id, studentName: id === 50 ? 'Ana' : 'Radu' }))
+      api.getAiProposals.mockResolvedValue([])
+      let answer: (p: unknown) => void = () => undefined
+      api.requestAiProposal.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+      renderPage('/admin/grading?attempt=50')
+      expect(await screen.findByRole('heading', { name: 'Ana — Simulare EN' })).toBeInTheDocument()
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Cere propunere AI' }))
+      await userEvent.keyboard('n')
+      expect(await screen.findByRole('heading', { name: 'Radu — Simulare EN' })).toBeInTheDocument()
+      await act(async () => answer({ itemId: 101, status: 'QUEUED', points: null, parts: [], reason: null, confidence: null, error: null }))
+
+      expect(api.requestAiProposal).toHaveBeenCalledWith(50, 101)
+      expect(screen.queryByText(/AI-ul citește rezolvarea/)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Cere propunere AI' })).toBeInTheDocument()
     })
 
     it('shows nothing about the AI while it is off', async () => {
