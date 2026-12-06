@@ -1,6 +1,5 @@
 package ro.mathlms.gdpr;
 
-import ro.mathlms.common.AfterTransaction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,7 +38,6 @@ import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -263,32 +261,25 @@ public class GdprErasureService {
         }
     }
 
-    /** Deletes the files once the transaction commits; nothing happens on a rollback. A file already gone is fine. */
+    /** Quiz photos to delete: listed in this transaction, deleted by GdprFileDeletionJob (nothing on a rollback). */
     private void deleteFilesAfterCommit(List<String> keys) {
-        if (keys.isEmpty()) {
-            return;
-        }
-        Runnable delete = () -> keys.forEach(key -> {
-            try {
-                fileService.deleteImage(quizPhotosDir, key);
-            } catch (IOException e) {
-                log.warn("Erased photo {} could not be deleted: {}", key, e.toString());
-            }
-        });
-        AfterTransaction.afterCommit(() -> delete.run());
+        enqueueFileDeletions(quizPhotosDir, keys);
     }
 
-    /** Message photos live outside the database; remove them only after the erasure transaction commits. */
+    /** Message pictures live outside the database too: listed the same way. */
     private void deleteMessageFilesAfterCommit(List<String> keys) {
-        if (keys.isEmpty()) return;
-        Runnable delete = () -> keys.forEach(key -> {
-            try {
-                fileService.deleteImage(messageImagesDir, key);
-            } catch (IOException e) {
-                log.warn("Erased message photo {} could not be deleted: {}", key, e.toString());
-            }
-        });
-        AfterTransaction.afterCommit(delete);
+        enqueueFileDeletions(messageImagesDir, keys);
+    }
+
+    /**
+     * Puts the files on the deletion list in the erasure's own transaction, so none is forgotten if the app stops or a
+     * delete fails after the commit: GdprFileDeletionJob retries until each is gone.
+     */
+    private void enqueueFileDeletions(String path, List<String> keys) {
+        for (String key : keys) {
+            jdbc.update("INSERT INTO gdpr_file_deletion (storage_path, image_name) VALUES (:path, :name)"
+                    + " ON CONFLICT DO NOTHING", new MapSqlParameterSource("path", path).addValue("name", key));
+        }
     }
 
     /** Deterministic, non-reversible handle so retained rows still cluster without revealing who. */
