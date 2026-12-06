@@ -42,7 +42,7 @@ public class AssignmentAdminController {
 
     @GetMapping("/api/admin/assignments")
     public List<AssignmentSummaryDto> list() {
-        return scope.keepOwnedClasses(service.list(), AssignmentSummaryDto::schoolClassId);
+        return scope.restricted() ? service.list(scope.myClassIds()) : service.list();
     }
 
     @PostMapping("/api/admin/assignments")

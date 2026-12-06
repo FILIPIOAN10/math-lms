@@ -371,6 +371,12 @@ public class AssignmentService {
         return summarise(assignmentRepository.findAllFetched());
     }
 
+    /** Only the homework of these classes, so a teacher's list never loads every other teacher's homework. */
+    @Transactional(readOnly = true)
+    public List<AssignmentSummaryDto> list(Set<Long> classIds) {
+        return classIds.isEmpty() ? List.of() : summarise(assignmentRepository.findAdminListByClassIdsFetched(classIds));
+    }
+
     @Transactional(readOnly = true)
     public AssignmentSummaryDto summaryOf(Long id) {
         return summarise(List.of(assignmentRepository.findByIdFetched(id)

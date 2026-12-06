@@ -43,7 +43,9 @@ import java.sql.Timestamp;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -229,6 +231,27 @@ class TeacherScopeIntegrationTest {
                         .with(as(bogdan, "TEACHER")).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"percent\":25}"))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void theHomeworkListLoadsOnlyTheTeachersOwnClassesWhileTheAdminSeesAll() throws Exception {
+        Quiz quizA = new Quiz("Test A " + stamp, null);
+        quizA.assignToClass(classA);
+        quizA.ownedBy(ana.getId());
+        quizA = quizRepository.save(quizA);
+        Instant now = Instant.now();
+        Assignment assignmentA = assignmentRepository.saveAndFlush(
+                new Assignment(quizA, classA, now.plusSeconds(86400), now));
+
+        mockMvc.perform(get("/api/admin/assignments").with(asAna()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", hasItem(assignmentA.getId().intValue())))
+                .andExpect(jsonPath("$[*].id", not(hasItem(assignmentB.getId().intValue()))))
+                .andExpect(jsonPath("$[*].schoolClassId", everyItem(is(classA.getId().intValue()))));
+        mockMvc.perform(get("/api/admin/assignments").with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", hasItem(assignmentA.getId().intValue())))
+                .andExpect(jsonPath("$[*].id", hasItem(assignmentB.getId().intValue())));
     }
 
     @Test

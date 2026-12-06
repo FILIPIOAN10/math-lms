@@ -28,6 +28,11 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
             + " where a.id = :id")
     Optional<Assignment> findByIdFetched(@Param("id") Long id);
 
+    /** The admin list for one teacher: only their classes' homework, with everything summarise needs in one query. */
+    @Query("select distinct a from Assignment a join fetch a.quiz join fetch a.schoolClass left join fetch a.studentIds"
+            + " where a.schoolClass.id in :classIds order by a.dueAt desc")
+    List<Assignment> findAdminListByClassIdsFetched(@Param("classIds") Collection<Long> classIds);
+
     /** The assignments of the given classes, quiz and class loaded - what a student's homework list is built from. */
     @Query("select a from Assignment a join fetch a.quiz join fetch a.schoolClass where a.schoolClass.id in :classIds")
     List<Assignment> findBySchoolClassIdsFetched(@Param("classIds") Collection<Long> classIds);
