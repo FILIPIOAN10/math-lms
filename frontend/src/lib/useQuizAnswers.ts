@@ -71,9 +71,14 @@ export function useQuizAnswers({
       if (answer.optionId !== null) confirmed.current[answer.itemId] = answer.optionId
       setFeedback((s) => ({ ...s, [answer.itemId]: result ?? undefined })) // null in a graded test: nothing is revealed
     },
-    onRejected: (answer, e) => {
-      // A real refusal (not the connection): the radio goes back to what the server has. A typed number stays in its box.
+    onRejected: (answer, e, superseded) => {
+      // A real refusal (not the connection): the radio goes back to what the server has - unless a newer choice is
+      // already on its way, which the radio shows. A typed number stays in its box.
       if (answer.optionId !== null) {
+        if (superseded) {
+          onRejected(e) // the newer choice decides what the question shows
+          return
+        }
         const kept = confirmed.current[answer.itemId]
         setSelected((s) => {
           const next = { ...s }

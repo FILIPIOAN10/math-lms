@@ -216,7 +216,7 @@ export function TakeQuizPage() {
     setLeaving(true)
     commitTypedNumbers()
     if (!(await sync.flush(5000))) {
-      setUnsentOnLeave(Math.max(1, sync.pendingCount))
+      setUnsentOnLeave(Math.max(1, sync.pendingCount + sync.rejectedCount))
       setLeaving(false)
       return
     }
@@ -247,7 +247,7 @@ export function TakeQuizPage() {
     if (!(await sync.flush(10_000))) {
       // Not the connection but the session: its own dialog already asks to sign in again.
       if (sessionLostRef.current) setSessionLost(true)
-      else setUnsent(Math.max(1, sync.pendingCount))
+      else setUnsent(Math.max(1, sync.pendingCount + sync.rejectedCount))
       setSubmitting(false)
       return
     }

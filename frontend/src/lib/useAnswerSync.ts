@@ -34,11 +34,17 @@ export function useAnswerSync({
   send: (answer: PendingAnswer, clientId: string) => Promise<AnswerFeedback | null>
   /** The server has `answer` (and, in a practice, its verdict); not called when a newer choice is still waiting. */
   onSaved: (answer: PendingAnswer, feedback: AnswerFeedback | null) => void
-  /** The server refused `answer` for good (not a connection problem): it is dropped from the queue. */
-  onRejected: (answer: PendingAnswer, error: unknown) => void
+  /**
+   * The server refused `answer` for good (not a connection problem): it is dropped from the queue. `superseded`: a newer
+   * answer to the same question is already waiting, so the refused one no longer matters.
+   */
+  onRejected: (answer: PendingAnswer, error: unknown, superseded: boolean) => void
 }) {
   const queue = useRef<AnswerQueue | null>(null)
   const inFlight = useRef(new Set<number>())
+  // Questions whose last answer the server refused: a hand-in must not hear "all sent" while one is missing.
+  const rejected = useRef(new Set<number>())
+  const [rejectedCount, setRejectedCount] = useState(0)
   const failures = useRef(0)
   const timer = useRef<number | null>(null)
   // flush() callers: told true when the queue is empty, false when a whole round of sending failed (no connection).
@@ -59,8 +65,9 @@ export function useAnswerSync({
     }
     setStatuses(next)
     setStorageFailed(queue.current?.storageFailed ?? false)
+    setRejectedCount(rejected.current.size)
     if (queue.current && queue.current.pending().length === 0) {
-      waiters.current.forEach((wake) => wake(true))
+      waiters.current.forEach((wake) => wake(rejected.current.size === 0))
       waiters.current.clear()
     }
   }, [])
@@ -82,6 +89,7 @@ export function useAnswerSync({
           failures.current = 0
           inFlight.current.delete(entry.itemId)
           q.settle(entry)
+          rejected.current.delete(entry.itemId)
           // A newer choice made meanwhile is still waiting: its feedback is the one that counts.
           if (!q.pendingFor(entry.itemId)) callbacks.current.onSaved(entry, feedback)
           changed()
@@ -105,7 +113,12 @@ export function useAnswerSync({
             }
           } else {
             q.settle(entry)
-            callbacks.current.onRejected(entry, error)
+            const superseded = Boolean(q.pendingFor(entry.itemId))
+            if (!superseded) rejected.current.add(entry.itemId)
+            callbacks.current.onRejected(entry, error, superseded)
+            changed()
+            again.current() // sends the newer answer, if there is one
+            return
           }
           changed()
         },
@@ -122,6 +135,7 @@ export function useAnswerSync({
   useEffect(() => {
     if (attemptId === null) return
     queue.current = new AnswerQueue(attemptId)
+    rejected.current.clear()
     pump()
     return () => {
       if (timer.current !== null) window.clearTimeout(timer.current)
@@ -145,17 +159,18 @@ export function useAnswerSync({
   }, [pump])
 
   const enqueue = useCallback((itemId: number, answer: number | string | Record<number, string>) => {
+    rejected.current.delete(itemId)
     queue.current?.enqueue(itemId, answer)
     pump()
   }, [pump])
 
   /**
-   * Sends everything now and waits for the queue to empty: true when it did, false when a round of sending failed (no
-   * connection) or `timeoutMs` passed first.
+   * Sends everything now and waits for the queue to empty: true when it did and the server refused none of the last
+   * answers, false when a round of sending failed (no connection), an answer was refused, or `timeoutMs` passed first.
    */
   const flush = useCallback((timeoutMs: number) => {
     const q = queue.current
-    if (!q || q.pending().length === 0) return Promise.resolve(true)
+    if (!q || q.pending().length === 0) return Promise.resolve(rejected.current.size === 0)
     failures.current = 0
     pump()
     return new Promise<boolean>((resolve) => {
@@ -165,7 +180,7 @@ export function useAnswerSync({
       }
       const limit = window.setTimeout(() => {
         waiters.current.delete(wake)
-        resolve(q.pending().length === 0)
+        resolve(q.pending().length === 0 && rejected.current.size === 0)
       }, timeoutMs)
       waiters.current.add(wake)
     })
@@ -174,6 +189,7 @@ export function useAnswerSync({
   /** After hand-in: nothing of this attempt is kept or retried. */
   const clear = useCallback(() => {
     queue.current?.clear()
+    rejected.current.clear()
     if (timer.current !== null) window.clearTimeout(timer.current)
     timer.current = null
     changed()
@@ -186,6 +202,8 @@ export function useAnswerSync({
     online,
     statusOf: (itemId: number): SyncStatus | undefined => statuses.get(itemId),
     pendingCount: statuses.size,
+    /** Questions whose last answer the server refused (and none newer was given since). */
+    rejectedCount,
     /** The answers could not be kept on this device: closing or reloading the page now would lose the unsent ones. */
     storageFailed,
     /** Some answers wait for a retry (not just on their way). */
