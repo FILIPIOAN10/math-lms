@@ -367,7 +367,7 @@ public class LiveSessionService {
         }
         Live now = live(session);
         if (now.phase() == Phase.QUESTION && now.itemId() != null
-                && ((now.deadline() != null && at > now.deadline() + GRACE_MS) || everyoneAnswered(id, now.itemId()))) {
+                && ((now.deadline() != null && at > now.deadline() + GRACE_MS) || (!reopened(id, now.itemId()) && everyoneAnswered(id, now.itemId())))) {
             showResults(id, now);
         } else if (now.phase() == Phase.REVEAL) {
             List<QuizItem> questions = questions(session.quizId());
@@ -376,6 +376,15 @@ public class LiveSessionService {
                 show(session, now, now.index() + 1, questions.get(now.index() + 1).getId());
             }
         }
+    }
+
+    /**
+     * A question the teacher opened again („Mai discutăm”) runs its whole countdown: everyone has answered it already,
+     * so "everyone answered" would close it at once. The mark stays until the next question (another item id).
+     */
+    private boolean reopened(Long id, Long itemId) {
+        Object item = redis.opsForHash().get(key(id), "reopenedItem");
+        return item != null && item.toString().equals(String.valueOf(itemId));
     }
 
     /** Every student who joined has answered the question (and someone joined). */
@@ -405,6 +414,8 @@ public class LiveSessionService {
             throw conflict("Redeschizi o întrebare după ce ai arătat rezultatele.");
         }
         show(session, now, now.index(), now.itemId());
+        // after show(): MOVE_IF only sets its own fields, so the mark is kept
+        redis.opsForHash().put(key(id), "reopenedItem", String.valueOf(now.itemId()));
         return teacherState(id);
     }
 
@@ -704,7 +715,7 @@ public class LiveSessionService {
                 .addValue("ms", now.shownAt() == null ? null : (int) Math.min(Integer.MAX_VALUE, at - now.shownAt())));
         if (inserted > 0) {
             events.publish(id, "count", Map.of("answered", count(id, item.getId())), true);
-            if (everyoneAnswered(id, item.getId())) {
+            if (!reopened(id, item.getId()) && everyoneAnswered(id, item.getId())) {
                 showResults(id, now); // the last one answered: nobody waits for the clock
             }
         }

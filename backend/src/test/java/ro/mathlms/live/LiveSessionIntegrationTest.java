@@ -351,6 +351,29 @@ class LiveSessionIntegrationTest {
     }
 
     @Test
+    void aQuestionOpenedAgainRunsItsCountdownThoughEveryoneHasAnswered() throws Exception {
+        JsonNode started = start();
+        long id = started.get("sessionId").asLong();
+        String code = started.get("code").asString();
+        join(ana, code);
+        join(ion, code);
+        teacher("next", id).andExpect(status().isOk());
+        answer(ana, id, choice.getId(), right.getId(), null).andExpect(status().isOk());
+        answer(ion, id, choice.getId(), wrong.getId(), null).andExpect(status().isOk()); // the results show
+        assertThat(state(ana, id).get("phase").asString()).isEqualTo("REVEAL");
+
+        // „Mai discutăm”: open while the class talks it over, though both have answered
+        teacher("reopen", id).andExpect(status().isOk());
+        liveService.tick();
+        assertThat(state(ana, id).get("phase").asString()).isEqualTo("QUESTION");
+
+        // its countdown still closes it
+        redis.opsForHash().put("live:" + id, "deadline", String.valueOf(System.currentTimeMillis() - LiveSessionService.GRACE_MS - 1));
+        liveService.tick();
+        assertThat(state(ana, id).get("phase").asString()).isEqualTo("REVEAL");
+    }
+
+    @Test
     void theResultsShowWhenEveryoneAnsweredOrTimeIsUpAndTheNextQuestionFollowsByItself() throws Exception {
         JsonNode started = start();
         long id = started.get("sessionId").asLong();
