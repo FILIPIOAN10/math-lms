@@ -1,6 +1,7 @@
 package ro.mathlms.messaging;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,6 +31,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -155,22 +157,26 @@ public class MessagingService {
         if (!List.of("all", "unread", "students", "parents", "attempts").contains(normalized)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown conversation filter");
         }
-        List<Conversation> found = isTeacher(actor.getRole())
-                ? conversations.findAllByTeacherIdOrderByLastMessageAtDescIdDesc(actor.getId())
-                : conversations.findAllByOtherIdOrderByLastMessageAtDescIdDesc(actor.getId());
-        List<ConversationDto> selected = found.stream().filter(c -> {
-            try { access.requireCanRead(actor, c); } catch (ResponseStatusException e) { return false; }
-            User other = users.findById(isTeacher(actor.getRole()) ? c.getOtherId() : c.getTeacherId()).orElse(null);
-            long unread = unreadCountFor(actor, c);
-            return switch (normalized) {
-                case "unread" -> unread > 0;
-                case "students" -> isTeacher(actor.getRole()) && other != null && other.getRole() == Role.STUDENT;
-                case "parents" -> isTeacher(actor.getRole()) && other != null && other.getRole() == Role.PARENT;
-                case "attempts" -> c.getAttemptId() != null;
-                default -> true;
-            };
-        }).skip((long) page * PAGE_SIZE).limit(PAGE_SIZE).map(c -> summary(actor, c)).toList();
-        return selected;
+        List<Conversation> selected = new ArrayList<>();
+        long remainingSkip = (long) page * PAGE_SIZE;
+        int batch = 0;
+        while (selected.size() < PAGE_SIZE) {
+            List<Conversation> candidates = conversations.findInboxCandidates(actor.getId(), isTeacher(actor.getRole()),
+                    normalized, Instant.EPOCH, PageRequest.of(batch++, PAGE_SIZE));
+            for (Conversation c : candidates) {
+                try { access.requireCanRead(actor, c); } catch (ResponseStatusException e) { continue; }
+                if (remainingSkip > 0) remainingSkip--;
+                else if (selected.size() < PAGE_SIZE) selected.add(c);
+            }
+            if (candidates.size() < PAGE_SIZE) break;
+        }
+        if (selected.isEmpty()) return List.of();
+        Map<Long, Long> unread = new HashMap<>();
+        for (MessageRepository.UnreadTotal total : messages.countUnreadForPage(
+                selected.stream().map(Conversation::getId).toList(), actor.getId(), Instant.EPOCH)) {
+            unread.put(total.getConversationId(), total.getTotal());
+        }
+        return selected.stream().map(c -> summary(actor, c, unread.getOrDefault(c.getId(), 0L))).toList();
     }
 
     @Transactional(readOnly = true)
@@ -301,11 +307,14 @@ public class MessagingService {
     }
 
     private ConversationDto summary(User actor, Conversation conversation) {
+        return summary(actor, conversation, unreadCountFor(actor, conversation));
+    }
+
+    private ConversationDto summary(User actor, Conversation conversation, long unread) {
         Long contactId = actor.getId().equals(conversation.getTeacherId()) ? conversation.getOtherId() : conversation.getTeacherId();
         User contact = users.findById(contactId).orElse(null);
         Message latest = messages.findFirstByConversationIdOrderByCreatedAtDescIdDesc(conversation.getId()).orElse(null);
         String text = latest == null ? "" : latest.getDeletedAt() == null ? preview(latest.getBody()) : "Mesaj șters";
-        long unread = unreadCountFor(actor, conversation);
         String questionText = conversation.getItemId() == null ? null : quizItems.findById(conversation.getItemId())
                 .map(ro.mathlms.quiz.QuizItem::getStatement).orElse(null);
         Integer questionPoints = conversation.getItemId() == null ? null : quizItems.findById(conversation.getItemId())

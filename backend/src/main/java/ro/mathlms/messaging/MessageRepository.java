@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 
 public interface MessageRepository extends JpaRepository<Message, Long> {
@@ -21,4 +22,20 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
             + " and m.deletedAt is null and m.createdAt > :after")
     long countUnread(@Param("conversationId") Long conversationId, @Param("viewerId") Long viewerId,
                      @Param("after") Instant after);
+
+    interface UnreadTotal {
+        Long getConversationId();
+        long getTotal();
+    }
+
+    /** The unread counts of one inbox page in a single query (conversations with none are simply missing). */
+    @Query("""
+            select m.conversationId as conversationId, count(m) as total from Message m
+            where m.conversationId in :conversationIds and m.senderId <> :viewerId and m.deletedAt is null
+              and m.createdAt > coalesce((select r.lastReadAt from ConversationRead r
+                  where r.conversationId = m.conversationId and r.userId = :viewerId), :epoch)
+            group by m.conversationId
+            """)
+    List<UnreadTotal> countUnreadForPage(@Param("conversationIds") Collection<Long> conversationIds,
+            @Param("viewerId") Long viewerId, @Param("epoch") Instant epoch);
 }

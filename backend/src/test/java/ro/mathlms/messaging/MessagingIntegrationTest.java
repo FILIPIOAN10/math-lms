@@ -30,6 +30,11 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -55,6 +60,8 @@ class MessagingIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private SchoolClassRepository classRepository;
     @Autowired private EnrollmentRepository enrollmentRepository;
+    @Autowired private ConversationRepository conversationRepository;
+    @Autowired private MessageRepository messageRepository;
     @Value("${app.storage.message-images-dir}") private String messageImagesDir;
 
     private User teacher;
@@ -62,6 +69,7 @@ class MessagingIntegrationTest {
     private User ana;
     private User outsider;
     private User otherParent;
+    private SchoolClass teachersClass;
 
     @BeforeEach
     void setUp() {
@@ -76,7 +84,8 @@ class MessagingIntegrationTest {
 
         SchoolClass mine = new SchoolClass("8B " + stamp, null);
         mine.assignTeacher(teacher.getId());
-        enrollmentRepository.save(new Enrollment(ana, classRepository.save(mine)));
+        teachersClass = classRepository.save(mine);
+        enrollmentRepository.save(new Enrollment(ana, teachersClass));
         SchoolClass other = new SchoolClass("8C " + stamp, null);
         other.assignTeacher(otherTeacher.getId());
         enrollmentRepository.save(new Enrollment(outsider, classRepository.save(other)));
@@ -187,6 +196,49 @@ class MessagingIntegrationTest {
         mockMvc.perform(post("/api/messages/conversations/" + id + "/read").with(as(ana)).with(csrf()))
                 .andExpect(status().isNoContent());
         assertThat(json(mockMvc.perform(get("/api/messages/unread-count").with(as(ana)))).get("count").asLong()).isZero();
+    }
+
+    @Test
+    void theInboxPagesSkipConversationsTheTeacherCannotReadWithNoGapsOrRepeats() throws Exception {
+        String stamp = String.valueOf(System.nanoTime());
+        Instant base = Instant.now().minusSeconds(3600);
+        List<Long> readable = new ArrayList<>();
+        Map<Long, Long> expectedUnread = new HashMap<>();
+        for (int i = 0; i < 40; i++) {
+            User student = userRepository.save(new User("inbox" + i + "-" + stamp + "@scoala.ro", "Elev " + i, Role.STUDENT));
+            boolean enrolled = i % 7 != 3; // every seventh one left the class: still in the table, no longer readable
+            if (enrolled) enrollmentRepository.save(new Enrollment(student, teachersClass));
+            Conversation c = conversationRepository.save(new Conversation(
+                    teacher.getId(), student.getId(), student.getId(), null, null, "Tema " + i, base.plusSeconds(i)));
+            long unread = i % 3;
+            for (int m = 0; m < unread; m++) {
+                messageRepository.save(new Message(c.getId(), student.getId(), "Mesaj " + m, base.plusSeconds(i)));
+            }
+            if (enrolled) {
+                readable.add(0, c.getId()); // newest first
+                expectedUnread.put(c.getId(), unread);
+            }
+        }
+
+        JsonNode first = json(mockMvc.perform(get("/api/messages/conversations?page=0").with(as(teacher))).andExpect(status().isOk()));
+        JsonNode second = json(mockMvc.perform(get("/api/messages/conversations?page=1").with(as(teacher))).andExpect(status().isOk()));
+        JsonNode third = json(mockMvc.perform(get("/api/messages/conversations?page=2").with(as(teacher))).andExpect(status().isOk()));
+
+        List<Long> seen = new ArrayList<>();
+        for (JsonNode page : List.of(first, second)) {
+            for (JsonNode c : page) {
+                seen.add(c.get("id").asLong());
+                assertThat(c.get("unreadCount").asLong()).isEqualTo(expectedUnread.get(c.get("id").asLong()));
+            }
+        }
+        assertThat(first.size()).isEqualTo(30);
+        assertThat(seen).containsExactlyElementsOf(readable);
+        assertThat(third.size()).isZero();
+
+        JsonNode unreadOnly = json(mockMvc.perform(get("/api/messages/conversations?filter=unread").with(as(teacher)))
+                .andExpect(status().isOk()));
+        assertThat(unreadOnly.findValues("id")).map(JsonNode::asLong)
+                .containsExactlyElementsOf(readable.stream().filter(id -> expectedUnread.get(id) > 0).toList());
     }
 
     /** Every way into the conversation answers 404 for `who`, and nothing they try changes it. */
