@@ -363,7 +363,7 @@ răspunsurile din recapitulare). Răspunsurile din recapitulare contează și pe
 - **Elev:** meniul **Recapitulare** (`/review`): „Azi: 2 / 6 · Seria: 3 zile 🔥 · Stăpânite: 1 din 8”; o întrebare odată („cutia 2 din 5”),
   **Verifică** → ✓/✗ pe variante + rezolvarea + „Urcă în cutia 3 · revine pe 18 oct.” → **Următoarea** / **Termină** → „Gata pe azi! 🎉”.
   Fără nimic încă: „apar aici după ce exersezi sau predai un test”; la zi: „Nimic de recapitulat azi”. Pe **Acasă**: „6 întrebări de
-  recapitulat azi · seria 2 zile” + **Începe recapitularea** (sau „Gata pe azi ✓”); cardul lipsește până există întrebări
+  recapitulat azi · seria 2 zile” + **Începe recapitularea**; cardul lipsește când nu mai e nimic de recapitulat azi
 - **Părinte:** pe cardul copilului: „Recapitulare: făcută azi ✓ · seria 4 zile” / „mai are 6 azi”
 - **Profesor:** Conținut → **Pe capitole** → sub tabel, **Recapitulare zilnică**: Elev · Azi (făcute / de făcut) · Seria · Stăpânite · Ultima
 - Test rapid (cu B2): Ana exersează Fracții — exersare (greșește 1., nimerește 2.) → mâine 1. e în recapitulare, 2. peste 3 zile.
@@ -1073,7 +1073,7 @@ vedea elevul, fără copii, neindexat, verificarea răspunsului), `SimilarIndexJ
 (pytest: un embedding pe enunț, a doua rulare doar ce s-a schimbat, alt model → reindexare, simulare, ruta HTTP),
 `SimilarPractice.test.tsx` (Vitest).
 
-### 60. „La ce stau prost?” pe pagina principală a elevului — ca elev
+### 60. „La ce stau prost?” pe Progresul meu — ca elev
 Un card cu cel mult 3 capitole EN la care elevul stă cel mai prost, calculate doar din răspunsurile lui (fără AI, nimic
 trimis la Google). Un capitol intră sub 70% din puncte (ultimul răspuns la fiecare întrebare, ca pe hartă) și doar dacă
 are cel puțin 2 întrebări. Cel mai slab primul; la egalitate, cel cu mai multe greșeli date cu „Știu sigur”. Pentru
@@ -1081,7 +1081,7 @@ fiecare: de ce, în cifre, plus **Deschide lecția** (doar dacă pagina are con�
 
 | # | Ce faci | Ce trebuie să vezi |
 |---|---|---|
-| 1 | Elev nou, fără niciun răspuns → pagina principală | „La ce stau prost?” cu „Nu ai niciun capitol sub 70%…” |
+| 1 | Elev nou, fără niciun răspuns → **Progresul meu** | „La ce stau prost?” cu „Nu ai niciun capitol sub 70%…” |
 | 2 | Predă un test cu grile legate de capitole EN, greșind 2 din 3 la un capitol | Capitolul apare: „Ai 33% din puncte, din 3 întrebări. În ultimele 2 săptămâni ai greșit 2 din 3.” |
 | 3 | Greșește o singură întrebare la alt capitol | Nu apare (o singură întrebare nu spune nimic) |
 | 4 | La recapitulare, răspunde greșit cu **Știu sigur** la o întrebare din capitol | Apare „O dată ai zis „Știu sigur” și era greșit.” |
@@ -1163,7 +1163,7 @@ ziua examenului, niciodată în primele 14 zile.
 | 1 | Ca administrator: **Capitole EN** → câmpul **Data EN** gol | „Fără dată, elevii nu au plan…” |
 | 2 | Alege o zi din trecut → **Salvează data** | „Data EN nu poate fi în trecut.” |
 | 3 | Alege ziua examenului (peste ~3 luni) → **Salvează data**; apoi **Jurnal** | „Salvat.”; în jurnal „Data EN stabilită” cu „— → zz.ll.aaaa” |
-| 4 | Ca elev cu sub 20 de răspunsuri: Acasă → cardul „Nota estimată la EN” → **Alege-ți ținta** | Pagina **Planul EN** (`/plan`); „Alege nota pe care o vrei la EN…” |
+| 4 | Ca elev cu sub 20 de răspunsuri: **Progresul meu** → cardul „Nota estimată la EN” → **Alege-ți ținta** | Pagina **Planul EN** (`/plan`); „Alege nota pe care o vrei la EN…” |
 | 5 | Apasă **9,00** | Doar săptămâna aceasta: recapitularea + 2 capitole; „Mai rezolvă N răspunsuri…” |
 | 6 | Rezolvă teste până la 20+ răspunsuri, apoi redeschide `/plan` | „Acum ~X → ținta 9,00 · mai ai N de zile”, blocul **Azi** (recapitulare + exersarea primului capitol), săptămânile |
 | 7 | Un capitol neatins sau sub 40% | Începe cu **Citește lecția**; peste 40% începe cu **Exersează 10 întrebări** |
@@ -1387,3 +1387,25 @@ Cine corectează SUBIECTUL al III-lea la simulări și câte simulări poate por
 | 7 | Peste 14, sau un profesor al altei clase care deschide setările prin API | Refuzat („…între 0 și 14…” / 404) |
 
 **Teste automate:** `SimulationSettingsDialog.test.tsx`; backend: `EnSimulationIntegrationTest`.
+
+### 81. Meniul și pagina de start a elevului, simplificate — ca elev (laptop, tabletă, telefon)
+Meniul lateral arată cinci legături zilnice (Acasă, Testele mele, Recapitulare, Mesaje, Calendar) și două grupe care se
+deschid la clic: **Exersez** (Caiet de greșeli, Fișa de formule, Conținut) și **Examen EN** (Simulare EN, Planul EN,
+Capitole EN, Progresul meu). Pagina de start păstrează cardul mare și „De făcut”; restul apare doar când are ceva de spus.
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Laptop, elev, prima dată | Meniul: cele 5 legături, apoi **EXERSEZ ⌄** și **EXAMEN EN ⌄** închise |
+| 2 | Clic pe **Examen EN**, apoi reîncarcă pagina | Grupa se deschide și rămâne deschisă după reîncărcare; **Exersez** rămâne închisă |
+| 3 | Închide **Examen EN**, apoi deschide `/plan` | **Examen EN** e deschisă singură, cu **Planul EN** marcat; clic pe titlu nu o închide cât timp ești pe o pagină din ea |
+| 4 | Tabletă (~800 px) | Doar iconițe; toate cele 12 vizibile, fără titluri de grupă |
+| 5 | Telefon: bara de jos | Acasă, Teste, Recap., Mesaje, **Mai mult**; în **Mai mult**: Calendar, apoi titlurile EXERSEZ și EXAMEN EN cu legăturile lor; lista se derulează pe un ecran mic |
+| 6 | `Ctrl+K` → „plan”, „formule” | Găsește paginile chiar dacă grupele sunt închise |
+| 7 | Turul ghidat (elev nou, laptop) | Al treilea pas arată spre **Examen EN**; pe telefon pasul e sărit |
+| 8 | Acasă, elev nou | Cardul mare; „Primii pași · 1 din 4 · <pasul următor>” pe un rând, cu **Vezi toți** (lista întreagă + Ascunde) și **Începe** |
+| 9 | Acasă, „Pentru tine” | Cel mult două rânduri (notă nouă, caietul de greșeli, săptămâna ta); fără rândul fix „Simulare EN”; dispare când n-are nimic |
+| 10 | Acasă, dreapta | Calendarul; rândul „Obiectivul zilnic: 3 din 10 întrebări azi” (sau „Obiectivul de azi e atins 🎉”) → duce la Progresul meu |
+| 11 | Elev fără notă și fără lucrări în corectare | Nicio secțiune „Rezultate” (nici „Nicio notă încă”, nici „Nimic nu așteaptă corectura.”) |
+| 12 | Elev cu o lucrare predată, necorectată | „Rezultate” cu „1 lucrare e la profesor, în corectare.” |
+| 13 | Recapitularea de azi terminată | Cardul „Recapitulare” din dreapta nu mai apare |
+| 14 | **Progresul meu** | Sus: „Nota estimată la EN” și „La ce stau prost?”, apoi obiectivul zilnic (cu **Schimbă**) și restul ca înainte |
