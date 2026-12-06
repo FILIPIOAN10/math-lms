@@ -51,13 +51,12 @@ public class LiveEvents {
     public SseEmitter open(Long sessionId, boolean teacher) {
         SseEmitter emitter = new SseEmitter(0L);
         Sink sink = new Sink(emitter, teacher);
-        sinks.computeIfAbsent(sessionId, k -> new CopyOnWriteArrayList<>()).add(sink);
-        Runnable remove = () -> {
-            List<Sink> list = sinks.get(sessionId);
-            if (list != null) {
-                list.remove(sink);
-            }
-        };
+        sinks.compute(sessionId, (id, list) -> {
+            if (list == null) list = new CopyOnWriteArrayList<>();
+            list.add(sink);
+            return list;
+        });
+        Runnable remove = () -> removeSink(sessionId, sink);
         emitter.onCompletion(remove);
         emitter.onTimeout(remove);
         emitter.onError(e -> remove.run());
@@ -98,13 +97,26 @@ public class LiveEvents {
             try {
                 sink.emitter().send(SseEmitter.event().name(type).data(data));
             } catch (IOException | IllegalStateException e) {
-                list.remove(sink);
+                removeSink(sessionId, sink);
             }
         }
         if ("ended".equals(type)) {
             list.forEach(s -> s.emitter().complete());
             sinks.remove(sessionId);
         }
+    }
+
+    /** Drops one stream, and the session's entry with its last one, so ended sessions do not pile up in the map. */
+    private void removeSink(Long sessionId, Sink sink) {
+        sinks.computeIfPresent(sessionId, (id, list) -> {
+            list.remove(sink);
+            return list.isEmpty() ? null : list;
+        });
+    }
+
+    /** How many sessions have a stream open on this instance (for tests). */
+    int sessionsWithStreams() {
+        return sinks.size();
     }
 
     @Scheduled(fixedDelay = 20_000)
@@ -114,7 +126,7 @@ public class LiveEvents {
                 try {
                     sink.emitter().send(SseEmitter.event().comment("ping"));
                 } catch (IOException | IllegalStateException e) {
-                    list.remove(sink);
+                    removeSink(sessionId, sink);
                 }
             }
         });
