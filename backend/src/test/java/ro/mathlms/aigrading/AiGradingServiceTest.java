@@ -41,12 +41,14 @@ class AiGradingServiceTest {
 
     @Test
     void stopsForTheDayOnceTheLimitIsReached() throws Exception {
-        // midnight in Bucharest (UTC+2 in late October) is 22:00 UTC the day before
-        when(repository.runsSince(Instant.parse("2026-10-25T22:00:00Z"))).thenReturn(300L);
+        AiGradeProposal waiting = mock(AiGradeProposal.class);
+        when(repository.claimNext()).thenReturn(java.util.Optional.of(waiting));
+        // the day of the school: 26 October in Bucharest
+        when(repository.reserveDailyRun(java.time.LocalDate.parse("2026-10-26"), 300L)).thenReturn(0);
 
         assertThat(service(true, 300).processNext()).isFalse();
 
-        verify(repository, never()).claimNext();
+        verify(waiting, never()).start(any());
         verify(grader, never()).grade(any());
     }
 

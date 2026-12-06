@@ -62,6 +62,7 @@ class BaremIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private BaremService service;
     @Autowired private BaremReadRepository readRepository;
+    @Autowired private ro.mathlms.aigrading.AiGradingProperties gradingProperties;
     @Autowired private AiImportProperties importProperties;
     @Autowired private QuizAdminService quizAdminService;
     @Autowired private QuizAttemptService attemptService;
@@ -232,6 +233,29 @@ class BaremIntegrationTest {
         mockMvc.perform(multipart("/api/admin/quizzes/" + empty.getId() + "/barem-reads")
                         .file(new MockMultipartFile("files", "barem.png", "image/png", PNG)).with(as(teacher)).with(csrf()))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void twoBaremUploadsAtOnceCannotBothTakeTheLastPhotoOfTheDay() throws Exception {
+        for (int left = gradingProperties.baremDailyPageLimit() - 1; left > 0; left -= 5) {
+            readRepository.save(new BaremRead(quiz.getId(), teacher.getId(), Math.min(left, 5), "[]", java.time.Instant.now()));
+        }
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.Callable<Integer> send = () -> {
+            go.await();
+            return mockMvc.perform(multipart("/api/admin/quizzes/" + quiz.getId() + "/barem-reads")
+                    .file(new MockMultipartFile("files", "barem.png", "image/png", PNG)).with(as(teacher)).with(csrf()))
+                    .andReturn().getResponse().getStatus();
+        };
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(send);
+            var second = pool.submit(send);
+            go.countDown();
+            assertThat(List.of(first.get(), second.get())).containsExactlyInAnyOrder(202, 400);
+        } finally {
+            pool.shutdown();
+        }
     }
 
     @Test

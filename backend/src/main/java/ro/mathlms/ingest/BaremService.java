@@ -186,6 +186,8 @@ public class BaremService implements AiQueue {
         }
         List<MultipartFile> cleanPages = pages.stream()
                 .map(page -> ImageUploadSanitizer.sanitize(page, AiImportService.MAX_PAGE_BYTES)).toList();
+        // One upload at a time per teacher: the count below then sees the pages of the one before.
+        userRepository.lockById(teacher.getId());
         long used = repository.pagesSince(teacher.getId(), startOfToday());
         if (used + cleanPages.size() > properties.baremDailyPageLimit()) {
             long left = Math.max(0, properties.baremDailyPageLimit() - used);

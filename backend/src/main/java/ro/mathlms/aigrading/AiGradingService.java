@@ -233,17 +233,19 @@ public class AiGradingService implements SubmissionListener, AiQueue {
      */
     public boolean processNext() {
         // Counted per read, not per proposal row: asking again reuses the row (and clears its start), so counting rows
-        // would let the same answer be re-read without limit.
-        if (repository.runsSince(startOfToday()) >= properties.dailyAnswerLimit()) {
-            return false; // the rest waits for tomorrow, still QUEUED
-        }
-        Optional<Claimed> claimed = tx.execute(status -> repository.claimNext().map(p -> {
+        // would let the same answer be re-read without limit. The day's budget is taken in the same transaction as the
+        // claim, so two workers cannot both take the last read.
+        Optional<Claimed> claimed = tx.execute(status -> repository.claimNext().flatMap(p -> {
             Instant now = clock.instant();
+            java.time.LocalDate day = now.atZone(ZONE).toLocalDate();
+            if (repository.reserveDailyRun(day, properties.dailyAnswerLimit()) == 0) {
+                return Optional.<Claimed>empty(); // the limit is reached: it stays QUEUED for tomorrow
+            }
             p.start(now);
             repository.save(p);
             repository.noteRun(now);
             repository.purgeRunsBefore(now.minus(java.time.Duration.ofDays(2)));
-            return claim(p);
+            return Optional.of(claim(p));
         }));
         if (claimed == null || claimed.isEmpty()) {
             return false;
@@ -344,10 +346,6 @@ public class AiGradingService implements SubmissionListener, AiQueue {
         if (!properties.enabled()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-    }
-
-    private Instant startOfToday() {
-        return LocalDate.now(clock.withZone(ZONE)).atStartOfDay(ZONE).toInstant();
     }
 
     private static boolean notBlank(String text) {

@@ -57,6 +57,8 @@ class AiGradingIntegrationTest {
     @Autowired private QuizAdminService quizAdminService;
     @Autowired private QuizAttemptService attemptService;
     @Autowired private QuizItemRepository itemRepository;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired private AiGradingProperties properties;
 
     private User teacher;
     private User student;
@@ -151,6 +153,37 @@ class AiGradingIntegrationTest {
         assertThat(refused).contains("nu are barem");
         mockMvc.perform(post("/api/admin/quiz/attempts/" + attemptId + "/responses/" + grila.getId() + "/ai-proposal")
                 .with(asTeacher()).with(csrf())).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void twoWorkersAtOnceTakeTheLastReadOfTheDayOnlyOnce() throws Exception {
+        handIn();
+        student = userRepository.save(new User("elev2-" + System.nanoTime() + "@scoala.ro", "Radu Pop", Role.STUDENT));
+        handIn(); // two answers waiting
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Europe/Bucharest"));
+        Long before = jdbc.query("select used from ai_grading_daily_quota where quota_day = ?",
+                rs -> rs.next() ? rs.getLong(1) : null, today);
+        jdbc.update("insert into ai_grading_daily_quota (quota_day, used) values (?, ?)"
+                + " on conflict (quota_day) do update set used = excluded.used", today, properties.dailyAnswerLimit() - 1);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.Callable<Boolean> worker = () -> {
+                go.await();
+                return service.processNext();
+            };
+            var first = pool.submit(worker);
+            var second = pool.submit(worker);
+            go.countDown();
+            assertThat(List.of(first.get(), second.get())).containsExactlyInAnyOrder(true, false);
+            assertThat(service.processNext()).isFalse(); // the other answer waits for tomorrow
+        } finally {
+            pool.shutdown();
+            jdbc.update("update ai_grading_daily_quota set used = ? where quota_day = ?", before == null ? 0 : before, today);
+            while (service.processNext()) {
+                // leave nothing queued for the next test
+            }
+        }
     }
 
     @Test

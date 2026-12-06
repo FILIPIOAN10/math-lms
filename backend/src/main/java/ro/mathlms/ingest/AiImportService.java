@@ -163,6 +163,9 @@ public class AiImportService implements AiQueue {
         String pagesHash = fingerprint(pages);
         Optional<AiImport> earlier = repository.findFirstByTeacherIdAndPagesHashAndStatusOrderByIdDesc(
                 teacher.getId(), pagesHash, AiImportStatus.DONE);
+        // One upload at a time per teacher: the count below then sees the pages of the one before (same transaction
+        // as the row that counts them).
+        userRepository.lockById(teacher.getId());
         long used = repository.pagesSince(teacher.getId(), startOfToday());
         if (earlier.isEmpty() && used + pages.size() > properties.dailyPageLimit()) {
             long left = Math.max(0, properties.dailyPageLimit() - used);
@@ -288,6 +291,7 @@ public class AiImportService implements AiQueue {
         }
         // A failed read was paid for when it was sent; reading a reused one again is a new read of its pages.
         if (reused) {
+            userRepository.lockById(ai.getTeacherId()); // as in create(): one counted read at a time
             long used = repository.pagesSince(ai.getTeacherId(), startOfToday());
             if (used + ai.getPageCount() > properties.dailyPageLimit()) {
                 throw new AiImportConflictException("Ai atins limita de azi ("

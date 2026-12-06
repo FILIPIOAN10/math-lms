@@ -371,6 +371,29 @@ class AiImportIntegrationTest {
     }
 
     @Test
+    void twoUploadsAtOnceCannotBothTakeTheLastPageOfTheDay() throws Exception {
+        for (int left = properties.dailyPageLimit() - 1; left > 0; left -= 20) {
+            importRepository.save(new AiImport(teacher.getId(), null, null, Math.min(left, 20), "[]", Instant.now()));
+        }
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.Callable<Integer> send = () -> {
+            go.await();
+            return upload(teacher, 1).andReturn().getResponse().getStatus();
+        };
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(send);
+            var second = pool.submit(send);
+            go.countDown();
+            assertThat(List.of(first.get(), second.get())).containsExactlyInAnyOrder(202, 400);
+        } finally {
+            pool.shutdown();
+        }
+        JsonNode settings = json(mockMvc.perform(get("/api/admin/ai-imports/settings").with(as(teacher))));
+        assertThat(settings.get("pagesUsedToday").asLong()).isEqualTo(properties.dailyPageLimit());
+    }
+
+    @Test
     void aFailedReadCanBeTriedAgainAndDiscardingDeletesThePhotos() throws Exception {
         long id = uploadedId(upload(teacher, 1));
         mockMvc.perform(post("/api/admin/ai-imports/" + id + "/retry").with(as(teacher)).with(csrf()))

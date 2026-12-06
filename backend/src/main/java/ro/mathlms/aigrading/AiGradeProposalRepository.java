@@ -40,6 +40,19 @@ public interface AiGradeProposalRepository extends JpaRepository<AiGradeProposal
     @Query(value = "SELECT count(*) FROM ai_grade_runs WHERE started_at >= :since", nativeQuery = true)
     long runsSince(@Param("since") Instant since);
 
+    /**
+     * Takes one read from the day's budget (V111): 1 when it was free, 0 when the limit is reached. One statement, so
+     * two workers (or two app instances) cannot both take the last one.
+     */
+    @Modifying
+    @Query(value = """
+            INSERT INTO ai_grading_daily_quota (quota_day, used)
+            SELECT CAST(:day AS date), 1 WHERE :dailyLimit > 0
+            ON CONFLICT (quota_day) DO UPDATE SET used = ai_grading_daily_quota.used + 1
+            WHERE ai_grading_daily_quota.used < :dailyLimit
+            """, nativeQuery = true)
+    int reserveDailyRun(@Param("day") java.time.LocalDate day, @Param("dailyLimit") long dailyLimit);
+
     /** The runs no limit looks at any more. */
     @Modifying
     @Query(value = "DELETE FROM ai_grade_runs WHERE started_at < :before", nativeQuery = true)
