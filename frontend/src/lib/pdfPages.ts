@@ -3,7 +3,7 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
-const MAX_PDF_BYTES = 20 * 1024 * 1024
+const MAX_PDF_BYTES = 30 * 1024 * 1024
 const MAX_PAGES = 40
 const MAX_PROCESSING_MS = 30_000
 
@@ -44,7 +44,7 @@ function within<T>(promise: Promise<T>, deadline: number, onTimeout: () => void)
 
 async function pdfBytes(file: File, deadline: number): Promise<Uint8Array> {
   if (file.size <= 0 || file.size > MAX_PDF_BYTES) {
-    throw new PdfProcessingError('PDF-ul trebuie să aibă cel mult 20 MB.')
+    throw new PdfProcessingError('PDF-ul trebuie să aibă cel mult 30 MB.')
   }
   const header = new Uint8Array(await within(file.slice(0, 5).arrayBuffer(), deadline, () => {}))
   if (header.length !== 5 || header[0] !== 0x25 || header[1] !== 0x50 || header[2] !== 0x44

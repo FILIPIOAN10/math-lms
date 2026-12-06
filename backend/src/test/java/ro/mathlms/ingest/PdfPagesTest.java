@@ -72,4 +72,18 @@ class PdfPagesTest {
                 .isInstanceOf(InvalidQuizException.class)
                 .hasMessageContaining("nu poate fi deschis");
     }
+
+    @Test
+    void takesAPdfOfUpTo30MbAndRefusesALargerOne() {
+        byte[] big = new byte[30 * 1024 * 1024];
+        System.arraycopy("%PDF-".getBytes(), 0, big, 0, 5);
+        // 30 MB is allowed: it gets past the size check (and fails later only because it is not a real PDF).
+        assertThatThrownBy(() -> PdfPages.render(big, 5))
+                .isInstanceOf(InvalidQuizException.class)
+                .hasMessageNotContaining("30 MB");
+        byte[] tooBig = java.util.Arrays.copyOf(big, big.length + 1);
+        assertThatThrownBy(() -> PdfPages.render(tooBig, 5))
+                .isInstanceOf(InvalidQuizException.class)
+                .hasMessageContaining("cel mult 30 MB");
+    }
 }

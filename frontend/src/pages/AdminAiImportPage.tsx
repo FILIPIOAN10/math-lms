@@ -51,7 +51,7 @@ import { selectClass } from '@/lib/formClasses'
 /** How often the page asks whether the pages have been read. */
 const POLL_MS = 2000
 /** AiImportService.MAX_PDF_BYTES: a PDF the browser cannot draw is sent as it is only below this. */
-const SERVER_PDF_LIMIT = 20 * 1024 * 1024
+const SERVER_PDF_LIMIT = 30 * 1024 * 1024
 
 /** A PDF (scanned pages): sent as it is, the server renders its pages. Some browsers leave its type empty. */
 const isPdf = (f: File) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')

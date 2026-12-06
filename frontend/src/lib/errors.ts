@@ -41,7 +41,7 @@ export function errorMessage(e: unknown): string {
   }
   // A failure in the browser before any request (lib/image, lib/inkDraft: „Imaginea nu poate fi deschisă…”) is thrown
   // as a plain Error with a sentence for the user: shown as is, like lib/pdfPages' PdfProcessingError („PDF-ul trebuie
-  // să aibă cel mult 20 MB.”). The browser's own (DOMException, RangeError, …) are not.
+  // să aibă cel mult 30 MB.”). The browser's own (DOMException, RangeError, …) are not.
   const ours = e instanceof Error && (e.constructor === Error || e.name === 'PdfProcessingError')
   if (status === undefined && ours && e.message && e.message.length < 300) {
     return e.message

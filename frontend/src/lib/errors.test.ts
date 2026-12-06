@@ -45,8 +45,8 @@ describe('errorMessage', () => {
   })
 
   it('shows why a PDF could not be read (too big, too many pages), not a generic line', () => {
-    expect(errorMessage(new PdfProcessingError('PDF-ul trebuie să aibă cel mult 20 MB.')))
-      .toBe('PDF-ul trebuie să aibă cel mult 20 MB.')
+    expect(errorMessage(new PdfProcessingError('PDF-ul trebuie să aibă cel mult 30 MB.')))
+      .toBe('PDF-ul trebuie să aibă cel mult 30 MB.')
   })
 
   it("still hides the browser's own technical errors", () => {

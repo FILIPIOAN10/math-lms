@@ -71,7 +71,7 @@ public class AiImportService implements AiQueue {
     /** The browser shrinks pages before upload (a readable page is well under 1 MB); this bounds a direct call. */
     static final long MAX_PAGE_BYTES = 4L * 1024 * 1024;
     /** Direct PDF uploads are capped before PDFBox reads or renders them. */
-    static final long MAX_PDF_BYTES = 20L * 1024 * 1024;
+    static final long MAX_PDF_BYTES = 30L * 1024 * 1024;
     static final int MAX_ATTEMPTS = 3;
     /** A read that has run this long is not running any more (the app restarted mid-read). */
     static final Duration STUCK_AFTER = Duration.ofMinutes(10);
@@ -226,7 +226,7 @@ public class AiImportService implements AiQueue {
             }
             byte[] bytes;
             if (upload.getSize() > MAX_PDF_BYTES) {
-                throw new InvalidQuizException("Un fișier poate avea cel mult 20 MB.");
+                throw new InvalidQuizException("Un fișier poate avea cel mult 30 MB.");
             }
             try {
                 bytes = upload.getBytes();

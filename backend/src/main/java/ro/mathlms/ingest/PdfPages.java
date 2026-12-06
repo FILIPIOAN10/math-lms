@@ -55,7 +55,7 @@ final class PdfPages {
             throw new InvalidQuizException("PDF-ul nu poate fi deschis. Trimite un PDF valid.");
         }
         if (pdf.length > AiImportService.MAX_PDF_BYTES) {
-            throw new InvalidQuizException("Trimite un PDF valid de cel mult 20 MB.");
+            throw new InvalidQuizException("Trimite un PDF valid de cel mult 30 MB.");
         }
         if (maxPages < 1) {
             throw new InvalidQuizException("PDF-ul depășește numărul de pagini permise.");
