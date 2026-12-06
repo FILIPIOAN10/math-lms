@@ -9,9 +9,6 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
 
 /**
  * Drains up to one batch of due outbox events, each claimed and handled in its own new transaction (the dispatcher's
@@ -48,11 +45,11 @@ public class OutboxProcessor {
     /** @return how many events were claimed this run (0 when the queue is drained) */
     public int processBatch() {
         int claimed = 0;
-        Set<Long> seen = new HashSet<>();
+        long[] lastId = {0L}; // the run moves forward through the queue, one event after another
         while (claimed < batchSize) {
             Boolean handled;
             try {
-                handled = eventTransaction.execute(status -> processOne(seen));
+                handled = eventTransaction.execute(status -> processOne(lastId));
             } catch (RuntimeException e) {
                 // The event's transaction itself failed (not its handler): it stays due; stop until the next tick.
                 log.error("Outbox event transaction failed; the event stays queued: {}", e.toString());
@@ -66,18 +63,14 @@ public class OutboxProcessor {
         return claimed;
     }
 
-    /**
-     * Claims and handles one due event; false when there is none, or when the next due one was already tried in this
-     * run (a failure due again at once waits for the next run, as before).
-     */
-    private boolean processOne(Set<Long> seen) {
-        List<OutboxEvent> claimed = repository.claimBatch(1);
-        if (claimed.isEmpty()) {
+    /** Claims and handles the next due event after {@code lastId[0]}; false when there is none. */
+    private boolean processOne(long[] lastId) {
+        OutboxEvent event = repository.claimNextAfter(lastId[0]).orElse(null);
+        if (event == null) {
             return false;
         }
-        OutboxEvent event = claimed.get(0);
-        if (event.getId() != null && !seen.add(event.getId())) {
-            return false;
+        if (event.getId() != null) {
+            lastId[0] = event.getId();
         }
         try {
             registry.handlerFor(event.getEventType()).handle(event.getPayload());

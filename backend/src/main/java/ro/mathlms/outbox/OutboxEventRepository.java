@@ -7,23 +7,25 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> {
 
     /**
-     * Claims up to {@code limit} due events. {@code FOR UPDATE SKIP LOCKED} lets several dispatcher
-     * instances (or ticks) drain the table in parallel without ever handing the same row to two of
-     * them; the locks last until the calling transaction ends, by which point every claimed row has
-     * been marked DONE or rescheduled.
+     * Claims the next due event with an id above {@code afterId}, so one run walks the queue once in id order and
+     * tries each event at most once (a failure due again at once waits for the next run, without blocking the events
+     * behind it). {@code FOR UPDATE SKIP LOCKED} lets several dispatcher instances (or ticks) drain the table in
+     * parallel without ever handing the same row to two of them; the lock lasts until the event's own transaction
+     * ends, by which point the row has been marked DONE or rescheduled.
      */
     @Query(value = """
             SELECT * FROM outbox_event
-            WHERE status = 'PENDING' AND next_attempt_at <= now()
+            WHERE status = 'PENDING' AND next_attempt_at <= now() AND id > :afterId
             ORDER BY id
+            LIMIT 1
             FOR UPDATE SKIP LOCKED
-            LIMIT :limit
             """, nativeQuery = true)
-    List<OutboxEvent> claimBatch(@Param("limit") int limit);
+    Optional<OutboxEvent> claimNextAfter(@Param("afterId") long afterId);
 
     long countByStatus(OutboxStatus status);
 
