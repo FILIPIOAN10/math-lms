@@ -127,6 +127,30 @@ describe('GradeByItem', () => {
     expect(screen.getByRole('button', { name: 'Întrebarea 2 (1/2)' })).toBeInTheDocument()
   })
 
+  it('"Înapoi la lucrări" saves what is still being typed, then leaves', async () => {
+    const user = userEvent.setup()
+    const { gradeOpenItem, onExit } = setup([paper(50, 'Ana'), paper(51, 'Radu')])
+
+    await user.click(await screen.findByRole('radio', { name: '4' }))
+    await user.type(screen.getByLabelText('Comentariu pentru elev (opțional)'), 'Bine')
+    await user.click(screen.getByRole('button', { name: 'Înapoi la lucrări' }))
+
+    await waitFor(() => expect(onExit).toHaveBeenCalled())
+    expect(gradeOpenItem).toHaveBeenLastCalledWith(50, 2, 4, 'Bine')
+  })
+
+  it('stays on the answer when it cannot be saved on the way out', async () => {
+    const user = userEvent.setup()
+    const { gradeOpenItem, onExit } = setup([paper(50, 'Ana'), paper(51, 'Radu')])
+    gradeOpenItem.mockImplementation(() => Promise.reject(Object.assign(new Error('x'), { status: 500, body: 'Serverul nu răspunde.' })))
+
+    await user.click(await screen.findByRole('radio', { name: '4' }))
+    await user.click(screen.getByRole('button', { name: 'Înapoi la lucrări' }))
+
+    expect(await screen.findByText('Punctajul de pe lucrarea deschisă nu s-a salvat. Verifică-l, apoi ieși.')).toBeInTheDocument()
+    expect(onExit).not.toHaveBeenCalled()
+  })
+
   it('does not move on from an answer whose comment has no points yet', async () => {
     const user = userEvent.setup()
     const { gradeOpenItem } = setup([paper(50, 'Ana'), paper(51, 'Radu')])

@@ -288,6 +288,13 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
     return results.every(Boolean)
   }
 
+  /** Leaving the open paper: what is still being typed goes to the server first; if it cannot, the paper stays open. */
+  async function leave(then: () => void) {
+    setError(null)
+    if (await flushAll()) then()
+    else setError('Unele punctaje sau comentarii nu s-au salvat. Verifică întrebările marcate, apoi ieși.')
+  }
+
   /** "Finalizează": first whatever is still being typed, then the grade itself. */
   async function finish(then: 'list' | 'next') {
     setError(null)
@@ -310,6 +317,8 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
   // A paper already on screen when the address catches up with it: not fetched a second time.
   const shownAlready = useRef<number | undefined>(undefined)
   const loadTurn = useRef(0)
+  // "Corectură" in the breadcrumbs leaves the by-question grading through its own exit, which saves first.
+  const exitByItem = useRef<(() => void) | null>(null)
 
   /** Whether "Mai vechi" may bring more graded papers (the last page came back full). */
   const [more, setMore] = useState(false)
@@ -361,8 +370,14 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
       shownAlready.current = undefined
       return
     }
-    if (linkedAttempt === null) setDetail(null)
-    else void loadPaper(linkedAttempt)
+    if (linkedAttempt === null) {
+      // Back in the browser cannot be stopped: the forms still on screen send what they hold on the way out.
+      loadTurn.current++ // a paper still loading does not open itself over the list
+      void flushAll().then((ok) => {
+        if (!ok) setError('Ultimele punctaje de pe lucrarea închisă nu s-au salvat. Deschide-o din nou și verifică.')
+      })
+      setDetail(null)
+    } else void loadPaper(linkedAttempt)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the address names another paper
   }, [linkedAttempt])
 
@@ -650,10 +665,10 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
           title={byItem ? `${byItem.quizTitle} — pe întrebare` : detail ? `${detail.studentName} — ${detail.quizTitle}` : 'Corectură'}
           description={byItem || detail ? undefined : 'Lucrările predate, cu întrebările care așteaptă nota ta.'}
           breadcrumbs={byItem ? [
-            { label: 'Corectură', onClick: () => { setByItem(null); void reloadList() } },
+            { label: 'Corectură', onClick: () => exitByItem.current?.() },
             { label: `${byItem.quizTitle} — pe întrebare` },
           ] : detail ? [
-            { label: 'Corectură', onClick: () => closeDetail() },
+            { label: 'Corectură', onClick: () => void leave(() => closeDetail()) },
             { label: `${detail.studentName} — ${detail.quizTitle}` },
           ] : undefined}
         />
@@ -685,6 +700,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
             aiPollMs={aiPollMs}
             quizTitle={byItem.quizTitle}
             attemptIds={byItem.attemptIds}
+            exitRef={exitByItem}
             onExit={() => {
               setByItem(null)
               void reloadList()

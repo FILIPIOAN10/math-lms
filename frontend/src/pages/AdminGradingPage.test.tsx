@@ -578,6 +578,41 @@ describe('AdminGradingPage', () => {
     expect(screen.queryByText('Rezolvă')).not.toBeInTheDocument()
   })
 
+  describe('leaving a paper with something still being typed', () => {
+    async function typeAComment() {
+      const d = detail()
+      d.items[0] = { ...d.items[0], awardedPoints: 3 }
+      await openAttempt(d)
+      await userEvent.type(screen.getByLabelText('Comentariu pentru elev (opțional)'), 'Bine')
+    }
+
+    it('the breadcrumb saves it first, then goes to the queue', async () => {
+      await typeAComment()
+      await userEvent.click(screen.getByRole('button', { name: 'Corectură' }))
+
+      await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent(/^\/admin\/grading$/))
+      expect(api.gradeOpenItem).toHaveBeenCalledWith(50, 101, 3, 'Bine')
+    })
+
+    it('a save that fails keeps the paper open and says so', async () => {
+      api.gradeOpenItem.mockRejectedValue(Object.assign(new Error('x'), { status: 500, body: 'Serverul nu răspunde.' }))
+      await typeAComment()
+      await userEvent.click(screen.getByRole('button', { name: 'Corectură' }))
+
+      expect(await screen.findByText(/Unele punctaje sau comentarii nu s-au salvat/)).toBeInTheDocument()
+      expect(screen.getByTestId('address')).toHaveTextContent('/admin/grading?attempt=50')
+      expect(screen.getByLabelText('Comentariu pentru elev (opțional)')).toHaveValue('Bine')
+    })
+
+    it('Back in the browser sends it on the way out', async () => {
+      await typeAComment()
+      await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+
+      expect(await screen.findByRole('heading', { name: 'Corectură' })).toBeInTheDocument()
+      await waitFor(() => expect(api.gradeOpenItem).toHaveBeenCalledWith(50, 101, 3, 'Bine'))
+    })
+  })
+
   it('goes back to the queue from the breadcrumb, leaving the address clean', async () => {
     await openAttempt()
 
@@ -837,6 +872,10 @@ describe('AdminGradingPage', () => {
     expect(await screen.findByRole('heading', { name: 'Simulare EN — pe întrebare' })).toBeInTheDocument()
     expect(api.getAttemptForGrading).toHaveBeenCalledWith(50)
     expect(api.getAttemptForGrading).toHaveBeenCalledWith(51)
+
+    // the breadcrumb leaves through the screen's own exit (which saves the answer on screen first)
+    await userEvent.click(screen.getByRole('button', { name: 'Corectură' }))
+    expect(await screen.findByRole('heading', { name: 'Corectură' })).toBeInTheDocument()
   })
 
   it('grades an EN problem requirement by requirement and finalises only when each has points', async () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
 import { Card, CardContent } from '@/components/ui/card'
@@ -34,6 +34,8 @@ interface Props {
   /** The quiz's papers waiting for a grade, in queue order. */
   attemptIds: number[]
   onExit: () => void
+  /** Filled with this screen's own exit (it saves first), for a way out the page draws, like its breadcrumbs. */
+  exitRef?: RefObject<(() => void) | null>
   /** The teacher's saved comments (loaded once by the grading page). */
   bank?: SnippetBank
   /** Injected in tests; default to the real API calls. */
@@ -60,6 +62,7 @@ export function GradeByItem({
   quizTitle,
   attemptIds,
   onExit,
+  exitRef,
   bank = EMPTY_BANK,
   getAttemptForGrading = getAttemptForGradingRequest,
   gradeOpenItem = gradeOpenItemRequest,
@@ -86,6 +89,16 @@ export function GradeByItem({
   const registerFlush = useCallback((flush: (() => Promise<boolean>) | null) => {
     flushCurrent.current = flush
   }, [])
+
+  /** "Înapoi la lucrări": the answer on screen is saved first; if it cannot be, the teacher stays on it. */
+  async function exit() {
+    setError(null)
+    if (await (flushCurrent.current ? flushCurrent.current() : true)) onExit()
+    else setError('Punctajul de pe lucrarea deschisă nu s-a salvat. Verifică-l, apoi ieși.')
+  }
+  useEffect(() => {
+    if (exitRef) exitRef.current = () => void exit()
+  })
 
   useEffect(() => {
     let cancelled = false
@@ -153,7 +166,7 @@ export function GradeByItem({
     return (
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground">Testul „{quizTitle}” nu are întrebări cu rezolvare de corectat.</p>
-        <Button variant="outline" onClick={onExit}>Înapoi la lucrări</Button>
+        <Button variant="outline" onClick={() => void exit()}>Înapoi la lucrări</Button>
       </div>
     )
   }
@@ -240,7 +253,7 @@ export function GradeByItem({
       {papers.length === 0 ? (
         <div className="space-y-3">
           <p className="text-muted-foreground">Toate lucrările acestui test sunt notate. 🎉</p>
-          <Button variant="outline" onClick={onExit}>Înapoi la lucrări</Button>
+          <Button variant="outline" onClick={() => void exit()}>Înapoi la lucrări</Button>
         </div>
       ) : current && paper ? (
         <>
@@ -296,7 +309,7 @@ export function GradeByItem({
           />
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Button variant="outline" onClick={onExit}>Înapoi la lucrări</Button>
+            <Button variant="outline" onClick={() => void exit()}>Înapoi la lucrări</Button>
             <Button onClick={() => void askToFinalize()} disabled={ready.length === 0 || finalizing} data-testid="finalize-ready">
               {finalizing ? 'Se finalizează...' : `Finalizează lucrările complete (${ready.length})`}
             </Button>
