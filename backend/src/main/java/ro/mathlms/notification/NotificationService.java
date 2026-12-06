@@ -17,6 +17,7 @@ import ro.mathlms.push.NotificationPushPayload;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -32,8 +33,10 @@ import java.util.Set;
 @Service
 public class NotificationService {
 
-    /** Read notifications older than this are deleted by {@link #purgeOldRead}; unread ones stay. */
+    /** Read notifications older than this are deleted by {@link #purgeExpired}. */
     static final Duration KEEP_READ = Duration.ofDays(60);
+    /** Unread ones go too after this, so an account nobody opens does not collect them forever. */
+    static final Duration KEEP_UNREAD = Duration.ofDays(180);
 
     private final NotificationRepository repository;
     private final UserRepository userRepository;
@@ -125,10 +128,11 @@ public class NotificationService {
         return repository.findByUserIdOrderByCreatedAtDescIdDesc(userId).stream().map(NotificationDto::from).toList();
     }
 
-    /** Deletes the read notifications older than {@link #KEEP_READ}. Returns how many went. */
+    /** Deletes read notifications older than {@link #KEEP_READ} and unread ones older than {@link #KEEP_UNREAD}. Returns how many went. */
     @Transactional
-    public int purgeOldRead() {
-        return repository.deleteReadCreatedBefore(clock.instant().minus(KEEP_READ));
+    public int purgeExpired() {
+        Instant now = clock.instant();
+        return repository.deleteExpired(now.minus(KEEP_READ), now.minus(KEEP_UNREAD));
     }
 
     private Long userId(String email) {

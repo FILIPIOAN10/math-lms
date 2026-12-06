@@ -157,18 +157,21 @@ class NotificationControllerTest {
     }
 
     @Test
-    void theCleanupDeletesOnlyReadNotificationsOlderThanSixtyDays() throws Exception {
+    void theCleanupDeletesReadNotificationsAfterSixtyDaysAndUnreadOnesAfterHalfAYear() throws Exception {
         notify(ana, "Veche citită");
         notify(ana, "Veche necitită");
         notify(ana, "Nouă citită");
+        notify(ana, "Foarte veche necitită");
         List<Long> ids = repository.findAll().stream().filter(n -> n.getUserId().equals(ana.getId()))
                 .map(Notification::getId).sorted().toList();
         Timestamp old = Timestamp.from(Instant.now().minus(Duration.ofDays(61)));
         jdbc.update("update notifications set created_at = ?, read_at = ? where id = ?", old, old, ids.get(0));
         jdbc.update("update notifications set created_at = ? where id = ?", old, ids.get(1));
         jdbc.update("update notifications set read_at = now() where id = ?", ids.get(2));
+        jdbc.update("update notifications set created_at = ? where id = ?",
+                Timestamp.from(Instant.now().minus(Duration.ofDays(181))), ids.get(3));
 
-        service.purgeOldRead();
+        service.purgeExpired();
 
         assertThat(repository.findAllById(ids)).extracting(Notification::getTitle)
                 .containsExactlyInAnyOrder("Veche necitită", "Nouă citită");

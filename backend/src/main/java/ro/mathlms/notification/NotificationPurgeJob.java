@@ -5,7 +5,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Nightly: read notifications older than 60 days are deleted (unread ones stay until read). */
+/** Nightly: read notifications older than 60 days are deleted, unread ones after 180 days. */
 @Component
 public class NotificationPurgeJob {
 
@@ -20,9 +20,9 @@ public class NotificationPurgeJob {
     @Scheduled(cron = "${app.notifications.purge-cron:0 40 4 * * *}")
     public void purge() {
         try {
-            int deleted = service.purgeOldRead();
+            int deleted = service.purgeExpired();
             if (deleted > 0) {
-                log.info("Deleted {} read notifications older than 60 days", deleted);
+                log.info("Deleted {} expired notifications (read > 60 days, unread > 180 days)", deleted);
             }
         } catch (Exception e) {
             log.error("Notification cleanup failed", e); // never let a bad run kill the scheduler thread

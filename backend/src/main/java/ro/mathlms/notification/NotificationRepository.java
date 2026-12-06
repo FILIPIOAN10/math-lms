@@ -28,8 +28,12 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Query("update Notification n set n.readAt = :now where n.userId = :userId and n.readAt is null")
     int markAllRead(@Param("userId") Long userId, @Param("now") Instant now);
 
-    /** The cleanup: read notifications created before {@code before}. Unread ones stay, however old. */
+    /** The cleanup: read notifications created before {@code readBefore}, unread ones before {@code unreadBefore}. */
     @Modifying
-    @Query("delete from Notification n where n.readAt is not null and n.createdAt < :before")
-    int deleteReadCreatedBefore(@Param("before") Instant before);
+    @Query("""
+            delete from Notification n
+            where (n.readAt is not null and n.createdAt < :readBefore)
+               or (n.readAt is null and n.createdAt < :unreadBefore)
+            """)
+    int deleteExpired(@Param("readBefore") Instant readBefore, @Param("unreadBefore") Instant unreadBefore);
 }
