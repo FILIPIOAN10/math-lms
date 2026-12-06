@@ -211,18 +211,21 @@ export function GradeByItem({
     setConfirming(false)
     setFinalizing(true)
     setError(null)
-    let done = 0
+    const finished: number[] = []
     try {
       for (const p of ready) {
         await finalizeGrading(p.attemptId)
-        done++
+        finished.push(p.attemptId)
       }
-      setPapers((prev) => prev!.filter((p) => !ready.some((r) => r.attemptId === p.attemptId)))
-      setIndex(0)
-      setFinalized(done)
+      setFinalized(finished.length)
     } catch (e) {
-      setError(`S-au finalizat ${done} din ${ready.length}. ${errorMessage(e)}`)
+      setError(`S-au finalizat ${finished.length} din ${ready.length}. ${errorMessage(e)}`)
     } finally {
+      // The ones that did go through leave the list either way: they are final, and are not finalised a second time.
+      if (finished.length > 0) {
+        setPapers((prev) => prev!.filter((p) => !finished.includes(p.attemptId)))
+        setIndex(0)
+      }
       setFinalizing(false)
     }
   }

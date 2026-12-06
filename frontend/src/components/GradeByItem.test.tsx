@@ -31,7 +31,7 @@ function setup(papers: AdminAttemptDetail[]) {
     store.set(attemptId, { ...p, items: p.items.map((i) => (i.itemId === itemId ? { ...i, awardedPoints: points } : i)) })
     return Promise.resolve()
   })
-  const finalizeGrading = vi.fn(() => Promise.resolve())
+  const finalizeGrading = vi.fn((_attemptId: number) => Promise.resolve())
   const onExit = vi.fn()
   render(
     <GradeByItem
@@ -193,6 +193,26 @@ describe('GradeByItem', () => {
     expect(finalizeGrading).toHaveBeenCalledWith(50)
     expect(await screen.findByText(/1 lucrare finalizată/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Întrebarea 2 (1/1)' })).toBeInTheDocument()
+  })
+
+  it('a failure halfway keeps the papers already finalised out of the next try', async () => {
+    const user = userEvent.setup()
+    const { finalizeGrading } = setup([paper(50, 'Ana', [4, 5]), paper(51, 'Radu', [3, 2]), paper(52, 'Ioana', [5, 5])])
+    finalizeGrading.mockImplementation((id: number) =>
+      id === 51 ? Promise.reject(Object.assign(new Error('x'), { status: 500, body: 'Serverul nu răspunde.' })) : Promise.resolve())
+
+    await user.click(await screen.findByRole('button', { name: 'Finalizează lucrările complete (3)' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Finalizează' }))
+
+    expect(await screen.findByText(/S-au finalizat 1 din 3/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Întrebarea 2 (2/2)' })).toBeInTheDocument() // Ana left the list
+
+    finalizeGrading.mockClear()
+    finalizeGrading.mockImplementation(() => Promise.resolve())
+    await user.click(screen.getByRole('button', { name: 'Finalizează lucrările complete (2)' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Finalizează' }))
+    await waitFor(() => expect(finalizeGrading).toHaveBeenCalledTimes(2))
+    expect(finalizeGrading).not.toHaveBeenCalledWith(50)
   })
 
   it('says so when every paper is finalised', async () => {
