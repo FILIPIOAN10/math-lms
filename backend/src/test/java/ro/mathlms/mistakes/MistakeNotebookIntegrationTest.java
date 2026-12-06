@@ -1,5 +1,8 @@
 package ro.mathlms.mistakes;
 
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import ro.mathlms.mistakes.MistakeDtos.SummaryDto;
+import ro.mathlms.mistakes.MistakeDtos.ChapterCountDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -294,6 +297,29 @@ class MistakeNotebookIntegrationTest {
         mockMvc.perform(get("/api/parent/children/" + ana.getId() + "/mistakes/summary")
                         .with(user(stranger.getEmail()).authorities(() -> "ROLE_PARENT", () -> "STATUS_ACTIVE")))
                 .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void theParentSummaryCountsTheSameAsTheTeachersNotebook() {
+        Quiz quiz = test(1);
+        List<QuizItem> items = List.of(grila(quiz, 1), grila(quiz, 2), grila(quiz, 3), grila(quiz, 4));
+        StartedAttemptDto attempt = attemptService.startAttempt(quiz.getId(), ana.getEmail(), AttemptMode.TEST);
+        for (QuizItem item : items) {
+            attemptService.saveResponse(attempt.attemptId(), item.getId(), option(item, false), ana.getEmail());
+        }
+        attemptService.submit(attempt.attemptId(), ana.getEmail());
+        jdbc.update("UPDATE mistake_entries SET learned_at = now() WHERE student_id = :s AND item_id = :i",
+                new MapSqlParameterSource("s", ana.getId()).addValue("i", items.get(1).getId()));
+        jdbc.update("UPDATE quiz_items SET deleted_at = now() WHERE id = :i",
+                new MapSqlParameterSource("i", items.get(3).getId()));
+
+        NotebookDto teacher = notebook.notebookForTeacher(ana.getId());
+        SummaryDto parent = notebook.summary(ana.getId());
+
+        assertThat(parent.open()).isEqualTo(teacher.open()).isEqualTo(2);
+        assertThat(parent.learned()).isEqualTo(teacher.learned()).isEqualTo(1);
+        assertThat(parent.chapters()).containsExactlyElementsOf(teacher.chapters().stream()
+                .map(c -> new ChapterCountDto(c.code(), c.title(), c.open(), c.learned())).toList());
     }
 
     @Test

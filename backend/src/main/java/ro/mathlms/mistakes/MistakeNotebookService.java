@@ -200,14 +200,43 @@ public class MistakeNotebookService {
         return notebookOf(student, "all", null, true);
     }
 
-    /** The parent's view: counts per chapter only. */
+    /** The parent's view: counts per chapter only, from one grouped query instead of the whole notebook. */
     @Transactional(readOnly = true)
     public SummaryDto summary(Long studentId) {
         User student = userRepository.findById(studentId)
                 .orElseThrow(() -> new ContentNotFoundException("Elevul nu există."));
-        NotebookDto notebook = notebookOf(student, "all", null, true);
-        return new SummaryDto(notebook.open(), notebook.learned(), notebook.chapters().stream()
-                .map(c -> new ChapterCountDto(c.code(), c.title(), c.open(), c.learned())).toList());
+        record ItemCounts(Long itemId, int open, int learned) { }
+        List<ItemCounts> counts = jdbc.query("""
+                SELECT m.item_id, COUNT(*) FILTER (WHERE m.learned_at IS NULL) AS open_count,
+                       COUNT(*) FILTER (WHERE m.learned_at IS NOT NULL) AS learned_count
+                  FROM mistake_entries m JOIN quiz_items i ON i.id = m.item_id
+                 WHERE m.student_id = :student AND i.deleted_at IS NULL
+                 GROUP BY m.item_id
+                """, new MapSqlParameterSource("student", student.getId()),
+                (rs, n) -> new ItemCounts(rs.getLong("item_id"), rs.getInt("open_count"), rs.getInt("learned_count")));
+        if (counts.isEmpty()) return new SummaryDto(0, 0, List.of());
+        Map<Long, EnChapterLinkDto> links = chapters(itemRepository.findAllById(counts.stream().map(ItemCounts::itemId).toList()));
+        Map<String, int[]> totals = new HashMap<>();
+        Map<String, EnChapterLinkDto> byCode = new HashMap<>();
+        for (ItemCounts c : counts) {
+            EnChapterLinkDto chapter = links.get(c.itemId());
+            String code = chapter == null ? "" : chapter.code();
+            byCode.putIfAbsent(code, chapter);
+            int[] total = totals.computeIfAbsent(code, k -> new int[2]);
+            total[0] += c.open();
+            total[1] += c.learned();
+        }
+        // same order and "no chapter" wording as notebookOf
+        List<ChapterCountDto> chapters = totals.entrySet().stream()
+                .sorted(Comparator.comparing((Map.Entry<String, int[]> e) -> e.getKey().isEmpty())
+                        .thenComparing(e -> sortKey(e.getKey())))
+                .map(e -> {
+                    EnChapterLinkDto ch = byCode.get(e.getKey());
+                    return new ChapterCountDto(ch == null ? null : ch.code(), ch == null ? "Fără capitol EN" : ch.title(),
+                            e.getValue()[0], e.getValue()[1]);
+                }).toList();
+        return new SummaryDto(chapters.stream().mapToInt(ChapterCountDto::open).sum(),
+                chapters.stream().mapToInt(ChapterCountDto::learned).sum(), chapters);
     }
 
     @Transactional
