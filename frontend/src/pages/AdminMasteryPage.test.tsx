@@ -99,6 +99,21 @@ describe('AdminMasteryPage', () => {
     expect(api.getClassReview).toHaveBeenCalledWith(8)
   })
 
+  it('says when the daily review could not load, and "Reîncearcă" loads it again', async () => {
+    const rows = await api.getClassReview()
+    api.getClassReview.mockReset().mockRejectedValueOnce(new Error('Serverul nu răspunde.')).mockResolvedValue(rows)
+    renderPage()
+
+    const section = await screen.findByRole('region', { name: 'Recapitulare zilnică' })
+    expect(within(section).getByText(/Serverul nu răspunde/)).toBeInTheDocument()
+    await userEvent.click(within(section).getByRole('button', { name: 'Reîncearcă' }))
+
+    const table = await screen.findByRole('table', { name: 'Recapitulare zilnică pe elevi' })
+    expect(within(table).getByRole('row', { name: /Ana Student/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Serverul nu răspunde/)).not.toBeInTheDocument()
+    expect(api.getClassMastery).toHaveBeenCalledTimes(1) // only the review was loaded again
+  })
+
   it('is titled with the class and loads its grid', async () => {
     renderPage()
     expect(await screen.findByRole('heading', { level: 1, name: 'Pe capitole — Clasa a 8-a' })).toBeInTheDocument()

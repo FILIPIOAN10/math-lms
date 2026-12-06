@@ -21,6 +21,7 @@ import { RecapCatchUpDialog } from '@/components/RecapCatchUpDialog'
 import { weakStudentIds } from '@/lib/catchUp'
 import { formatDate, roCount } from '@/lib/format'
 import { errorMessage } from '@/lib/errors'
+import { PageRetryContext } from '@/lib/pageRetry'
 import { GradebookExportDialog } from '@/components/GradebookExportDialog'
 import { classAverage, MASTERY_LABELS, MASTERY_TONES, masteryLevel } from '@/lib/mastery'
 import { LoadingCards } from '@/components/LoadingCards'
@@ -42,6 +43,8 @@ export function AdminMasteryPage() {
   const [grid, setGrid] = useState<ClassMastery | null>(null)
   const [className, setClassName] = useState<string | null>(null)
   const [review, setReview] = useState<StudentReviewStatus[] | null>(null)
+  const [reviewError, setReviewError] = useState<string | null>(null)
+  const [reviewRetry, setReviewRetry] = useState(0)
   const [enGrid, setEnGrid] = useState<EnClassMastery | null>(null)
   const [enGoals, setEnGoals] = useState<ClassGoalRow[] | null>(null)
   // Catch-up homework from the collection („Teme recapitulative”), from the EN grid: the column, approved counts, result.
@@ -93,9 +96,6 @@ export function AdminMasteryPage() {
     listClasses()
       .then((list) => !cancelled && setClassName(list.find((c) => c.id === id)?.name ?? null))
       .catch(() => undefined)
-    getClassReview(id)
-      .then((r) => !cancelled && setReview(r))
-      .catch(() => !cancelled && setReview([]))
     getClassEnMastery(id)
       .then((g) => !cancelled && setEnGrid(g))
       .catch(() => undefined) // the class chapters above still work without it
@@ -106,6 +106,19 @@ export function AdminMasteryPage() {
       cancelled = true
     }
   }, [id])
+
+  // The daily review on its own, so a failure says so here and "Reîncearcă" loads only this part again.
+  useEffect(() => {
+    let cancelled = false
+    setReview(null)
+    setReviewError(null)
+    getClassReview(id)
+      .then((r) => !cancelled && setReview(r))
+      .catch((e) => !cancelled && setReviewError(errorMessage(e)))
+    return () => {
+      cancelled = true
+    }
+  }, [id, reviewRetry])
 
   const title = className ? `Pe capitole — ${className}` : 'Pe capitole'
   const books: { title: string; span: number }[] = []
@@ -276,6 +289,13 @@ export function AdminMasteryPage() {
         </HomeSection>
       )}
 
+      {reviewError && (
+        <HomeSection title="Recapitulare zilnică">
+          <PageRetryContext.Provider value={() => setReviewRetry((n) => n + 1)}>
+            <ErrorState message={reviewError} kind="server" />
+          </PageRetryContext.Provider>
+        </HomeSection>
+      )}
       {review && review.length > 0 && (
         <HomeSection title="Recapitulare zilnică">
           <Card>
