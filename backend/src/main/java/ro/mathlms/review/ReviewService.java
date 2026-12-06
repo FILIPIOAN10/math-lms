@@ -136,6 +136,8 @@ public class ReviewService {
     @Transactional
     public ReviewResultDto answer(String studentEmail, Long itemId, Long optionId, Confidence confidence) {
         User student = requireStudent(studentEmail);
+        // One answer at a time: a double tap waits here, then finds the question already answered and out of the queue.
+        userRepository.lockById(student.getId());
         State state = stateOf(List.of(student.getId())).get(student.getId());
         if (!state.queue().contains(itemId)) {
             throw new InvalidReviewException("Întrebarea nu e de recapitulat azi.");

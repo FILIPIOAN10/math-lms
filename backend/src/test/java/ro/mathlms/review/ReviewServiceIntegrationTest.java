@@ -185,6 +185,40 @@ class ReviewServiceIntegrationTest {
     private static final LocalDate D1 = LocalDate.of(2026, 10, 5);
 
     @Test
+    void aDoubleTapStoresTheAnswerOnceAndTheSecondHearsItIsNotDue() throws Exception {
+        User ana = student("dublu" + System.nanoTime());
+        Quiz quiz = quiz("Dublu " + System.nanoTime(), true);
+        QuizItem q1 = grila(quiz, 0);
+        answer(practice(quiz, ana, D1), q1, false); // box 1: due the next day
+        At nextDay = at(D1.plusDays(1));
+        Long right = option(q1, true).getId();
+
+        java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.Callable<Object> tap = () -> {
+            go.await();
+            try {
+                return nextDay.answer(ana.getEmail(), q1.getId(), right);
+            } catch (InvalidReviewException e) {
+                return e;
+            }
+        };
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(tap);
+            var second = pool.submit(tap);
+            go.countDown();
+            List<Object> results = List.of(first.get(), second.get());
+            assertThat(results).filteredOn(r -> r instanceof InvalidReviewException).hasSize(1);
+            assertThat(results).filteredOn(r -> r instanceof ReviewResultDto).hasSize(1);
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(namedJdbc.queryForObject("select count(*) from review_answers where student_id = :s and item_id = :i",
+                new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("s", ana.getId()).addValue("i", q1.getId()),
+                Integer.class)).isEqualTo(1);
+    }
+
+    @Test
     void practiceAnswersBuildTheQueueAndAnsweringMovesTheBox() {
         User ana = student("r1");
         Quiz quiz = quiz("Fracții r1", true);
