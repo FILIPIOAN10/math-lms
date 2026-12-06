@@ -129,6 +129,15 @@ public class QuizAdminService {
         return itemRepository.countByQuizId(quizId);
     }
 
+    /** The item counts of many quizzes at once, keyed by quiz id (a quiz with no items is missing). */
+    public Map<Long, Long> countItems(java.util.Collection<Long> quizIds) {
+        Map<Long, Long> counts = new java.util.HashMap<>();
+        if (!quizIds.isEmpty()) {
+            itemRepository.countItemsByQuizIds(quizIds).forEach(r -> counts.put(r.getQuizId(), r.getTotal()));
+        }
+        return counts;
+    }
+
     /** The teacher's own templates (an ADMIN sees every one), newest first. */
     public List<Quiz> listTemplates(Long teacherId, boolean everyone) {
         List<Quiz> all = everyone ? quizRepository.findAll()

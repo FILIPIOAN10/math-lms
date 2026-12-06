@@ -128,9 +128,11 @@ public class QuizAdminController {
         for (QuizAdminService.BuiltInTemplate preset : QuizAdminService.BuiltInTemplate.values()) {
             list.add(new TemplateDto(null, preset.name(), preset.title, preset.description, 0, preset.timeLimitMinutes, true));
         }
-        for (Quiz template : service.listTemplates(scope.currentUserId(), !scope.restricted())) {
+        List<Quiz> templates = service.listTemplates(scope.currentUserId(), !scope.restricted());
+        java.util.Map<Long, Long> counts = service.countItems(templates.stream().map(Quiz::getId).toList());
+        for (Quiz template : templates) {
             list.add(new TemplateDto(template.getId(), null, template.getTitle(), template.getDescription(),
-                    service.countItems(template.getId()), template.getTimeLimitMinutes(), false));
+                    counts.getOrDefault(template.getId(), 0L), template.getTimeLimitMinutes(), false));
         }
         return list;
     }

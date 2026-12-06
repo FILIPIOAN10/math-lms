@@ -63,4 +63,13 @@ public interface QuizItemRepository extends JpaRepository<QuizItem, Long> {
 
     /** All items of these quizzes, in one query (the mastery map, E6). */
     List<QuizItem> findByQuizIdIn(Collection<Long> quizIds);
+
+    interface QuizItemCount {
+        Long getQuizId();
+        long getTotal();
+    }
+
+    /** How many items each of these quizzes has, in one query (quizzes with none are missing). */
+    @Query("select i.quiz.id as quizId, count(i) as total from QuizItem i where i.quiz.id in :quizIds group by i.quiz.id")
+    List<QuizItemCount> countItemsByQuizIds(@Param("quizIds") Collection<Long> quizIds);
 }
