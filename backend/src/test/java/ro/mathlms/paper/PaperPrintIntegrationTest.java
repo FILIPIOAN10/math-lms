@@ -7,6 +7,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
@@ -70,6 +71,7 @@ class PaperPrintIntegrationTest {
     @Autowired private QuizOptionRepository optionRepository;
     @Autowired private QuizAttemptRepository attemptRepository;
     @Autowired private AuditEntryRepository auditRepository;
+    @Autowired private JdbcTemplate jdbc;
 
     private String stamp;
     private User prof;
@@ -261,5 +263,29 @@ class PaperPrintIntegrationTest {
         mockMvc.perform(put("/api/admin/prints/attempts/" + attemptId + "/responses/" + grile.getFirst().getId())
                         .with(as(bogdan, "TEACHER")).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"optionId\":1}"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aColleagueOfTheSameSchoolReadsASharedTestButNotItsRosterOrPapers() throws Exception {
+        long school = jdbc.queryForObject("insert into schools (name) values (?) returning id", Long.class,
+                "Școala " + stamp);
+        jdbc.update("update users set school_id = ? where id in (?, ?)", school, prof.getId(), bogdan.getId());
+        jdbc.update("update quizzes set shared_with_school = true where id = ?", test.getId());
+        long printId = printAB().get("printId").asLong();
+        Map<String, Object> body = Map.of("studentId", ana.getId(), "letter", "A");
+        long attemptId = json(mockMvc.perform(post("/api/admin/prints/" + printId + "/scan").with(as(prof, "TEACHER"))
+                        .with(csrf()).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isOk())).get("attemptId").asLong();
+
+        // the shared test itself is readable by the colleague...
+        mockMvc.perform(get("/api/admin/quizzes/" + test.getId()).with(as(bogdan, "TEACHER")))
+                .andExpect(status().isOk());
+        // ...the scanned paper and the class roster are not
+        mockMvc.perform(get("/api/admin/prints/attempts/" + attemptId).with(as(bogdan, "TEACHER")))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/admin/prints/" + printId).with(as(bogdan, "TEACHER")))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/admin/prints/attempts/" + attemptId).with(as(prof, "TEACHER")))
+                .andExpect(status().isOk());
     }
 }

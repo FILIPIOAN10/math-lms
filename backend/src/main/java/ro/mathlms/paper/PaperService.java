@@ -134,6 +134,12 @@ public class PaperService {
         return requirePrint(printId).getQuizId();
     }
 
+    /** The class a printing was made for (null once the class is gone): its roster is that class's. */
+    @Transactional(readOnly = true)
+    public Long classOf(Long printId) {
+        return requirePrint(printId).getSchoolClassId();
+    }
+
     /** The test of a paper attempt (a non-paper attempt is a 404 here: the teacher only scans sheets). */
     @Transactional(readOnly = true)
     public Long quizOfPaperAttempt(Long attemptId) {

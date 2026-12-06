@@ -53,6 +53,7 @@ public class PaperController {
     @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
     public PrintDto print(@PathVariable Long printId) {
         scope.requireQuiz(service.quizOf(printId));
+        requirePrintClass(printId);
         return service.print(printId);
     }
 
@@ -60,6 +61,7 @@ public class PaperController {
     @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
     public VariantDto variant(@PathVariable Long printId, @PathVariable String letter) {
         scope.requireQuiz(service.quizOf(printId));
+        requirePrintClass(printId);
         return service.variant(printId, letter);
     }
 
@@ -67,20 +69,23 @@ public class PaperController {
     @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
     public PaperAttemptDto scan(@PathVariable Long printId, @Valid @RequestBody ScanRequest request) {
         scope.requireQuiz(service.quizOf(printId));
+        requirePrintClass(printId);
         return service.scanFor(printId, request.studentId(), request.letter());
     }
 
     @GetMapping("/api/admin/prints/attempts/{attemptId}")
     @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
     public PaperAttemptDto attempt(@PathVariable Long attemptId) {
-        scope.requireQuiz(service.quizOfPaperAttempt(attemptId));
+        service.quizOfPaperAttempt(attemptId); // 404 unless it is a paper attempt
+        scope.requireAttempt(attemptId);
         return service.attemptForTeacher(attemptId);
     }
 
     @PostMapping("/api/admin/prints/attempts/{attemptId}/photo")
     @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
     public PhotosDto photo(@PathVariable Long attemptId, @RequestParam("file") MultipartFile file) {
-        scope.requireQuiz(service.quizOfPaperAttempt(attemptId));
+        service.quizOfPaperAttempt(attemptId); // 404 unless it is a paper attempt
+        scope.requireAttempt(attemptId);
         return service.uploadAsTeacher(attemptId, file);
     }
 
@@ -88,7 +93,8 @@ public class PaperController {
     @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
     public ResponseEntity<AnswerFeedbackDto> choose(@PathVariable Long attemptId, @PathVariable Long itemId,
                                                     @RequestBody AnswerRequest request) {
-        scope.requireQuiz(service.quizOfPaperAttempt(attemptId));
+        service.quizOfPaperAttempt(attemptId); // 404 unless it is a paper attempt
+        scope.requireAttempt(attemptId);
         return service.chooseAsTeacher(attemptId, itemId, request.optionId())
                 .map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
     }
@@ -96,7 +102,8 @@ public class PaperController {
     @PostMapping("/api/admin/prints/attempts/{attemptId}/submit")
     @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
     public AttemptResultDto submit(@PathVariable Long attemptId) {
-        scope.requireQuiz(service.quizOfPaperAttempt(attemptId));
+        service.quizOfPaperAttempt(attemptId); // 404 unless it is a paper attempt
+        scope.requireAttempt(attemptId);
         return service.submitAsTeacher(attemptId);
     }
 
@@ -105,5 +112,15 @@ public class PaperController {
     @PreAuthorize("hasRole('STUDENT')")
     public PaperAttemptDto open(@PathVariable String token, @PathVariable String letter, Authentication auth) {
         return service.openForStudent(token, letter, auth.getName());
+    }
+
+    /** Sharing a test with the school lets colleagues read it, never a class's roster or its scanned papers. */
+    private void requirePrintClass(Long printId) {
+        Long classId = service.classOf(printId);
+        if (classId != null) {
+            scope.requireClass(classId);
+        } else {
+            scope.requireQuizAuthor(service.quizOf(printId));
+        }
     }
 }
