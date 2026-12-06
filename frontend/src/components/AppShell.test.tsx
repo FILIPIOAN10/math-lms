@@ -104,12 +104,39 @@ describe('AppShell', () => {
     auth.value.user = user({})
     renderShell('/quizzes')
 
-    expect(navLabels()).toEqual(['Acasă', 'Testele mele', 'Recapitulare', 'Caiet de greșeli', 'Mesaje', 'Calendar', 'Simulare EN', 'Fișa de formule', 'Progresul meu', 'Planul EN', 'Capitole EN', 'Conținut'])
-    // The side menu reads as two short groups, not one column of twelve.
-    expect(within(nav()).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Lucru', 'Pregătire EN'])
+    expect(navLabels()).toEqual(['Acasă', 'Testele mele', 'Recapitulare', 'Mesaje', 'Calendar', 'Caiet de greșeli', 'Fișa de formule', 'Conținut', 'Simulare EN', 'Planul EN', 'Capitole EN', 'Progresul meu'])
+    // Five daily links in view; the rarer pages in two groups that open on a click.
+    expect(within(nav()).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Exersez', 'Examen EN'])
     expect(within(nav()).getByRole('link', { name: 'Testele mele' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav()).getByRole('link', { name: 'Acasă' })).not.toHaveAttribute('aria-current')
     expect(screen.getByText('pagina teste')).toBeInTheDocument()
+  })
+
+  it("opens a student's group on a click, remembers it, and keeps the current page's group open", async () => {
+    localStorage.clear()
+    auth.value.user = user({})
+    const first = renderShell('/')
+    const exam = within(nav()).getByRole('button', { name: 'Examen EN' })
+    expect(exam).toHaveAttribute('aria-expanded', 'false')
+    expect(document.getElementById(exam.getAttribute('aria-controls')!)).toHaveClass('lg:hidden')
+    await userEvent.click(exam)
+    expect(exam).toHaveAttribute('aria-expanded', 'true')
+    expect(document.getElementById(exam.getAttribute('aria-controls')!)).not.toHaveClass('lg:hidden')
+    first.unmount()
+
+    renderShell('/') // after a reload the group is still open
+    expect(within(nav()).getByRole('button', { name: 'Examen EN' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(nav()).getByRole('button', { name: 'Exersez' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it("keeps a student's group open while one of its pages is shown", async () => {
+    localStorage.clear()
+    auth.value.user = user({})
+    renderShell('/content')
+    const practice = within(nav()).getByRole('button', { name: 'Exersez' })
+    expect(practice).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(practice)
+    expect(practice).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('gives a parent links to Acasă, Mesaje and Calendar', () => {
@@ -233,7 +260,7 @@ describe('AppShell', () => {
       auth.value.user = user({})
       renderShell()
 
-      expect(tabLabels()).toEqual(['Acasă', 'Teste', 'Mesaje', 'Calendar'])
+      expect(tabLabels()).toEqual(['Acasă', 'Teste', 'Recap.', 'Mesaje'])
       const more = within(tabBar()).getByRole('button', { name: 'Mai mult' })
       expect(more).toHaveAttribute('aria-expanded', 'false')
       expect(within(tabBar()).queryByRole('link', { name: 'Capitole EN' })).not.toBeInTheDocument()
@@ -241,7 +268,10 @@ describe('AppShell', () => {
       await userEvent.click(more)
       expect(more).toHaveAttribute('aria-expanded', 'true')
       const menu = screen.getByRole('list', { name: 'Mai mult' })
-      expect(within(menu).getAllByRole('link').map((l) => l.textContent)).toEqual(['Recapitulare', 'Caiet de greșeli', 'Simulare EN', 'Fișa de formule', 'Progresul meu', 'Planul EN', 'Capitole EN', 'Conținut'])
+      expect(within(menu).getAllByRole('link').map((l) => l.textContent)).toEqual(['Calendar', 'Caiet de greșeli', 'Fișa de formule', 'Conținut', 'Simulare EN', 'Planul EN', 'Capitole EN', 'Progresul meu'])
+      // The same two groups as on a computer, as headings over their links.
+      expect(within(menu).getByText('Exersez')).toBeInTheDocument()
+      expect(within(menu).getByText('Examen EN')).toBeInTheDocument()
     })
 
     it('closes "Mai mult" on Escape and after a page is picked from it', async () => {

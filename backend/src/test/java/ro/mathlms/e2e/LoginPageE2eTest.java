@@ -109,7 +109,7 @@ class LoginPageE2eTest extends E2eBase {
         assertThat(topMenu(ADMIN)).containsExactly("Acasă", "Clase", "Teste", "Corectură", "Elevi");
         assertThat(topMenu(TEACHER)).containsExactly("Acasă", "Clase", "Teste", "Corectură", "Elevi");
         assertThat(topMenu(STUDENT))
-                .containsExactly("Acasă", "Testele mele", "Recapitulare", "Progresul meu", "Capitole EN", "Conținut");
+                .containsExactly("Acasă", "Testele mele", "Recapitulare", "Mesaje", "Calendar"); // Exersez + Examen EN closed
         // A parent has one page, Acasă: no menu at all
         assertThat(topMenu(PARENT)).isEmpty();
     }
@@ -121,10 +121,11 @@ class LoginPageE2eTest extends E2eBase {
 
         WebElement bar = wait.until(ExpectedConditions.visibilityOfElementLocated(
                 By.cssSelector("nav[aria-label='Meniu principal']")));
-        assertThat(firstLines(bar.findElements(By.tagName("a")))).containsExactly("Acasă", "Teste", "Recapitulare", "Progres");
+        assertThat(firstLines(bar.findElements(By.tagName("a")))).containsExactly("Acasă", "Teste", "Recap.", "Mesaje");
         bar.findElement(By.xpath(".//button[normalize-space()='Mai mult']")).click();
         WebElement more = wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("ul[aria-label='Mai mult']")));
-        assertThat(firstLines(more.findElements(By.tagName("a")))).containsExactly("Capitole EN", "Conținut");
+        assertThat(firstLines(more.findElements(By.tagName("a")))).containsExactly(
+                "Calendar", "Caiet de greșeli", "Fișa de formule", "Conținut", "Simulare EN", "Planul EN", "Capitole EN", "Progresul meu");
         // No sideways scrolling on a phone
         assertThat((Long) ((org.openqa.selenium.JavascriptExecutor) driver).executeScript(
                 "return document.documentElement.scrollWidth - document.documentElement.clientWidth")).isLessThanOrEqualTo(0L);
@@ -132,7 +133,9 @@ class LoginPageE2eTest extends E2eBase {
 
     private List<String> topMenu(String email) {
         login(email, PASSWORD);
-        List<String> labels = firstLines(driver.findElements(By.cssSelector("nav[aria-label='Navigare principală'] a")));
+        // Only the links in view: a closed group's links are there but hidden, and Selenium reads them as empty.
+        List<String> labels = firstLines(driver.findElements(By.cssSelector("nav[aria-label='Navigare principală'] a")))
+                .stream().filter(label -> !label.isEmpty()).toList();
         logout();
         return labels;
     }

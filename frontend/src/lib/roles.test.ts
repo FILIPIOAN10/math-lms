@@ -16,4 +16,14 @@ describe('sideNavGroups', () => {
   it('gives a parent one group without a heading', () => {
     expect(sideNavGroups('PARENT')).toEqual([{ title: null, items: navItems('PARENT') }])
   })
+
+  it('gives a student five plain links and two collapsible groups', () => {
+    const groups = sideNavGroups('STUDENT')
+    expect(groups.map((g) => [g.title, g.collapsible === true, g.items.length]))
+      .toEqual([[null, false, 5], ['Exersez', true, 3], ['Examen EN', true, 4]])
+  })
+
+  it('keeps the staff groups fixed (never collapsible)', () => {
+    expect(sideNavGroups('TEACHER').some((g) => g.collapsible)).toBe(false)
+  })
 })
