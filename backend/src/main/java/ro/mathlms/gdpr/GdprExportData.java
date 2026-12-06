@@ -96,6 +96,11 @@ public final class GdprExportData {
     public record FormulaEntry(String chapter, String name, String latex, String note, boolean own, int box,
                                String dueOn) {}
 
+    /** One entry of the mistake notebook („Caiet de greșeli”), with the student's note. */
+    public record MistakeEntry(Long id, Long itemId, String source, Long firstAttemptId, String firstWrongAt,
+                               String lastWrongAt, int correctStreak, String lastCorrectOn, String learnedAt,
+                               String studentNote) {}
+
     public record Archive(
             String exportedAt,
             Profile profile,
@@ -115,6 +120,7 @@ public final class GdprExportData {
             String pushQuietFrom,
             String pushQuietTo,
             List<Conversation> conversations,
-            List<FormulaEntry> formulaSheet
+            List<FormulaEntry> formulaSheet,
+            List<MistakeEntry> mistakeNotebook
     ) {}
 }

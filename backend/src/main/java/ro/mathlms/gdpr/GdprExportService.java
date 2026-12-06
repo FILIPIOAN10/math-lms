@@ -70,6 +70,7 @@ public class GdprExportService {
     private final ConversationRepository conversations;
     private final MessageRepository messages;
     private final ro.mathlms.formulas.FormulaSheetService formulaSheet;
+    private final ro.mathlms.mistakes.MistakeNotebookService mistakeNotebook;
 
     public GdprExportService(UserRepository userRepository, EnrollmentRepository enrollmentRepository,
                              QuizAttemptRepository attemptRepository, ItemResponseRepository responseRepository,
@@ -85,8 +86,10 @@ public class GdprExportService {
                              NotificationPreferenceRepository pushPreferences,
                              ConversationRepository conversations,
                              MessageRepository messages,
-                             ro.mathlms.formulas.FormulaSheetService formulaSheet) {
+                             ro.mathlms.formulas.FormulaSheetService formulaSheet,
+                             ro.mathlms.mistakes.MistakeNotebookService mistakeNotebook) {
         this.formulaSheet = formulaSheet;
+        this.mistakeNotebook = mistakeNotebook;
         this.notifications = notifications;
         this.badges = badges;
         this.dailyGoals = dailyGoals;
@@ -192,6 +195,12 @@ public class GdprExportService {
                 formulaSheet.export(user.getId()).stream()
                         .map(e -> new GdprExportData.FormulaEntry(e.chapterCode(), e.name(), e.latex(), e.note(), e.own(),
                                 e.box(), e.dueOn() == null ? null : e.dueOn().toString()))
+                        .toList(),
+                mistakeNotebook.export(user.getId()).stream()
+                        .map(e -> new GdprExportData.MistakeEntry(e.id(), e.itemId(), e.source(), e.firstAttemptId(),
+                                e.firstWrongAt().toString(), e.lastWrongAt().toString(), e.correctStreak(),
+                                Objects.toString(e.lastCorrectOn(), null), Objects.toString(e.learnedAt(), null),
+                                e.studentNote()))
                         .toList());
     }
 

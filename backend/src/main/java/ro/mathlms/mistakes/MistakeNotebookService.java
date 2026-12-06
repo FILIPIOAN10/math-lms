@@ -486,6 +486,19 @@ public class MistakeNotebookService {
                 .orElseThrow(() -> new ContentNotFoundException("Nu există un elev cu acest cont."));
     }
 
+    /** One notebook entry as the GDPR export writes it: everything kept about it, the student's own note included. */
+    public record ExportEntry(Long id, Long itemId, String source, Long firstAttemptId, Instant firstWrongAt,
+                              Instant lastWrongAt, int correctStreak, LocalDate lastCorrectOn, Instant learnedAt,
+                              String studentNote) { }
+
+    /** The whole notebook of a student, learned entries too, for the GDPR export. */
+    @Transactional(readOnly = true)
+    public List<ExportEntry> export(Long studentId) {
+        return rows(studentId, "all").stream().map(r -> new ExportEntry(r.id(), r.itemId(), r.source(),
+                r.firstAttemptId(), r.firstWrongAt(), r.lastWrongAt(), r.correctStreak(), r.lastCorrectOn(),
+                r.learnedAt(), r.note())).toList();
+    }
+
     /** GDPR erasure: the account stays as a tombstone, so the notebook (and the student's notes in it) goes explicitly. */
     @Transactional
     public void eraseStudent(Long studentId) {

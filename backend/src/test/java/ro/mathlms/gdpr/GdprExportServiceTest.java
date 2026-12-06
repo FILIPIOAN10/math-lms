@@ -46,6 +46,8 @@ class GdprExportServiceTest {
             mock(ro.mathlms.notification.NotificationService.class);
     private final ro.mathlms.messaging.ConversationRepository conversations = mock(ro.mathlms.messaging.ConversationRepository.class);
     private final ro.mathlms.messaging.MessageRepository messages = mock(ro.mathlms.messaging.MessageRepository.class);
+    private final ro.mathlms.mistakes.MistakeNotebookService mistakeNotebook =
+            mock(ro.mathlms.mistakes.MistakeNotebookService.class);
     private final GdprExportService service = new GdprExportService(
             userRepository, enrollmentRepository, attemptRepository, responseRepository,
             mock(ro.mathlms.review.ReviewAnswerRepository.class),
@@ -54,7 +56,7 @@ class GdprExportServiceTest {
             mock(ro.mathlms.gamification.BadgeService.class), mock(ro.mathlms.gamification.DailyGoalService.class),
             mock(ro.mathlms.digest.WeeklyDigestService.class), mock(ro.mathlms.push.PushSubscriptionRepository.class),
             mock(ro.mathlms.push.NotificationPreferenceRepository.class), conversations,
-            messages, mock(ro.mathlms.formulas.FormulaSheetService.class));
+            messages, mock(ro.mathlms.formulas.FormulaSheetService.class), mistakeNotebook);
 
     private static <T> T withId(T entity, long id) {
         ReflectionTestUtils.setField(entity, "id", id);
@@ -112,6 +114,25 @@ class GdprExportServiceTest {
                 .doesNotContain("1/2"); // the barem's result is the teacher's, not the student's data
         assertThat(entries).containsKey("photos/photo.jpg");
         assertThat(new String(entries.get("photos/photo.jpg"))).isEqualTo("IMG");
+    }
+
+    /** The mistake notebook and the notes the student wrote in it are theirs: they go into the archive. */
+    @Test
+    void exportsTheMistakeNotebookWithTheStudentsNotes() throws Exception {
+        User student = withId(new User("elev@scoala.ro", "Elev Pop", Role.STUDENT), 1L);
+        when(userRepository.findByEmail("elev@scoala.ro")).thenReturn(Optional.of(student));
+        java.time.Instant wrong = java.time.Instant.parse("2026-11-20T09:00:00Z");
+        when(mistakeNotebook.export(1L)).thenReturn(List.of(new ro.mathlms.mistakes.MistakeNotebookService.ExportEntry(
+                7L, 100L, "TEST", 50L, wrong, wrong, 2, java.time.LocalDate.of(2026, 11, 22), null,
+                "Am uitat semnul minus.")));
+
+        String manifest = new String(unzip(service.exportZip("elev@scoala.ro")).get("manifest.json"));
+
+        assertThat(manifest)
+                .contains("\"mistakeNotebook\"")
+                .contains("Am uitat semnul minus.")
+                .contains("2026-11-20T09:00:00Z")
+                .contains("2026-11-22");
     }
 
     /** „Ținta la EN" (V84): the target the student picked and their estimate day by day are theirs too. */
