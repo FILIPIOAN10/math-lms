@@ -1329,6 +1329,18 @@ describe('TakeQuizPage', () => {
       expect(readToasts()).toHaveLength(0)
     })
 
+    it('a hand-in by the student and the one when time is up reach the server only once', async () => {
+      api.submitQuizAttempt.mockReturnValue(new Promise(() => undefined)) // the student's hand-in is still on its way
+      await startTimed(2)
+
+      await userEvent.click(screen.getByRole('button', { name: 'Trimite lucrarea' }))
+      await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Trimite oricum' }))
+      await waitFor(() => expect(api.submitQuizAttempt).toHaveBeenCalledTimes(1))
+      await new Promise((resolve) => setTimeout(resolve, 3000)) // the clock runs out meanwhile
+
+      expect(api.submitQuizAttempt).toHaveBeenCalledTimes(1)
+    }, 10_000)
+
     it('turns red in the last minute', async () => {
       const timer = await startTimed(45)
       expect(timer).toHaveAttribute('data-tone', 'danger')

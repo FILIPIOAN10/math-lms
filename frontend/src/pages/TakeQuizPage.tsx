@@ -86,6 +86,8 @@ export function TakeQuizPage() {
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const autoSubmitted = useRef(false)
+  // One hand-in at a time: the student's and the one when time is up must never both reach the server.
+  const handInStarted = useRef(false)
   // Hand-in found answers that never reached the server: how many (the dialog asks what to do).
   const [unsent, setUnsent] = useState<number | null>(null)
   // "Salvează și ieși": the clock warning first (timed test), then - only if some grile are still waiting - how many.
@@ -119,8 +121,9 @@ export function TakeQuizPage() {
 
   /** Hands in what was saved, without asking: time is up. Tried once; if it fails the manual button remains. */
   async function submitBecauseTimeIsUp() {
-    if (!attempt || autoSubmitted.current) return
+    if (!attempt || autoSubmitted.current || handInStarted.current) return
     autoSubmitted.current = true
+    handInStarted.current = true
     setConfirming(false)
     setSubmitting(true)
     setError(null)
@@ -140,6 +143,7 @@ export function TakeQuizPage() {
         navigate(resultPath(attempt.attemptId), { replace: true })
         return
       }
+      handInStarted.current = false
       setError(`${errorMessage(e)} Apasă „Trimite lucrarea” ca să încerci din nou.`)
       setSubmitting(false)
     }
@@ -255,7 +259,8 @@ export function TakeQuizPage() {
   }
 
   async function handIn() {
-    if (!attempt) return
+    if (!attempt || handInStarted.current) return
+    handInStarted.current = true
     setUnsent(null)
     setSubmitting(true)
     try {
@@ -265,6 +270,7 @@ export function TakeQuizPage() {
       clearFlags(attempt.attemptId)
       navigate(resultPath(attempt.attemptId), { replace: true })
     } catch (e) {
+      handInStarted.current = false
       if (!noteSessionLost(e, true)) setError(errorMessage(e))
       setSubmitting(false)
     }
