@@ -38,9 +38,12 @@ const displayDay = new Intl.DateTimeFormat('ro-RO', { weekday: 'long', day: 'num
 const displayDate = new Intl.DateTimeFormat('ro-RO', { day: 'numeric', month: 'short' })
 const displayTime = new Intl.DateTimeFormat('ro-RO', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Bucharest' })
 
-function eventDate(event: CalendarEvent): Date {
-  return event.allDayDate ? localDate(event.allDayDate) : new Date(event.startsAt!)
-}
+// The day an event falls on is the school's day, like the hour shown next to it - not the device's (another time
+// zone would move a midnight deadline to the day before). en-CA gives 2026-12-06, the form of dateKey.
+const schoolDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Bucharest', year: 'numeric', month: '2-digit', day: '2-digit',
+})
+const eventKey = (event: CalendarEvent) => event.allDayDate ?? schoolDay.format(new Date(event.startsAt!))
 
 function eventTime(event: CalendarEvent): string {
   return event.allDayDate ? 'Toată ziua' : displayTime.format(new Date(event.startsAt!))
@@ -130,7 +133,7 @@ export function CalendarPage() {
   const eventsByDate = useMemo(() => {
     const byDate = new Map<string, CalendarEvent[]>()
     for (const event of filteredEvents) {
-      const key = dateKey(eventDate(event))
+      const key = eventKey(event)
       byDate.set(key, [...(byDate.get(key) ?? []), event])
     }
     return byDate

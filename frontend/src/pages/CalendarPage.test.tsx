@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CalendarPage } from './CalendarPage'
 
 const state = vi.hoisted(() => ({
@@ -36,6 +36,20 @@ beforeEach(() => {
 })
 
 describe('CalendarPage', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it("puts a deadline on the school's day, whatever the device's time zone", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-06T10:00:00Z'))
+    state.api.getCalendarEvents.mockResolvedValue([{
+      ...event, id: 'due-1', title: 'Termen temă', type: 'ASSIGNMENT_DUE', allDayDate: null,
+      startsAt: '2026-12-09T22:30:00Z', // 00:30 on 10 December in Romania
+    }])
+    renderPage()
+    expect(await screen.findByRole('button', { name: /10 decembrie, 1 evenimente/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^miercuri, 9 decembrie$/ })).toBeInTheDocument()
+  })
+
   it('shows dated events and switches between month and week views', async () => {
     renderPage()
     expect(await screen.findAllByText('Test de fracții')).not.toHaveLength(0)
