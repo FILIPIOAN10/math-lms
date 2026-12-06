@@ -15,7 +15,7 @@ const TOURS: Record<Role, TourStep[]> = {
   STUDENT: [
     { anchor: '/quizzes', title: 'Testele mele', body: 'Aici găsești temele de făcut și notele tale.' },
     { anchor: '/review', title: 'Recapitulare', body: 'Câteva întrebări pe zi din ce ai greșit, ca să nu uiți.' },
-    { anchor: '/progress', title: 'Progresul meu', body: 'Notele, insignele și obiectivul tău zilnic.' },
+    { anchor: 'group:Examen EN', title: 'Examen EN', body: 'Simularea, planul, capitolele și progresul tău. Apasă ca să le deschizi.' },
     { anchor: 'bell', title: 'Notificări', body: 'Clopoțelul te anunță când ai o temă nouă sau o notă.' },
   ],
   PARENT: [
