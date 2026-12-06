@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/lib/api'
+import { PdfProcessingError } from '@/lib/pdfPages'
 import { CONNECTION_MESSAGE, errorKind, errorMessage, kindOfMessage, NOT_FOUND_MESSAGE, TOO_LARGE_MESSAGE } from '@/lib/errors'
 
 describe('errorMessage', () => {
@@ -41,6 +42,11 @@ describe('errorMessage', () => {
   it("shows the app's own sentence when the browser itself failed (a photo it could not open), never a generic line", () => {
     expect(errorMessage(new Error('Imaginea nu poate fi deschisă. Salveaz-o ca JPG sau PNG și încearcă din nou.')))
       .toBe('Imaginea nu poate fi deschisă. Salveaz-o ca JPG sau PNG și încearcă din nou.')
+  })
+
+  it('shows why a PDF could not be read (too big, too many pages), not a generic line', () => {
+    expect(errorMessage(new PdfProcessingError('PDF-ul trebuie să aibă cel mult 20 MB.')))
+      .toBe('PDF-ul trebuie să aibă cel mult 20 MB.')
   })
 
   it("still hides the browser's own technical errors", () => {
