@@ -79,6 +79,21 @@ describe('AppShell', () => {
     expect(screen.getByRole('banner')).toBeInTheDocument() // the app stayed: only the page was loaded again
   })
 
+  it('lets the keyboard skip the menu, and moves the focus to the new page after a link', async () => {
+    auth.value.user = user({})
+    renderShell('/')
+
+    await userEvent.tab()
+    const skip = screen.getByRole('link', { name: 'Sari la conținut' })
+    expect(skip).toHaveFocus() // the first stop on every page
+    await userEvent.click(skip)
+    expect(screen.getByRole('main')).toHaveFocus()
+
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Testele mele' }))
+    expect(await screen.findByText('pagina teste')).toBeInTheDocument()
+    expect(screen.getByRole('main')).toHaveFocus()
+  })
+
   it('renders only the page when nobody is signed in (the route guard decides where to go)', () => {
     renderShell()
     expect(screen.getByText('pagina acasă')).toBeInTheDocument()

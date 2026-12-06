@@ -348,6 +348,16 @@ export function AppShell() {
   const [retries, setRetries] = useState(0)
   const [searching, setSearching] = useState(false)
   const pageRef = usePageEnter(pathname)
+  // A new page: focus goes to its content, so a screen reader starts there and Tab does not begin again in the menu.
+  // A page that already put the focus somewhere of its own (a search box, the first answer) keeps it.
+  const mainRef = useRef<HTMLElement>(null)
+  const previousPathname = useRef(pathname)
+  useEffect(() => {
+    if (previousPathname.current === pathname) return
+    previousPathname.current = pathname
+    if (mainRef.current?.contains(document.activeElement)) return
+    mainRef.current?.focus({ preventScroll: true })
+  }, [pathname])
   const signedIn = user !== null && user.status === 'ACTIVE' && user.role !== null
   // F8: before two-step sign-in is set up every staff count would be a 403, so none are asked for.
   const counts = useNavCounts(signedIn && !user.twoFactorSetupRequired ? user.role : null, pathname)
@@ -374,6 +384,16 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen bg-muted">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:outline-none focus:ring-3 focus:ring-ring/50"
+        onClick={(event) => {
+          event.preventDefault()
+          mainRef.current?.focus()
+        }}
+      >
+        Sari la conținut
+      </a>
       <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70 md:fixed md:inset-y-0 md:left-0 md:w-16 md:border-r md:border-b-0 lg:w-60">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 sm:gap-x-3 md:h-full md:min-h-0 md:max-w-none md:flex-col md:flex-nowrap md:items-stretch md:gap-1 md:px-2 md:py-3 lg:px-4 lg:py-4">
           <Link to="/" title="Math LMS" className="flex items-center gap-2 text-base font-semibold md:justify-center md:pb-2 lg:justify-start lg:px-3 lg:pt-1 lg:pb-3">
@@ -493,7 +513,7 @@ export function AppShell() {
       </header>
       {/* On a phone the bottom padding keeps the end of every page clear of the tab bar; on a tablet and a computer
           the left one keeps it clear of the rail or the side menu. */}
-      <main className={cn('md:pl-16 lg:pl-60', withNav && 'pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0')}>
+      <main id="main" ref={mainRef} tabIndex={-1} className={cn('outline-none md:pl-16 lg:pl-60', withNav && 'pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0')}>
         {/* The header stays put while the next page's code downloads. */}
         <Suspense fallback={<div className="mx-auto max-w-3xl p-4"><LoadingCards /></div>}>
           <PageRetryContext.Provider value={() => setRetries((n) => n + 1)}>
