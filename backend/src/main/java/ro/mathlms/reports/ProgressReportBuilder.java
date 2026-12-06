@@ -145,10 +145,14 @@ public class ProgressReportBuilder {
                 select coalesce(o.due_at, a.due_at) as due,
                        (select min(t.submitted_at) from quiz_attempts t
                          where t.quiz_id = a.quiz_id and t.student_id = :student and t.mode = 'TEST'
-                           and t.submitted_at is not null) as handed_in
+                           and t.submitted_at is not null
+                           -- a paper started before the homework was given is not its hand-in (Assignment.opensAt)
+                           and t.started_at >= coalesce(a.available_from, a.created_at)) as handed_in
                   from assignments a
                   left join assignment_overrides o on o.assignment_id = a.id and o.student_id = :student
-                 where a.school_class_id = :classId and a.due_at >= :from and a.due_at < :to
+                 -- the student's own deadline decides the month, as it decides on time or late
+                 where a.school_class_id = :classId
+                   and coalesce(o.due_at, a.due_at) >= :from and coalesce(o.due_at, a.due_at) < :to
                    and (not a.catch_up or exists (select 1 from assignment_students x
                                                    where x.assignment_id = a.id and x.student_id = :student))
                    and not coalesce(o.excused, false)

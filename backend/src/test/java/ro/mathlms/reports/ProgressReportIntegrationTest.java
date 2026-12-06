@@ -71,6 +71,7 @@ class ProgressReportIntegrationTest {
     @Autowired private NotificationRepository notificationRepository;
     @Autowired private AuditEntryRepository auditRepository;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private ro.mathlms.assignment.AssignmentRepository assignmentRepository;
 
     private String stamp;
     private User prof;
@@ -176,6 +177,49 @@ class ProgressReportIntegrationTest {
         // The class appears only as an average: nobody else's name is in the report.
         assertThat(report.toString()).doesNotContain(ion.getFullName());
         assertThat(report.get("studentName").asString()).isEqualTo(ana.getFullName());
+    }
+
+    private Instant school(String at) {
+        return LocalDateTime.parse(at).atZone(ClassGradebookService.SCHOOL_ZONE).toInstant();
+    }
+
+    private JsonNode homeworkOf(User student, String from, String to) throws Exception {
+        return json(mockMvc.perform(get("/api/admin/reports/preview").with(as(prof, "TEACHER"))
+                .param("studentId", student.getId().toString()).param("classId", schoolClass.getId().toString())
+                .param("from", from).param("to", to)).andExpect(status().isOk())).get("homework");
+    }
+
+    @Test
+    void aPaperHandedInBeforeTheHomeworkWasGivenIsNotItsHandIn() throws Exception {
+        Quiz tema = nine("Tema " + stamp);
+        // Monday: Ana takes the test on her own
+        QuizAttempt monday = new QuizAttempt(tema, ana, school("2026-11-02T09:00"), AttemptMode.TEST);
+        monday.submit();
+        monday = attemptRepository.save(monday);
+        jdbc.update("update quiz_attempts set submitted_at = ? where id = ?",
+                java.sql.Timestamp.from(school("2026-11-02T09:30")), monday.getId());
+        // Tuesday: the teacher gives the same test as homework, due the next week (passed by now)
+        assignmentRepository.save(new ro.mathlms.assignment.Assignment(tema, schoolClass, school("2026-11-10T20:00"),
+                school("2026-11-03T08:00")));
+
+        JsonNode homework = homeworkOf(ana, "2026-11-01", "2026-11-30");
+        assertThat(homework.get("total").asInt()).isEqualTo(1);
+        assertThat(homework.get("onTime").asInt()).isZero();
+        assertThat(homework.get("missing").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void theStudentsOwnDeadlinePutsTheHomeworkInItsMonth() throws Exception {
+        Quiz tema = nine("Tema " + stamp);
+        var assignment = assignmentRepository.save(new ro.mathlms.assignment.Assignment(tema, schoolClass,
+                school("2026-11-30T20:00"), school("2026-11-20T08:00")));
+        jdbc.update("insert into assignment_overrides (assignment_id, student_id, due_at, created_at) values (?, ?, ?, now())",
+                assignment.getId(), ana.getId(), java.sql.Timestamp.from(school("2026-12-03T20:00")));
+
+        assertThat(homeworkOf(ana, "2026-11-01", "2026-11-30").get("total").asInt()).isZero();
+        assertThat(homeworkOf(ana, "2026-12-01", "2026-12-31").get("total").asInt()).isEqualTo(1);
+        // Ion keeps the class deadline: November
+        assertThat(homeworkOf(ion, "2026-11-01", "2026-11-30").get("total").asInt()).isEqualTo(1);
     }
 
     @Test
