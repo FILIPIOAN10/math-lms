@@ -80,7 +80,8 @@ public class WeeklyDigestBuilder {
         });
         int missed = (int) assignments.myAssignments(student.getEmail()).stream()
                 .filter(a -> !a.excused() && a.dueAt() != null && !a.dueAt().isBefore(from) && a.dueAt().isBefore(to))
-                .filter(a -> a.state() == AssignmentProgress.State.NOT_STARTED
+                .filter(a -> a.late() // handed in after its deadline: still missed that week
+                        || a.state() == AssignmentProgress.State.NOT_STARTED
                         || a.state() == AssignmentProgress.State.IN_PROGRESS)
                 .count();
         int streak = reviews.status(student.getId()).streak();

@@ -74,6 +74,9 @@ class WeeklyDigestIntegrationTest {
     @Autowired private NamedParameterJdbcTemplate namedJdbc;
     @Autowired private TransactionTemplate tx;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private ro.mathlms.content.SchoolClassRepository classRepository;
+    @Autowired private ro.mathlms.content.EnrollmentRepository enrollmentRepository;
+    @Autowired private ro.mathlms.assignment.AssignmentRepository assignmentRepository;
 
     private String stamp;
     private User ana;
@@ -154,6 +157,26 @@ class WeeklyDigestIntegrationTest {
         assertThat(bells(parent, "Săptămâna lui Ana Pop")).isEqualTo(1);
         mockMvc.perform(get("/api/parent/children/" + ana.getId() + "/digest/latest").with(as(parent)))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void homeworkHandedInAfterItsSundayDeadlineCountsAsMissed() {
+        tx.executeWithoutResult(s -> {
+            var schoolClass = classRepository.save(new ro.mathlms.content.SchoolClass("Clasa d" + stamp, null));
+            enrollmentRepository.save(new ro.mathlms.content.Enrollment(ana, schoolClass));
+            Quiz quiz = new Quiz("Tema " + stamp, null);
+            quiz.publish();
+            Quiz saved = quizRepository.save(quiz);
+            itemRepository.save(new QuizItem(saved, 0, QuizItemType.OPEN, "Rezolvă", 4, null));
+            assignmentRepository.save(new ro.mathlms.assignment.Assignment(saved, schoolClass,
+                    at(WEEK.plusDays(6), 20), at(WEEK, 8))); // due Sunday evening
+            QuizAttempt monday = new QuizAttempt(saved, ana, at(WEEK.plusDays(7), 7), AttemptMode.TEST);
+            monday.submit();
+            ReflectionTestUtils.setField(monday, "submittedAt", at(WEEK.plusDays(7), 8)); // Monday morning
+            attemptRepository.save(monday);
+        });
+
+        assertThat(tx.execute(s -> builder.build(ana, WEEK)).homeworkMissed()).isEqualTo(1);
     }
 
     @Test
