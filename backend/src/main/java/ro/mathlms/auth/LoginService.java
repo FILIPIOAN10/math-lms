@@ -17,24 +17,22 @@ public class LoginService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    // Checked against when there is no password to check, so an unknown email takes as long as a wrong password.
+    private final String dummyPasswordHash;
 
     public LoginService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.dummyPasswordHash = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
     }
 
     public User authenticate(String email, String rawPassword) {
-        User user = userRepository.findByEmail(email.toLowerCase())
-                .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
-
-        // A GDPR-erased account is a tombstone — never a valid login.
-        if (user.isErased()) {
-            throw new BadCredentialsException("Invalid credentials");
-        }
-
-        // Google-only accounts have no local password.
-        if (user.getPassword() == null
-                || !passwordEncoder.matches(rawPassword, user.getPassword())) {
+        User user = userRepository.findByEmail(email.toLowerCase()).orElse(null);
+        // No account, a GDPR-erased one (a tombstone) or a Google-only one (no local password): never a valid login.
+        // The hash is checked either way, so the answer's timing does not tell which emails have an account.
+        boolean hasLocalPassword = user != null && !user.isErased() && user.getPassword() != null;
+        boolean matches = passwordEncoder.matches(rawPassword, hasLocalPassword ? user.getPassword() : dummyPasswordHash);
+        if (!hasLocalPassword || !matches) {
             throw new BadCredentialsException("Invalid credentials");
         }
 

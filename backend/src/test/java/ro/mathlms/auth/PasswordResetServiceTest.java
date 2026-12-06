@@ -37,7 +37,8 @@ class PasswordResetServiceTest {
         emailService = mock(EmailService.class);
         service = new PasswordResetService(
                 userRepository, passwordEncoder, verificationTokenService, emailService,
-                mock(RefreshTokenService.class), org.mockito.Mockito.mock(ro.mathlms.audit.SecurityAuditLog.class));
+                mock(RefreshTokenService.class), org.mockito.Mockito.mock(ro.mathlms.audit.SecurityAuditLog.class),
+                Runnable::run);
     }
 
     @Test
@@ -59,6 +60,17 @@ class PasswordResetServiceTest {
         service.requestReset("nimeni@scoala.ro");
 
         verifyNoInteractions(verificationTokenService, emailService);
+    }
+
+    @Test
+    void aFailedResetEmailIsLoggedNeverThrownAtTheCaller() {
+        User user = new User("ana@scoala.ro", "Ana Pop", Role.STUDENT);
+        when(userRepository.findByEmail("ana@scoala.ro")).thenReturn(Optional.of(user));
+        when(verificationTokenService.generate("ana@scoala.ro", TokenPurpose.PASSWORD_RESET)).thenReturn("RESET");
+        org.mockito.Mockito.doThrow(new IllegalStateException("SMTP down"))
+                .when(emailService).sendPasswordResetEmail("ana@scoala.ro", "RESET");
+
+        org.assertj.core.api.Assertions.assertThatCode(() -> service.requestReset("ana@scoala.ro")).doesNotThrowAnyException();
     }
 
     @Test

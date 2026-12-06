@@ -13,7 +13,9 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class LoginServiceTest {
@@ -26,6 +28,7 @@ class LoginServiceTest {
     void setUp() {
         userRepository = mock(UserRepository.class);
         passwordEncoder = mock(PasswordEncoder.class);
+        when(passwordEncoder.encode(anyString())).thenReturn("dummy-hash");
         service = new LoginService(userRepository, passwordEncoder);
     }
 
@@ -64,6 +67,8 @@ class LoginServiceTest {
 
         assertThatThrownBy(() -> service.authenticate("nimeni@scoala.ro", "parola123"))
                 .isInstanceOf(BadCredentialsException.class);
+        // the hash is still checked, so an unknown email answers as slowly as a wrong password
+        verify(passwordEncoder).matches("parola123", "dummy-hash");
     }
 
     @Test
