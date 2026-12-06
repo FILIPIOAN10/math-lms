@@ -233,6 +233,11 @@ export function TakeQuizPage() {
   /** Hand-in: first every answer still waiting goes to the server; if some cannot, the student decides. */
   async function submit() {
     if (!attempt) return
+    // A photo still on its way would be left out of the paper; the clock running out still hands it in as it is.
+    if (Object.values(saving).some(Boolean)) {
+      setError('Așteaptă să se încarce poza, apoi trimite lucrarea.')
+      return
+    }
     jumpTarget.current = null
     setConfirming(false)
     setUnsent(null)

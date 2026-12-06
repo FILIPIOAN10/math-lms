@@ -1091,8 +1091,7 @@ describe('TakeQuizPage', () => {
       await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Trimite' }))
       await waitFor(() => expect(api.submitQuizAttempt).toHaveBeenCalledWith(50))
       expect(await screen.findByText('rezultatul')).toBeInTheDocument()
-    })
-  })
+    })  })
 
   describe('a bad connection (Feature 2)', () => {
     const offline = () => new TypeError('Failed to fetch')
@@ -1262,6 +1261,9 @@ describe('TakeQuizPage', () => {
       await userEvent.upload(await screen.findByTestId('item-photo'), new File(['x'], 'p1.png', { type: 'image/png' }))
 
       await waitFor(() => expect(screen.getByRole('button', { name: 'Salvează și ieși' })).toBeDisabled())
+      // handing in now would leave the photo out of the paper
+      expect(screen.getByTestId('quiz-submit')).toBeDisabled()
+      expect(screen.getByTestId('quiz-submit')).toHaveAttribute('title', 'Așteaptă să se încarce poza')
     })
   })
 

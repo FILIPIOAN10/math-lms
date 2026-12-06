@@ -105,7 +105,13 @@ export function QuestionNav({
             >
               {leaving ? 'Se salvează...' : 'Salvează și ieși'}
             </Button>
-            <Button onClick={onSubmit} disabled={submitting || leaving} data-testid="quiz-submit" className="h-11 sm:h-8">
+            <Button
+              onClick={onSubmit}
+              disabled={submitting || leaving || uploading}
+              title={uploading ? 'Așteaptă să se încarce poza' : undefined}
+              data-testid="quiz-submit"
+              className="h-11 sm:h-8"
+            >
               {submitting ? 'Se trimite...' : practice ? 'Termină exersarea' : 'Trimite lucrarea'}
             </Button>
           </div>
