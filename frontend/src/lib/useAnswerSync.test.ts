@@ -47,4 +47,33 @@ describe('useAnswerSync', () => {
     await waitFor(() => expect(result.current.pendingCount).toBe(0))
     await expect(result.current.flush(1000)).resolves.toBe(true)
   })
+
+  it('a number still being typed is kept on the device, not sent, and a reload sends it', async () => {
+    const send = vi.fn().mockResolvedValue(null)
+    const first = renderHook(() => useAnswerSync({ attemptId: 79, send, onSaved: vi.fn(), onRejected: vi.fn() }))
+
+    act(() => first.result.current.enqueue(100, '4', true))
+    expect(send).not.toHaveBeenCalled()
+    expect(first.result.current.pendingCount).toBe(0) // no "waiting for the connection" while typing
+    const stored = Array.from({ length: localStorage.length }, (_, i) => localStorage.getItem(localStorage.key(i)!)).join()
+    expect(stored).toContain('"value":"4"')
+    first.unmount() // the tab closes before the pause ends
+
+    renderHook(() => useAnswerSync({ attemptId: 79, send, onSaved: vi.fn(), onRejected: vi.fn() }))
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+    expect(send.mock.calls[0][0]).toMatchObject({ itemId: 100 })
+  })
+
+  it('the pause ending or a hand-in sends the kept number', async () => {
+    const send = vi.fn().mockResolvedValue(null)
+    const { result } = renderHook(() => useAnswerSync({ attemptId: 80, send, onSaved: vi.fn(), onRejected: vi.fn() }))
+
+    act(() => result.current.enqueue(100, '4', true))
+    act(() => result.current.enqueue(101, '7', true))
+    act(() => result.current.enqueue(100, '45'))
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+    await expect(result.current.flush(1000)).resolves.toBe(true)
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(send.mock.calls[1][0]).toMatchObject({ itemId: 101 })
+  })
 })

@@ -264,7 +264,9 @@ describe('TakeQuizPage', () => {
       await userEvent.type(box, '0,75')
       await userEvent.tab()
 
-      await waitFor(() => expect(api.saveQuizAnswer).toHaveBeenCalledWith(50, 200, '0,75', expect.objectContaining({ clientSeq: 1 })))
+      // every keystroke is kept on the device with a newer counter; only the last number is sent
+      await waitFor(() => expect(api.saveQuizAnswer).toHaveBeenCalledWith(50, 200, '0,75', expect.objectContaining({ clientSeq: expect.any(Number) })))
+      expect(api.saveQuizAnswer).toHaveBeenCalledTimes(1)
       expect(screen.getByRole('button', { name: /Întrebarea 1, cu răspuns/ })).toBeInTheDocument()
     })
 
@@ -277,6 +279,20 @@ describe('TakeQuizPage', () => {
 
       await waitFor(() => expect(api.saveQuizAnswer).toHaveBeenCalledWith(50, 200, '3/4', expect.anything()), { timeout: 2000 })
       expect(api.saveQuizAnswer).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps a number still in its pause on the device, and sends nothing before the pause', async () => {
+      api.saveQuizAnswer.mockResolvedValue(null)
+      const { unmount } = renderPage('')
+      const box = await beginNumeric(startedNumeric(), 'Începe testul')
+
+      await userEvent.type(box, '3/4')
+
+      expect(api.saveQuizAnswer).not.toHaveBeenCalled()
+      const stored = Array.from({ length: localStorage.length }, (_, i) => localStorage.getItem(localStorage.key(i)!)).join()
+      expect(stored).toContain('"value":"3/4"')
+      expect(screen.queryByTestId('item-queued')).not.toBeInTheDocument()
+      unmount()
     })
 
     it('warns about what is not a number while there is still time to fix it', async () => {

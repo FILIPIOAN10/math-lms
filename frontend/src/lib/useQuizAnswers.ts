@@ -185,7 +185,8 @@ export function useQuizAnswers({
   function commitNumber(itemId: number, value: string) {
     window.clearTimeout(numberTimers.current.get(itemId))
     numberTimers.current.delete(itemId)
-    if ((sentNumbers.current[itemId] ?? '') === value.trim()) return
+    // In a test the number already waits on the device (typeNumber) and must be let go even when unchanged.
+    if (practice && (sentNumbers.current[itemId] ?? '') === value.trim()) return
     sentNumbers.current[itemId] = value.trim()
     sync.enqueue(itemId, value.trim())
   }
@@ -231,6 +232,7 @@ export function useQuizAnswers({
     setFeedback((s) => ({ ...s, [itemId]: undefined }))
     setItemError(itemId, undefined)
     if (practice) return
+    sync.enqueue(itemId, value.trim(), true) // on the device at once, sent after the pause
     window.clearTimeout(numberTimers.current.get(itemId))
     numberTimers.current.set(itemId, window.setTimeout(() => commitNumber(itemId, value), NUMBER_PAUSE_MS))
   }

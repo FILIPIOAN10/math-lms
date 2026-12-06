@@ -42,6 +42,8 @@ export function useAnswerSync({
 }) {
   const queue = useRef<AnswerQueue | null>(null)
   const inFlight = useRef(new Set<number>())
+  // Questions whose answer is kept on the device but not sent yet (a number still being typed).
+  const deferred = useRef(new Set<number>())
   // Questions whose last answer the server refused: a hand-in must not hear "all sent" while one is missing.
   const rejected = useRef(new Set<number>())
   const [rejectedCount, setRejectedCount] = useState(0)
@@ -61,6 +63,7 @@ export function useAnswerSync({
   const changed = useCallback(() => {
     const next = new Map<number, SyncStatus>()
     for (const entry of queue.current?.pending() ?? []) {
+      if (deferred.current.has(entry.itemId)) continue // still being typed: not "waiting for the connection"
       next.set(entry.itemId, inFlight.current.has(entry.itemId) ? 'saving' : 'queued')
     }
     setStatuses(next)
@@ -82,7 +85,7 @@ export function useAnswerSync({
       timer.current = null
     }
     for (const entry of q.pending()) {
-      if (inFlight.current.has(entry.itemId)) continue
+      if (inFlight.current.has(entry.itemId) || deferred.current.has(entry.itemId)) continue
       inFlight.current.add(entry.itemId)
       callbacks.current.send(entry, q.clientId).then(
         (feedback) => {
@@ -136,6 +139,7 @@ export function useAnswerSync({
     if (attemptId === null) return
     queue.current = new AnswerQueue(attemptId)
     rejected.current.clear()
+    deferred.current.clear() // what a reload left on the device goes now
     pump()
     return () => {
       if (timer.current !== null) window.clearTimeout(timer.current)
@@ -158,11 +162,18 @@ export function useAnswerSync({
     }
   }, [pump])
 
-  const enqueue = useCallback((itemId: number, answer: number | string | Record<number, string>) => {
+  /**
+   * Keeps the answer on the device and sends it. With `deferSend` it is only kept: a reload or a closed tab does not
+   * lose it, and the next plain enqueue, a flush or the next page load sends it.
+   */
+  const enqueue = useCallback((itemId: number, answer: number | string | Record<number, string>, deferSend = false) => {
     rejected.current.delete(itemId)
+    if (deferSend) deferred.current.add(itemId)
+    else deferred.current.delete(itemId)
     queue.current?.enqueue(itemId, answer)
-    pump()
-  }, [pump])
+    if (deferSend) changed()
+    else pump()
+  }, [changed, pump])
 
   /**
    * Sends everything now and waits for the queue to empty: true when it did and the server refused none of the last
@@ -172,6 +183,7 @@ export function useAnswerSync({
     const q = queue.current
     if (!q || q.pending().length === 0) return Promise.resolve(rejected.current.size === 0)
     failures.current = 0
+    deferred.current.clear() // handing in: a number still in its pause goes too
     pump()
     return new Promise<boolean>((resolve) => {
       const wake = (empty: boolean) => {
@@ -190,6 +202,7 @@ export function useAnswerSync({
   const clear = useCallback(() => {
     queue.current?.clear()
     rejected.current.clear()
+    deferred.current.clear()
     if (timer.current !== null) window.clearTimeout(timer.current)
     timer.current = null
     changed()
