@@ -237,7 +237,9 @@ export function MessagesPage() {
             {loading && conversations.length === 0 && <div className="p-3"><LoadingRows rows={3} label="Se încarcă…" /></div>}
             {!loading && conversations.length === 0 && <p className="p-3 text-center text-sm text-muted-foreground">Nu ai conversații încă.</p>}
             <ul className="space-y-1">
-              {conversations.map((item) => (
+              {/* The open conversation stays listed even before its first message (the inbox leaves those out). */}
+              {(conversation && conversation.id === conversationId && !conversations.some((c) => c.id === conversation.id)
+                ? [conversation, ...conversations] : conversations).map((item) => (
                 <li key={item.id}>
                   <button type="button" onClick={() => navigate(`/mesaje/${item.id}`)} aria-current={conversationId === item.id ? 'page' : undefined}
                     className={`w-full rounded-lg px-3 py-2 text-left ${conversationId === item.id ? 'bg-primary/10' : 'hover:bg-muted'}`}>
@@ -245,6 +247,11 @@ export function MessagesPage() {
                       <span className={`truncate text-sm ${item.unreadCount ? 'font-semibold' : 'font-medium'}`}>{item.otherName}</span>
                       {item.unreadCount > 0 && <span className="rounded-full bg-primary px-1.5 text-xs text-white">{item.unreadCount}</span>}
                     </span>
+                    {item.attemptId !== null && (
+                      <span className="mt-0.5 block truncate text-xs text-info-foreground">
+                        Despre lucrare{item.questionText ? `: ${item.questionText}` : ''}
+                      </span>
+                    )}
                     <span className="mt-0.5 block truncate text-xs text-muted-foreground">{item.preview || item.subject || 'Conversație nouă'}</span>
                     <span className="mt-0.5 block text-xs text-muted-foreground">{formatDate(item.lastMessageAt)}</span>
                   </button>

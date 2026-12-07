@@ -65,6 +65,21 @@ describe('MessagesPage', () => {
     await waitFor(() => expect(api.markConversationRead).toHaveBeenCalledTimes(2))
   })
 
+  it('keeps the open question on a paper in the list, named by its question, before anyone wrote in it', async () => {
+    const onPaper = { ...conversation, id: 9, attemptId: 30, itemId: 40, subject: null, preview: null, questionText: 'Calculează aria triunghiului.' }
+    api.getConversation.mockResolvedValue(onPaper)
+    api.getConversationMessages.mockResolvedValue([])
+    render(
+      <MemoryRouter initialEntries={['/mesaje/9']}>
+        <Routes><Route path="/mesaje/:id" element={<MessagesPage />} /></Routes>
+      </MemoryRouter>,
+    )
+    const open = await screen.findByRole('button', { current: 'page' })
+    expect(open).toHaveTextContent('Prof. Ion')
+    expect(open).toHaveTextContent('Despre lucrare: Calculează aria triunghiului.')
+    expect(screen.getAllByRole('button', { name: /Prof\. Ion/ })).toHaveLength(2)
+  })
+
   it('opens an attached picture large when it is clicked', async () => {
     api.getConversationMessages.mockResolvedValue([{ ...message(1, 'bine tu?'), images: ['a.png', 'b.png'] }])
     render(

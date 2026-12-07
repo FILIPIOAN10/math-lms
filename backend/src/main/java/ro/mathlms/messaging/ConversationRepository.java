@@ -21,11 +21,13 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
 
     /**
      * One batch of an inbox, newest first, with the list filter applied in the database. Read rights are still checked
-     * in Java (MessagingAccess) on what comes back, so this only narrows what is loaded.
+     * in Java (MessagingAccess) on what comes back, so this only narrows what is loaded. A question on a paper that
+     * nobody wrote in yet stays out: opened from the paper and left, it would show the same person twice.
      */
     @Query("""
             select c from Conversation c
             where ((:staff = true and c.teacherId = :actorId) or (:staff = false and c.otherId = :actorId))
+              and (c.attemptId is null or exists (select m.id from Message m where m.conversationId = c.id))
               and (:filter = 'all'
                 or (:filter = 'attempts' and c.attemptId is not null)
                 or (:filter = 'students' and :staff = true and exists (

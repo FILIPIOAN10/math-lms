@@ -62,6 +62,9 @@ class MessagingIntegrationTest {
     @Autowired private EnrollmentRepository enrollmentRepository;
     @Autowired private ConversationRepository conversationRepository;
     @Autowired private MessageRepository messageRepository;
+    @Autowired private ro.mathlms.quiz.QuizRepository quizRepository;
+    @Autowired private ro.mathlms.quiz.QuizItemRepository itemRepository;
+    @Autowired private ro.mathlms.quiz.QuizAttemptService attemptService;
     @Value("${app.storage.message-images-dir}") private String messageImagesDir;
 
     private User teacher;
@@ -185,6 +188,32 @@ class MessagingIntegrationTest {
         mockMvc.perform(post("/api/messages/conversations").with(as(outsider)).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aQuestionOnAPaperNobodyWroteInYetDoesNotShowTheStudentTwiceInTheInbox() throws Exception {
+        long general = startAsAna();
+        send(general, ana, "Bună ziua!").andExpect(status().isCreated());
+        ro.mathlms.quiz.Quiz quiz = new ro.mathlms.quiz.Quiz("Teza " + System.nanoTime(), null);
+        quiz.ownedBy(teacher.getId());
+        quiz.assignToClass(teachersClass);
+        quiz.publish();
+        quiz = quizRepository.save(quiz);
+        ro.mathlms.quiz.QuizItem item = itemRepository.save(
+                new ro.mathlms.quiz.QuizItem(quiz, 0, ro.mathlms.quiz.QuizItemType.OPEN, "Explică.", 5, null));
+        var attempt = attemptService.startAttempt(quiz.getId(), ana.getEmail(), ro.mathlms.quiz.AttemptMode.TEST);
+        attemptService.submit(attempt.attemptId(), ana.getEmail());
+        String body = "{\"attemptId\":" + attempt.attemptId() + ",\"itemId\":" + item.getId() + "}";
+        long onPaper = json(mockMvc.perform(post("/api/messages/conversations").with(as(ana)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())).get("id").asLong();
+
+        JsonNode inbox = json(mockMvc.perform(get("/api/messages/conversations").with(as(teacher))).andExpect(status().isOk()));
+        assertThat(inbox.findValues("id")).extracting(JsonNode::asLong).contains(general).doesNotContain(onPaper);
+
+        send(onPaper, ana, "De ce am 3 puncte?").andExpect(status().isCreated());
+        inbox = json(mockMvc.perform(get("/api/messages/conversations").with(as(teacher))).andExpect(status().isOk()));
+        assertThat(inbox.findValues("id")).extracting(JsonNode::asLong).contains(general, onPaper);
     }
 
     @Test
