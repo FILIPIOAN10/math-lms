@@ -44,13 +44,13 @@ class GeminiAnswerGraderTest {
         server.expect(requestTo(URL))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(jsonPath("$.systemInstruction.parts[0].text").value(GradingReading.INSTRUCTIONS))
-                .andExpect(jsonPath("$.contents[0].parts[0].text").value(GradingReading.problem(task)))
-                .andExpect(jsonPath("$.contents[0].parts[1].text").value("Figura problemei:"))
-                .andExpect(jsonPath("$.contents[0].parts[2].inlineData.mimeType").value("image/png"))
-                .andExpect(jsonPath("$.contents[0].parts[3].text").value("Rezolvarea elevului:"))
-                .andExpect(jsonPath("$.contents[0].parts[4].text").value("Pagina 1"))
-                .andExpect(jsonPath("$.contents[0].parts[5].inlineData.data").value("AQID"))
-                .andExpect(jsonPath("$.contents[0].parts[6].text").value("Pagina 2"))
+                .andExpect(jsonPath("$.systemInstruction.parts[1].text").value(GradingReading.problem(task)))
+                .andExpect(jsonPath("$.contents[0].parts[0].text").value("Figura problemei:"))
+                .andExpect(jsonPath("$.contents[0].parts[1].inlineData.mimeType").value("image/png"))
+                .andExpect(jsonPath("$.contents[0].parts[2].text").value("Rezolvarea elevului:"))
+                .andExpect(jsonPath("$.contents[0].parts[3].text").value("Pagina 1"))
+                .andExpect(jsonPath("$.contents[0].parts[4].inlineData.data").value("AQID"))
+                .andExpect(jsonPath("$.contents[0].parts[5].text").value("Pagina 2"))
                 .andExpect(jsonPath("$.generationConfig.responseJsonSchema.required.length()").value(5))
                 .andExpect(jsonPath("$.generationConfig.thinkingConfig.thinkingLevel").value("MEDIUM"))
                 .andRespond(withSuccess("""
@@ -172,6 +172,42 @@ class GeminiAnswerGraderTest {
         client.setUsageRecorder((feature, model, in, out) -> recorded.add(feature + " " + model));
         GeminiAnswerGrader grader = new GeminiAnswerGrader(client, new ObjectMapper(), "gemini-4-argon", "LOW", "gemini-3.8-flash");
         server.expect(requestTo(FAST_URL)).andRespond(withSuccess(reply("MEDIUM", 2, "gemini-3.8-flash"), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(URL)).andRespond(withSuccess(reply("HIGH", 3, "gemini-4-argon"), MediaType.APPLICATION_JSON));
+
+        Proposal proposal = grader.grade(smallTask());
+
+        server.verify();
+        assertThat(proposal.points()).isEqualTo(3);
+        assertThat(proposal.model()).isEqualTo("gemini-4-argon");
+        assertThat(recorded).containsExactly("GRADING gemini-3.8-flash", "GRADING gemini-4-argon");
+    }
+
+    @Test
+    void aSureZeroFromTheFastModelIsKeptToo() throws Exception {
+        RestClient.Builder builder = RestClient.builder().baseUrl(GeminiClient.baseUrl("global"));
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        GeminiAnswerGrader grader = new GeminiAnswerGrader(
+                new GeminiClient(builder.build(), () -> "ya29.test", "proj-1", "global", "gemini-3.8-flash"),
+                new ObjectMapper(), "gemini-4-argon", "LOW", "gemini-3.8-flash");
+        server.expect(requestTo(FAST_URL)).andRespond(withSuccess(reply("HIGH", 0, "gemini-3.8-flash"), MediaType.APPLICATION_JSON));
+
+        Proposal proposal = grader.grade(smallTask());
+
+        server.verify();
+        assertThat(proposal.points()).isZero();
+        assertThat(proposal.model()).isEqualTo("gemini-3.8-flash");
+    }
+
+    @Test
+    void aSurePartialGradeFromTheFastModelStillAsksTheStrongOne() throws Exception {
+        RestClient.Builder builder = RestClient.builder().baseUrl(GeminiClient.baseUrl("global"));
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        List<String> recorded = new java.util.ArrayList<>();
+        GeminiClient client = new GeminiClient(builder.build(), () -> "ya29.test", "proj-1", "global", "gemini-3.8-flash");
+        client.setUsageRecorder((feature, model, in, out) -> recorded.add(feature + " " + model));
+        GeminiAnswerGrader grader = new GeminiAnswerGrader(client, new ObjectMapper(), "gemini-4-argon", "LOW", "gemini-3.8-flash");
+        // 2 of 5 is where the cheap model misjudges the barem, however sure it says it is
+        server.expect(requestTo(FAST_URL)).andRespond(withSuccess(reply("HIGH", 2, "gemini-3.8-flash"), MediaType.APPLICATION_JSON));
         server.expect(requestTo(URL)).andRespond(withSuccess(reply("HIGH", 3, "gemini-4-argon"), MediaType.APPLICATION_JSON));
 
         Proposal proposal = grader.grade(smallTask());

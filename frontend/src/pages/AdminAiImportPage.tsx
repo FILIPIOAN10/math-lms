@@ -43,7 +43,7 @@ import { PhotoCrop } from '@/components/PhotoCrop'
 import { defaultHomeworkDue, localInputToIso } from '@/lib/assignments'
 import { errorMessage } from '@/lib/errors'
 import { formatDate, optionLetter, roCount } from '@/lib/format'
-import { shrinkImage } from '@/lib/image'
+import { shrinkImage, UPLOAD_SIDE } from '@/lib/image'
 import { checkPhoto, PHOTO_PROBLEM_TEXT, type PhotoProblem } from '@/lib/photoCheck'
 import { pdfPageImages } from '@/lib/pdfPages'
 import { LoadingCards } from '@/components/LoadingCards'
@@ -63,13 +63,13 @@ async function pagesToSend(files: File[], limit: number): Promise<File[]> {
   for (const file of files) {
     if (!isPdf(file)) {
       if (out.length >= limit) throw new Error(`Poți trimite cel mult ${limit} pagini odată.`)
-      out.push(await shrinkImage(file, 2000, 0.85))
+      out.push(await shrinkImage(file))
       continue
     }
     const remaining = limit - out.length
     const drawn: File[] = []
     try {
-      for await (const page of pdfPageImages(file, 2000, 0.85, remaining)) drawn.push(page.file)
+      for await (const page of pdfPageImages(file, UPLOAD_SIDE, 0.85, remaining)) drawn.push(page.file)
     } catch (e) {
       // Too big, too many pages, not a PDF or too slow: say so. Anything else is this browser failing to draw a valid
       // PDF - then it goes as it is and the server renders it, within its own size, page and time limits.

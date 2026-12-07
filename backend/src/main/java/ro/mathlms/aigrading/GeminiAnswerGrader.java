@@ -21,7 +21,7 @@ import java.util.Base64;
  * figure and the student's pages inline; the answer is forced to {@link GradingReading}'s JSON Schema.
  *
  * <p>Two tiers when {@code app.ai.gemini.grading-first-pass-model} is set: that (cheaper) model reads first and its
- * proposal is kept only when it is {@link AiConfidence#HIGH sure}; otherwise, or when its answer is not usable, the strong
+ * proposal is kept only when it is {@link AiConfidence#HIGH sure} and at an end (0 or full marks); otherwise, or when its answer is not usable, the strong
  * model reads again and its proposal is the one kept. Both calls are counted by the usage ledger; the stored proposal
  * shows only its own tokens. Empty = off, every answer goes straight to the strong model.
  */
@@ -76,9 +76,15 @@ public class GeminiAnswerGrader implements AnswerGrader {
         if (!firstPassModel.isEmpty()) {
             try {
                 Proposal quick = ask(task, firstPassModel);
-                if (quick.confidence() == AiConfidence.HIGH) {
+                // Kept only at the ends: a sure 0 (blank, crossed out, not a solution) or sure full marks. A partial
+                // grade is where the cheap model misreads the barem, however sure it says it is.
+                boolean atAnEnd = quick.points() == 0 || quick.points() == task.points();
+                if (quick.confidence() == AiConfidence.HIGH && atAnEnd) {
+                    log.info("First-pass grading kept ({}): {}p/{}", quick.model(), quick.points(), task.points());
                     return quick;
                 }
+                log.info("First-pass grading ({}) gave {}p/{} with {} confidence, asking the strong model",
+                        quick.model(), quick.points(), task.points(), quick.confidence());
             } catch (ExtractionException e) {
                 log.info("First-pass grading not usable, asking the strong model: {}", e.getMessage());
             }
@@ -99,11 +105,14 @@ public class GeminiAnswerGrader implements AnswerGrader {
 
     ObjectNode request(Task task) {
         ObjectNode body = objectMapper.createObjectNode();
-        body.putObject("systemInstruction").putArray("parts").addObject().put("text", GradingReading.INSTRUCTIONS);
+        // What is the same for every student's answer to this problem (instructions, statement, barem) goes first, as
+        // the system instruction; the student's pages after it. Gemini caches a repeated prefix implicitly.
+        ArrayNode system = body.putObject("systemInstruction").putArray("parts");
+        system.addObject().put("text", GradingReading.INSTRUCTIONS);
+        system.addObject().put("text", GradingReading.problem(task));
         ObjectNode message = body.putArray("contents").addObject();
         message.put("role", "user");
         ArrayNode parts = message.putArray("parts");
-        parts.addObject().put("text", GradingReading.problem(task));
         if (task.figure() != null) {
             parts.addObject().put("text", "Figura problemei:");
             inline(parts, task.figure());

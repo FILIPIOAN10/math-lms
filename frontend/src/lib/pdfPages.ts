@@ -1,5 +1,6 @@
 import * as pdfjs from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import { UPLOAD_SIDE } from './image'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
 
@@ -77,7 +78,7 @@ async function openPdf(file: File, maxPages: number, deadline: number) {
  * Renders PDF pages one at a time as JPEGs. Input bytes, page count and total time are capped; each page's long edge
  * is at most `maxSide` pixels so an unusually large page cannot allocate an unbounded canvas.
  */
-export async function* pdfPageImages(file: File, maxSide = 2000, quality = 0.85,
+export async function* pdfPageImages(file: File, maxSide = UPLOAD_SIDE, quality = 0.85,
   maxPages = MAX_PAGES): AsyncGenerator<PdfPageImage> {
   const deadline = deadlineFromNow()
   const { task, pdf } = await openPdf(file, maxPages, deadline)

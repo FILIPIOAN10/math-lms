@@ -233,6 +233,10 @@ public class GeminiClient {
                 ? usage.path("candidatesTokenCount").asInt(0) + usage.path("thoughtsTokenCount").asInt(0)
                 : null;
         String answeredBy = response.path("modelVersion").asString(model);
+        int cached = usage.path("cachedContentTokenCount").asInt(0);
+        if (cached > 0) {
+            log.info("Gemini cache hit ({}): {} of {} prompt tokens served from the cache", feature, cached, input);
+        }
         usageRecorder.record(feature, answeredBy, input, output);
         String blockReason = response.path("promptFeedback").path("blockReason").asString("");
         if (!blockReason.isEmpty()) {

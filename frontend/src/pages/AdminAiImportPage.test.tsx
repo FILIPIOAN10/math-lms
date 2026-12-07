@@ -22,6 +22,7 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 vi.mock('@/lib/image', () => ({
+  UPLOAD_SIDE: 1800,
   shrinkImage: (file: File) => Promise.resolve(file),
   cropImage: (file: File) => Promise.resolve(file),
 }))
