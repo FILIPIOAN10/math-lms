@@ -28,6 +28,14 @@ public class QuizExceptionHandler {
                 .body(ex.getMessage());
     }
 
+    /** Students are writing the published test right now: the same 409, plus how many attempts are open. */
+    @ExceptionHandler(QuizBeingTakenException.class)
+    public ResponseEntity<String> handleBeingTaken(QuizBeingTakenException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .header(QuizAdminController.IN_PROGRESS_HEADER, String.valueOf(ex.inProgress()))
+                .body(ex.getMessage());
+    }
+
     @ExceptionHandler(QuizInUseException.class)
     public ResponseEntity<String> handleInUse(QuizInUseException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(ex.getMessage());

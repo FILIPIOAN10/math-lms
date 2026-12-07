@@ -636,6 +636,31 @@ describe('AdminQuizzesPage', () => {
     expect(screen.queryByText('Testul nu poate fi șters.')).not.toBeInTheDocument()
   })
 
+  it('in a bulk delete, a test students are writing is unpublished and deleted only after its own yes', async () => {
+    const { ApiError } = await import('@/lib/api')
+    let published = true
+    api.setQuizPublished.mockImplementation(async () => { published = false; return summary(7, 'Simulare EN', 'DRAFT') })
+    api.deleteQuiz.mockImplementation(async (id: number) => {
+      if (id === 7 && published) {
+        throw new ApiError(409, 'Testul nu poate fi șters acum.', new Headers({ 'X-Attempts-In-Progress': '2' }))
+      }
+    })
+    renderAt('/admin/quizzes')
+    await row('Simulare EN')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează toate' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Șterge selectate' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Ștergi 2 teste?' })).getByRole('button', { name: 'Șterge' }))
+
+    const writing = await screen.findByRole('dialog', { name: 'Elevii lucrează acum la 1 test. Îl depublic și îl șterg?' })
+    expect(writing).toHaveTextContent('Simulare EN')
+    expect(writing).toHaveTextContent('2 încercări începute')
+    expect(api.setQuizPublished).not.toHaveBeenCalled()
+    await userEvent.click(within(writing).getByRole('button', { name: 'Depublică și șterge' }))
+    await waitFor(() => expect(api.deleteQuiz).toHaveBeenCalledTimes(3))
+    expect(api.setQuizPublished).toHaveBeenCalledWith(7, false)
+    expect(screen.queryByText('Testul nu poate fi șters acum.')).not.toBeInTheDocument()
+  })
+
   it('a test students handed in is deleted with its grades only after a second, explicit yes', async () => {
     const { ApiError } = await import('@/lib/api')
     api.deleteQuiz.mockImplementation(async (_id: number, withResults?: boolean) => {

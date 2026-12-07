@@ -1,6 +1,7 @@
 package ro.mathlms.quiz;
 
 import ro.mathlms.common.AfterTransaction;
+import ro.mathlms.messaging.AttemptConversations;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import ro.mathlms.storage.FileService;
@@ -19,10 +20,13 @@ class UnfinishedAttempts {
     private final QuizAttemptRepository attemptRepository;
     private final ItemResponseRepository responseRepository;
     private final FileService fileService;
+    private final AttemptConversations conversations;
     private final String quizPhotosDir;
 
     UnfinishedAttempts(QuizAttemptRepository attemptRepository, ItemResponseRepository responseRepository,
-                       FileService fileService, @Value("${app.storage.quiz-photos-dir}") String quizPhotosDir) {
+                       FileService fileService, AttemptConversations conversations,
+                       @Value("${app.storage.quiz-photos-dir}") String quizPhotosDir) {
+        this.conversations = conversations;
         this.attemptRepository = attemptRepository;
         this.responseRepository = responseRepository;
         this.fileService = fileService;
@@ -53,6 +57,8 @@ class UnfinishedAttempts {
             responseRepository.deleteAll(responses); // photos and requirement points go with each response
             files.forEach(this::deleteFileAfterCommit);
         }
+        // A question asked on one of these papers stays with the teacher, in their general conversation.
+        conversations.keepWithoutAttempts(attempts.stream().map(QuizAttempt::getId).toList());
         attemptRepository.deleteAll(attempts);
         return attempts.size();
     }

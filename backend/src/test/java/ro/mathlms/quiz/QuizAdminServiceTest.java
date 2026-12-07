@@ -494,7 +494,7 @@ class QuizAdminServiceTest {
         when(quizRepository.countAttempts(1L)).thenReturn(1L);
 
         assertThatThrownBy(() -> service.deleteQuiz(1L))
-                .isInstanceOf(QuizInUseException.class)
+                .isInstanceOfSatisfying(QuizBeingTakenException.class, e -> assertThat(e.inProgress()).isEqualTo(1L))
                 .hasMessageContaining("1 încercare începută și nepredată")
                 .hasMessageContaining("„Depublică”, apoi „Șterge”");
         verify(unfinishedAttempts, never()).discard(any());

@@ -131,6 +131,49 @@ class DeleteQuizWithResultsIntegrationTest {
                 String.class, quiz.getId())).contains("2 încercări predate");
     }
 
+    private Long conversation(User teacher, User other, Long attemptId, Long itemId, String message) {
+        Long id = jdbc.queryForObject("INSERT INTO conversations (teacher_id, other_id, attempt_id, item_id) VALUES (?, ?, ?, ?) RETURNING id",
+                Long.class, teacher.getId(), other.getId(), attemptId, itemId);
+        jdbc.update("INSERT INTO messages (conversation_id, sender_id, body) VALUES (?, ?, ?)", id, other.getId(), message);
+        return id;
+    }
+
+    private java.util.List<String> messagesOf(Long conversationId) {
+        return jdbc.queryForList("SELECT body FROM messages WHERE conversation_id = ? ORDER BY id", String.class, conversationId);
+    }
+
+    @Test
+    void aQuestionAboutTheDeletedPaperMovesIntoTheGeneralConversationWithThatTeacher() throws Exception {
+        Quiz quiz = publishedTest();
+        QuizItem item = grila(quiz);
+        Long attempt = handIn(ana, quiz, item, false);
+        Long general = conversation(prof, ana, null, null, "Bună ziua!");
+        conversation(prof, ana, attempt, item.getId(), "De ce e greșit la 1?");
+
+        deleteQuiz(quiz, prof, true).andExpect(status().isNoContent());
+
+        assertThat(quizRepository.findById(quiz.getId())).isEmpty();
+        assertThat(messagesOf(general)).containsExactly("Bună ziua!", "De ce e greșit la 1?");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM conversations WHERE teacher_id = ? AND other_id = ?",
+                Long.class, prof.getId(), ana.getId())).isEqualTo(1L);
+    }
+
+    @Test
+    void questionsAboutSeveralItemsOfTheDeletedPaperBecomeOneGeneralConversation() throws Exception {
+        Quiz quiz = publishedTest();
+        QuizItem first = grila(quiz);
+        QuizItem second = itemRepository.save(new QuizItem(quiz, 1, QuizItemType.OPEN, "Explică.", 5, null));
+        Long attempt = handIn(ana, quiz, first, false);
+        conversation(prof, ana, attempt, first.getId(), "La 1?");
+        conversation(prof, ana, attempt, second.getId(), "La 2?");
+
+        deleteQuiz(quiz, prof, true).andExpect(status().isNoContent());
+
+        Long general = jdbc.queryForObject("SELECT id FROM conversations WHERE teacher_id = ? AND other_id = ? AND attempt_id IS NULL",
+                Long.class, prof.getId(), ana.getId());
+        assertThat(messagesOf(general)).containsExactly("La 1?", "La 2?");
+    }
+
     @Test
     void notWhileAStudentIsWritingIt() throws Exception {
         Quiz quiz = publishedTest();
@@ -138,7 +181,9 @@ class DeleteQuizWithResultsIntegrationTest {
         handIn(ana, quiz, item, true);
         attemptService.startAttempt(quiz.getId(), ion.getEmail(), AttemptMode.TEST); // Ion is writing right now
 
-        deleteQuiz(quiz, prof, true).andExpect(status().isConflict());
+        deleteQuiz(quiz, prof, true)
+                .andExpect(status().isConflict())
+                .andExpect(header().string(QuizAdminController.IN_PROGRESS_HEADER, "1"));
 
         assertThat(quizRepository.findById(quiz.getId())).isPresent();
     }

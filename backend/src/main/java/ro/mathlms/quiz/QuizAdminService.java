@@ -690,9 +690,9 @@ public class QuizAdminService {
         }
         long started = quizRepository.countAttempts(id) - handedIn; // still in progress
         if (started > 0 && published) {
-            throw new QuizInUseException("Testul „" + quiz.getTitle() + "” nu poate fi șters acum: elevii îl lucrează ("
+            throw new QuizBeingTakenException("Testul „" + quiz.getTitle() + "” nu poate fi șters acum: elevii îl lucrează ("
                     + RoCount.of(started, "încercare începută și nepredată", "încercări începute și nepredate") + "). "
-                    + "Apasă întâi „Depublică”, apoi „Șterge” - încercările neterminate se șterg odată cu el.");
+                    + "Apasă întâi „Depublică”, apoi „Șterge” - încercările neterminate se șterg odată cu el.", started);
         }
         int discarded = unfinishedAttempts.discard(id);
         int graded = withResults && handedIn > 0 ? unfinishedAttempts.discardHandedIn(id) : 0;

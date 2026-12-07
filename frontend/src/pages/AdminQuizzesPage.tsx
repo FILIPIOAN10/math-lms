@@ -35,6 +35,7 @@ import {
   getTutorSettings,
   getQuiz,
   getQuizActivity,
+  attemptsInProgress,
   handedInAttempts,
   listChapterOptions,
   listClasses,
@@ -386,14 +387,46 @@ export function AdminQuizzesPage() {
     if (!yes) return
     setError(null)
     const handedIn: { quiz: QuizSummary; attempts: number }[] = []
+    const beingWritten: { quiz: QuizSummary; attempts: number }[] = []
     const failures: string[] = []
-    for (const q of chosen) {
+    const tryDelete = async (q: QuizSummary) => {
       try {
         await deleteQuiz(q.id)
       } catch (e) {
-        const attempts = handedInAttempts(e)
-        if (attempts === null) failures.push(`${q.title}: ${errorMessage(e)}`)
-        else handedIn.push({ quiz: q, attempts })
+        const graded = handedInAttempts(e)
+        const open = attemptsInProgress(e)
+        if (graded !== null) handedIn.push({ quiz: q, attempts: graded })
+        else if (open !== null) beingWritten.push({ quiz: q, attempts: open })
+        else failures.push(`${q.title}: ${errorMessage(e)}`)
+      }
+    }
+    for (const q of chosen) await tryDelete(q)
+    // Published tests students are writing right now: unpublished first, after their own question.
+    if (beingWritten.length > 0) {
+      const one = beingWritten.length === 1
+      const unpublishFirst = await confirm({
+        title: `Elevii lucrează acum la ${roCount(beingWritten.length, 'test', 'teste')}. ${one ? 'Îl depublic și îl șterg' : 'Le depublic și le șterg'}?`,
+        body: (
+          <>
+            <ul className="mb-2 list-disc pl-5">
+              {beingWritten.map(({ quiz: q, attempts }) => <li key={q.id}>{q.title}: {roCount(attempts, 'încercare începută', 'încercări începute')}</li>)}
+            </ul>
+            Elevii care le lucrează acum nu le mai pot preda: încercările neterminate se șterg odată cu testul.
+          </>
+        ),
+        confirmLabel: 'Depublică și șterge',
+        destructive: true,
+      })
+      if (unpublishFirst) {
+        for (const { quiz: q } of beingWritten) {
+          try {
+            await setQuizPublished(q.id, false)
+          } catch (e) {
+            failures.push(`${q.title}: ${errorMessage(e)}`)
+            continue
+          }
+          await tryDelete(q)
+        }
       }
     }
     if (handedIn.length > 0) {

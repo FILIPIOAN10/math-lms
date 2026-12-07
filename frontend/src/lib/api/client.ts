@@ -40,6 +40,12 @@ export function handedInAttempts(error: unknown): number | null {
   return value ? Number(value) : null
 }
 
+/** On a refused delete of a published test students are writing: how many attempts are open right now. */
+export function attemptsInProgress(error: unknown): number | null {
+  const value = error instanceof ApiError ? error.headers?.get('X-Attempts-In-Progress') : null
+  return value ? Number(value) : null
+}
+
 function readCookie(name: string): string | null {
   const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'))
   return match ? decodeURIComponent(match[1]) : null

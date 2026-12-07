@@ -209,6 +209,9 @@ public class QuizAdminController {
     /** On a refused delete of a test with handed-in attempts: how many would go with {@code withResults=true}. */
     public static final String HANDED_IN_HEADER = "X-Handed-In-Attempts";
 
+    /** On a refused delete of a published test students are writing: how many attempts are open right now. */
+    public static final String IN_PROGRESS_HEADER = "X-Attempts-In-Progress";
+
     @DeleteMapping("/api/admin/quizzes/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id,
                                        @RequestParam(defaultValue = "false") boolean withResults) {
