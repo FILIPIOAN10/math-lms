@@ -87,7 +87,7 @@ Buton pe Dashboard: **Conținut**. Read-only.
 - lista: **titlul** deschide editorul; pe fiecare rând **o singură acțiune principală** — „Dă ca temă” (publicat) sau „Publică” (ciornă);
   **Statistici** ca link pe rând, restul în meniul **⋯** (Editează detaliile, Copiază, Depublică, apoi **Șterge** cu roșu, după un separator; merge și din tastatură)
 - editorul are adresă proprie **`/admin/quizzes/:id`**: refresh, Back și bookmark rămân pe același quiz; un id inexistent → eroarea + „Înapoi la quiz-uri”
-- **Adaugă test** te duce direct în editor → **Adaugă întrebare**: grilă (pornește cu 4 variante, exact una corectă) sau deschis (punctaj + barem);
+- **Test nou → Test gol** te duce direct în editor → **Adaugă întrebare**: grilă (pornește cu 4 variante, exact una corectă) sau deschis (punctaj + barem);
   „Salvează și adaugă încă unul” ține dialogul deschis; antetul arată „n subiecte · Total: x p”
 - **Importă din text** adaugă un test întreg dintr-o dată (formatul e la §B2)
 - **Copiază** (din ⋯) creează o copie editabilă și o deschide; **Publică** e dezactivat pe un quiz fără subiecte
@@ -126,7 +126,7 @@ Din bara de sus: **Testele mele**.
 - ca admin sau părinte, `/quizzes` te trimite acasă (RoleRoute)
 
 ### 11a. Quiz cronometrat — timer pe server (`/admin/quizzes`, apoi `/quizzes`)
-**Ca admin:** la „Adaugă test” / „Editează” deschide **Setări** și completează **Limită de timp (minute)** (1–600; gol = fără limită). Lista arată „⏱ 45 min”.
+**Ca admin:** la „Test nou → Test gol” / „Editează” deschide **Setări** și completează **Limită de timp (minute)** (1–600; gol = fără limită). Lista arată „⏱ 45 min”.
 **Ca elev:** în „Testele mele” apare „⏱ 45 de minute” (de la 20 în sus cu „de”); pe pagina testului scrie că cronometrul pornește la „Începe testul”.
 Revino la el după câteva minute: pagina de start scrie „Cronometrul a pornit când ai început testul … mai ai 12 minute” („1 h 35 min” peste o oră), nu că pornește la apăsare.
 - **Testul lăsat cu ceasul pornit nu se pierde din vedere**: pleacă cu **Salvează și ieși** → **Ieși** → pe „Testele mele” mesajul e
@@ -546,7 +546,7 @@ conturilor `@mathlms.local`, iar emailurile lor ar rămâne în outbox până la
 
 | Pas | Cine | Ce verifici |
 |---|---|---|
-| 1 | Profesor | **Teste → Adaugă test** (2–3 grile + o întrebare cu rezolvare) → **Dă ca temă** clasei, termen **mâine** (sub 24 h) |
+| 1 | Profesor | **Teste → Test nou → Test gol** (2–3 grile + o întrebare cu rezolvare) → **Dă ca temă** clasei, termen **mâine** (sub 24 h) |
 | 2 | — | în ≤ 15 min (`AssignmentReminderJob`): „Temă de făcut: „X”” la elev și „… are de predat tema „X”” la părinte |
 | 3 | Elev | grilele au literele **a) b) c) d)**; răspunde la una → **Salvează și ieși** → mesajul verde pe „Testele mele” → **Continuă** păstrează răspunsul |
 | 4 | Elev | termină cu poză la întrebarea cu rezolvare → **Trimite lucrarea** |
@@ -613,7 +613,7 @@ cu `AI_PROVIDER=fake` capitolul se alege după cuvinte-cheie, fără rețea.
 
 | # | Ce faci | Ce trebuie să vezi |
 |---|---|---|
-| 1 | **Teste → Din poze (AI)**: încarcă o variantă EN, așteaptă citirea | Sub fiecare exercițiu: „… · Capitol EN A1 …”; la **Editează**, câmpul **Capitol EN** (și la fiecare cerință a)/b)) e deja completat, cu „Propus de AI: …” sub el |
+| 1 | **Teste → Test nou → Din poze (AI)**: încarcă o variantă EN, așteaptă citirea | Sub fiecare exercițiu: „… · Capitol EN A1 …”; la **Editează**, câmpul **Capitol EN** (și la fiecare cerință a)/b)) e deja completat, cu „Propus de AI: …” sub el |
 | 2 | La **Editează**, schimbă capitolul la o întrebare | Motivul AI-ului dispare (nu mai e propunerea lui) |
 | 3 | **Creează testul**, deschide-l în editor | Etichetele **→ …** sunt cele alese la verificare; unde alegerea era chiar legătura automată a locului (ex. A1 la I.1), întrebarea rămâne pe **automat** — urmează „Legături automate” dacă le schimbi |
 | 4 | Pe un test existent (ex. creat înainte de etapa 3): **Instrumente AI ▾ → Sugerează capitolele (AI)** | „AI-ul citește întrebările…”, apoi lista: „Acum: A2 … (automat) → A3 …” cu motivul; bifate doar cele care schimbă ceva |
@@ -625,7 +625,7 @@ cu `AI_PROVIDER=fake` capitolul se alege după cuvinte-cheie, fără rețea.
 
 | # | Ce faci | Ce trebuie să vezi |
 |---|---|---|
-| 1 | **Teste → Din poze (AI)**: încarcă o variantă EN, așteaptă citirea | Exercițiile grupate sub titluri „SUBIECTUL I · 6 exerciții”…; fiecare card: „Exercițiul N”, enunțul randat (cu formule), variantele ca butoane. Niciun câmp de completat |
+| 1 | **Teste → Test nou → Din poze (AI)**: încarcă o variantă EN, așteaptă citirea | Exercițiile grupate sub titluri „SUBIECTUL I · 6 exerciții”…; fiecare card: „Exercițiul N”, enunțul randat (cu formule), variantele ca butoane. Niciun câmp de completat |
 | 2 | Apasă pe varianta b) la o grilă | Butonul devine verde cu ✓; apăsat din nou, se debifează |
 | 3 | **Editează** pe un exercițiu | Apar Tipul, Puncte, Secțiunea, Capitol EN, Enunțul, variantele, Barem; schimbă enunțul, apasă **Gata** → cardul arată textul nou |
 | 4 | O grilă citită cu o singură variantă | Cardul are formularul deschis singur; **Gata** e blocat până are 2 variante |
@@ -1359,7 +1359,7 @@ Banca e făcută automat din întrebările testelor tale (nu există „salveaz�
 
 | # | Ce faci | Ce trebuie să vezi |
 |---|---|---|
-| 1 | **Teste** → **Adaugă test** → îl deschizi → **Din bancă** → bifezi o întrebare → **Adaugă** | Întrebarea în testul nou |
+| 1 | **Teste** → **Test nou** → **Test gol** → îl deschizi → **Din bancă** → bifezi o întrebare → **Adaugă** | Întrebarea în testul nou |
 | 2 | O modifici în testul nou, apoi deschizi testul original | Originalul e neschimbat |
 | 3 | Alt profesor (rol Profesor) → **Mai mult** → **Banca de întrebări** | Nu vede întrebările tale (administratorul le vede pe toate) |
 

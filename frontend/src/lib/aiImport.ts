@@ -233,3 +233,46 @@ export function withQuestionBarem(d: DraftItem, barem: QuestionBarem): Partial<D
     solution: barem.barem ?? d.solution,
   }
 }
+
+/**
+ * The teacher's corrections on an import's review, kept in this browser until the test is made: a refresh, the back
+ * button or a closed tab no longer loses them. Tied to the reading they were made on (`readAt`), so a new reading of
+ * the same pages starts clean.
+ */
+export interface SavedReview {
+  readAt: string | null
+  title: string
+  classId: number | null
+  chapterId: number | null
+  drafts: DraftItem[]
+}
+
+const reviewKey = (importId: number) => `mathlms.ai-review.${importId}`
+
+export function loadReview(importId: number, readAt: string | null): SavedReview | null {
+  try {
+    const raw = localStorage.getItem(reviewKey(importId))
+    if (raw === null) return null
+    const saved = JSON.parse(raw) as SavedReview
+    return saved.readAt === readAt && Array.isArray(saved.drafts) ? saved : null
+  } catch {
+    return null
+  }
+}
+
+/** Never throws: a full or blocked storage only means the corrections are not kept. */
+export function saveReview(importId: number, review: SavedReview) {
+  try {
+    localStorage.setItem(reviewKey(importId), JSON.stringify(review))
+  } catch {
+    // nothing to do: the review still works, it just is not kept
+  }
+}
+
+export function forgetReview(importId: number) {
+  try {
+    localStorage.removeItem(reviewKey(importId))
+  } catch {
+    // as above
+  }
+}

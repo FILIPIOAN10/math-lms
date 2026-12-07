@@ -34,8 +34,8 @@ import {
   type SchoolClass,
 } from '@/lib/api'
 import {
-  boxToPhoto, draftPlaces, draftPoints, draftProblems, photoToBox, toBaremQuestion, toDrafts, toFigureInputs, toItemInputs,
-  withQuestionBarem, type DraftItem, type DraftPart,
+  boxToPhoto, draftPlaces, draftPoints, draftProblems, forgetReview, loadReview, photoToBox, saveReview, toBaremQuestion,
+  toDrafts, toFigureInputs, toItemInputs, withQuestionBarem, type DraftItem, type DraftPart,
 } from '@/lib/aiImport'
 import { QuestionBaremReader } from '@/components/QuestionBaremReader'
 import { FigureCropEditor } from '@/components/FigureCropEditor'
@@ -454,11 +454,47 @@ function Review({ ai, classes, chapters, enChapters, onDiscard }: {
   onDiscard: () => void
 }) {
   const navigate = useNavigate()
-  const [title, setTitle] = useState(`Test din manual — ${DAY.format(new Date(ai.createdAt))}`)
-  const [classId, setClassId] = useState<number | null>(ai.schoolClassId)
-  const [chapterId, setChapterId] = useState<number | null>(ai.chapterId)
-  const [drafts, setDrafts] = useState<DraftItem[]>(() => toDrafts(ai.items ?? []))
+  // What the AI read, before any correction: to tell whether there is anything to keep, and to start over from.
+  const pristine = useMemo(() => ({
+    title: `Test din manual — ${DAY.format(new Date(ai.createdAt))}`,
+    classId: ai.schoolClassId, chapterId: ai.chapterId, drafts: toDrafts(ai.items ?? []),
+  }), [ai])
+  const [restored] = useState(() => loadReview(ai.id, ai.finishedAt))
+  const [showRestored, setShowRestored] = useState(restored !== null)
+  const [title, setTitle] = useState(restored?.title ?? pristine.title)
+  const [classId, setClassId] = useState<number | null>(restored ? restored.classId : pristine.classId)
+  const [chapterId, setChapterId] = useState<number | null>(restored ? restored.chapterId : pristine.chapterId)
+  const [drafts, setDrafts] = useState<DraftItem[]>(restored?.drafts ?? pristine.drafts)
   const [busy, setBusy] = useState(false)
+  const dirty = useMemo(() => JSON.stringify({ title, classId, chapterId, drafts })
+    !== JSON.stringify({ title: pristine.title, classId: pristine.classId, chapterId: pristine.chapterId, drafts: pristine.drafts }),
+  [title, classId, chapterId, drafts, pristine])
+
+  // Every correction is kept in this browser at once; leaving the tab with some asks first.
+  useEffect(() => {
+    if (dirty) saveReview(ai.id, { readAt: ai.finishedAt, title, classId, chapterId, drafts })
+    else forgetReview(ai.id)
+  }, [ai.id, ai.finishedAt, dirty, title, classId, chapterId, drafts])
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
+  // Checking against the paper: only the questions the AI flagged, and the page of the one being checked beside them.
+  const [onlyWarned, setOnlyWarned] = useState(false)
+  const [pageShown, setPageShown] = useState(drafts[0]?.page ?? 1)
+  const warned = drafts.filter((d) => d.warnings.length > 0).length
+  const pageUrl = ai.pagesAvailable ? (page: number) => aiImportPageUrl(ai.id, page) : null
+
+  function startOver() {
+    setTitle(pristine.title)
+    setClassId(pristine.classId)
+    setChapterId(pristine.chapterId)
+    setDrafts(pristine.drafts)
+    setShowRestored(false)
+  }
   const [error, setError] = useState<string | null>(null)
 
   const [assign, setAssign] = useState(false)
@@ -504,6 +540,7 @@ function Review({ ai, classes, chapters, enChapters, onDiscard }: {
       setBusy(false)
       return
     }
+    forgetReview(ai.id) // in the test now
     if (!assigning) {
       navigate(`/admin/quizzes/${quizId}`)
       return
@@ -530,8 +567,15 @@ function Review({ ai, classes, chapters, enChapters, onDiscard }: {
         vrei în test. Răspunsul corect al grilelor îl poți bifa acum sau îl pune baremul după ce creezi testul („Barem din
         poze” în pagina testului).
       </p>
+      {showRestored && dirty && (
+        <div role="status" data-testid="ai-restored"
+             className="flex flex-wrap items-center gap-2 rounded-lg border border-info/40 bg-info/10 p-3 text-sm">
+          <span className="mr-auto">Am păstrat modificările tale de data trecută. Nu sunt încă într-un test.</span>
+          <Button type="button" size="xs" variant="outline" onClick={startOver}>Pornește de la citirea AI</Button>
+        </div>
+      )}
       {ai.pagesAvailable && (
-        <details className="rounded-lg border p-3" open>
+        <details className="rounded-lg border p-3 lg:hidden" open>
           <summary className="cursor-pointer text-sm font-medium">Pozele ({ai.pageCount})</summary>
           <div className="mt-3">
             <PhotoPages urls={Array.from({ length: ai.pageCount }, (_, i) => aiImportPageUrl(ai.id, i + 1))}
@@ -565,7 +609,18 @@ function Review({ ai, classes, chapters, enChapters, onDiscard }: {
         </CardContent>
       </Card>
 
-      {subjectGroups(drafts).map((group) => (
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start lg:gap-4">
+      <div className="space-y-4">
+      {warned > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" size="xs" variant={onlyWarned ? 'default' : 'outline'} aria-pressed={onlyWarned}
+                  onClick={() => setOnlyWarned(!onlyWarned)}>
+            {onlyWarned ? `Arată toate (${drafts.length})` : `Doar cu avertismente (${warned})`}
+          </Button>
+        </div>
+      )}
+      {subjectGroups(drafts).map((group) => ({ ...group, shown: group.drafts.filter((d) => !onlyWarned || d.warnings.length > 0) }))
+        .filter((group) => group.shown.length > 0).map((group) => (
         <section key={group.drafts[0].key} className="space-y-3">
           {group.title && (
             <h2 className="text-lg font-semibold">
@@ -576,17 +631,37 @@ function Review({ ai, classes, chapters, enChapters, onDiscard }: {
             </h2>
           )}
           <ol className="space-y-3">
-            {group.drafts.map((d) => (
-              <li key={d.key}>
+            {group.shown.map((d) => (
+              <li key={d.key} onFocusCapture={() => setPageShown(d.page)} onClickCapture={() => setPageShown(d.page)}>
                 <DraftCard draft={d} place={places.get(d.key) ?? null} enChapters={enChapters}
                            onChange={(change) => update(d.key, change)}
-                           pageUrl={ai.pagesAvailable ? (page) => aiImportPageUrl(ai.id, page) : null}
+                           pageUrl={pageUrl}
                            barem={baremOn ? { photos: baremPhotos, onPhotos: setBaremPhotos } : null} />
               </li>
             ))}
           </ol>
         </section>
       ))}
+      </div>
+      {pageUrl && (
+        // Wide screens: the page of the question last clicked or typed in stays in view while the list scrolls.
+        <aside data-testid="ai-page-panel" aria-label="Pagina exercițiului" className="hidden lg:block lg:sticky lg:top-4">
+          <div className="space-y-2">
+            {ai.pageCount > 1 && (
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Paginile">
+                {Array.from({ length: ai.pageCount }, (_, i) => i + 1).map((page) => (
+                  <Button key={page} type="button" size="xs" variant={page === pageShown ? 'default' : 'outline'}
+                          aria-pressed={page === pageShown} onClick={() => setPageShown(page)}>
+                    {page}
+                  </Button>
+                ))}
+              </div>
+            )}
+            <PhotoPages key={pageShown} stacked urls={[pageUrl(pageShown)]} alt={() => `Pagina ${pageShown} din manual`} />
+          </div>
+        </aside>
+      )}
+      </div>
 
       {problems.length > 0 && (
         <ul className="list-disc space-y-1 pl-5 text-sm text-warning-foreground" data-testid="ai-problems">
@@ -621,7 +696,7 @@ function Review({ ai, classes, chapters, enChapters, onDiscard }: {
           {busy ? 'Se creează...'
             : `${assigning ? 'Creează și dă ca temă' : 'Creează testul'} (${roCount(kept, 'întrebare', 'întrebări')})`}
         </Button>
-        <Button variant="outline" onClick={onDiscard} disabled={busy}>Renunță</Button>
+        <Button variant="outline" onClick={() => { forgetReview(ai.id); onDiscard() }} disabled={busy}>Renunță</Button>
       </div>
     </div>
   )
@@ -662,6 +737,7 @@ function DraftCard({ draft: d, place, enChapters, onChange, pageUrl, barem = nul
   barem?: { photos: File[]; onPhotos: (photos: File[]) => void } | null
 }) {
   const [editingFigure, setEditingFigure] = useState(false)
+  const [showingPage, setShowingPage] = useState(false)
   // Read first: the form is there for the few questions the AI got wrong.
   const [editing, setEditing] = useState(() => needsForm(d))
   const enChapter = d.enChapter === '' ? null : enChapters.find((c) => c.code === d.enChapter) ?? null
@@ -690,6 +766,13 @@ function DraftCard({ draft: d, place, enChapters, onChange, pageUrl, barem = nul
             {place ? place.split(' · ').pop() : 'Nu intră în test'}
           </h3>
           <span className="text-xs text-muted-foreground">pagina {d.page}</span>
+          {/* Narrow screens have no page beside the list: each question opens its own. */}
+          {pageUrl && (
+            <Button type="button" variant="ghost" size="xs" className="lg:hidden" aria-expanded={showingPage}
+                    onClick={() => setShowingPage(!showingPage)}>
+              {showingPage ? 'Ascunde pagina' : `Vezi pagina ${d.page}`}
+            </Button>
+          )}
           <label className="flex items-center gap-2 text-sm font-medium">
             <input type="checkbox" checked={d.include} onChange={(e) => onChange({ include: e.target.checked })} />
             Îl includ
@@ -702,6 +785,11 @@ function DraftCard({ draft: d, place, enChapters, onChange, pageUrl, barem = nul
           )}
         </div>
 
+        {showingPage && pageUrl && (
+          <div className="lg:hidden">
+            <PhotoPages stacked urls={[pageUrl(d.page)]} alt={() => `Pagina ${d.page} din manual`} />
+          </div>
+        )}
         {d.include && (
           <>
             {d.warnings.length > 0 && (

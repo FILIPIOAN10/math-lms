@@ -46,6 +46,12 @@ function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>
 }
 
+/** "Test nou" → "Test gol": the blank test's form ("Adaugă test"). */
+async function newBlankTest() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Test nou' }))
+  await userEvent.click(within(await screen.findByRole('dialog', { name: 'Test nou' })).getByRole('button', { name: /Test gol/ }))
+}
+
 function renderAt(path: string, state?: unknown) {
   return render(
     <MemoryRouter initialEntries={[state === undefined ? path : { pathname: path, state }]}>
@@ -94,7 +100,7 @@ describe('AdminQuizzesPage', () => {
     it('starts a new test at one attempt and sends the choice', async () => {
       api.createQuiz.mockResolvedValue(summary(9, 'Test nou', 'DRAFT'))
       renderAt('/admin/quizzes')
-      await userEvent.click(await screen.findByRole('button', { name: 'Adaugă test' }))
+      await newBlankTest()
       const dialog = await screen.findByRole('dialog', { name: 'Adaugă test' })
 
       await userEvent.type(within(dialog).getByLabelText('Titlu'), 'Test nou')
@@ -108,7 +114,7 @@ describe('AdminQuizzesPage', () => {
 
     it('asks only for the title and the class; the rest waits folded under Setări, saying what it is set to', async () => {
       renderAt('/admin/quizzes')
-      await userEvent.click(await screen.findByRole('button', { name: 'Adaugă test' }))
+      await newBlankTest()
       const dialog = await screen.findByRole('dialog', { name: 'Adaugă test' })
 
       const settings = within(dialog).getByTestId('quiz-settings')
@@ -127,7 +133,7 @@ describe('AdminQuizzesPage', () => {
 
     it('tells the teacher what more attempts mean', async () => {
       renderAt('/admin/quizzes')
-      await userEvent.click(await screen.findByRole('button', { name: 'Adaugă test' }))
+      await newBlankTest()
 
       const dialog = await screen.findByRole('dialog', { name: 'Adaugă test' })
       expect(dialog).toHaveTextContent('vede răspunsurile corecte și baremul')
@@ -394,14 +400,26 @@ describe('AdminQuizzesPage', () => {
     expect(await screen.findByRole('dialog', { name: 'Barem din poze (AI)' })).toBeInTheDocument()
   })
 
+  it('starts every new test from one "Test nou" button: blank, from photos, from a template or from the school', async () => {
+    api.getAiImportSettings.mockResolvedValue({ enabled: true, maxPages: 5, dailyPageLimit: 50, pagesUsedToday: 0 })
+    renderAt('/admin/quizzes')
+    await row('Simulare EN')
+    expect(screen.queryByRole('button', { name: 'Adaugă test' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Test nou' }))
+    const chooser = await screen.findByRole('dialog', { name: 'Test nou' })
+    expect(within(chooser).getByRole('link', { name: /Din poze \(AI\)/ })).toHaveAttribute('href', '/admin/quizzes/ai-import')
+    expect(within(chooser).getByRole('button', { name: /Test gol/ })).toBeInTheDocument()
+    expect(within(chooser).getByRole('button', { name: /Din șablon/ })).toBeInTheDocument()
+    expect(within(chooser).getByRole('button', { name: /Ale școlii/ })).toBeInTheDocument()
+  })
+
   it('offers a quiz from textbook photos only where the server reads them', async () => {
     renderAt('/admin/quizzes')
     await row('Simulare EN')
-    expect(screen.queryByRole('link', { name: 'Din poze (AI)' })).not.toBeInTheDocument()
-
-    api.getAiImportSettings.mockResolvedValue({ enabled: true, maxPages: 5, dailyPageLimit: 50, pagesUsedToday: 0 })
-    renderAt('/admin/quizzes')
-    expect(await screen.findByRole('link', { name: 'Din poze (AI)' })).toHaveAttribute('href', '/admin/quizzes/ai-import')
+    await userEvent.click(screen.getByRole('button', { name: 'Test nou' }))
+    const chooser = await screen.findByRole('dialog', { name: 'Test nou' })
+    expect(within(chooser).queryByRole('link', { name: /Din poze \(AI\)/ })).not.toBeInTheDocument()
   })
 
   it('names the page and the browser tab', async () => {
@@ -656,7 +674,7 @@ describe('AdminQuizzesPage — chapter tag', () => {
 
   it("offers only the chosen class's chapters and sends the one picked", async () => {
     renderAt('/admin/quizzes')
-    await userEvent.click(await screen.findByRole('button', { name: 'Adaugă test' }))
+    await newBlankTest()
     const dialog = await screen.findByRole('dialog')
 
     await userEvent.type(within(dialog).getByLabelText('Titlu'), 'Nou')

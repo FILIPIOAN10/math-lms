@@ -75,6 +75,7 @@ function renderAt(path: string) {
 
 describe('AdminAiImportPage', () => {
   beforeEach(() => {
+    localStorage.clear()
     Object.values(api).forEach((fn) => fn.mockReset())
     api.getAiImportSettings.mockResolvedValue({ enabled: true, maxPages: 5, dailyPageLimit: 50, pagesUsedToday: 3 })
     api.listAiImports.mockResolvedValue([])
@@ -161,6 +162,85 @@ describe('AdminAiImportPage', () => {
 
     expect(await screen.findByText('Se citește pagina...')).toBeInTheDocument()
     expect(await screen.findAllByTestId('ai-draft', {}, { timeout: 4000 })).toHaveLength(2)
+  })
+
+  it("keeps the teacher's corrections through a refresh, and can start again from the AI's reading", async () => {
+    const user = userEvent.setup()
+    const first = renderAt('/admin/quizzes/ai-import/5')
+    const [, open] = await screen.findAllByTestId('ai-draft')
+    await user.click(within(open).getByLabelText('Îl includ'))
+    await user.clear(screen.getByLabelText('Titlul testului'))
+    await user.type(screen.getByLabelText('Titlul testului'), 'Testul meu')
+    first.unmount()
+
+    renderAt('/admin/quizzes/ai-import/5')
+
+    expect(await screen.findByRole('button', { name: 'Creează testul (1 întrebare)' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Titlul testului')).toHaveValue('Testul meu')
+    expect(screen.getByTestId('ai-restored')).toHaveTextContent(/Am păstrat modificările tale/)
+
+    await user.click(screen.getByRole('button', { name: 'Pornește de la citirea AI' }))
+
+    expect(screen.getByRole('button', { name: 'Creează testul (2 întrebări)' })).toBeInTheDocument()
+    expect(screen.queryByTestId('ai-restored')).not.toBeInTheDocument()
+  })
+
+  it('asks before the tab is closed with corrections not yet made into a test', async () => {
+    const user = userEvent.setup()
+    renderAt('/admin/quizzes/ai-import/5')
+    const [, open] = await screen.findAllByTestId('ai-draft')
+
+    const untouched = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(untouched)
+    expect(untouched.defaultPrevented).toBe(false)
+
+    await user.click(within(open).getByLabelText('Îl includ'))
+    const changed = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(changed)
+    expect(changed.defaultPrevented).toBe(true)
+  })
+
+  it('forgets the saved corrections once the test is made', async () => {
+    const user = userEvent.setup()
+    api.createQuizFromAiImport.mockResolvedValue(9)
+    renderAt('/admin/quizzes/ai-import/5')
+    const [, open] = await screen.findAllByTestId('ai-draft')
+    await user.click(within(open).getByLabelText('Îl includ'))
+    expect(Object.keys(localStorage).some((k) => k.includes('ai-review'))).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: 'Creează testul (1 întrebare)' }))
+
+    await waitFor(() => expect(Object.keys(localStorage).some((k) => k.includes('ai-review'))).toBe(false))
+  })
+
+  it('shows only the questions with a warning, on request', async () => {
+    const user = userEvent.setup()
+    renderAt('/admin/quizzes/ai-import/5')
+    expect(await screen.findAllByTestId('ai-draft')).toHaveLength(2)
+
+    await user.click(screen.getByRole('button', { name: 'Doar cu avertismente (1)' }))
+    const shown = screen.getAllByTestId('ai-draft')
+    expect(shown).toHaveLength(1)
+    expect(within(shown[0]).getByText(/Are un desen/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Arată toate (2)' }))
+    expect(screen.getAllByTestId('ai-draft')).toHaveLength(2)
+  })
+
+  it('keeps the page of the question being checked beside the list, and each card can show its own page', async () => {
+    const user = userEvent.setup()
+    const base = done()
+    api.getAiImport.mockResolvedValue(done({ pageCount: 2, items: [base.items![0], { ...base.items![1], page: 2 }] }))
+    renderAt('/admin/quizzes/ai-import/5')
+    const [grila, open] = await screen.findAllByTestId('ai-draft')
+    const panel = screen.getByTestId('ai-page-panel')
+    expect(within(panel).getByRole('img', { name: 'Pagina 1 din manual' })).toBeInTheDocument()
+
+    await user.click(within(open).getByText('pagina 2'))
+    expect(within(panel).getByRole('img', { name: 'Pagina 2 din manual' })).toBeInTheDocument()
+
+    await user.click(within(grila).getByRole('button', { name: 'Vezi pagina 1' }))
+    expect(within(grila).getByRole('img', { name: 'Pagina 1 din manual' })).toBeInTheDocument()
   })
 
   it('makes the quiz with the kept questions; a grilă may wait for the barem', async () => {

@@ -119,7 +119,9 @@ class QuizEditorE2eTest extends E2eBase {
 
         login(ADMIN, PASSWORD);
         open("/admin/quizzes");
-        clickText("Adaugă test");
+        clickText("Test nou");
+        wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//button[span[normalize-space()='Test gol']]"))).click();
         typeInto("qtitle", title);
         wait.until(ExpectedConditions.presenceOfElementLocated(
                 By.xpath("//select[@id='qclass']/option[normalize-space()='" + className + "']")));
