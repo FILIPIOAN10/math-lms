@@ -29,7 +29,8 @@ public final class AiImportDtos {
     public record AiImportDto(Long id, AiImportStatus status, int pageCount, boolean pagesAvailable, Integer itemCount,
                               String error, Long schoolClassId, Long chapterId, Long quizId, Instant createdAt,
                               Instant finishedAt, List<ExtractedItem> items,
-                              Long reusedFrom) { // the import whose reading was copied (no AI call); null = read by the AI
+                              Long reusedFrom, // the import whose reading was copied (no AI call); null = read by the AI
+                              int pagesRead) { // pages the AI has finished so far ("Am citit 3 din 9")
     }
 
     /**

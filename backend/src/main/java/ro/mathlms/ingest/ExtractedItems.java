@@ -39,11 +39,105 @@ final class ExtractedItems {
     private ExtractedItems() {
     }
 
+    static final String STITCHED = "Problema continuă pe pagina următoare: am lipit cerințele de acolo la ea. Verifică-le.";
+
+    /**
+     * A batch's reading with the page numbers of the whole upload: the provider numbered the {@code count} pages it was
+     * sent from 1, and they are pages {@code offset + 1} onwards. A page number outside the batch is pulled into it; a
+     * figure said to be on a page outside it loses its box (the teacher adds the picture by hand).
+     */
+    static List<ExtractedItem> onUploadPages(List<ExtractedItem> items, int offset, int count) {
+        List<ExtractedItem> out = new ArrayList<>();
+        if (items == null) {
+            return out;
+        }
+        for (ExtractedItem i : items) {
+            if (i == null) {
+                continue;
+            }
+            Integer figurePage = i.figurePage();
+            List<Integer> figureBox = i.figureBox();
+            if (figurePage != null && (figurePage < 1 || figurePage > count)) {
+                figurePage = null;
+                figureBox = List.of();
+            }
+            out.add(new ExtractedItem(Math.clamp(i.page(), 1, count) + offset, i.section(), i.type(), i.statement(),
+                    i.options(), i.points(), i.hasFigure(), i.warnings(), i.parts(), i.enChapter(), i.enChapterReason(),
+                    figurePage == null ? null : figurePage + offset, figureBox));
+        }
+        return out;
+    }
+
+    /**
+     * A problem that runs over the page: the first thing read on page N+1 is requirements only - no text of its own,
+     * starting at b), c)... exactly where the last problem of page N stopped - so they are that problem's, and are put
+     * back under it (with a warning: the teacher checks). Anything less certain is left as two questions.
+     */
+    static List<ExtractedItem> stitched(List<ExtractedItem> raw) {
+        List<ExtractedItem> out = new ArrayList<>();
+        int pageBefore = -1;
+        for (ExtractedItem item : raw) {
+            if (item == null) {
+                continue;
+            }
+            boolean firstOnItsPage = item.page() != pageBefore;
+            pageBefore = item.page();
+            ExtractedItem last = out.isEmpty() ? null : out.getLast();
+            List<ExtractedItem.Part> rest = firstOnItsPage && last != null ? continuationOf(last, item) : null;
+            if (rest == null) {
+                out.add(item);
+                continue;
+            }
+            List<ExtractedItem.Part> parts = new ArrayList<>(last.parts());
+            parts.addAll(rest);
+            List<String> warnings = new ArrayList<>(last.warnings() == null ? List.of() : last.warnings());
+            if (item.warnings() != null) {
+                warnings.addAll(item.warnings());
+            }
+            warnings.add(STITCHED);
+            boolean ownFigure = last.figureBox() != null && !last.figureBox().isEmpty();
+            out.set(out.size() - 1, new ExtractedItem(last.page(), last.section(), last.type(), last.statement(),
+                    last.options(), last.points() == null || item.points() == null ? null : last.points() + item.points(),
+                    last.hasFigure() || item.hasFigure(), warnings, parts, last.enChapter(), last.enChapterReason(),
+                    ownFigure ? last.figurePage() : item.figurePage() == null ? (Integer) item.page() : item.figurePage(),
+                    ownFigure ? last.figureBox() : item.figureBox()));
+        }
+        return out;
+    }
+
+    /** The requirements {@code next} adds to {@code last}, or null when it is a question of its own. */
+    private static List<ExtractedItem.Part> continuationOf(ExtractedItem last, ExtractedItem next) {
+        boolean open = last.type() != QuizItemType.SINGLE_CHOICE && next.type() != QuizItemType.SINGLE_CHOICE;
+        boolean sameSection = trim(next.section()) == null || Objects.equals(trim(next.section()), trim(last.section()));
+        if (!open || !sameSection || next.page() != last.page() + 1 || last.parts() == null || last.parts().isEmpty()
+                || last.parts().size() >= QuizItemPart.MAX_PARTS) {
+            return null;
+        }
+        List<ExtractedItem.Part> parts = next.parts() == null ? List.of() : next.parts();
+        String statement = trim(next.statement());
+        String first;
+        if (statement == null && !parts.isEmpty() && parts.getFirst() != null) {
+            first = parts.getFirst().statement();
+        } else if (statement != null && parts.isEmpty()) {
+            first = statement; // the reader put "b) Arată că..." in the statement
+            parts = List.of(new ExtractedItem.Part(statement, next.points()));
+        } else {
+            return null;
+        }
+        java.util.regex.Matcher label = first == null ? null : CONTINUES.matcher(first);
+        char expected = (char) ('a' + last.parts().size());
+        return label != null && label.find() && label.group(1).charAt(0) == expected ? parts : null;
+    }
+
+    /** "b) ..." to "f) ...", with or without "(2p)" before it: a requirement that is not a problem's first. */
+    private static final Pattern CONTINUES = Pattern.compile("^\\s*(?:\\(\\s*\\d{1,3}\\s*p\\s*\\)\\s*)?([b-f])\\)\\s+");
+
     static List<ExtractedItem> normalize(List<ExtractedItem> raw, int pageCount) {
         List<ExtractedItem> out = new ArrayList<>();
         if (raw == null) {
             return out;
         }
+        raw = stitched(raw);
         for (ExtractedItem item : raw) {
             if (item == null || out.size() == MAX_ITEMS) {
                 continue;

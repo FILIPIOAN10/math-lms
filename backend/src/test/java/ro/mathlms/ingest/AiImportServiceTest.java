@@ -42,7 +42,7 @@ class AiImportServiceTest {
     private AiImportService service(String provider, boolean enabled) {
         return new AiImportService(repository, users, mock(SchoolClassRepository.class),
                 mock(ChapterRepository.class), mock(QuizAdminService.class), fileService, mock(AuditLog.class),
-                List.of(extractor), new AiImportProperties(enabled, provider, 5, 50, "pages", 7), new ObjectMapper(),
+                List.of(extractor), new AiImportProperties(enabled, provider, 5, 50, "pages", 7, 3), new ObjectMapper(),
                 Clock.fixed(NOW, ZoneOffset.UTC), mock(PlatformTransactionManager.class),
                 mock(QuizItemRepository.class), mock(QuestionImageService.class));
     }
@@ -106,6 +106,82 @@ class AiImportServiceTest {
         assertThat(queued.getModel()).isEqualTo("gpt-x");
         assertThat(queued.getInputTokens()).isEqualTo(1200);
         assertThat(queued.getItemsJson()).contains("Rezolvă");
+    }
+
+    private void sevenPages() {
+        String keys = java.util.stream.IntStream.rangeClosed(1, 7)
+                .mapToObj(i -> "{\"key\":\"p" + i + ".jpg\",\"type\":\"image/jpeg\"}")
+                .collect(java.util.stream.Collectors.joining(",", "[", "]"));
+        queued = new AiImport(1L, null, null, 7, keys, NOW);
+        org.springframework.test.util.ReflectionTestUtils.setField(queued, "id", 7L);
+        when(repository.claimNext()).thenReturn(Optional.of(queued));
+        when(repository.findById(any())).thenReturn(Optional.of(queued));
+    }
+
+    private static PageExtractor.ExtractionResult onePerPage(List<PageExtractor.PageImage> pages) {
+        List<ExtractedItem> items = new java.util.ArrayList<>();
+        for (int page = 1; page <= pages.size(); page++) {
+            items.add(new ExtractedItem(page, null, ro.mathlms.quiz.QuizItemType.OPEN, "Exercițiu", List.of(), 5,
+                    false, List.of()));
+        }
+        return new PageExtractor.ExtractionResult(items, "gpt-x", 1000, 100);
+    }
+
+    @Test
+    void aLongPaperIsReadThreePagesAtATimeAndItsCostAddedUp() throws Exception {
+        sevenPages();
+        List<Integer> batches = new java.util.ArrayList<>();
+        when(extractor.extract(any())).thenAnswer(call -> {
+            List<PageExtractor.PageImage> pages = call.getArgument(0);
+            batches.add(pages.size());
+            return onePerPage(pages);
+        });
+
+        service("openai", true).processNext();
+
+        assertThat(batches).containsExactly(3, 3, 1);
+        assertThat(queued.getStatus()).isEqualTo(AiImportStatus.DONE);
+        assertThat(queued.getPagesRead()).isEqualTo(7);
+        assertThat(queued.getInputTokens()).isEqualTo(3000);
+        assertThat(queued.getOutputTokens()).isEqualTo(300);
+        assertThat(queued.getPartialItemsJson()).isNull();
+        for (int page = 1; page <= 7; page++) {
+            assertThat(queued.getItemsJson()).contains("\"page\":" + page + ",");
+        }
+    }
+
+    @Test
+    void aFailedBatchKeepsTheOnesBeforeItAndTheRetryReadsOnlyTheRest() throws Exception {
+        sevenPages();
+        List<Integer> batches = new java.util.ArrayList<>();
+        when(extractor.extract(any())).thenAnswer(call -> {
+            List<PageExtractor.PageImage> pages = call.getArgument(0);
+            batches.add(pages.size());
+            if (batches.size() == 2) {
+                throw new ExtractionException(PageReading.TOO_SLOW);
+            }
+            return onePerPage(pages);
+        });
+        when(users.findByEmail("prof@test.ro")).thenReturn(Optional.of(mock(ro.mathlms.user.User.class)));
+        when(repository.findByIdAndTeacherId(any(), any())).thenReturn(Optional.of(queued));
+        when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
+        AiImportService service = service("openai", true);
+
+        service.processNext();
+
+        assertThat(queued.getStatus()).isEqualTo(AiImportStatus.FAILED);
+        assertThat(queued.getPagesRead()).isEqualTo(3);
+        assertThat(queued.getError()).startsWith("Am citit paginile 1–3 din 7").endsWith(PageReading.TOO_SLOW);
+
+        service.retry("prof@test.ro", 7L);
+        service.processNext();
+
+        assertThat(batches).containsExactly(3, 3, 3, 1); // the first three pages were not sent again
+        assertThat(queued.getStatus()).isEqualTo(AiImportStatus.DONE);
+        assertThat(queued.getInputTokens()).isEqualTo(3000);
+        for (int page = 1; page <= 7; page++) {
+            assertThat(queued.getItemsJson()).contains("\"page\":" + page + ",");
+        }
     }
 
     @Test

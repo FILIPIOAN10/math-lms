@@ -44,6 +44,7 @@ import { defaultHomeworkDue, localInputToIso } from '@/lib/assignments'
 import { errorMessage } from '@/lib/errors'
 import { formatDate, optionLetter, roCount } from '@/lib/format'
 import { shrinkImage } from '@/lib/image'
+import { checkPhoto, PHOTO_PROBLEM_TEXT, type PhotoProblem } from '@/lib/photoCheck'
 import { pdfPageImages } from '@/lib/pdfPages'
 import { LoadingCards } from '@/components/LoadingCards'
 import { selectClass } from '@/lib/formClasses'
@@ -141,6 +142,8 @@ function UploadView({ classes, chapters }: { classes: SchoolClass[]; chapters: C
   const [onlyTextbook, setOnlyTextbook] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // what looks wrong with a chosen photo (blurred, dark): shown under it, before anything is sent or counted
+  const [problems, setProblems] = useState<Map<File, PhotoProblem>>(() => new Map())
   const gallery = useRef<HTMLInputElement>(null)
   const camera = useRef<HTMLInputElement>(null)
 
@@ -163,6 +166,12 @@ function UploadView({ classes, chapters }: { classes: SchoolClass[]; chapters: C
     const images = Array.from(files).filter((f) => f.type.startsWith('image/') || isPdf(f))
     setError(images.length + pages.length > maxPages ? `Poți trimite cel mult ${maxPages} pagini odată.` : null)
     setPages((current) => [...current, ...images].slice(0, maxPages))
+    for (const image of images) {
+      if (isPdf(image)) continue
+      void checkPhoto(image).then((problem) => {
+        if (problem) setProblems((current) => new Map(current).set(image, problem))
+      })
+    }
   }
 
   function onPaste(e: ClipboardEvent<HTMLDivElement>) {
@@ -250,6 +259,11 @@ function UploadView({ classes, chapters }: { classes: SchoolClass[]; chapters: C
                       </div>
                     ) : (
                       <img src={previews[i]} alt={`Pagina ${i + 1}`} className="h-32 rounded-lg border object-contain" />
+                    )}
+                    {problems.has(page) && (
+                      <p role="status" data-testid="ai-photo-problem" className="max-w-40 text-xs text-warning-foreground">
+                        {PHOTO_PROBLEM_TEXT[problems.get(page)!]}
+                      </p>
                     )}
                     <Button type="button" variant="ghost" size="xs" aria-label={`Scoate pagina ${i + 1}`}
                             onClick={() => setPages(pages.filter((p) => p !== page))}>Scoate</Button>
@@ -381,6 +395,12 @@ function ImportView({ id, classes, chapters, enChapters }: {
         <Card>
           <CardContent className="space-y-2 pt-4" role="status">
             <p className="font-medium">{ai.pageCount === 1 ? 'Se citește pagina' : `Se citesc ${roCount(ai.pageCount, 'pagină', 'pagini')}`}...</p>
+            {ai.pageCount > 1 && (ai.pagesRead ?? 0) > 0 && (
+              <>
+                <p className="text-sm" data-testid="ai-progress">Am citit {ai.pagesRead} din {ai.pageCount}.</p>
+                <progress className="h-2 w-full" max={ai.pageCount} value={ai.pagesRead} aria-label="Pagini citite" />
+              </>
+            )}
             <p className="text-sm text-muted-foreground">De obicei durează 1–2 minute (un test întreg de 4–5 pagini, spre 2 minute). Poți lăsa pagina deschisă.</p>
           </CardContent>
         </Card>

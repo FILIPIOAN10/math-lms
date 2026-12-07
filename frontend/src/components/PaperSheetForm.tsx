@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { type AnswerPhotos, type PaperAttempt } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { checkPhoto, PHOTO_PROBLEM_TEXT, type PhotoProblem } from '@/lib/photoCheck'
 import { cn } from '@/lib/utils'
 
 interface Props {
@@ -27,14 +28,21 @@ export function PaperSheetForm({ paper, uploadPage, choose, submit, photoUrl, on
   // letters still on their way to the server; handing in before they land would lose them
   const [saving, setSaving] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  // photos that look unreadable: held back until the person sends them anyway or drops them
+  const [doubtful, setDoubtful] = useState<{ file: File; problem: PhotoProblem }[]>([])
   const open = paper.status === 'IN_PROGRESS'
 
-  async function addPages(files: FileList | null) {
+  async function addPages(files: FileList | File[] | null, checked = false) {
     if (!files) return
     setBusy(true)
     setError(null)
     try {
       for (const file of Array.from(files)) {
+        const problem = checked ? null : await checkPhoto(file)
+        if (problem) {
+          setDoubtful((current) => [...current, { file, problem }])
+          continue
+        }
         const result = await uploadPage(file)
         setPhotos(result.photoIds)
       }
@@ -89,6 +97,21 @@ export function PaperSheetForm({ paper, uploadPage, choose, submit, photoUrl, on
               data-testid="paper-photo-input" onChange={(e) => void addPages(e.target.files)} />
             Fă o poză
           </label>
+          {doubtful.map(({ file, problem }, i) => (
+            <div key={`${i}-${file.name}`} role="alert" data-testid="paper-photo-problem"
+                 className="space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+              <p>Poza nu a fost trimisă. {PHOTO_PROBLEM_TEXT[problem]}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant="outline" disabled={busy}
+                        onClick={() => {
+                          setDoubtful((current) => current.filter((d) => d.file !== file))
+                          void addPages([file], true)
+                        }}>Trimite-o oricum</Button>
+                <Button type="button" size="sm" variant="ghost"
+                        onClick={() => setDoubtful((current) => current.filter((d) => d.file !== file))}>Renunț la ea</Button>
+              </div>
+            </div>
+          ))}
           <p className="text-sm text-muted-foreground" data-testid="paper-pages">
             {photos.length === 0 ? 'Nicio pagină încă.' : photos.length === 1 ? 'O pagină încărcată.' : `${photos.length} pagini încărcate.`}
           </p>

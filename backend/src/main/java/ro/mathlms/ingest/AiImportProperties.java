@@ -16,6 +16,7 @@ public record AiImportProperties(
         @DefaultValue("12") int maxPages,
         @DefaultValue("50") int dailyPageLimit,
         @DefaultValue("uploads/ai-pages") String pagesDir,
-        @DefaultValue("7") int keepPagesDays
+        @DefaultValue("7") int keepPagesDays,
+        @DefaultValue("3") int batchPages
 ) {
 }

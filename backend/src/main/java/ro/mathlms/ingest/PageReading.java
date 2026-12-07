@@ -52,6 +52,9 @@ final class PageReading {
             null when none are printed.
             - An exercise may continue on the next page (e.g. sub-point b) at the top of the following photo): it is still \
             ONE item, on the page where it starts.
+            - If the FIRST image starts in the middle of an exercise (a sub-point b), c)... at the very top, with no \
+            exercise number and no shared text before it), return those sub-points as one item with an empty \
+            "statement", and in that case only KEEP the letter at the start of its first part ("b) Arată că $x=25$.").
             - "hasFigure": true when the exercise needs a drawing or graph (or a table that cannot be typed as text, e.g. \
             one with drawings in its cells). A table of words or numbers is typed in the statement, not a figure.
             - "figurePage" and "figureBox": when "hasFigure" is true, the N of the "Pagina N" image that shows that \

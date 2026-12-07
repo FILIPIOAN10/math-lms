@@ -43,6 +43,13 @@ final class FigureTrimmer {
     private static final int FAINT = 45;
     /** A column (row) at the box's edge this much darker than the paper, on average, is shadow. */
     private static final int SHADOW = 30;
+    /**
+     * How far past the AI's box the drawing is looked for, as a share of the box's longer side: the AI boxes the
+     * polygon and leaves the letters at its corners (A, B, C) or an angle's label just outside.
+     */
+    static final double SEARCH_PAD = 0.15;
+    /** A label out there is short: a letter, "30°", "2x" - at most this share of the drawing's longer side, with its line. */
+    private static final double LABEL_SIZE = 0.15;
 
     private FigureTrimmer() {
     }
@@ -213,6 +220,14 @@ final class FigureTrimmer {
             if (!lockBottom) gy1 = exact[3];
         }
 
+        // The letters the AI left just outside its box (A, B, C at a triangle's corners) join the drawing.
+        int[] grown = withLabelsOutside(lum, width, height, new int[] {gx0, gy0, gx1, gy1},
+                new int[] {bx0, by0, bx1, by1}, limit);
+        gx0 = grown[0];
+        gy0 = grown[1];
+        gx1 = grown[2];
+        gy1 = grown[3];
+
         // One margin for every free side: as wide as MARGIN allows, but over blank paper only - never into the text
         // next to the drawing, never into the shadow, never off the page. Beyond the AI's box is fine.
         int want = Math.max(4, (int) Math.round(MARGIN * Math.max(gx1 - gx0, gy1 - gy0)));
@@ -225,10 +240,10 @@ final class FigureTrimmer {
         if (!lockTop) margin = Math.min(margin, blankRows(lum, width, gy0 - 1, -1, gx0, gx1, reach[1], margin, limit));
         if (!lockBottom) margin = Math.min(margin, blankRows(lum, width, gy1, 1, gx0, gx1, reach[3] - 1, margin, limit));
 
-        int nx0 = lockLeft ? x0 : gx0 - margin;
-        int ny0 = lockTop ? y0 : gy0 - margin;
-        int nx1 = lockRight ? x1 : gx1 + margin;
-        int ny1 = lockBottom ? y1 : gy1 + margin;
+        int nx0 = lockLeft ? Math.min(x0, gx0) : gx0 - margin;
+        int ny0 = lockTop ? Math.min(y0, gy0) : gy0 - margin;
+        int nx1 = lockRight ? Math.max(x1, gx1) : gx1 + margin;
+        int ny1 = lockBottom ? Math.max(y1, gy1) : gy1 + margin;
         List<Integer> tight = List.of(
                 Math.clamp((long) Math.floor(ny0 * 1000.0 / height), 0, 1000),
                 Math.clamp((long) Math.floor(nx0 * 1000.0 / width), 0, 1000),
@@ -238,6 +253,101 @@ final class FigureTrimmer {
             return box;
         }
         return tight;
+    }
+
+    /**
+     * The drawing's rectangle {@code {x0, y0, x1, y1}} (pixels) grown over the short labels just outside the AI's box:
+     * the AI boxes the polygon and leaves the letters at its corners, or an angle's "30°", a few pixels out - and the
+     * margin, which stops at ink, would then cut them off.
+     *
+     * <p>Only a label that is certainly one counts: right next to the drawing, short (with the letters touching it on
+     * its line), and alone - nothing else printed on its line for two letter-heights either way. A word of the
+     * question's text always has a neighbour, so the text stays out as before; so does a label too close to the edge
+     * of the area looked at ({@link #SEARCH_PAD} around the box) to tell.
+     */
+    private static int[] withLabelsOutside(int[] lum, int width, int height, int[] drawing, int[] box, int limit) {
+        int pad = (int) Math.round(SEARCH_PAD * Math.max(box[2] - box[0], box[3] - box[1]));
+        int px0 = Math.max(0, box[0] - pad);
+        int py0 = Math.max(0, box[1] - pad);
+        int px1 = Math.min(width, box[2] + pad);
+        int py1 = Math.min(height, box[3] + pad);
+        int cell = Math.max(1, (int) Math.ceil(Math.max(px1 - px0, py1 - py0) / (double) GRID));
+        int gw = (px1 - px0 + cell - 1) / cell;
+        int gh = (py1 - py0 + cell - 1) / cell;
+        boolean[] ink = new boolean[gw * gh];
+        for (int y = py0; y < py1; y++) {
+            for (int x = px0; x < px1; x++) {
+                if (lum[y * width + x] < limit) {
+                    ink[((y - py0) / cell) * gw + (x - px0) / cell] = true;
+                }
+            }
+        }
+        // The AI's box and the drawing, in cells of the area looked at.
+        int bx0 = (box[0] - px0) / cell, by0 = (box[1] - py0) / cell;
+        int bx1 = (box[2] - 1 - px0) / cell, by1 = (box[3] - 1 - py0) / cell;
+        int[] d = {(drawing[0] - px0) / cell, (drawing[1] - py0) / cell,
+                (drawing[2] - 1 - px0) / cell, (drawing[3] - 1 - py0) / cell};
+        int size = Math.max(d[2] - d[0], d[3] - d[1]) + 1;
+        int gap = Math.max(2, (int) Math.round(LABEL_GAP * size));
+        int label = Math.max(3, (int) Math.round(LABEL_SIZE * size));
+
+        List<Mark> letters = new ArrayList<>();
+        for (Mark m : marks(ink, gw, gh)) { // every mark whole: dense print must stay a word, not crumbs
+            if (m.maxX - m.minX < label && m.maxY - m.minY < label) {
+                letters.add(m);
+            }
+        }
+        int[] out = drawing.clone();
+        for (Mark m : letters) {
+            // Only a mark wholly outside: what is inside the box was judged already, and one the box's edge cuts through
+            // is a word the AI cut ("din" of "40% din"), not a letter it left out.
+            boolean touchesBox = m.maxX >= bx0 && m.minX <= bx1 && m.maxY >= by0 && m.minY <= by1;
+            int dx = Math.max(0, Math.max(d[0] - m.maxX, m.minX - d[2]));
+            int dy = Math.max(0, Math.max(d[1] - m.maxY, m.minY - d[3]));
+            if (touchesBox || dx > gap || dy > gap) {
+                continue;
+            }
+            // With the letters touching it on its line ("3", "0", "°"): together the label.
+            List<Mark> together = new ArrayList<>(List.of(m));
+            for (int i = 0; i < together.size(); i++) {
+                for (Mark other : letters) {
+                    if (!together.contains(other) && together.get(i).sameLineNextTo(other)) {
+                        together.add(other);
+                    }
+                }
+            }
+            int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, maxX = -1, maxY = -1;
+            for (Mark part : together) {
+                minX = Math.min(minX, part.minX);
+                minY = Math.min(minY, part.minY);
+                maxX = Math.max(maxX, part.maxX);
+                maxY = Math.max(maxY, part.maxY);
+            }
+            int reach = 2 * (maxY - minY + 1);
+            if (maxX - minX >= label || maxY - minY >= label || minY <= 0 || maxY >= gh - 1
+                    || minX - reach < 0 || maxX + reach > gw - 1) {
+                continue;
+            }
+            boolean alone = true;
+            for (int y = minY; y <= maxY && alone; y++) {
+                for (int x = minX - reach; x <= maxX + reach; x++) {
+                    boolean ownCell = x >= minX && x <= maxX;
+                    boolean inDrawing = x >= d[0] && x <= d[2] && y >= d[1] && y <= d[3];
+                    if (ink[y * gw + x] && !ownCell && !inDrawing) {
+                        alone = false;
+                        break;
+                    }
+                }
+            }
+            if (!alone) {
+                continue;
+            }
+            out[0] = Math.min(out[0], px0 + minX * cell);
+            out[1] = Math.min(out[1], py0 + minY * cell);
+            out[2] = Math.max(out[2], Math.min(px1, px0 + (maxX + 1) * cell));
+            out[3] = Math.max(out[3], Math.min(py1, py0 + (maxY + 1) * cell));
+        }
+        return out;
     }
 
     private static int[] luminance(BufferedImage page) {

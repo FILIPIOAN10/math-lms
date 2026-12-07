@@ -441,40 +441,49 @@ public class AiImportService implements AiQueue {
         Optional<Claimed> claimed = tx.execute(status -> repository.claimNext().map(ai -> {
             ai.start(clock.instant());
             repository.save(ai);
-            return new Claimed(ai.getId(), pages(ai));
+            List<ExtractedItem> soFar = ai.getPartialItemsJson() == null
+                    ? List.of() : parse(ai.getPartialItemsJson(), ITEMS);
+            return new Claimed(ai.getId(), pages(ai), ai.getPagesRead(), soFar);
         }));
         if (claimed == null || claimed.isEmpty()) {
             return false;
         }
         long id = claimed.get().id();
-        Outcome outcome = read(id, claimed.get().pages());
+        Outcome outcome = read(claimed.get());
         tx.executeWithoutResult(status -> repository.findById(id).ifPresent(ai -> {
             if (ai.getStatus() != AiImportStatus.RUNNING) {
                 return; // discarded and re-made meanwhile, or recovered as stuck: not ours to finish
             }
             if (outcome.error() != null) {
+                if (NOTHING_FOUND.equals(outcome.error())) {
+                    ai.forgetProgress(); // every page was read and gave nothing: "try again" reads them all again
+                }
                 ai.fail(outcome.error(), clock.instant());
             } else {
-                ExtractionResult result = outcome.result();
-                ai.succeed(write(outcome.items()), provider().map(PageExtractor::provider).orElse(null),
-                        result.model(), result.inputTokens(), result.outputTokens(), clock.instant());
+                ai.succeed(write(outcome.items()), provider().map(PageExtractor::provider).orElse(null), clock.instant());
             }
             repository.save(ai);
         }));
         return true;
     }
 
-    private record Claimed(long id, List<StoredPage> pages) {
+    /** A claimed import: its pages, how many of them an earlier run already read, and what those gave. */
+    private record Claimed(long id, List<StoredPage> pages, int pagesRead, List<ExtractedItem> soFar) {
     }
 
-    private record Outcome(ExtractionResult result, List<ExtractedItem> items, String error) {
+    private record Outcome(List<ExtractedItem> items, String error) {
         static Outcome failed(String error) {
-            return new Outcome(null, null, error);
+            return new Outcome(null, error);
         }
     }
 
-    /** Runs with no transaction open; every failure becomes a reason the teacher can read. */
-    private Outcome read(long id, List<StoredPage> stored) {
+    /**
+     * Runs with no transaction open; every failure becomes a reason the teacher can read. The pages go to the provider
+     * a few at a time ({@code batchPages}): each batch that comes back is saved at once, so a timeout on pages 7-9
+     * keeps pages 1-6 and "Încearcă din nou" reads only the rest.
+     */
+    private Outcome read(Claimed claimed) {
+        long id = claimed.id();
         Optional<PageExtractor> extractor = provider();
         if (extractor.isEmpty()) {
             log.error("AI import {}: no PageExtractor named '{}'", id, properties.provider());
@@ -482,27 +491,57 @@ public class AiImportService implements AiQueue {
         }
         try {
             List<PageImage> pages = new ArrayList<>();
-            for (StoredPage page : stored) {
+            for (StoredPage page : claimed.pages()) {
                 pages.add(new PageImage(fileService.loadImage(properties.pagesDir(), page.key()).getContentAsByteArray(),
                         page.type()));
             }
-            ExtractionResult result = extractor.get().extract(pages);
+            List<ExtractedItem> raw = new ArrayList<>(claimed.soFar());
+            int batch = Math.max(1, properties.batchPages());
+            for (int from = Math.min(claimed.pagesRead(), pages.size()); from < pages.size(); from += batch) {
+                int to = Math.min(pages.size(), from + batch);
+                ExtractionResult result;
+                try {
+                    result = extractor.get().extract(pages.subList(from, to));
+                } catch (ExtractionException e) {
+                    log.warn("AI import {} failed on pages {}-{}: {}", id, from + 1, to, e.getMessage(), e);
+                    return Outcome.failed(from == 0 ? e.getMessage() : readUpTo(from, pages.size()) + e.getMessage());
+                }
+                raw.addAll(ExtractedItems.onUploadPages(result.items(), from, to - from));
+                if (!saveProgress(id, to, raw, result)) {
+                    return Outcome.failed(INTERRUPTED); // discarded meanwhile: nobody is waiting for the rest
+                }
+            }
             // The AI's figure boxes are loose (a strip of frame, half a line of text): tightened onto the drawing, so the
             // review, the crop editor and the cut picture all start centred on it.
-            List<ExtractedItem> items = FigureTrimmer.tightenAll(ExtractedItems.normalize(result.items(), pages.size()), pages);
+            List<ExtractedItem> items = FigureTrimmer.tightenAll(ExtractedItems.normalize(raw, pages.size()), pages);
             if (items.isEmpty()) {
                 return Outcome.failed(NOTHING_FOUND);
             }
             // No second AI call for EN chapters (it cost a third of an import): the questions follow the automatic
             // links, and "Sugerează capitolele (AI)" on the test asks when the teacher wants it.
-            return new Outcome(result, items, null);
-        } catch (ExtractionException e) {
-            log.warn("AI import {} failed: {}", id, e.getMessage(), e);
-            return Outcome.failed(e.getMessage());
+            return new Outcome(items, null);
         } catch (Exception e) {
             log.error("AI import {} failed", id, e);
             return Outcome.failed(UNREADABLE);
         }
+    }
+
+    static String readUpTo(int pagesRead, int pageCount) {
+        return "Am citit " + (pagesRead == 1 ? "pagina 1" : "paginile 1–" + pagesRead) + " din " + pageCount
+                + "; „Încearcă din nou” continuă de la pagina " + (pagesRead + 1) + ". ";
+    }
+
+    /** A short transaction per batch; {@code false} when the import is no longer ours (discarded, or failed as stuck). */
+    private boolean saveProgress(long id, int pagesRead, List<ExtractedItem> raw, ExtractionResult result) {
+        Boolean saved = tx.execute(status -> repository.findById(id)
+                .filter(ai -> ai.getStatus() == AiImportStatus.RUNNING)
+                .map(ai -> {
+                    ai.progress(pagesRead, write(raw), result.model(), result.inputTokens(), result.outputTokens(),
+                            clock.instant());
+                    repository.save(ai);
+                    return true;
+                }).orElse(false));
+        return Boolean.TRUE.equals(saved);
     }
 
     /** Reads that never finished (the app stopped mid-read) fail, so the teacher can try again. */
@@ -560,7 +599,7 @@ public class AiImportService implements AiQueue {
                 ? null : ExtractedItems.withMathOptionsIn(parse(ai.getItemsJson(), ITEMS));
         return new AiImportDto(ai.getId(), ai.getStatus(), ai.getPageCount(), ai.hasPages(),
                 items == null ? null : items.size(), ai.getError(), ai.getSchoolClassId(), ai.getChapterId(),
-                ai.getQuizId(), ai.getCreatedAt(), ai.getFinishedAt(), withItems ? items : null, ai.getReusedFrom());
+                ai.getQuizId(), ai.getCreatedAt(), ai.getFinishedAt(), withItems ? items : null, ai.getReusedFrom(), ai.getPagesRead());
     }
 
     private List<StoredPage> pages(AiImport ai) {

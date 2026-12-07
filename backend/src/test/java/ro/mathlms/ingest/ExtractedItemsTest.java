@@ -15,6 +15,57 @@ class ExtractedItemsTest {
         return new ExtractedItem(1, null, type, statement, options, 5, false, List.of());
     }
 
+    private static ExtractedItem problem(int page, String statement, String... parts) {
+        return new ExtractedItem(page, null, QuizItemType.OPEN, statement, List.of(), null, false, List.of(),
+                Arrays.stream(parts).map(p -> new ExtractedItem.Part(p, 5)).toList());
+    }
+
+    @Test
+    void putsTheRequirementsAtTheTopOfTheNextPageBackUnderTheirProblem() {
+        List<ExtractedItem> out = ExtractedItems.normalize(List.of(
+                problem(1, "Se consideră funcția $f(x)=2x+1$.", "Calculează $f(2)$."),
+                problem(2, "", "b) Arată că $f(1)=3$.", "Rezolvă ecuația $f(x)=7$."),
+                problem(2, "Fie triunghiul $ABC$.", "Arată că e isoscel.")), 2);
+
+        assertThat(out).hasSize(2);
+        assertThat(out.getFirst().page()).isEqualTo(1);
+        assertThat(out.getFirst().parts()).extracting(ExtractedItem.Part::statement)
+                .containsExactly("Calculează $f(2)$.", "Arată că $f(1)=3$.", "Rezolvă ecuația $f(x)=7$.");
+        assertThat(out.getFirst().points()).isEqualTo(15);
+        assertThat(out.getFirst().warnings()).contains(ExtractedItems.STITCHED);
+        assertThat(out.get(1).statement()).isEqualTo("Fie triunghiul $ABC$.");
+    }
+
+    @Test
+    void leavesAloneWhatIsNotClearlyAContinuation() {
+        // the letter does not follow on (the problem before has one requirement, this starts at c)
+        assertThat(ExtractedItems.normalize(List.of(problem(1, "Fie $x=2$.", "Calculează $x^2$."),
+                problem(2, "", "c) Arată că $x>1$.")), 2)).hasSize(2);
+        // no letter kept: a problem of its own without shared text
+        assertThat(ExtractedItems.normalize(List.of(problem(1, "Fie $x=2$.", "Calculează $x^2$."),
+                problem(2, "", "Arată că $x>1$.")), 2)).hasSize(2);
+        // not at the top of its page
+        assertThat(ExtractedItems.normalize(List.of(problem(1, "Fie $x=2$.", "Calculează $x^2$."),
+                problem(2, "Fie $y=3$.", "Calculează $y^2$."), problem(2, "", "b) Arată că $y>1$.")), 2)).hasSize(3);
+        // two pages further on
+        assertThat(ExtractedItems.normalize(List.of(problem(1, "Fie $x=2$.", "Calculează $x^2$."),
+                problem(3, "", "b) Arată că $x>1$.")), 3)).hasSize(2);
+    }
+
+    @Test
+    void numbersABatchsPagesAsPagesOfTheWholeUpload() {
+        List<ExtractedItem> out = ExtractedItems.onUploadPages(List.of(
+                new ExtractedItem(2, null, QuizItemType.OPEN, "Cu desen", List.of(), 5, true, List.of(), List.of(),
+                        null, null, 2, List.of(100, 100, 400, 400)),
+                new ExtractedItem(9, null, QuizItemType.OPEN, "Pagină greșită", List.of(), 5, true, List.of(), List.of(),
+                        null, null, 7, List.of(100, 100, 400, 400))), 3, 3);
+
+        assertThat(out).extracting(ExtractedItem::page).containsExactly(5, 6);
+        assertThat(out.getFirst().figurePage()).isEqualTo(5);
+        assertThat(out.get(1).figurePage()).isNull();
+        assertThat(out.get(1).figureBox()).isEmpty();
+    }
+
     @Test
     void trimsAndDropsEmptyQuestionsAndOptions() {
         List<ExtractedItem> out = ExtractedItems.normalize(List.of(

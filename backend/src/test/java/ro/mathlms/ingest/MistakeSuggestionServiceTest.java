@@ -54,7 +54,7 @@ class MistakeSuggestionServiceTest {
         when(optionRepository.findById(10L)).thenReturn(Optional.of(right));
         when(optionRepository.findById(11L)).thenReturn(Optional.of(wrong));
         when(optionRepository.findByItemIdOrderByPosition(1L)).thenReturn(List.of(right, wrong));
-        return new MistakeSuggestionService(List.of(suggester), new AiImportProperties(enabled, provider, 5, 50, "pages", 7),
+        return new MistakeSuggestionService(List.of(suggester), new AiImportProperties(enabled, provider, 5, 50, "pages", 7, 3),
                 optionRepository, mock(PlatformTransactionManager.class));
     }
 

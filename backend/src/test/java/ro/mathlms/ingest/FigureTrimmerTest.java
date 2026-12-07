@@ -119,6 +119,29 @@ class FigureTrimmerTest {
         }
     }
 
+    @Test
+    void keepsTheVertexLettersTheAiLeftJustOutsideItsBox() {
+        // A triangle boxed tightly by the AI (y 300-600, x 300-700): A sits above the top corner, B and C below the
+        // base's ends, all three outside the box.
+        BufferedImage page = page();
+        Graphics2D g = pen(page);
+        g.setStroke(new BasicStroke(2));
+        g.drawLine(500, 305, 305, 595);
+        g.drawLine(500, 305, 695, 595);
+        g.drawLine(305, 595, 695, 595);
+        g.drawString("A", 493, 298);
+        g.drawString("B", 290, 618);
+        g.drawString("C", 692, 618);
+        g.dispose();
+
+        List<Integer> tight = FigureTrimmer.tighten(page, List.of(300, 300, 600, 700));
+
+        assertThat(tight.get(0)).as("A, above the box").isLessThan(282);
+        assertThat(tight.get(2)).as("B and C, below the box").isGreaterThan(618);
+        assertThat(tight.get(1)).as("B, left of the box").isLessThanOrEqualTo(290);
+        assertThat(tight.get(3)).as("C, right of the box").isGreaterThan(706);
+    }
+
     /** The ink inside {@code box} (dark pixels, the shadow excluded): {left, top, right, bottom}, right/bottom exclusive. */
     private static int[] inkIn(BufferedImage page, List<Integer> box) {
         int minX = 1000, minY = 1000, maxX = -1, maxY = -1;

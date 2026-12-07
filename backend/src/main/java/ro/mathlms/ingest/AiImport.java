@@ -92,6 +92,14 @@ public class AiImport {
     @Column(name = "reused_from")
     private Long reusedFrom;
 
+    /** Pages the AI has already read in this run (V113): a retry goes on from here instead of paying for them again. */
+    @Column(name = "pages_read", nullable = false)
+    private int pagesRead;
+
+    /** What those pages gave, as the provider returned it (page numbers already those of the whole upload). */
+    @Column(name = "partial_items_json", columnDefinition = "TEXT")
+    private String partialItemsJson;
+
     public AiImport(Long teacherId, Long schoolClassId, Long chapterId, int pageCount, String pageKeys, Instant now) {
         this.teacherId = Objects.requireNonNull(teacherId, "teacherId");
         this.schoolClassId = schoolClassId;
@@ -131,13 +139,36 @@ public class AiImport {
         attempts++;
     }
 
-    void succeed(String itemsJson, String provider, String model, Integer inputTokens, Integer outputTokens, Instant now) {
+    /**
+     * One batch of pages is read: kept with its cost, so a failure later loses only the batches after it. Also the
+     * sign of life {@code recoverStuck()} measures from - a long paper is several calls.
+     */
+    void progress(int pagesRead, String partialItemsJson, String model, Integer inputTokens, Integer outputTokens, Instant now) {
+        requireStatus(AiImportStatus.RUNNING);
+        this.pagesRead = pagesRead;
+        this.partialItemsJson = partialItemsJson;
+        this.model = model;
+        this.inputTokens = plus(this.inputTokens, inputTokens);
+        this.outputTokens = plus(this.outputTokens, outputTokens);
+        this.startedAt = now;
+    }
+
+    private static Integer plus(Integer sum, Integer more) {
+        return more == null ? sum : (sum == null ? 0 : sum) + more;
+    }
+
+    /** The batches read so far are thrown away: the next run reads every page again. */
+    void forgetProgress() {
+        pagesRead = 0;
+        partialItemsJson = null;
+    }
+
+    /** All pages read; the tokens are the ones {@link #progress} added up, batch by batch. */
+    void succeed(String itemsJson, String provider, Instant now) {
         requireStatus(AiImportStatus.RUNNING);
         this.itemsJson = Objects.requireNonNull(itemsJson, "itemsJson");
         this.provider = provider;
-        this.model = model;
-        this.inputTokens = inputTokens;
-        this.outputTokens = outputTokens;
+        this.partialItemsJson = null;
         this.error = null;
         status = AiImportStatus.DONE;
         finishedAt = now;
@@ -157,6 +188,11 @@ public class AiImport {
     void requeue() {
         if (!(status == AiImportStatus.FAILED || (status == AiImportStatus.DONE && reusedFrom != null))) {
             throw new IllegalStateException("AI import " + id + " is " + status + ", expected FAILED or a reused DONE");
+        }
+        if (status == AiImportStatus.DONE) { // "Citește din nou cu AI": a whole new reading, with its own cost
+            forgetProgress();
+            inputTokens = null;
+            outputTokens = null;
         }
         status = AiImportStatus.QUEUED;
         itemsJson = null;
