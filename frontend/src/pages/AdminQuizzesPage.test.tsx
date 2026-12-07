@@ -422,6 +422,15 @@ describe('AdminQuizzesPage', () => {
     expect(within(chooser).queryByRole('link', { name: /Din poze \(AI\)/ })).not.toBeInTheDocument()
   })
 
+  it('closes the "Test nou" chooser with Anulează, starting nothing', async () => {
+    renderAt('/admin/quizzes')
+    await row('Simulare EN')
+    await userEvent.click(screen.getByRole('button', { name: 'Test nou' }))
+    const chooser = await screen.findByRole('dialog', { name: 'Test nou' })
+    await userEvent.click(within(chooser).getByRole('button', { name: 'Anulează' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
   it('names the page and the browser tab', async () => {
     renderAt('/admin/quizzes')
     expect(await screen.findByRole('heading', { level: 1, name: 'Teste' })).toBeInTheDocument()

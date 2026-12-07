@@ -868,6 +868,9 @@ function NewTestDialog({ open, onOpenChange, fromPhotos, onBlank, onTemplate, on
           <span className="text-sm text-muted-foreground">Copiezi un test pus în comun de colegii din școală.</span>
         </button>
       </div>
+      <div className="flex justify-end pt-3">
+        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Anulează</Button>
+      </div>
     </Dialog>
   )
 }
