@@ -51,7 +51,9 @@ export function pageEntries(role: Role): CommandEntry[] {
   const pages = [
     ...navItems(role),
     ...secondaryNavItems(role),
-    ...(isStaff(role) ? [{ to: '/admin/assignments', label: 'Teme' }, { to: '/admin/culegere', label: 'Culegere' }] : []),
+    // Reached from a page's tabs or buttons rather than the side menu, but still a search away.
+    ...(isStaff(role) ? [{ to: '/admin/quizzes/ai-import', label: 'Import din poze' }, { to: '/admin/assignments', label: 'Teme' },
+      { to: '/admin/culegere', label: 'Culegere' }] : []),
     { to: '/account', label: 'Contul meu' },
   ]
   const seen = new Set<string>()

@@ -41,6 +41,7 @@ function renderShell(path = '/') {
           <Route path="/admin/students/:id" element={<p>pagina elev</p>} />
           <Route path="/capitole" element={<p>pagina capitole</p>} />
           <Route path="/admin/en-chapters" element={<p>pagina capitole admin</p>} />
+          <Route path="/admin/quizzes/ai-import" element={<p>pagina import</p>} />
           <Route path="/content" element={<p>pagina conținut</p>} />
           <Route path="/reincarca" element={<FailsOnce />} />
         </Route>
@@ -336,9 +337,16 @@ describe('AppShell', () => {
       auth.value = { ...auth.value, user: user({ role: 'ADMIN', fullName: 'Ion Profesor' }) }
       renderShell('/admin/en-chapters')
       const more = screen.getByRole('navigation', { name: 'Mai mult' })
-      expect(within(more).getAllByRole('link').map((l) => l.textContent)).toEqual(['Capitole EN', 'Banca de întrebări', 'Import din poze', 'Jurnal', 'Școli'])
+      expect(within(more).getAllByRole('link').map((l) => l.textContent)).toEqual(['Capitole EN', 'Banca de întrebări', 'Jurnal', 'Școli'])
       expect(within(more).getByRole('link', { name: 'Capitole EN' })).toHaveAttribute('aria-current', 'page')
       expect(within(nav()).getByRole('link', { name: 'Clase' })).not.toHaveAttribute('aria-current')
+    })
+
+    it('reaches the photo import from Teste → Test nou, not from the side menu, and marks Teste while in it', () => {
+      auth.value = { ...auth.value, user: user({ role: 'TEACHER', fullName: 'Ion Profesor' }) }
+      renderShell('/admin/quizzes/ai-import')
+      expect(screen.queryByRole('link', { name: 'Import din poze' })).not.toBeInTheDocument()
+      expect(within(nav()).getByRole('link', { name: 'Teste' })).toHaveAttribute('aria-current', 'page')
     })
 
     it('has no "Mai mult" for a student: all their pages are main links', () => {

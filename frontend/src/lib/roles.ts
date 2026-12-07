@@ -1,4 +1,4 @@
-import { BookOpen, Building2, NotebookPen, Sigma, CalendarCheck, CalendarDays, ClipboardList, History, House, Library, MessageCircle, PenLine, RotateCcw, ScanText, School, Timer, TrendingUp, Users, type LucideIcon } from 'lucide-react'
+import { BookOpen, Building2, NotebookPen, Sigma, CalendarCheck, CalendarDays, ClipboardList, History, House, Library, MessageCircle, PenLine, RotateCcw, School, Timer, TrendingUp, Users, type LucideIcon } from 'lucide-react'
 import { type Role } from '@/lib/api'
 
 const LABELS: Record<Role, string> = { ADMIN: 'Administrator', TEACHER: 'Profesor', STUDENT: 'Elev', PARENT: 'Părinte', PRINCIPAL: 'Director' }
@@ -91,15 +91,14 @@ const MORE: Record<Role, NavItem[]> = {
   ADMIN: [
     { to: '/admin/en-chapters', label: 'Capitole EN', icon: BookOpen },
     { to: '/admin/question-bank', label: 'Banca de întrebări', icon: Library },
-    { to: '/admin/quizzes/ai-import', label: 'Import din poze', icon: ScanText },
     { to: '/admin/journal', label: 'Jurnal', icon: History },
     { to: '/admin/scoli', label: 'Școli', icon: Building2 },
   ],
-  // The chapter pages as the students see them (editing them is an admin's job), and the AI import for own tests.
+  // The chapter pages as the students see them (editing them is an admin's job). The photo import is under Teste → Test
+  // nou (and in the search).
   TEACHER: [
     { to: '/capitole', label: 'Capitole EN', icon: BookOpen },
     { to: '/admin/question-bank', label: 'Banca de întrebări', icon: Library },
-    { to: '/admin/quizzes/ai-import', label: 'Import din poze', icon: ScanText },
   ],
 }
 
