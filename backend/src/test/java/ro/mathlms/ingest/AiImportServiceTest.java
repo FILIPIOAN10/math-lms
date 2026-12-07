@@ -69,6 +69,27 @@ class AiImportServiceTest {
     }
 
     @Test
+    void theModelReadsA1800PxCopyOfALargePage() throws Exception {
+        java.awt.image.BufferedImage big = new java.awt.image.BufferedImage(3200, 2400,
+                java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(big, "png", png);
+        when(fileService.loadImage(anyString(), anyString())).thenReturn(new ByteArrayResource(png.toByteArray()));
+        List<Integer> widths = new java.util.ArrayList<>();
+        when(extractor.extract(any())).thenAnswer(call -> {
+            List<PageExtractor.PageImage> pages = call.getArgument(0);
+            for (PageExtractor.PageImage page : pages) {
+                widths.add(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(page.bytes())).getWidth());
+            }
+            throw new ExtractionException("stop");
+        });
+
+        service("openai", true).processNext();
+
+        assertThat(widths).containsExactly(1800);
+    }
+
+    @Test
     void anUnexpectedErrorBecomesAPlainReason() throws Exception {
         when(extractor.extract(any())).thenThrow(new IllegalStateException("HTTP 500 from provider"));
 

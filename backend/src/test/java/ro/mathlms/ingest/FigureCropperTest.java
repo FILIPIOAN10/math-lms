@@ -32,13 +32,15 @@ class FigureCropperTest {
     }
 
     @Test
-    void cutsTheBoxOutOfThePageAsAJpeg() throws IOException {
+    void cutsTheBoxOutOfThePageAsAPng() throws IOException {
         // [ymin, xmin, ymax, xmax] on 0-1000: y 200..500 of 1000 px, x 300..500 of 2000 px = the black block
-        byte[] jpeg = FigureCropper.crop(page("png"), List.of(200, 300, 500, 500));
+        byte[] png = FigureCropper.crop(page("png"), List.of(200, 300, 500, 500));
 
-        assertThat(jpeg[0] & 0xFF).isEqualTo(0xFF); // JPEG magic number
-        assertThat(jpeg[1] & 0xFF).isEqualTo(0xD8);
-        BufferedImage figure = ImageIO.read(new ByteArrayInputStream(jpeg));
+        assertThat(png[0] & 0xFF).isEqualTo(0x89); // PNG magic number: no JPEG blur around thin lines
+        assertThat(png[1]).isEqualTo((byte) 'P');
+        assertThat(png[2]).isEqualTo((byte) 'N');
+        assertThat(png[3]).isEqualTo((byte) 'G');
+        BufferedImage figure = ImageIO.read(new ByteArrayInputStream(png));
         assertThat(figure.getWidth()).isEqualTo(400);
         assertThat(figure.getHeight()).isEqualTo(300);
         assertThat(new Color(figure.getRGB(200, 150)).getRed()).isLessThan(40); // the inside is the drawing
@@ -46,11 +48,34 @@ class FigureCropperTest {
 
     @Test
     void readsJpegPagesTooAndKeepsTheCutInsideThePage() throws IOException {
-        byte[] jpeg = FigureCropper.crop(page("jpg"), List.of(900, 950, 1000, 1000));
+        byte[] cut = FigureCropper.crop(page("jpg"), List.of(900, 950, 1000, 1000));
 
-        BufferedImage figure = ImageIO.read(new ByteArrayInputStream(jpeg));
+        BufferedImage figure = ImageIO.read(new ByteArrayInputStream(cut));
         assertThat(figure.getWidth()).isEqualTo(100);
         assertThat(figure.getHeight()).isEqualTo(100);
+    }
+
+    @Test
+    void turnsThePhotosGreyPaperWhiteAndKeepsTheInkDark() throws IOException {
+        // A photographed page: warm grey paper, a dark grey line drawing across most of it.
+        BufferedImage image = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        g.setColor(new Color(205, 200, 190));
+        g.fillRect(0, 0, 1000, 1000);
+        g.setColor(new Color(70, 70, 70));
+        for (int x = 120; x < 880; x += 60) {
+            g.fillRect(x, 100, 4, 800);
+        }
+        g.dispose();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", out);
+
+        BufferedImage figure = ImageIO.read(new ByteArrayInputStream(
+                FigureCropper.crop(out.toByteArray(), List.of(0, 0, 1000, 1000))));
+
+        assertThat(figure.getRGB(50, 50) & 0xFFFFFF).as("paper").isEqualTo(0xFFFFFF);
+        assertThat(figure.getRGB(150, 500) & 0xFFFFFF).as("paper between the lines").isEqualTo(0xFFFFFF);
+        assertThat(new Color(figure.getRGB(121, 500)).getRed()).as("ink, no lighter than it was").isLessThanOrEqualTo(70);
     }
 
     @Test

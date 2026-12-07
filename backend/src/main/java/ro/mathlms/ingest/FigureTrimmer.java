@@ -192,6 +192,7 @@ final class FigureTrimmer {
                 }
             }
         }
+        labels.addAll(dashedRuns(labels, rest, drawing));
         for (Mark m : labels) {
             group[0] = Math.min(group[0], m.minX);
             group[1] = Math.min(group[1], m.minY);
@@ -469,6 +470,76 @@ final class FigureTrimmer {
         return out;
     }
 
+    /**
+     * The dashes or dots of a line running on out of the drawing (a solid's hidden edge, a side carried on for a
+     * construction), taken out of {@code rest}. A run starts at a mark already beside the drawing and goes outwards; its
+     * marks are alike in size, evenly spaced and on one straight line - at least three of them. A word is not one: its
+     * letters differ in size and spacing, and its line of letters is already handled, letter by letter.
+     */
+    private static List<Mark> dashedRuns(List<Mark> labels, List<Mark> rest, int[] drawing) {
+        List<Mark> taken = new ArrayList<>();
+        for (Mark a : List.copyOf(labels)) {
+            for (Mark b : rest) {
+                if (taken.contains(b) || !alike(a, b) || distance(a, b) > 4 * Math.max(a.side(), b.side()) + 2
+                        || outside(b, drawing) <= outside(a, drawing)) {
+                    continue;
+                }
+                List<Mark> run = new ArrayList<>(List.of(b));
+                Mark before = a;
+                Mark last = b;
+                boolean longer = true;
+                while (longer) {
+                    longer = false;
+                    for (Mark m : rest) {
+                        if (!run.contains(m) && !taken.contains(m) && alike(last, m) && carriesOn(before, last, m)) {
+                            run.add(m);
+                            before = last;
+                            last = m;
+                            longer = true;
+                            break;
+                        }
+                    }
+                }
+                if (run.size() >= 2) { // with a: three marks in a row
+                    taken.addAll(run);
+                }
+            }
+        }
+        rest.removeAll(taken);
+        return taken;
+    }
+
+    /** Two dashes of one line: neither more than twice the other's size. */
+    private static boolean alike(Mark a, Mark b) {
+        return Math.max(a.side(), b.side()) <= 2 * Math.min(a.side(), b.side()) + 1;
+    }
+
+    /** {@code m} is the next dash after {@code before}, {@code last}: the same step on, along the same line. */
+    private static boolean carriesOn(Mark before, Mark last, Mark m) {
+        double vx = last.centreX() - before.centreX();
+        double vy = last.centreY() - before.centreY();
+        double wx = m.centreX() - last.centreX();
+        double wy = m.centreY() - last.centreY();
+        double step = Math.hypot(vx, vy);
+        double next = Math.hypot(wx, wy);
+        if (step == 0 || next < 0.6 * step || next > 1.5 * step || vx * wx + vy * wy <= 0) {
+            return false;
+        }
+        double offLine = Math.abs(vx * wy - vy * wx) / step;
+        return offLine <= Math.max(1.5, 0.5 * Math.max(last.side(), m.side()));
+    }
+
+    private static double distance(Mark a, Mark b) {
+        return Math.hypot(a.centreX() - b.centreX(), a.centreY() - b.centreY());
+    }
+
+    /** How far the mark's centre is outside the rectangle {@code {x0, y0, x1, y1}} (0 inside it). */
+    private static double outside(Mark m, int[] r) {
+        double dx = Math.max(0, Math.max(r[0] - m.centreX(), m.centreX() - r[2]));
+        double dy = Math.max(0, Math.max(r[1] - m.centreY(), m.centreY() - r[3]));
+        return Math.hypot(dx, dy);
+    }
+
     /** The exact pixel rectangle of the ink inside the given rectangle, or null when there is none. */
     private static int[] exactInk(int[] lum, int width, int x0, int y0, int x1, int y1, int limit) {
         int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, maxX = -1, maxY = -1;
@@ -594,6 +665,18 @@ final class FigureTrimmer {
             maxX = Math.max(maxX, x);
             maxY = Math.max(maxY, y);
             points.add(new int[] {x, y});
+        }
+
+        int side() {
+            return Math.max(maxX - minX, maxY - minY) + 1;
+        }
+
+        double centreX() {
+            return (minX + maxX) / 2.0;
+        }
+
+        double centreY() {
+            return (minY + maxY) / 2.0;
         }
 
         boolean touchesEdge(int gw, int gh) {

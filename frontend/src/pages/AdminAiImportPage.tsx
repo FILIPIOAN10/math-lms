@@ -53,6 +53,17 @@ import { selectClass } from '@/lib/formClasses'
 const POLL_MS = 2000
 /** AiImportService.MAX_PDF_BYTES: a PDF the browser cannot draw is sent as it is only below this. */
 const SERVER_PDF_LIMIT = 30 * 1024 * 1024
+// A photo goes up large: the drawings are cut out of it, so they stay sharp when zoomed. The server reads a smaller
+// copy with the AI, so this costs no tokens. Too big for the server, it goes again more compressed.
+const IMPORT_SIDE = 3200
+const IMPORT_QUALITY = 0.92
+// under the server's 4 MB, with room: it re-encodes the photo and may come out a little larger
+const PAGE_SIZE_LIMIT = 3.5 * 1024 * 1024
+
+async function importPhoto(file: File): Promise<File> {
+  const large = await shrinkImage(file, IMPORT_SIDE, IMPORT_QUALITY)
+  return large.size <= PAGE_SIZE_LIMIT ? large : shrinkImage(file, IMPORT_SIDE, 0.8)
+}
 
 /** A PDF (scanned pages): sent as it is, the server renders its pages. Some browsers leave its type empty. */
 const isPdf = (f: File) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
@@ -63,7 +74,7 @@ async function pagesToSend(files: File[], limit: number): Promise<File[]> {
   for (const file of files) {
     if (!isPdf(file)) {
       if (out.length >= limit) throw new Error(`Poți trimite cel mult ${limit} pagini odată.`)
-      out.push(await shrinkImage(file))
+      out.push(await importPhoto(file))
       continue
     }
     const remaining = limit - out.length

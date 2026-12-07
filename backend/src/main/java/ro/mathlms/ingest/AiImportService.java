@@ -70,6 +70,8 @@ public class AiImportService implements AiQueue {
     static final ZoneId ZONE = ZoneId.of("Europe/Bucharest");
     /** The browser shrinks pages before upload (a readable page is well under 1 MB); this bounds a direct call. */
     static final long MAX_PAGE_BYTES = 4L * 1024 * 1024;
+    /** The longer side of the copy of a page the model reads; the stored page may be larger (up to 3200 px). */
+    static final int AI_PAGE_SIDE = 1800;
     /** Direct PDF uploads are capped before PDFBox reads or renders them. */
     static final long MAX_PDF_BYTES = 30L * 1024 * 1024;
     static final int MAX_ATTEMPTS = 3;
@@ -379,7 +381,7 @@ public class AiImportService implements AiQueue {
             try {
                 byte[] page = fileService.loadImage(properties.pagesDir(), pages.get(figure.page() - 1).key())
                         .getContentAsByteArray();
-                questionImages.attach(item.getId(), new JpegUpload(FigureCropper.crop(page, figure.box()), "figura.jpg"));
+                questionImages.attach(item.getId(), figureUpload(FigureCropper.crop(page, figure.box())));
             } catch (IOException e) {
                 log.warn("Quiz {}: the figure of question {} could not be cut from page {} - left for the teacher",
                         quizId, figure.index() + 1, figure.page(), e);
@@ -387,8 +389,18 @@ public class AiImportService implements AiQueue {
         }
     }
 
-    /** A JPEG made here (a cut figure, a rendered PDF page), handed on as an upload of its own. */
-    private record JpegUpload(byte[] bytes, String filename) implements MultipartFile {
+    /** A cut figure is a PNG, or a JPEG when it was too big for one. */
+    private static JpegUpload figureUpload(byte[] bytes) {
+        boolean png = bytes.length > 3 && (bytes[0] & 0xFF) == 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G';
+        return png ? new JpegUpload(bytes, "figura.png", "image/png") : new JpegUpload(bytes, "figura.jpg", "image/jpeg");
+    }
+
+    /** An image made here (a cut figure, a rendered PDF page), handed on as an upload of its own. */
+    private record JpegUpload(byte[] bytes, String filename, String contentType) implements MultipartFile {
+
+        JpegUpload(byte[] bytes, String filename) {
+            this(bytes, filename, "image/jpeg");
+        }
 
         @Override
         public String getName() {
@@ -402,7 +414,7 @@ public class AiImportService implements AiQueue {
 
         @Override
         public String getContentType() {
-            return "image/jpeg";
+            return contentType;
         }
 
         @Override
@@ -491,9 +503,13 @@ public class AiImportService implements AiQueue {
         }
         try {
             List<PageImage> pages = new ArrayList<>();
+            List<PageImage> forTheAi = new ArrayList<>();
             for (StoredPage page : claimed.pages()) {
-                pages.add(new PageImage(fileService.loadImage(properties.pagesDir(), page.key()).getContentAsByteArray(),
-                        page.type()));
+                PageImage stored = new PageImage(fileService.loadImage(properties.pagesDir(), page.key()).getContentAsByteArray(),
+                        page.type());
+                pages.add(stored);
+                // Pages are kept large for the figures cut out of them; the model reads a smaller copy (fewer tokens).
+                forTheAi.add(PageImageShrinker.shrink(stored, AI_PAGE_SIDE));
             }
             List<ExtractedItem> raw = new ArrayList<>(claimed.soFar());
             int batch = Math.max(1, properties.batchPages());
@@ -501,7 +517,7 @@ public class AiImportService implements AiQueue {
                 int to = Math.min(pages.size(), from + batch);
                 ExtractionResult result;
                 try {
-                    result = extractor.get().extract(pages.subList(from, to));
+                    result = extractor.get().extract(forTheAi.subList(from, to));
                 } catch (ExtractionException e) {
                     log.warn("AI import {} failed on pages {}-{}: {}", id, from + 1, to, e.getMessage(), e);
                     return Outcome.failed(from == 0 ? e.getMessage() : readUpTo(from, pages.size()) + e.getMessage());

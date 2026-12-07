@@ -142,6 +142,41 @@ class FigureTrimmerTest {
         assertThat(tight.get(3)).as("C, right of the box").isGreaterThan(706);
     }
 
+    @Test
+    void keepsADashedLineThatRunsOutOfTheSolidDrawing() {
+        // A square (x 400-600, y 400-600) with its diagonal carried on, dashed, down to the left corner of the box: the
+        // hidden edge of a solid, or a line extended for a construction.
+        BufferedImage page = page();
+        Graphics2D g = pen(page);
+        g.setStroke(new BasicStroke(2));
+        g.drawRect(400, 400, 200, 200);
+        g.setStroke(new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[] {6, 6}, 0));
+        g.drawLine(400, 600, 260, 740);
+        g.dispose();
+
+        List<Integer> tight = FigureTrimmer.tighten(page, List.of(250, 250, 750, 650));
+
+        assertThat(tight.get(1)).as("left: the dashed line's end").isLessThanOrEqualTo(262);
+        assertThat(tight.get(2)).as("bottom: the dashed line's end").isGreaterThanOrEqualTo(738);
+    }
+
+    @Test
+    void keepsADottedLineThatRunsOutOfTheSolidDrawing() {
+        BufferedImage page = page();
+        Graphics2D g = pen(page);
+        g.setStroke(new BasicStroke(2));
+        g.drawRect(400, 400, 200, 200);
+        for (int i = 0; i <= 140; i += 7) { // dots, 2 px, every 7 px
+            g.fillRect(400 - i, 600 + i, 2, 2);
+        }
+        g.dispose();
+
+        List<Integer> tight = FigureTrimmer.tighten(page, List.of(250, 250, 750, 650));
+
+        assertThat(tight.get(1)).as("left: the dotted line's end").isLessThanOrEqualTo(262);
+        assertThat(tight.get(2)).as("bottom: the dotted line's end").isGreaterThanOrEqualTo(740);
+    }
+
     /** The ink inside {@code box} (dark pixels, the shadow excluded): {left, top, right, bottom}, right/bottom exclusive. */
     private static int[] inkIn(BufferedImage page, List<Integer> box) {
         int minX = 1000, minY = 1000, maxX = -1, maxY = -1;

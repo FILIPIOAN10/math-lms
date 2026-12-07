@@ -21,9 +21,13 @@ const api = vi.hoisted(() => ({
   getQuestionBaremRead: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
+const shrink = vi.hoisted(() => ({ calls: [] as unknown[][] }))
 vi.mock('@/lib/image', () => ({
   UPLOAD_SIDE: 1800,
-  shrinkImage: (file: File) => Promise.resolve(file),
+  shrinkImage: (...args: unknown[]) => {
+    shrink.calls.push(args.slice(1))
+    return Promise.resolve(args[0] as File)
+  },
   cropImage: (file: File) => Promise.resolve(file),
 }))
 // pdf.js does not run in jsdom: a test sets the pages a PDF renders to; null = the browser cannot render it.
@@ -105,6 +109,8 @@ describe('AdminAiImportPage', () => {
     await user.click(send)
 
     expect(api.createAiImport).toHaveBeenCalledWith([page], 8, null)
+    // kept large for the drawings cut out of it; the server gives the model a smaller copy
+    expect(shrink.calls.at(-1)).toEqual([3200, 0.92])
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/admin/quizzes/ai-import/5'))
   })
 
