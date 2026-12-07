@@ -138,6 +138,8 @@ export function AdminQuizzesPage() {
   const [schoolOpen, setSchoolOpen] = useState(false)
   // "Test nou": one button, then how to start it.
   const [choosingStart, setChoosingStart] = useState(false)
+  // Tests ticked on the left of the list, for one delete of several.
+  const [selected, setSelected] = useState<Set<number>>(new Set())
   const [goingLive, setGoingLive] = useState<{ id: number; title: string; schoolClassId: number | null } | null>(null)
   const [chapters, setChapters] = useState<ChapterOption[]>([])
   const [enChapters, setEnChapters] = useState<EnChapterSummary[]>([])
@@ -225,6 +227,15 @@ export function AdminQuizzesPage() {
     matchesQuery(query, q.title, q.schoolClassName, q.description)
     && (statusFilter === '' || q.status === statusFilter)
     && (classFilter === '' || q.schoolClassName === classFilter))
+  // Only the ticked tests the filters still show: a hidden one is never deleted unseen.
+  const selectedQuizzes = visibleQuizzes.filter((q) => selected.has(q.id))
+  const allSelected = visibleQuizzes.length > 0 && selectedQuizzes.length === visibleQuizzes.length
+  const toggleSelected = (id: number) => setSelected((old) => {
+    const next = new Set(old)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
   const clearFilters = () => {
     setQuery('')
     setStatusFilter('')
@@ -351,6 +362,67 @@ export function AdminQuizzesPage() {
       }
       await removeWithResults(q, handedIn)
     }
+  }
+
+  /**
+   * Deletes the ticked tests after one question. Those students already handed in are kept back and named in a second,
+   * explicit question, because their grades would go too.
+   */
+  async function removeSelected() {
+    const chosen = selectedQuizzes
+    if (chosen.length === 0) return
+    const yes = await confirm({
+      title: `Ștergi ${roCount(chosen.length, 'test', 'teste')}?`,
+      body: (
+        <>
+          <ul className="mb-2 list-disc pl-5">{chosen.map((q) => <li key={q.id}>{q.title}</li>)}</ul>
+          Se șterg și întrebările lor, și încercările începute de elevi dar nepredate. Dacă elevii au predat deja vreunul,
+          te mai întreb o dată înainte să șterg și notele.
+        </>
+      ),
+      confirmLabel: 'Șterge',
+      destructive: true,
+    })
+    if (!yes) return
+    setError(null)
+    const handedIn: { quiz: QuizSummary; attempts: number }[] = []
+    const failures: string[] = []
+    for (const q of chosen) {
+      try {
+        await deleteQuiz(q.id)
+      } catch (e) {
+        const attempts = handedInAttempts(e)
+        if (attempts === null) failures.push(`${q.title}: ${errorMessage(e)}`)
+        else handedIn.push({ quiz: q, attempts })
+      }
+    }
+    if (handedIn.length > 0) {
+      const withGrades = await confirm({
+        title: 'Ștergi și testele predate, cu tot cu note?',
+        body: (
+          <>
+            <ul className="mb-2 list-disc pl-5">
+              {handedIn.map(({ quiz: q, attempts }) => <li key={q.id}>{q.title}: {roCount(attempts, 'încercare predată', 'încercări predate')}</li>)}
+            </ul>
+            Dacă continui, se șterg definitiv și răspunsurile, notele și pozele elevilor de la aceste teste. Nu se poate anula.
+          </>
+        ),
+        confirmLabel: 'Șterge și notele',
+        destructive: true,
+      })
+      if (withGrades) {
+        for (const { quiz: q } of handedIn) {
+          try {
+            await deleteQuiz(q.id, true)
+          } catch (e) {
+            failures.push(`${q.title}: ${errorMessage(e)}`)
+          }
+        }
+      }
+    }
+    setSelected(new Set())
+    if (failures.length > 0) setError(failures.join(' · '))
+    await reloadList()
   }
 
   /** The second, explicit question: the grades students already got on this test go too, for good. */
@@ -578,9 +650,36 @@ export function AdminQuizzesPage() {
             )}
             {quizzes.length > 0 && visibleQuizzes.length === 0 && <NoMatches onClear={clearFilters} />}
             {visibleQuizzes.length > 0 && (
+              <div className="flex min-h-9 flex-wrap items-center gap-3 px-4 text-sm">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-primary"
+                    checked={allSelected}
+                    onChange={() => setSelected(allSelected ? new Set() : new Set(visibleQuizzes.map((q) => q.id)))}
+                  />
+                  <span>Selectează toate</span>
+                </label>
+                {selectedQuizzes.length > 0 && (
+                  <>
+                    <span className="text-muted-foreground">{roCount(selectedQuizzes.length, 'test selectat', 'teste selectate')}</span>
+                    <Button size="sm" variant="destructive" onClick={() => void removeSelected()}>Șterge selectate</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Deselectează</Button>
+                  </>
+                )}
+              </div>
+            )}
+            {visibleQuizzes.length > 0 && (
               <ListCard label="Teste">
                 {visibleQuizzes.map((q) => (
                   <ListRow key={q.id} data-testid="quiz-row">
+                    <input
+                      type="checkbox"
+                      aria-label={`Selectează ${q.title}`}
+                      className="mt-1 size-4 shrink-0 self-start accent-primary"
+                      checked={selected.has(q.id)}
+                      onChange={() => toggleSelected(q.id)}
+                    />
                     <div className="min-w-0 flex-1 basis-56 space-y-0.5">
                       <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                         <Link to={`/admin/quizzes/${q.id}`} className="truncate font-medium hover:underline">

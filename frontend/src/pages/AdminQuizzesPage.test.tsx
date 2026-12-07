@@ -588,6 +588,54 @@ describe('AdminQuizzesPage', () => {
     await waitFor(() => expect(api.deleteQuiz).toHaveBeenCalledWith(7))
   })
 
+  it('deletes several tests at once: tick them on the left, one question, then every one goes', async () => {
+    api.deleteQuiz.mockResolvedValue(undefined)
+    renderAt('/admin/quizzes')
+    await row('Simulare EN')
+    expect(screen.queryByRole('button', { name: /Șterge selectate/ })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează Simulare EN' }))
+    expect(screen.getByText('1 test selectat')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează toate' }))
+    expect(screen.getByText('2 teste selectate')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Selectează Ciornă nouă' })).toBeChecked()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Șterge selectate' }))
+    const ask = await screen.findByRole('dialog', { name: 'Ștergi 2 teste?' })
+    expect(ask).toHaveTextContent('Simulare EN')
+    await userEvent.click(within(ask).getByRole('button', { name: 'Anulează' }))
+    expect(api.deleteQuiz).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Șterge selectate' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Ștergi 2 teste?' })).getByRole('button', { name: 'Șterge' }))
+    await waitFor(() => expect(api.deleteQuiz).toHaveBeenCalledWith(8))
+    expect(api.deleteQuiz).toHaveBeenCalledWith(7)
+    await waitFor(() => expect(screen.queryByText(/selectat/)).not.toBeInTheDocument())
+  })
+
+  it('in a bulk delete, tests students handed in lose their grades only after a second, explicit yes', async () => {
+    const { ApiError } = await import('@/lib/api')
+    api.deleteQuiz.mockImplementation(async (id: number, withResults?: boolean) => {
+      if (id === 7 && !withResults) {
+        throw new ApiError(409, 'Testul nu poate fi șters.', new Headers({ 'X-Handed-In-Attempts': '3' }))
+      }
+    })
+    renderAt('/admin/quizzes')
+    await row('Simulare EN')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează toate' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Șterge selectate' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Ștergi 2 teste?' })).getByRole('button', { name: 'Șterge' }))
+
+    const second = await screen.findByRole('dialog', { name: 'Ștergi și testele predate, cu tot cu note?' })
+    expect(second).toHaveTextContent('Simulare EN')
+    expect(second).toHaveTextContent('3 încercări')
+    expect(api.deleteQuiz).toHaveBeenCalledWith(8)
+    expect(api.deleteQuiz).not.toHaveBeenCalledWith(7, true)
+    await userEvent.click(within(second).getByRole('button', { name: 'Șterge și notele' }))
+    await waitFor(() => expect(api.deleteQuiz).toHaveBeenCalledWith(7, true))
+    expect(screen.queryByText('Testul nu poate fi șters.')).not.toBeInTheDocument()
+  })
+
   it('a test students handed in is deleted with its grades only after a second, explicit yes', async () => {
     const { ApiError } = await import('@/lib/api')
     api.deleteQuiz.mockImplementation(async (_id: number, withResults?: boolean) => {
