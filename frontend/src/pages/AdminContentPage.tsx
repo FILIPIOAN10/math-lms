@@ -26,6 +26,7 @@ import {
   createExercise,
   deleteBook,
   deleteChapter,
+  attemptsInProgress,
   classContents,
   deleteClass,
   deleteExercise,
@@ -350,6 +351,8 @@ export function AdminContentPage() {
   const navigate = useNavigate()
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [classes, setClasses] = useState<SchoolClass[]>([])
+  // Classes ticked on the left, for one delete of several.
+  const [selectedClasses, setSelectedClasses] = useState<Set<number>>(new Set())
   const [summaries, setSummaries] = useState<Record<number, ClassSummary>>({})
   const [cls, setCls] = useState<SchoolClass | null>(null)
   const [books, setBooks] = useState<Book[]>([])
@@ -458,38 +461,92 @@ export function AdminContentPage() {
     }
   }
 
-  /** Like any delete; a class that still has books or tests is asked about a second time, naming what would go. */
-  async function removeClass(c: SchoolClass) {
-    if (!(await confirm({ title: `Ștergi clasa „${c.name}"?`, confirmLabel: 'Șterge', destructive: true }))) return
+  /**
+   * Deletes one class (its ⋯ menu) or several (the ticks), each after one question. A class that still has books or tests
+   * is asked about a second time, naming what would go; one with a test students are writing right now, a third time.
+   */
+  async function removeClasses(chosen: SchoolClass[]) {
+    if (chosen.length === 0) return
+    const many = chosen.length > 1
+    const names = <ul className="mb-2 list-disc pl-5">{chosen.map((c) => <li key={c.id}>{c.name}</li>)}</ul>
+    const first = await confirm({
+      title: many ? `Ștergi ${roCount(chosen.length, 'clasă', 'clase')}?` : `Ștergi clasa „${chosen[0].name}"?`,
+      body: many ? names : undefined,
+      confirmLabel: 'Șterge',
+      destructive: true,
+    })
+    if (!first) return
     setError(null)
-    try {
-      await deleteClass(c.id)
-      await reloadClasses()
-    } catch (e) {
-      const contents = classContents(e)
-      if (contents === null) {
-        setError(errorMessage(e))
-        return
+    const failures: string[] = []
+    const withContents: { c: SchoolClass; books: number; quizzes: number }[] = []
+    for (const c of chosen) {
+      try {
+        await deleteClass(c.id)
+      } catch (e) {
+        const contents = classContents(e)
+        if (contents === null) failures.push(many ? `${c.name}: ${errorMessage(e)}` : errorMessage(e))
+        else withContents.push({ c, ...contents })
       }
-      const what = [
-        contents.books > 0 ? `${roCount(contents.books, 'carte', 'cărți')} (cu capitolele și exercițiile lor)` : null,
-        contents.quizzes > 0 ? `${roCount(contents.quizzes, 'test', 'teste')} doar ale ei (cu notele elevilor)` : null,
+    }
+    const beingWritten: SchoolClass[] = []
+    if (withContents.length > 0) {
+      const what = ({ books, quizzes }: { books: number; quizzes: number }) => [
+        books > 0 ? `${roCount(books, 'carte', 'cărți')} (cu capitolele și exercițiile lor)` : null,
+        quizzes > 0 ? `${roCount(quizzes, 'test', 'teste')} doar ale ei (cu notele elevilor)` : null,
       ].filter(Boolean).join(' și ')
+      const single = withContents.length === 1
       const yes = await confirm({
-        title: `Ștergi clasa „${c.name}” cu tot conținutul?`,
-        body: `Clasa are ${what}. Dacă continui, se șterg definitiv odată cu ea. Elevii rămân cu conturile lor, `
-          + 'iar teoria (capitolele EN) nu se atinge. Nu se poate anula.',
+        title: single ? `Ștergi clasa „${withContents[0].c.name}” cu tot conținutul?` : `Ștergi ${roCount(withContents.length, 'clasă', 'clase')} cu tot conținutul?`,
+        body: (
+          <>
+            {single ? <>Clasa are {what(withContents[0])}. </> : (
+              <ul className="mb-2 list-disc pl-5">{withContents.map((x) => <li key={x.c.id}>{x.c.name}: {what(x)}</li>)}</ul>
+            )}
+            Dacă continui, se șterg definitiv odată cu ea. Elevii rămân cu conturile lor, iar teoria (capitolele EN) nu se
+            atinge. Nu se poate anula.
+          </>
+        ),
         confirmLabel: 'Șterge tot',
         destructive: true,
       })
-      if (!yes) return
-      try {
-        await deleteClass(c.id, true)
-        await reloadClasses()
-      } catch (again) {
-        setError(errorMessage(again))
+      if (yes) {
+        for (const { c } of withContents) {
+          try {
+            await deleteClass(c.id, true)
+          } catch (e) {
+            if (attemptsInProgress(e) !== null) beingWritten.push(c)
+            else failures.push(many ? `${c.name}: ${errorMessage(e)}` : errorMessage(e))
+          }
+        }
       }
     }
+    if (beingWritten.length > 0) {
+      const yes = await confirm({
+        title: beingWritten.length === 1
+          ? 'Elevii lucrează chiar acum la un test al clasei. Ștergi oricum?'
+          : `Elevii lucrează chiar acum la teste din ${roCount(beingWritten.length, 'clasă', 'clase')}. Le ștergi oricum?`,
+        body: (
+          <>
+            <ul className="mb-2 list-disc pl-5">{beingWritten.map((c) => <li key={c.id}>{c.name}</li>)}</ul>
+            Elevii care scriu acum nu mai pot preda: încercările lor neterminate se șterg odată cu testele.
+          </>
+        ),
+        confirmLabel: 'Șterge oricum',
+        destructive: true,
+      })
+      if (yes) {
+        for (const c of beingWritten) {
+          try {
+            await deleteClass(c.id, true, true)
+          } catch (e) {
+            failures.push(many ? `${c.name}: ${errorMessage(e)}` : errorMessage(e))
+          }
+        }
+      }
+    }
+    setSelectedClasses(new Set())
+    if (failures.length > 0) setError(failures.join(' · '))
+    await reloadClasses()
   }
 
   async function handleMoveChapter(chapterId: number, up: boolean) {
@@ -619,9 +676,38 @@ export function AdminContentPage() {
         {!loading && !cls && (
           classes.length === 0 ? <EmptyState text={EMPTY.teacher.noClasses} /> : (
             <div className="space-y-2">
+              <div className="flex min-h-9 flex-wrap items-center gap-3 px-4 text-sm">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-primary"
+                    checked={classes.every((c) => selectedClasses.has(c.id))}
+                    onChange={() => setSelectedClasses(classes.every((c) => selectedClasses.has(c.id)) ? new Set() : new Set(classes.map((c) => c.id)))}
+                  />
+                  <span>Selectează toate</span>
+                </label>
+                {classes.some((c) => selectedClasses.has(c.id)) && (
+                  <>
+                    <span className="text-muted-foreground">
+                      {roCount(classes.filter((c) => selectedClasses.has(c.id)).length, 'clasă selectată', 'clase selectate')}
+                    </span>
+                    <Button size="sm" variant="destructive" onClick={() => void removeClasses(classes.filter((c) => selectedClasses.has(c.id)))}>
+                      Șterge selectate
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setSelectedClasses(new Set())}>Deselectează</Button>
+                  </>
+                )}
+              </div>
               {classes.map((c) => (
                 <ClassCard
                   key={c.id}
+                  selected={selectedClasses.has(c.id)}
+                  onToggle={() => setSelectedClasses((old) => {
+                    const next = new Set(old)
+                    if (next.has(c.id)) next.delete(c.id)
+                    else next.add(c.id)
+                    return next
+                  })}
                   schoolClass={c}
                   summary={summaries[c.id] ?? null}
                   teacherName={isAdmin ? teachers.find((t) => t.id === c.teacherId)?.fullName ?? null : null}
@@ -640,7 +726,7 @@ export function AdminContentPage() {
                     {
                       label: 'Șterge',
                       destructive: true,
-                      onClick: () => void removeClass(c),
+                      onClick: () => void removeClasses([c]),
                     },
                   ]}
                 />
@@ -759,8 +845,10 @@ function RowList({ rows }: { rows: AdminRow[] }) {
   )
 }
 
-function ClassCard({ schoolClass, summary, teacherName, onOpen, onInvite, menu }: {
+function ClassCard({ schoolClass, summary, teacherName, onOpen, onInvite, menu, selected, onToggle }: {
   schoolClass: SchoolClass
+  selected: boolean
+  onToggle: () => void
   summary: ClassSummary | null
   teacherName: string | null
   onOpen: () => void
@@ -770,6 +858,14 @@ function ClassCard({ schoolClass, summary, teacherName, onOpen, onInvite, menu }
   return (
     <Card data-testid="class-card" className="hover-lift">
       <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
+        <div className="flex min-w-0 items-start gap-3">
+        <input
+          type="checkbox"
+          aria-label={`Selectează ${schoolClass.name}`}
+          className="mt-1 size-4 shrink-0 accent-primary"
+          checked={selected}
+          onChange={onToggle}
+        />
         <div className="min-w-0">
           <p className="truncate font-medium">{schoolClass.name}</p>
           {schoolClass.description && <p className="truncate text-sm text-muted-foreground">{schoolClass.description}</p>}
@@ -794,6 +890,7 @@ function ClassCard({ schoolClass, summary, teacherName, onOpen, onInvite, menu }
               {teacherName && <span>Profesor: {teacherName}</span>}
             </p>
           )}
+        </div>
         </div>
         <div className="flex items-center gap-2">
           <Button size="sm" variant="outline" onClick={onInvite}>Invită elevi</Button>

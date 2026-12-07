@@ -99,9 +99,10 @@ public class SchoolClassController {
     @DeleteMapping("/api/admin/classes/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
     public ResponseEntity<Void> delete(@PathVariable Long id,
-                                       @RequestParam(defaultValue = "false") boolean withContents) {
+                                       @RequestParam(defaultValue = "false") boolean withContents,
+                                       @RequestParam(defaultValue = "false") boolean stopOpenAttempts) {
         scope.requireClass(id);
-        service.delete(id, withContents);
+        service.delete(id, withContents, stopOpenAttempts);
         return ResponseEntity.noContent().build();
     }
 }

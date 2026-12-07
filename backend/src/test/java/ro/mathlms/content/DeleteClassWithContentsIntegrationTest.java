@@ -12,6 +12,7 @@ import ro.mathlms.TestcontainersConfiguration;
 import ro.mathlms.quiz.AttemptMode;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAttemptRepository;
+import ro.mathlms.quiz.QuizAdminController;
 import ro.mathlms.quiz.QuizAttemptService;
 import ro.mathlms.quiz.QuizItem;
 import ro.mathlms.quiz.QuizItemRepository;
@@ -73,6 +74,11 @@ class DeleteClassWithContentsIntegrationTest {
                 .with(user("admin@scoala.ro").roles("ADMIN")).with(csrf()));
     }
 
+    private ResultActions deleteClassStoppingOpenAttempts(SchoolClass c) throws Exception {
+        return mockMvc.perform(delete("/api/admin/classes/" + c.getId() + "?withContents=true&stopOpenAttempts=true")
+                .with(user("admin@scoala.ro").roles("ADMIN")).with(csrf()));
+    }
+
     @Test
     void aPlainDeleteIsStillRefusedAndSaysWhatIsInTheClass() throws Exception {
         Filled f = filledClass();
@@ -121,9 +127,26 @@ class DeleteClassWithContentsIntegrationTest {
                 ion.getId(), f.schoolClass().getId());
         attemptService.startAttempt(f.quiz().getId(), ion.getEmail(), AttemptMode.TEST); // writing right now
 
-        deleteClass(f.schoolClass(), true).andExpect(status().isConflict());
+        deleteClass(f.schoolClass(), true)
+                .andExpect(status().isConflict())
+                .andExpect(header().string(QuizAdminController.IN_PROGRESS_HEADER, "1"));
 
         assertThat(classRepository.findById(f.schoolClass().getId())).isPresent();
         assertThat(bookRepository.findById(f.book().getId())).isPresent(); // all or nothing
+    }
+
+    @Test
+    void whenTheTeacherSaysSoTheOpenAttemptsAreStoppedAndTheClassGoes() throws Exception {
+        Filled f = filledClass();
+        User ion = userRepository.save(new User("ion." + System.nanoTime() + "@scoala.ro", "Ion", Role.STUDENT));
+        jdbc.update("INSERT INTO enrollments (student_id, school_class_id) VALUES (?, ?)",
+                ion.getId(), f.schoolClass().getId());
+        var open = attemptService.startAttempt(f.quiz().getId(), ion.getEmail(), AttemptMode.TEST);
+
+        deleteClassStoppingOpenAttempts(f.schoolClass()).andExpect(status().isNoContent());
+
+        assertThat(classRepository.findById(f.schoolClass().getId())).isEmpty();
+        assertThat(quizRepository.findById(f.quiz().getId())).isEmpty();
+        assertThat(attemptRepository.findById(open.attemptId())).isEmpty();
     }
 }

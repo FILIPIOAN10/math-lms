@@ -679,6 +679,12 @@ public class QuizAdminService {
      */
     @Transactional
     public void deleteQuiz(Long id, boolean withResults) {
+        deleteQuiz(id, withResults, false);
+    }
+
+    /** {@code evenWhileWritten}: the teacher was asked and agreed that the attempts open right now go with the test. */
+    @Transactional
+    public void deleteQuiz(Long id, boolean withResults, boolean evenWhileWritten) {
         Quiz quiz = getQuiz(id);
         boolean published = quiz.getStatus() == QuizStatus.PUBLISHED;
         long handedIn = quizRepository.countHandedInAttempts(id);
@@ -689,7 +695,7 @@ public class QuizAdminService {
                                  : "E deja ciornă, deci elevii nu-l mai văd; rămâne doar pentru notele lor."), handedIn);
         }
         long started = quizRepository.countAttempts(id) - handedIn; // still in progress
-        if (started > 0 && published) {
+        if (started > 0 && published && !evenWhileWritten) {
             throw new QuizBeingTakenException("Testul „" + quiz.getTitle() + "” nu poate fi șters acum: elevii îl lucrează ("
                     + RoCount.of(started, "încercare începută și nepredată", "încercări începute și nepredate") + "). "
                     + "Apasă întâi „Depublică”, apoi „Șterge” - încercările neterminate se șterg odată cu el.", started);

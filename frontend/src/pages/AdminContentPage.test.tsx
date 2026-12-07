@@ -112,4 +112,46 @@ describe('AdminContentPage — deleting a class that still has books and tests',
     await waitFor(() => expect(api.deleteClass).toHaveBeenCalledWith(1, true))
     expect(screen.queryByText('Clasa nu poate fi ștearsă.')).not.toBeInTheDocument()
   })
+
+  it('asks once more when students are writing one of its tests, and then deletes it anyway', async () => {
+    const { ApiError } = await import('@/lib/api')
+    api.deleteClass.mockImplementation(async (_id: number, withContents?: boolean, stopOpenAttempts?: boolean) => {
+      if (!withContents) throw new ApiError(409, 'Clasa nu poate fi ștearsă.', new Headers({ 'X-Class-Books': '0', 'X-Class-Quizzes': '1' }))
+      if (!stopOpenAttempts) throw new ApiError(409, 'Testul nu poate fi șters acum.', new Headers({ 'X-Attempts-In-Progress': '1' }))
+    })
+    render(
+      <MemoryRouter>
+        <AdminContentPage />
+      </MemoryRouter>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Mai multe acțiuni pentru Clasa a 8-a B' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Șterge' }))
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Șterge' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: /cu tot conținutul/ })).getByRole('button', { name: 'Șterge tot' }))
+
+    const writing = await screen.findByRole('dialog', { name: 'Elevii lucrează chiar acum la un test al clasei. Ștergi oricum?' })
+    expect(writing).toHaveTextContent('Clasa a 8-a B')
+    await userEvent.click(within(writing).getByRole('button', { name: 'Șterge oricum' }))
+    await waitFor(() => expect(api.deleteClass).toHaveBeenCalledWith(1, true, true))
+    expect(screen.queryByText('Testul nu poate fi șters acum.')).not.toBeInTheDocument()
+  })
+
+  it('deletes several classes at once: tick them, one question, then every one goes', async () => {
+    api.listClasses.mockResolvedValue([cls, { ...cls, id: 3, name: 'Clasa a 7-a' }])
+    api.deleteClass.mockResolvedValue(undefined)
+    render(
+      <MemoryRouter>
+        <AdminContentPage />
+      </MemoryRouter>,
+    )
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Selectează Clasa a 8-a B' }))
+    expect(screen.getByText('1 clasă selectată')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează toate' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Șterge selectate' }))
+    const ask = await screen.findByRole('dialog', { name: 'Ștergi 2 clase?' })
+    expect(ask).toHaveTextContent('Clasa a 7-a')
+    await userEvent.click(within(ask).getByRole('button', { name: 'Șterge' }))
+    await waitFor(() => expect(api.deleteClass).toHaveBeenCalledWith(3))
+    expect(api.deleteClass).toHaveBeenCalledWith(1)
+  })
 })

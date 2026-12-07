@@ -112,6 +112,15 @@ public class SchoolClassService {
      */
     @Transactional
     public void delete(Long id, boolean withContents) {
+        delete(id, withContents, false);
+    }
+
+    /**
+     * {@code stopOpenAttempts}: the teacher was told students are writing one of the class's tests right now and said
+     * to go on - those unfinished attempts go with the tests instead of refusing the delete.
+     */
+    @Transactional
+    public void delete(Long id, boolean withContents, boolean stopOpenAttempts) {
         SchoolClass schoolClass = get(id);
         long books = repository.countBooks(id);
         long quizzes = repository.countQuizzes(id);
@@ -131,7 +140,7 @@ public class SchoolClassService {
         }
         List<String> along = new ArrayList<>();
         if (quizzes > 0) {
-            repository.findQuizIds(id).forEach(quizId -> quizAdminService.deleteQuiz(quizId, true));
+            repository.findQuizIds(id).forEach(quizId -> quizAdminService.deleteQuiz(quizId, true, stopOpenAttempts));
             along.add(RoCount.of(quizzes, "test", "teste"));
         }
         if (books > 0) {

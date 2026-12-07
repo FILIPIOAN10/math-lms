@@ -94,8 +94,10 @@ export async function assignClassTeacher(id: number, teacherId: number): Promise
 }
 
 /** {@code withContents}: also its books (chapters, exercises) and its own tests with their grades (asked twice first). */
-export async function deleteClass(id: number, withContents = false): Promise<void> {
-  await del(`/admin/classes/${id}${withContents ? '?withContents=true' : ''}`)
+/** {@code stopOpenAttempts}: the teacher agreed that tests students are writing right now go with the class. */
+export async function deleteClass(id: number, withContents = false, stopOpenAttempts = false): Promise<void> {
+  const query = withContents ? `?withContents=true${stopOpenAttempts ? '&stopOpenAttempts=true' : ''}` : ''
+  await del(`/admin/classes/${id}${query}`)
 }
 
 /** On a refused delete of a class that has books or tests of its own: how many of each would go; else null. */
