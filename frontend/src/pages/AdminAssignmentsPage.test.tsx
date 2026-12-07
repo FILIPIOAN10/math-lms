@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   grantExtraAttempt: vi.fn(),
   setAssignmentRelease: vi.fn(),
   listDifferentiated: vi.fn(),
+  deleteAssignment: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -79,6 +80,30 @@ describe('AdminAssignmentsPage', () => {
 
     const items = (await screen.findAllByRole('menuitem')).map((i) => i.textContent)
     expect(items).toEqual(['Schimbă termenul', 'Șterge tema'])
+  })
+
+  it('deletes several homeworks at once: tick them on the left, one question, then every one goes', async () => {
+    api.deleteAssignment.mockResolvedValue(undefined)
+    renderPage('/admin/assignments')
+    await screen.findByText('Fracții')
+    expect(screen.queryByRole('button', { name: 'Șterge selectate' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează Fracții · Clasa a 8-a A' }))
+    expect(screen.getByText('1 temă selectată')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează toate' }))
+    expect(screen.getByText('2 teme selectate')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Șterge selectate' }))
+    const ask = await screen.findByRole('dialog', { name: 'Ștergi 2 teme?' })
+    expect(ask).toHaveTextContent('Ecuații')
+    await userEvent.click(within(ask).getByRole('button', { name: 'Anulează' }))
+    expect(api.deleteAssignment).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Șterge selectate' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Ștergi 2 teme?' })).getByRole('button', { name: 'Șterge' }))
+    await waitFor(() => expect(api.deleteAssignment).toHaveBeenCalledWith(2))
+    expect(api.deleteAssignment).toHaveBeenCalledWith(1)
+    await waitFor(() => expect(screen.queryByText(/selectat/)).not.toBeInTheDocument())
   })
 
   it('opens who handed in for the homework named in ?open= (the link from Acasă)', async () => {

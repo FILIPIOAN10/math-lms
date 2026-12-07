@@ -297,6 +297,8 @@ export function AdminAssignmentsPage() {
   // One student's own deadline: the homework and the student whose date is being set.
   const [movingFor, setMovingFor] = useState<{ assignment: AssignmentSummary; student: AssignmentStudentStatus } | null>(null)
   const [openId, setOpenId] = useState<number | null>(null)
+  // Homeworks ticked on the left, for one delete of several.
+  const [selected, setSelected] = useState<Set<number>>(new Set())
   const [status, setStatus] = useState<AssignmentStudentStatus[] | null>(null)
   const [notice, setNotice] = useState<string | null>(null) // "✓ Tema … a fost dată …" after a change
   const preselectedQuiz = quizzes.find((q) => q.id === preselectedQuizId)
@@ -426,6 +428,46 @@ export function AdminAssignmentsPage() {
     && matchesQuery(query, a.quizTitle, a.schoolClassName)
     && (stateFilter === '' || (stateFilter === 'overdue') === a.overdue)
     && (classFilter === '' || a.schoolClassName === classFilter))
+  // Only the ticked homeworks the filters still show: a hidden one is never deleted unseen.
+  const selectedAssignments = visibleAssignments.filter((a) => selected.has(a.id))
+  const allSelected = visibleAssignments.length > 0 && selectedAssignments.length === visibleAssignments.length
+  const toggleSelected = (id: number) => setSelected((old) => {
+    const next = new Set(old)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    return next
+  })
+
+  async function removeSelected() {
+    const chosen = selectedAssignments
+    if (chosen.length === 0) return
+    const yes = await confirm({
+      title: `Ștergi ${roCount(chosen.length, 'temă', 'teme')}?`,
+      body: (
+        <>
+          <ul className="mb-2 list-disc pl-5">{chosen.map((a) => <li key={a.id}>{a.quizTitle} · {a.schoolClassName}</li>)}</ul>
+          Temele dispar pentru elevi. Lucrările deja predate rămân.
+        </>
+      ),
+      confirmLabel: 'Șterge',
+      destructive: true,
+    })
+    if (!yes) return
+    setError(null)
+    const failures: string[] = []
+    for (const a of chosen) {
+      try {
+        await deleteAssignment(a.id)
+        if (openId === a.id) setOpenId(null)
+      } catch (e) {
+        failures.push(`${a.quizTitle} · ${a.schoolClassName}: ${errorMessage(e)}`)
+      }
+    }
+    setSelected(new Set())
+    if (failures.length > 0) setError(failures.join(' · '))
+    await reload()
+  }
+
   const clearFilters = () => {
     setQuery('')
     setStateFilter('')
@@ -490,10 +532,38 @@ export function AdminAssignmentsPage() {
         <DifferentiatedSection homeworks={differentiated} now={now} />
         {filtering && assignments.length > 0 && visibleAssignments.length === 0 && <NoMatches onClear={clearFilters} />}
 
+        {visibleAssignments.length > 0 && (
+          <div className="flex min-h-9 flex-wrap items-center gap-3 px-4 text-sm">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                className="size-4 accent-primary"
+                checked={allSelected}
+                onChange={() => setSelected(allSelected ? new Set() : new Set(visibleAssignments.map((a) => a.id)))}
+              />
+              <span>Selectează toate</span>
+            </label>
+            {selectedAssignments.length > 0 && (
+              <>
+                <span className="text-muted-foreground">{roCount(selectedAssignments.length, 'temă selectată', 'teme selectate')}</span>
+                <Button size="sm" variant="destructive" onClick={() => void removeSelected()}>Șterge selectate</Button>
+                <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Deselectează</Button>
+              </>
+            )}
+          </div>
+        )}
         {visibleAssignments.map((a) => (
           <Card key={a.id} id={`assignment-${a.id}`} className="scroll-mt-20">
             <CardContent data-testid="assignment-row" className="space-y-3 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 items-start gap-3">
+                <input
+                  type="checkbox"
+                  aria-label={`Selectează ${a.quizTitle} · ${a.schoolClassName}`}
+                  className="mt-1 size-4 shrink-0 accent-primary"
+                  checked={selected.has(a.id)}
+                  onChange={() => toggleSelected(a.id)}
+                />
                 <div className="min-w-0">
                   <p className="truncate font-medium">
                     {a.quizTitle} <span className="font-normal text-muted-foreground">· {a.schoolClassName}</span>
@@ -519,6 +589,7 @@ export function AdminAssignmentsPage() {
                     {a.notStarted > 0 && <> · neîncepute {a.notStarted}</>}
                     {a.excused > 0 && <> · scutiți {a.excused}</>}
                   </p>
+                </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <Button size="sm" variant="outline" onClick={() => toggleStatus(a)}>
