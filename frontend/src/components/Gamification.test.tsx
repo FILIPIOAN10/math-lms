@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { BadgeGrid, DailyGoalCard, NewBadges } from '@/components/Gamification'
+import { BadgeGrid, DailyGoalCard, LeaderboardCard, NewBadges } from '@/components/Gamification'
 import type { Badge } from '@/lib/api'
 
 const api = vi.hoisted(() => ({ setDailyGoal: vi.fn(), markBadgesSeen: vi.fn() }))
@@ -60,5 +60,27 @@ describe('BadgeGrid', () => {
     unmount()
     render(<BadgeGrid badges={[badge('PERFECT_TEST', true)]} earnedOnly />)
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  it('counts what the student has earned, but not for the parent, who sees only the earned ones', () => {
+    const { unmount } = render(<BadgeGrid badges={[badge('PERFECT_TEST', true), badge('FIRST_MOCK', true)]} />)
+    expect(screen.getByTestId('badge-count')).toHaveTextContent('2 din 7 insigne câștigate')
+    expect(screen.getByRole('progressbar', { name: 'Insigne câștigate' })).toBeInTheDocument()
+    unmount()
+    render(<BadgeGrid badges={[badge('PERFECT_TEST', true)]} earnedOnly />)
+    expect(screen.queryByTestId('badge-count')).not.toBeInTheDocument()
+  })
+})
+
+describe('LeaderboardCard', () => {
+  it("marks the student's own row and keeps the others nameless", () => {
+    render(<LeaderboardCard board={{ className: 'a 8-a', rows: [
+      { rank: 1, name: 'Elev 1', questions: 40, me: false },
+      { rank: 2, name: 'Ana', questions: 31, me: true },
+    ] }} />)
+    const rows = screen.getAllByRole('listitem')
+    expect(rows[1]).toHaveAttribute('aria-current', 'true')
+    expect(rows[1]).toHaveTextContent('Ana(tu)31 întrebări')
+    expect(rows[0]).not.toHaveAttribute('aria-current')
   })
 })

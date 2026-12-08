@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
-import { Award, CalendarCheck, Flame, Medal, Repeat, Sparkles, Target, Trophy, type LucideIcon } from 'lucide-react'
+import { Award, CalendarCheck, Flame, Lock, Medal, Repeat, Sparkles, Target, Trophy, type LucideIcon } from 'lucide-react'
 import { Confetti } from '@/components/Confetti'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
-import { getClassLeaderboard, markBadgesSeen, setClassLeaderboard, setDailyGoal, type Badge, type BadgeCode, type DailyGoal, type DailyGoalKind } from '@/lib/api'
+import { getClassLeaderboard, markBadgesSeen, setClassLeaderboard, setDailyGoal, type Badge, type BadgeCode, type DailyGoal, type DailyGoalKind, type Leaderboard } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
 import { badgeShelf, goalLine, goalPercent, goalReachedFirstTimeToday } from '@/lib/gamification'
@@ -158,37 +158,92 @@ export function BadgeGrid({ badges, earnedOnly = false }: { badges: Badge[]; ear
   if (shelf.length === 0) {
     return <p className="text-sm text-muted-foreground">Nicio insignă încă.</p>
   }
+  const earnedCount = shelf.filter((b) => b.count > 0).length
   return (
-    <ul data-testid="badge-grid" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-      {shelf.map((b) => {
-        const Icon = ICONS[b.code]
-        const earned = b.count > 0
-        return (
-          <li
-            key={b.code}
-            data-earned={earned}
-            className={cn('flex items-start gap-2 rounded-lg border p-3 text-sm', !earned && 'opacity-60')}
-          >
-            <span
-              aria-hidden="true"
-              className={cn('flex size-8 shrink-0 items-center justify-center rounded-full',
-                earned ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground')}
+    <div className="space-y-3">
+      {!earnedOnly && (
+        <div className="flex items-center gap-3">
+          <p data-testid="badge-count" className="shrink-0 text-sm">
+            <span className="grade-number font-semibold">{earnedCount}</span> din {shelf.length} insigne câștigate
+          </p>
+          <Progress value={earnedCount} max={shelf.length} label="Insigne câștigate" tone="warning" className="flex-1" />
+        </div>
+      )}
+      <ul data-testid="badge-grid" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {shelf.map((b) => {
+          const Icon = ICONS[b.code]
+          const earned = b.count > 0
+          return (
+            <li
+              key={b.code}
+              data-earned={earned}
+              // Not earned yet: a dashed outline, not faded text, so how to earn it stays easy to read.
+              className={cn('flex items-start gap-2.5 rounded-xl border p-3 text-sm',
+                earned ? 'border-warning/40 bg-warning/5' : 'border-dashed')}
             >
-              <Icon className="size-4" />
-            </span>
-            <span className="min-w-0">
-              <span className="block font-medium">
-                {b.title}{b.count > 1 && ` ×${b.count}`}
-                <span className="sr-only">{earned ? ' (câștigată)' : ' (încă nu)'}</span>
+              <span
+                aria-hidden="true"
+                className={cn('relative flex size-9 shrink-0 items-center justify-center rounded-full',
+                  earned ? 'bg-warning/20 text-warning-foreground' : 'bg-muted text-muted-foreground')}
+              >
+                <Icon className="size-4.5" />
+                {!earned && (
+                  <Lock className="absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full bg-card p-0.5 text-muted-foreground" />
+                )}
               </span>
-              <span className="block text-xs text-muted-foreground">
-                {earned ? (b.details.length > 0 ? b.details.join(', ') : 'Câștigată') : b.how}
+              <span className="min-w-0">
+                <span className={cn('block font-medium', !earned && 'text-muted-foreground')}>
+                  {b.title}
+                  {b.count > 1 && <span className="grade-number ml-1 text-warning-foreground">×{b.count}</span>}
+                  <span className="sr-only">{earned ? ' (câștigată)' : ' (încă nu)'}</span>
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {earned ? (b.details.length > 0 ? b.details.join(', ') : 'Câștigată') : b.how}
+                </span>
               </span>
-            </span>
-          </li>
-        )
-      })}
-    </ul>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+/**
+ * The student's weekly leaderboard for their class: their own row stands out and says "tu", the top three get a
+ * coloured place, and the counts line up.
+ */
+export function LeaderboardCard({ board }: { board: Leaderboard }) {
+  return (
+    <Card data-testid="leaderboard">
+      <CardContent className="space-y-2 py-3">
+        <p className="text-xs text-muted-foreground">Întrebări răspunse de luni. Ceilalți colegi nu au nume aici.</p>
+        <ol className="space-y-0.5">
+          {board.rows.map((r) => (
+            <li
+              key={`${r.rank}-${r.name}`}
+              aria-current={r.me || undefined}
+              className={cn('flex min-h-10 items-center gap-3 rounded-lg px-2 text-sm',
+                r.me && 'bg-primary/8 font-semibold text-primary ring-1 ring-primary/20')}
+            >
+              <span
+                className={cn('grade-number flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                  r.rank <= 3 ? 'bg-warning/20 text-warning-foreground' : 'text-muted-foreground')}
+              >
+                {r.rank}
+              </span>
+              <span className="min-w-0 flex-1 truncate">
+                {r.name}
+                {r.me && <span className="ml-1.5 text-xs font-medium">(tu)</span>}
+              </span>
+              <span className="grade-number shrink-0">
+                {r.questions} <span className="text-xs font-normal text-muted-foreground">întrebări</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </CardContent>
+    </Card>
   )
 }
 

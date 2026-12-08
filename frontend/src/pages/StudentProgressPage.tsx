@@ -16,8 +16,7 @@ import {
   type Leaderboard,
   type ProgressPointDto,
 } from '@/lib/api'
-import { BadgeGrid, DailyGoalCard } from '@/components/Gamification'
-import { cn } from '@/lib/utils'
+import { BadgeGrid, DailyGoalCard, LeaderboardCard } from '@/components/Gamification'
 import { errorMessage } from '@/lib/errors'
 import { PageHeader } from '@/components/PageHeader'
 import { HomeSection } from '@/components/home/HomeBits'
@@ -79,19 +78,7 @@ export function StudentProgressPage() {
       )}
       {board && (
         <HomeSection title={`Clasamentul săptămânii · ${board.className}`}>
-          <Card data-testid="leaderboard">
-            <CardContent className="py-2">
-              <p className="pb-2 text-xs text-muted-foreground">Întrebări răspunse de luni. Ceilalți colegi nu au nume aici.</p>
-              <ol className="divide-y">
-                {board.rows.map((r) => (
-                  <li key={`${r.rank}-${r.name}`} className={cn('flex items-center justify-between gap-3 py-2 text-sm', r.me && 'font-semibold text-primary')}>
-                    <span><span className="inline-block w-7 text-muted-foreground">{r.rank}.</span>{r.name}</span>
-                    <span>{r.questions}</span>
-                  </li>
-                ))}
-              </ol>
-            </CardContent>
-          </Card>
+          <LeaderboardCard board={board} />
         </HomeSection>
       )}
 
