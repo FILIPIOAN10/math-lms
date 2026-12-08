@@ -40,16 +40,23 @@ import {
 } from '@/lib/enChapters'
 import { errorMessage } from '@/lib/errors'
 import { cn } from '@/lib/utils'
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { readingTextClass } from '@/lib/formClasses'
 import { LoadingCards } from '@/components/LoadingCards'
 
 /** One worked example: try it first, then open the explained solution. */
 function ExampleCard({ chapterId, example, number }: { chapterId: number; example: EnExample; number: number }) {
   const [shown, setShown] = useState(false)
   return (
-    <Card data-testid={`en-example-${example.id}`}>
+    <Card data-testid={`en-example-${example.id}`} className="py-0">
       <CardContent className="space-y-3 py-4">
-        <p className="text-sm font-medium text-muted-foreground">Modelul {number}</p>
-        <MathContent className="whitespace-pre-wrap">{example.statement}</MathContent>
+        <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+          <span aria-hidden="true" className="flex size-6 items-center tabular-nums justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+            {number}
+          </span>
+          Modelul {number}
+        </p>
+        <MathContent large className={cn('whitespace-pre-wrap', readingTextClass)}>{example.statement}</MathContent>
         {example.image && (
           <ZoomableImage
             src={enExampleImageUrl(chapterId, example.id, example.image)}
@@ -58,15 +65,42 @@ function ExampleCard({ chapterId, example, number }: { chapterId: number; exampl
           />
         )}
         <Button variant="outline" size="sm" onClick={() => setShown((s) => !s)} aria-expanded={shown}>
+          <ChevronDown aria-hidden="true" className={cn('transition-transform duration-200', shown && 'rotate-180')} />
           {shown ? 'Ascunde rezolvarea' : 'Arată rezolvarea'}
         </Button>
         {shown && (
-          <MathContent className="rounded-lg border-l-4 border-primary/40 bg-muted px-3 py-2 whitespace-pre-wrap">
-            {example.solution}
-          </MathContent>
+          <div className="feedback-in rounded-lg border-l-4 border-primary/40 bg-muted/60 px-3 py-2">
+            <p className="text-xs font-medium text-muted-foreground">Rezolvare</p>
+            <MathContent className={cn('whitespace-pre-wrap', readingTextClass)}>{example.solution}</MathContent>
+          </div>
         )}
       </CardContent>
     </Card>
+  )
+}
+
+/** The previous or next chapter, as a wide link: a small grey "Capitolul următor" over the chapter's name. */
+function ChapterStep({ to, direction, chapter }: {
+  to: string
+  direction: 'previous' | 'next'
+  chapter: { code: string; title: string }
+}) {
+  const label = direction === 'next' ? 'Capitolul următor' : 'Capitolul anterior'
+  const Icon = direction === 'next' ? ChevronRight : ChevronLeft
+  return (
+    <Link
+      to={to}
+      aria-label={`${label}: ${chapter.code} · ${chapter.title}`}
+      className={cn('flex min-h-14 items-center gap-3 rounded-xl border bg-card px-4 py-2.5 shadow-xs transition-colors hover:border-primary/40 hover:bg-primary/5',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        direction === 'next' && 'sm:col-start-2 sm:flex-row-reverse sm:text-right')}
+    >
+      <Icon aria-hidden="true" className={cn('size-5 shrink-0 text-muted-foreground', direction === 'next' && 'order-last sm:order-none')} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs text-muted-foreground">{label}</span>
+        <span className="block font-medium">{chapter.code} · {chapter.title}</span>
+      </span>
+    </Link>
   )
 }
 
@@ -278,8 +312,8 @@ export function EnChapterPage() {
       {empty && <p className="text-muted-foreground">Profesorul n-a pus încă materia pentru acest capitol.</p>}
 
       {pageNotes.trim() !== '' && (
-        <Card>
-          <CardContent className="py-4">
+        <Card className="py-0">
+          <CardContent className="py-5">
             <MarkdownText photoUrl={photoUrl} headingLevel={2} speakable>{pageNotes}</MarkdownText>
           </CardContent>
         </Card>
@@ -468,7 +502,7 @@ export function EnChapterPage() {
 
       {/* Not a dead end: back to where the student came from, on to the next chapter, or to all of them. */}
       {page && (
-        <nav aria-label="Mai departe" className="flex flex-wrap items-center gap-2 border-t pt-4">
+        <nav aria-label="Mai departe" className="flex flex-wrap items-center gap-2 border-t pt-5">
           {back ? (
             <Button variant="outline" size="sm" onClick={() => backToTest(back, navigate)}>
               ← {returnLabel(back)}
@@ -489,18 +523,14 @@ export function EnChapterPage() {
               Exersează capitolul
             </Link>
           )}
-          {previous && (
-            <Link to={withReturn(`/capitole/${previous.id}`, back)} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
-              ← Capitolul anterior: {previous.code} · {previous.title}
-            </Link>
-          )}
-          {next && (
-            <Link
-              to={withReturn(`/capitole/${next.id}`, back)}
-              className={buttonVariants({ size: 'sm', variant: student ? 'outline' : 'default' })}
-            >
-              Capitolul următor: {next.code} · {next.title} →
-            </Link>
+          {(previous || next) && (
+            // The neighbours as two wide links: the chapter's name wraps instead of being cut on a phone.
+            <div className="grid w-full gap-2 sm:grid-cols-2">
+              {previous ? (
+                <ChapterStep to={withReturn(`/capitole/${previous.id}`, back)} direction="previous" chapter={previous} />
+              ) : <span className="hidden sm:block" />}
+              {next && <ChapterStep to={withReturn(`/capitole/${next.id}`, back)} direction="next" chapter={next} />}
+            </div>
           )}
           <Link to="/capitole" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
             Toate capitolele EN

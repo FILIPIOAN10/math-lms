@@ -276,7 +276,7 @@ describe('EnChapterPage', () => {
     renderAt('/capitole/1')
 
     const next = await screen.findByRole('navigation', { name: 'Mai departe' })
-    expect(await within(next).findByRole('link', { name: 'Capitolul următor: A3 · Procente →' })).toHaveAttribute('href', '/capitole/3')
+    expect(await within(next).findByRole('link', { name: 'Capitolul următor: A3 · Procente' })).toHaveAttribute('href', '/capitole/3')
     expect(within(next).getByRole('link', { name: 'Toate capitolele EN' })).toHaveAttribute('href', '/capitole')
     // the first chapter has none before it
     expect(within(next).queryByRole('link', { name: /Capitolul anterior/ })).not.toBeInTheDocument()
@@ -292,7 +292,7 @@ describe('EnChapterPage', () => {
     renderAt('/capitole/3')
 
     const nav = await screen.findByRole('navigation', { name: 'Mai departe' })
-    expect(await within(nav).findByRole('link', { name: '← Capitolul anterior: A1 · Ordinea efectuării operațiilor' }))
+    expect(await within(nav).findByRole('link', { name: 'Capitolul anterior: A1 · Ordinea efectuării operațiilor' }))
       .toHaveAttribute('href', '/capitole/1')
   })
 

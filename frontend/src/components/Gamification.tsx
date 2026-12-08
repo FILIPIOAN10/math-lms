@@ -227,7 +227,7 @@ export function LeaderboardCard({ board }: { board: Leaderboard }) {
                 r.me && 'bg-primary/8 font-semibold text-primary ring-1 ring-primary/20')}
             >
               <span
-                className={cn('grade-number flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                className={cn('flex size-7 shrink-0 tabular-nums items-center justify-center rounded-full text-xs font-semibold',
                   r.rank <= 3 ? 'bg-warning/20 text-warning-foreground' : 'text-muted-foreground')}
               >
                 {r.rank}
