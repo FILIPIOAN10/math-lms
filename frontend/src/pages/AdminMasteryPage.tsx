@@ -42,9 +42,14 @@ export function AdminMasteryPage() {
   const id = Number(classId)
   const [grid, setGrid] = useState<ClassMastery | null>(null)
   const [className, setClassName] = useState<string | null>(null)
-  const [review, setReview] = useState<StudentReviewStatus[] | null>(null)
-  const [reviewError, setReviewError] = useState<string | null>(null)
   const [reviewRetry, setReviewRetry] = useState(0)
+  // Each answer is tagged with the request it belongs to, so another class's (or an older try's) review never shows.
+  const reviewKey = `${id}:${reviewRetry}`
+  const [reviewResult, setReviewResult] = useState<
+    { key: string; data?: StudentReviewStatus[]; error?: string } | null
+  >(null)
+  const review = reviewResult?.key === reviewKey ? (reviewResult.data ?? null) : null
+  const reviewError = reviewResult?.key === reviewKey ? (reviewResult.error ?? null) : null
   const [enGrid, setEnGrid] = useState<EnClassMastery | null>(null)
   const [enGoals, setEnGoals] = useState<ClassGoalRow[] | null>(null)
   // Catch-up homework from the collection („Teme recapitulative”), from the EN grid: the column, approved counts, result.
@@ -110,15 +115,13 @@ export function AdminMasteryPage() {
   // The daily review on its own, so a failure says so here and "Reîncearcă" loads only this part again.
   useEffect(() => {
     let cancelled = false
-    setReview(null)
-    setReviewError(null)
     getClassReview(id)
-      .then((r) => !cancelled && setReview(r))
-      .catch((e) => !cancelled && setReviewError(errorMessage(e)))
+      .then((r) => !cancelled && setReviewResult({ key: reviewKey, data: r }))
+      .catch((e) => !cancelled && setReviewResult({ key: reviewKey, error: errorMessage(e) }))
     return () => {
       cancelled = true
     }
-  }, [id, reviewRetry])
+  }, [id, reviewKey])
 
   const title = className ? `Pe capitole — ${className}` : 'Pe capitole'
   const books: { title: string; span: number }[] = []

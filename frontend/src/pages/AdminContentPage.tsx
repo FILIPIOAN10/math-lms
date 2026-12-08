@@ -742,7 +742,7 @@ export function AdminContentPage() {
           open onClose={closeDialog}
           heading={dialog.item ? 'Editează clasa' : 'Adaugă clasă'} nameLabel="Nume"
           initialName={dialog.item?.name ?? ''} initialDescription={dialog.item?.description ?? ''}
-          onSubmit={async (name, desc) => { dialog.item ? await updateClass(dialog.item.id, name, desc) : await createClass(name, desc); await reloadClasses() }}
+          onSubmit={async (name, desc) => { if (dialog.item) await updateClass(dialog.item.id, name, desc); else await createClass(name, desc); await reloadClasses() }}
         />
       )}
       {dialog?.kind === 'book' && cls && (
@@ -750,7 +750,7 @@ export function AdminContentPage() {
           open onClose={closeDialog}
           heading={dialog.item ? 'Editează cartea' : 'Adaugă carte'} nameLabel="Titlu"
           initialName={dialog.item?.title ?? ''} initialDescription={dialog.item?.description ?? ''}
-          onSubmit={async (title, desc) => { dialog.item ? await updateBook(dialog.item.id, title, desc) : await createBook(cls.id, title, desc); await reloadBooks() }}
+          onSubmit={async (title, desc) => { if (dialog.item) await updateBook(dialog.item.id, title, desc); else await createBook(cls.id, title, desc); await reloadBooks() }}
         />
       )}
       {dialog?.kind === 'chapter' && book && (
@@ -758,7 +758,7 @@ export function AdminContentPage() {
           open onClose={closeDialog}
           heading={dialog.item ? 'Editează capitolul' : 'Adaugă capitol'} nameLabel="Titlu"
           initialName={dialog.item?.title ?? ''} initialDescription={dialog.item?.description ?? ''}
-          onSubmit={async (title, desc) => { dialog.item ? await updateChapter(dialog.item.id, title, desc) : await createChapter(book.id, title, desc); await reloadChapters() }}
+          onSubmit={async (title, desc) => { if (dialog.item) await updateChapter(dialog.item.id, title, desc); else await createChapter(book.id, title, desc); await reloadChapters() }}
         />
       )}
       {dialog?.kind === 'exercise' && chapter && (

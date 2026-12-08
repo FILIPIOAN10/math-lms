@@ -121,7 +121,6 @@ export function AdminAiImportPage() {
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    setFailed(false)
     const fail = () => setFailed(true)
     listClasses().then(setClasses).catch(fail)
     listChapterOptions().then(setChapters).catch(fail)
@@ -131,7 +130,7 @@ export function AdminAiImportPage() {
   return (
     <Page width="read">
       {failed && (
-        <LoadFailed message="Clasele sau capitolele nu s-au încărcat." onRetry={() => setAttempt((n) => n + 1)} />
+        <LoadFailed message="Clasele sau capitolele nu s-au încărcat." onRetry={() => { setFailed(false); setAttempt((n) => n + 1) }} />
       )}
       {importId === null
         ? <UploadView classes={classes} chapters={chapters} />

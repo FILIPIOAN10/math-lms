@@ -55,10 +55,13 @@ export function AdminRecapPage() {
 
   // chapters and classes only feed the filters and the assign dialog: their failure is said, not fatal
   const [extrasFailed, setExtrasFailed] = useState(false)
-  function loadExtras() {
-    setExtrasFailed(false)
+  function fetchExtras() {
     listEnChapters().then(setChapters).catch(() => setExtrasFailed(true))
     listClasses().then(setClasses).catch(() => setExtrasFailed(true))
+  }
+  function loadExtras() {
+    setExtrasFailed(false)
+    fetchExtras()
   }
 
   async function load() {
@@ -77,7 +80,7 @@ export function AdminRecapPage() {
 
   useEffect(() => {
     listRecapExercises().then(setAll).catch((e) => setError(errorMessage(e)))
-    loadExtras()
+    fetchExtras()
   }, [])
 
   const matching = useMemo(() => (all ?? []).filter((e) => recapMatches(e, filter)), [all, filter])

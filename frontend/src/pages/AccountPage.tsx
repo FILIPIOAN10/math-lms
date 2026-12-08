@@ -92,11 +92,14 @@ function PushSettingsSection() {
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const reload = useCallback(async () => {
-    const [prefs, devicesNow] = await Promise.all([getNotificationPreferences(), listPushDevices()])
-    setPreferences(prefs)
-    setDevices(devicesNow)
-  }, [])
+  const reload = useCallback(
+    () =>
+      Promise.all([getNotificationPreferences(), listPushDevices()]).then(([prefs, devicesNow]) => {
+        setPreferences(prefs)
+        setDevices(devicesNow)
+      }),
+    [],
+  )
 
   useEffect(() => {
     void reload().catch(() => setError('Nu am putut încărca setările de notificare.'))
