@@ -1,11 +1,9 @@
-import { Suspense, useEffect, useId, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown, ChevronsUpDown, Ellipsis, LogOut, Moon, Search, Sun, UserRound } from 'lucide-react'
 import { Menu } from '@base-ui/react/menu'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { CommandPalette } from '@/components/CommandPalette'
 import { NotificationBell } from '@/components/NotificationBell'
-import { GuidedTour } from '@/components/GuidedTour'
 import { useAuth } from '@/context/AuthContext'
 import { completeTour, getMessageUnreadCount, getMyAttempts, listAttemptsForGrading, listPendingUsers, type Role } from '@/lib/api'
 import { initials, roCount } from '@/lib/format'
@@ -27,7 +25,11 @@ import { tourAllowedOn, tourSteps } from '@/lib/tour'
 import { cn } from '@/lib/utils'
 import { LoadingCards } from '@/components/LoadingCards'
 import { PageRetryContext } from '@/lib/pageRetry'
-import { StudentTutorBox } from '@/components/StudentTutorBox'
+
+// Not needed for the first paint: each loads when it is first shown (Ctrl+K, the first visit's tour, a student's page).
+const CommandPalette = lazy(() => import('@/components/CommandPalette').then((m) => ({ default: m.CommandPalette })))
+const GuidedTour = lazy(() => import('@/components/GuidedTour').then((m) => ({ default: m.GuidedTour })))
+const StudentTutorBox = lazy(() => import('@/components/StudentTutorBox').then((m) => ({ default: m.StudentTutorBox })))
 
 type Counts = Record<NavCount, number | null>
 
@@ -448,6 +450,9 @@ export function AppShell() {
   // "Reîncearcă" on a page that could not load: a new key remounts it, and it fetches what it shows again.
   const [retries, setRetries] = useState(0)
   const [searching, setSearching] = useState(false)
+  // The palette's chunk loads at the first Ctrl+K; from then on it stays mounted (adjusting state during render).
+  const [paletteMounted, setPaletteMounted] = useState(false)
+  if (searching && !paletteMounted) setPaletteMounted(true)
   const pageRef = usePageEnter(pathname)
   // A new page: focus goes to its content, so a screen reader starts there and Tab does not begin again in the menu.
   // A page that already put the focus somewhere of its own (a search box, the first answer) keeps it.
@@ -600,20 +605,31 @@ export function AppShell() {
           </PageRetryContext.Provider>
         </Suspense>
       </main>
-      <CommandPalette role={user.role} open={searching} onClose={() => setSearching(false)} />
+      {/* Mounted at the first Ctrl+K and kept: closing still animates and the loaded search list stays. */}
+      {paletteMounted && (
+        <Suspense fallback={null}>
+          <CommandPalette role={user.role} open={searching} onClose={() => setSearching(false)} />
+        </Suspense>
+      )}
       {withNav && <TabBar role={user.role} counts={counts} pathname={pathname} />}
       {/* A4: the first visit's tour, once per account (V88); never over a test being taken. */}
       {user.tourCompleted === false && !tourDismissed && !user.twoFactorSetupRequired && tourAllowedOn(pathname) && (
-        <GuidedTour
-          steps={tourSteps(user.role)}
-          onDone={() => {
-            setTourDismissed(true)
-            completeTour().then(refreshUser).catch(() => undefined)
-          }}
-        />
+        <Suspense fallback={null}>
+          <GuidedTour
+            steps={tourSteps(user.role)}
+            onDone={() => {
+              setTourDismissed(true)
+              completeTour().then(refreshUser).catch(() => undefined)
+            }}
+          />
+        </Suspense>
       )}
       {/* The student's AI box ("Nu înțeleg…"): renders nothing while the server has it switched off. */}
-      {user.role === 'STUDENT' && !pathname.endsWith('/take') && <StudentTutorBox />}
+      {user.role === 'STUDENT' && !pathname.endsWith('/take') && (
+        <Suspense fallback={null}>
+          <StudentTutorBox />
+        </Suspense>
+      )}
     </div>
   )
 }

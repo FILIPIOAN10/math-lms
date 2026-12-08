@@ -1,14 +1,18 @@
+import { lazy, Suspense } from 'react'
 import { Page } from '@/components/Page'
-import { ParentHome } from '@/components/home/ParentHome'
-import { PrincipalHome } from '@/components/home/PrincipalHome'
-import { StudentHome } from '@/components/home/StudentHome'
-import { TeacherHome } from '@/components/home/TeacherHome'
+import { LoadingCards } from '@/components/LoadingCards'
 import { TwoFactorRequired } from '@/components/TwoFactorRequired'
 import { useAuth } from '@/context/AuthContext'
 import { InstallBanner } from '@/components/InstallApp'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { greeting } from '@/lib/home'
 import { PushOptInCard } from '@/components/PushOptInCard'
+
+// Each role's home is its own chunk: a student's phone never downloads the teacher's dashboard, and the reverse.
+const StudentHome = lazy(() => import('@/components/home/StudentHome').then((m) => ({ default: m.StudentHome })))
+const TeacherHome = lazy(() => import('@/components/home/TeacherHome').then((m) => ({ default: m.TeacherHome })))
+const ParentHome = lazy(() => import('@/components/home/ParentHome').then((m) => ({ default: m.ParentHome })))
+const PrincipalHome = lazy(() => import('@/components/home/PrincipalHome').then((m) => ({ default: m.PrincipalHome })))
 
 const SUBTITLES = {
   STUDENT: 'Iată ce ai de făcut.',
@@ -43,12 +47,14 @@ export function DashboardPage() {
       </div>
       <InstallBanner />
       <PushOptInCard />
-      {user.role === 'STUDENT' && <StudentHome />}
-      {/* F8: Acasă is not behind the staff gate, so it shows the same card instead of the server's 403s. */}
-      {(user.role === 'ADMIN' || user.role === 'TEACHER') &&
-        (user.twoFactorSetupRequired ? <TwoFactorRequired /> : <TeacherHome canApprove={user.role === 'ADMIN'} />)}
-      {user.role === 'PARENT' && <ParentHome />}
-      {user.role === 'PRINCIPAL' && <PrincipalHome />}
+      <Suspense fallback={<LoadingCards />}>
+        {user.role === 'STUDENT' && <StudentHome />}
+        {/* F8: Acasă is not behind the staff gate, so it shows the same card instead of the server's 403s. */}
+        {(user.role === 'ADMIN' || user.role === 'TEACHER') &&
+          (user.twoFactorSetupRequired ? <TwoFactorRequired /> : <TeacherHome canApprove={user.role === 'ADMIN'} />)}
+        {user.role === 'PARENT' && <ParentHome />}
+        {user.role === 'PRINCIPAL' && <PrincipalHome />}
+      </Suspense>
     </Page>
   )
 }

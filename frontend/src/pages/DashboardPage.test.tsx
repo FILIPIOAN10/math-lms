@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { clearToasts, readToasts } from '@/lib/toast'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { ApiError } from '@/lib/api'
 import type {
@@ -17,6 +17,16 @@ import type {
 
 const auth = vi.hoisted(() => ({ value: { user: null as User | null, loading: false } }))
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth.value }))
+
+// The role homes are lazy chunks: load them once up front, so a slow first transform never outlasts a findBy wait.
+beforeAll(async () => {
+  await Promise.all([
+    import('@/components/home/StudentHome'),
+    import('@/components/home/TeacherHome'),
+    import('@/components/home/ParentHome'),
+    import('@/components/home/PrincipalHome'),
+  ])
+})
 
 const api = vi.hoisted(() => ({
   getMyAssignments: vi.fn(),
