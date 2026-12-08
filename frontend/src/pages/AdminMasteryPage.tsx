@@ -141,130 +141,11 @@ export function AdminMasteryPage() {
           </Button>
         }
       />
-      <LeaderboardSwitch classId={id} />
-      <ClassAnnouncements classId={id} />
       {exportOpen && (
         <GradebookExportDialog open onClose={() => setExportOpen(false)} classId={id} className={className} />
       )}
       {error && <ErrorState message={error} />}
       {!grid && !error && <LoadingCards />}
-
-      {grid && grid.chapters.length === 0 && (
-        <p className="text-sm text-muted-foreground">Clasa nu are încă capitole. Adaugă cărți și capitole din Conținut.</p>
-      )}
-      {grid && grid.chapters.length > 0 && grid.students.length === 0 && (
-        <p className="text-sm text-muted-foreground">Niciun elev înscris în clasă.</p>
-      )}
-      {grid && grid.chapters.length > 0 && grid.students.length > 0 && (
-        <>
-          {!hasData && (
-            <p className="text-sm text-muted-foreground">
-              Nimic de afișat încă. Leagă testele de capitole (la „Editează detaliile” sau la fiecare întrebare) — doar
-              răspunsurile la întrebările cu capitol intră pe hartă.
-            </p>
-          )}
-          <Card>
-            <CardContent className="overflow-x-auto p-0">
-              <table aria-label="Nivel pe capitole" className="w-full border-collapse text-sm">
-                <thead>
-                  <tr>
-                    <th rowSpan={2} scope="col" className="sticky left-0 z-10 bg-card px-3 py-2 text-left font-medium">Elev</th>
-                    {books.map((book, i) => (
-                      <th key={`${book.title}-${i}`} colSpan={book.span} scope="colgroup"
-                          className="border-l px-3 pt-2 text-center text-xs font-medium text-muted-foreground">
-                        {book.title}
-                      </th>
-                    ))}
-                  </tr>
-                  <tr>
-                    {grid.chapters.map((chapter) => (
-                      <th key={chapter.id} scope="col" className="border-l px-3 pb-2 text-center font-medium whitespace-nowrap">
-                        {chapter.title}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {grid.students.map((student) => (
-                    <tr key={student.studentId} className="border-t">
-                      <th scope="row" className="sticky left-0 z-10 bg-card px-3 py-2 text-left font-medium whitespace-nowrap">
-                        <Link to={`/admin/students/${student.studentId}`} className="hover:underline">{student.fullName}</Link>
-                      </th>
-                      {student.cells.map((cell, i) => {
-                        const level = masteryLevel(cell.percent)
-                        const chapter = grid.chapters[i]
-                        const label = cell.percent === null
-                          ? `${student.fullName}, ${chapter.title}: ${MASTERY_LABELS.none}`
-                          : `${student.fullName}, ${chapter.title}: ${cell.percent}%, ${MASTERY_LABELS[level]}`
-                        return (
-                          <td key={cell.chapterId} aria-label={label} title={label}
-                              className={`border-l px-3 py-2 text-center font-medium tabular-nums ${MASTERY_TONES[level]}`}>
-                            {cell.percent === null ? '—' : `${cell.percent}%`}
-                          </td>
-                        )
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="border-t-2">
-                    <th scope="row" className="sticky left-0 z-10 bg-card px-3 py-2 text-left font-medium">Media clasei</th>
-                    {grid.chapters.map((chapter, i) => (
-                      <ClassAverageCell key={chapter.id} average={average(grid, i)} />
-                    ))}
-                  </tr>
-                  <tr className="border-t">
-                    <th scope="row" className="sticky left-0 z-10 bg-card px-3 py-2 text-left font-medium">Recuperare</th>
-                    {grid.chapters.map((chapter, i) => {
-                      const weak = weakStudentIds(grid, i).length
-                      return (
-                        <td key={chapter.id} className="border-l px-2 py-1 text-center">
-                          <Button type="button" size="sm" variant={weak > 0 ? 'outline' : 'ghost'}
-                                  aria-label={`Temă de recuperare la ${chapter.title}`}
-                                  onClick={() => openCatchUp(i)}>
-                            {weak > 0 ? `Temă (${weak})` : 'Temă'}
-                          </Button>
-                        </td>
-                      )
-                    })}
-                  </tr>
-                </tfoot>
-              </table>
-            </CardContent>
-          </Card>
-          <MasteryLegend />
-          <p className="text-xs text-muted-foreground">
-            „Temă (n)” dă o temă doar celor n elevi sub 50% la capitol; îi poți bifa sau debifa înainte.
-          </p>
-          {catchUpError && <p className="text-sm text-destructive">{catchUpError}</p>}
-          {given && (
-            <p role="status" className="text-sm">
-              Tema „{given.quizTitle}” a fost dată la {roCount(given.forStudents, 'elev', 'elevi')},
-              termen {formatDate(given.dueAt)}.{' '}
-              <Link to={`/admin/assignments?open=${given.id}`} className="underline">Vezi tema</Link>
-            </p>
-          )}
-          {catchUpColumn !== null && quizzes && (
-            <CatchUpDialog
-              open
-              onClose={() => setCatchUpColumn(null)}
-              grid={grid}
-              column={catchUpColumn}
-              classId={id}
-              quizzes={quizzes}
-              givenQuizIds={givenQuizIds}
-              onCreated={setGiven}
-              createCatchUpAssignment={createCatchUpAssignment}
-            />
-          )}
-        </>
-      )}
-
-      {enGoals && enGoals.some((r) => r.grade !== null || r.target !== null) && (
-        <HomeSection title="Nota estimată la EN și ținta">
-          <ClassGoalsTable rows={enGoals} />
-        </HomeSection>
-      )}
 
       {enGrid && enGrid.chapters.length > 0 && (
         <HomeSection title="Pe capitolele EN">
@@ -286,6 +167,131 @@ export function AdminMasteryPage() {
               createRecapCatchUp={createRecapCatchUp}
             />
           )}
+        </HomeSection>
+      )}
+
+      {enGoals && enGoals.some((r) => r.grade !== null || r.target !== null) && (
+        <HomeSection title="Nota estimată la EN și ținta">
+          <ClassGoalsTable rows={enGoals} />
+        </HomeSection>
+      )}
+
+      {/* The class's own chapters (books added in Conținut), after the EN maps: most classes work on the EN chapters. */}
+      {grid && (
+        <HomeSection title="Pe capitolele clasei">
+        {grid && grid.chapters.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            Clasa nu are încă capitole proprii. Le adaugi din <Link to="/admin/content" className="underline">Clase</Link>, cu cărțile lor.
+          </p>
+        )}
+        {grid && grid.chapters.length > 0 && grid.students.length === 0 && (
+          <p className="text-sm text-muted-foreground">Niciun elev înscris în clasă.</p>
+        )}
+        {grid && grid.chapters.length > 0 && grid.students.length > 0 && (
+          <>
+            {!hasData && (
+              <p className="text-sm text-muted-foreground">
+                Nimic de afișat încă. Leagă testele de capitole (la „Editează detaliile” sau la fiecare întrebare) — doar
+                răspunsurile la întrebările cu capitol intră pe hartă.
+              </p>
+            )}
+            <Card>
+              <CardContent className="overflow-x-auto p-0">
+                <table aria-label="Nivel pe capitole" className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr>
+                      <th rowSpan={2} scope="col" className="sticky left-0 z-10 bg-card px-3 py-2 text-left font-medium">Elev</th>
+                      {books.map((book, i) => (
+                        <th key={`${book.title}-${i}`} colSpan={book.span} scope="colgroup"
+                            className="border-l px-3 pt-2 text-center text-xs font-medium text-muted-foreground">
+                          {book.title}
+                        </th>
+                      ))}
+                    </tr>
+                    <tr>
+                      {grid.chapters.map((chapter) => (
+                        <th key={chapter.id} scope="col" className="border-l px-3 pb-2 text-center font-medium whitespace-nowrap">
+                          {chapter.title}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {grid.students.map((student) => (
+                      <tr key={student.studentId} className="border-t">
+                        <th scope="row" className="sticky left-0 z-10 bg-card px-3 py-2 text-left font-medium whitespace-nowrap">
+                          <Link to={`/admin/students/${student.studentId}`} className="hover:underline">{student.fullName}</Link>
+                        </th>
+                        {student.cells.map((cell, i) => {
+                          const level = masteryLevel(cell.percent)
+                          const chapter = grid.chapters[i]
+                          const label = cell.percent === null
+                            ? `${student.fullName}, ${chapter.title}: ${MASTERY_LABELS.none}`
+                            : `${student.fullName}, ${chapter.title}: ${cell.percent}%, ${MASTERY_LABELS[level]}`
+                          return (
+                            <td key={cell.chapterId} aria-label={label} title={label}
+                                className={`border-l px-3 py-2 text-center font-medium tabular-nums ${MASTERY_TONES[level]}`}>
+                              {cell.percent === null ? '—' : `${cell.percent}%`}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t-2">
+                      <th scope="row" className="sticky left-0 z-10 bg-card px-3 py-2 text-left font-medium">Media clasei</th>
+                      {grid.chapters.map((chapter, i) => (
+                        <ClassAverageCell key={chapter.id} average={average(grid, i)} />
+                      ))}
+                    </tr>
+                    <tr className="border-t">
+                      <th scope="row" className="sticky left-0 z-10 bg-card px-3 py-2 text-left font-medium">Recuperare</th>
+                      {grid.chapters.map((chapter, i) => {
+                        const weak = weakStudentIds(grid, i).length
+                        return (
+                          <td key={chapter.id} className="border-l px-2 py-1 text-center">
+                            <Button type="button" size="sm" variant={weak > 0 ? 'outline' : 'ghost'}
+                                    aria-label={`Temă de recuperare la ${chapter.title}`}
+                                    onClick={() => openCatchUp(i)}>
+                              {weak > 0 ? `Temă (${weak})` : 'Temă'}
+                            </Button>
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  </tfoot>
+                </table>
+              </CardContent>
+            </Card>
+            <MasteryLegend />
+            <p className="text-xs text-muted-foreground">
+              „Temă (n)” dă o temă doar celor n elevi sub 50% la capitol; îi poți bifa sau debifa înainte.
+            </p>
+            {catchUpError && <p className="text-sm text-destructive">{catchUpError}</p>}
+            {given && (
+              <p role="status" className="text-sm">
+                Tema „{given.quizTitle}” a fost dată la {roCount(given.forStudents, 'elev', 'elevi')},
+                termen {formatDate(given.dueAt)}.{' '}
+                <Link to={`/admin/assignments?open=${given.id}`} className="underline">Vezi tema</Link>
+              </p>
+            )}
+            {catchUpColumn !== null && quizzes && (
+              <CatchUpDialog
+                open
+                onClose={() => setCatchUpColumn(null)}
+                grid={grid}
+                column={catchUpColumn}
+                classId={id}
+                quizzes={quizzes}
+                givenQuizIds={givenQuizIds}
+                onCreated={setGiven}
+                createCatchUpAssignment={createCatchUpAssignment}
+              />
+            )}
+          </>
+        )}
+
         </HomeSection>
       )}
 
@@ -340,6 +346,18 @@ export function AdminMasteryPage() {
       )}
 
       <TutorQuestionsSection classId={id} />
+
+      {/* What the teacher sets for the class, after what the class has done: announcements and the leaderboard. */}
+      <HomeSection title="Pentru clasă">
+        <Card>
+          <CardContent className="space-y-4 py-4">
+            <ClassAnnouncements classId={id} />
+            <div className="border-t pt-4">
+              <LeaderboardSwitch classId={id} />
+            </div>
+          </CardContent>
+        </Card>
+      </HomeSection>
     </Page>
   )
 }
