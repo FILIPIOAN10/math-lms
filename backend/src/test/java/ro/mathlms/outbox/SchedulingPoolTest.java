@@ -2,6 +2,7 @@ package ro.mathlms.outbox;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
@@ -20,7 +21,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 class SchedulingPoolTest {
 
-    @Autowired private ThreadPoolTaskScheduler scheduler;
+    // the default pool of the short jobs; the AI jobs have their own (BackgroundWorkLimitsIntegrationTest)
+    @Autowired @Qualifier("taskScheduler") private ThreadPoolTaskScheduler scheduler;
 
     @Test
     void theSchedulerHasSeveralThreads() {
