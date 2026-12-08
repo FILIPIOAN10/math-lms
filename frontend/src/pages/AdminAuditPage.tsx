@@ -215,7 +215,7 @@ export function AdminAuditPage() {
 
       {entries && entries.length > 0 && (
         <Card>
-          <CardContent className="py-1">
+          <CardContent className="py-2">
             <ul className="divide-y" aria-label="Modificări, cele mai noi primele">
               {entries.map((entry) => (
                 <AuditRow key={entry.id} entry={entry} />

@@ -76,7 +76,7 @@ export function WeeklyDigestPage() {
           {digest.grades.length > 0 && (
             <HomeSection title="Note">
               <Card>
-                <CardContent className="divide-y py-1">
+                <CardContent className="divide-y py-2">
                   {digest.grades.map((g, i) => (
                     <p key={i} className="flex justify-between gap-3 py-2 text-sm">
                       <span className="min-w-0 truncate">{g.quizTitle}</span>

@@ -127,7 +127,7 @@ export function AdminEnChaptersPage() {
             return (
               <HomeSection key={area.value} title={area.label}>
                 <Card>
-                  <CardContent className="divide-y py-1">
+                  <CardContent className="divide-y py-2">
                     {rows.map(({ chapter: c, depth, first, last, childCount }) => (
                       <div
                         key={c.id}

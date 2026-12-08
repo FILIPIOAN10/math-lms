@@ -823,7 +823,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
 
             {aiOn && detailQuizId !== null && detail.status === 'SUBMITTED' && detail.items.some((i) => i.type === 'OPEN') && (
               <Card>
-                <CardContent className="py-2">
+                <CardContent className="py-3">
                   <AiAutoProposalsSwitch
                     key={detailQuizId}
                     quizId={detailQuizId}

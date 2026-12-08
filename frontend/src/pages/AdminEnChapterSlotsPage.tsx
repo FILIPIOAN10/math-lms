@@ -111,7 +111,7 @@ export function AdminEnChapterSlotsPage() {
       {saved && SUBJECTS.map((subject) => (
         <HomeSection key={subject.roman} title={subject.title}>
           <Card>
-            <CardContent className="divide-y py-1">
+            <CardContent className="divide-y py-2">
               {QUESTIONS.map((n) => {
                 const place = `${subject.roman}.${n}`
                 return (

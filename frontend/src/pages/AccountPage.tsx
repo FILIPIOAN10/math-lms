@@ -508,7 +508,7 @@ function SessionsSection({ sessions, failed, signingOut, reload, onLogoutAll }: 
       action={<Button size="sm" variant="outline" onClick={onLogoutAll} disabled={signingOut}>Deconectează-te de peste tot</Button>}
     >
       <Card>
-        <CardContent className="divide-y py-1">
+        <CardContent className="divide-y py-2">
           {failed ? (
             <LoadFailed onRetry={() => void reload()} />
           ) : sessions === null ? (

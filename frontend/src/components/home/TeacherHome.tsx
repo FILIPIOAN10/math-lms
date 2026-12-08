@@ -187,7 +187,7 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
                 }
               >
                 <Card>
-                  <CardContent className="divide-y py-1">
+                  <CardContent className="divide-y py-2">
                     {data.toGrade.slice(0, GRADING_PREVIEW).map((a) => (
                       <Link
                         key={a.attemptId}

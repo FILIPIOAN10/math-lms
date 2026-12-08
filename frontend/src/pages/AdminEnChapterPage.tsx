@@ -219,7 +219,7 @@ export function AdminEnChapterPage() {
                   Textul fiecărui subcapitol se scrie sau se corectează pe pagina lui: apasă „Editează”, apoi „Editează capitolul”.
                 </p>
                 <Card>
-                  <CardContent className="divide-y py-1">
+                  <CardContent className="divide-y py-2">
                     {page.sections.map((section) => (
                       <div
                         key={section.id}
