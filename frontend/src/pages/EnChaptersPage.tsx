@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { useEffect, useState } from 'react'
+import { useMemo } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { useCached } from '@/lib/useCached'
 import { EmptyState } from '@/components/EmptyState'
@@ -16,6 +16,7 @@ import { errorMessage } from '@/lib/errors'
 import { MASTERY_LABELS, masteryLevel, masteryTones } from '@/lib/mastery'
 import { cn } from '@/lib/utils'
 import { LoadingCards } from '@/components/LoadingCards'
+import { StaleNote } from '@/components/StaleNote'
 
 /**
  * The EN chapter pages, as students and parents browse them: algebra, then geometry. A chapter whose page the teacher
@@ -32,20 +33,12 @@ export function EnChaptersPage() {
   const cached = useCached<EnChapterSummary[]>('en-chapters', listEnChapters)
   const chapters = cached.data
   const error = cached.error && !chapters ? errorMessage(cached.error) : null
-  const [mine, setMine] = useState<ReadonlyMap<number, EnChapterMastery>>(new Map())
-
-  useEffect(() => {
-    let cancelled = false
-    // The marks are a help, not the page: without them the list still works.
-    if (isStudent) {
-      getMyEnMastery()
-        .then((rows) => !cancelled && setMine(new Map(rows.map((r) => [r.chapterId, r]))))
-        .catch(() => undefined)
-    }
-    return () => {
-      cancelled = true
-    }
-  }, [isStudent])
+  // The marks are a help, not the page: without them the list still works. Same cache entry as "Progresul meu".
+  const marks = useCached<EnChapterMastery[]>(isStudent ? 'my-en-mastery' : null, getMyEnMastery).data
+  const mine = useMemo<ReadonlyMap<number, EnChapterMastery>>(
+    () => new Map((marks ?? []).map((r) => [r.chapterId, r])),
+    [marks],
+  )
 
   const roots = chapters ? rootsOf(chapters) : []
   const toRevise = roots
@@ -59,6 +52,7 @@ export function EnChaptersPage() {
         description="Materia și modele rezolvate pentru fiecare tip de exercițiu de la Evaluarea Națională."
       />
       {error && <ErrorState message={error} />}
+      {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
       {!chapters && !error && <LoadingCards />}
       {toRevise.length > 0 && (
         <section

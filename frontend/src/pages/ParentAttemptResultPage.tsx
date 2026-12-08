@@ -1,5 +1,4 @@
 import { Page } from '@/components/Page'
-import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AttemptResultView } from '@/components/AttemptResultView'
 import { ErrorState } from '@/components/ErrorState'
@@ -7,23 +6,18 @@ import { getChildAttemptResult, type AttemptResultViewDto } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { LoadingCards } from '@/components/LoadingCards'
+import { useCached } from '@/lib/useCached'
+import { StaleNote } from '@/components/StaleNote'
 
 /** A child's result as the parent sees it — same view as the student's, worded for the parent. */
 export function ParentAttemptResultPage() {
   const { childId, attemptId } = useParams<{ childId: string; attemptId: string }>()
-  const [result, setResult] = useState<AttemptResultViewDto | null>(null)
+  // Shown at once on the way back to it, then refreshed (lib/useCached).
+  const { data: result, error, reload, stale } = useCached<AttemptResultViewDto>(
+    `child-attempt-result:${childId}:${attemptId}`,
+    () => getChildAttemptResult(Number(childId), Number(attemptId)),
+  )
   usePageTitle(result ? `Rezultat · ${result.quizTitle}` : 'Rezultat')
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    getChildAttemptResult(Number(childId), Number(attemptId))
-      .then((r) => !cancelled && setResult(r))
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-    return () => {
-      cancelled = true
-    }
-  }, [childId, attemptId])
 
   return (
     <Page width="read">
@@ -36,8 +30,9 @@ export function ParentAttemptResultPage() {
         </Link>
       </div>
 
-      {error && <ErrorState message={error} />}
-      {!result && !error && <LoadingCards />}
+      {error !== null && !result && <ErrorState message={errorMessage(error)} />}
+      {stale && <StaleNote onRetry={() => void reload()} />}
+      {!result && error === null && <LoadingCards />}
 
       {result && <AttemptResultView result={result} audience="parent" />}
     </Page>

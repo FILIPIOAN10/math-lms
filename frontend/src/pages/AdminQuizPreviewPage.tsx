@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment } from 'react'
 import { useParams } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
 import { ErrorState } from '@/components/ErrorState'
@@ -17,6 +17,8 @@ import { optionRadioClass, optionRowClass, readingTextClass } from '@/lib/formCl
 import { cn } from '@/lib/utils'
 import { numberItems } from '@/lib/sections'
 import { usePageTitle } from '@/lib/usePageTitle'
+import { useCached } from '@/lib/useCached'
+import { StaleNote } from '@/components/StaleNote'
 
 /**
  * "Vezi ca elev": the test the way a student reads it, numbered and grouped the same, with the right answers and the
@@ -25,19 +27,11 @@ import { usePageTitle } from '@/lib/usePageTitle'
 export function AdminQuizPreviewPage() {
   const { quizId } = useParams<{ quizId: string }>()
   const id = Number(quizId)
-  const [quiz, setQuiz] = useState<QuizDetail | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  // Shown at once on the way back to it, then refreshed: an edit made meanwhile shows a moment later (lib/useCached).
+  const cached = useCached<QuizDetail>(`quiz-preview:${id}`, () => getQuiz(id))
+  const quiz = cached.data
+  const error = cached.error !== null && !quiz ? errorMessage(cached.error) : null
   usePageTitle(quiz ? `Vezi ca elev · ${quiz.title}` : 'Vezi ca elev')
-
-  useEffect(() => {
-    let cancelled = false
-    getQuiz(id)
-      .then((q) => !cancelled && setQuiz(q))
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-    return () => {
-      cancelled = true
-    }
-  }, [id])
 
   const total = quiz?.items.reduce((sum, item) => sum + item.points, 0) ?? 0
 
@@ -53,6 +47,7 @@ export function AdminQuizPreviewPage() {
         ]}
       />
       {error && <ErrorState message={error} />}
+      {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
       {!quiz && !error && <LoadingCards />}
       {quiz && (
         <>

@@ -1,5 +1,4 @@
 import { Page } from '@/components/Page'
-import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AttemptResultView } from '@/components/AttemptResultView'
 import { ErrorState } from '@/components/ErrorState'
@@ -9,35 +8,28 @@ import { clearFlags } from '@/lib/flags'
 import { NAV_COUNTS_CHANGED } from '@/lib/roles'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { LoadingCards } from '@/components/LoadingCards'
+import { useCached } from '@/lib/useCached'
+import { StaleNote } from '@/components/StaleNote'
 
 /** The student's own result (Q8 backend): score, per-item right/wrong, and the barem after submit. */
 export function AttemptResultPage() {
   const { attemptId } = useParams<{ attemptId: string }>()
-  const [result, setResult] = useState<AttemptResultViewDto | null>(null)
+  // Shown at once on the way back to it, then refreshed (lib/useCached).
+  const { data: result, error, reload, stale } = useCached<AttemptResultViewDto>(`attempt-result:${attemptId}`, () =>
+    getAttemptResult(Number(attemptId)).then((r) => {
+      // A paper with a result is handed in: its "Revin la ea" marks are done with, even when it was handed in by the
+      // clock or on another device and the take page never got to drop them.
+      clearFlags(r.attemptId)
+      // S3: a graded test opened here is no longer "Nou" - and the number next to "Testele mele" drops now.
+      if (r.mode === 'TEST' && r.status === 'GRADED') {
+        markResultSeen(r.attemptId)
+          .then(() => window.dispatchEvent(new Event(NAV_COUNTS_CHANGED)))
+          .catch(() => undefined) // only a hint: the result itself is already on screen
+      }
+      return r
+    }),
+  )
   usePageTitle(result ? `Rezultat · ${result.quizTitle}` : 'Rezultat')
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    getAttemptResult(Number(attemptId))
-      .then((r) => {
-        if (cancelled) return
-        setResult(r)
-        // A paper with a result is handed in: its "Revin la ea" marks are done with, even when it was handed in by the
-        // clock or on another device and the take page never got to drop them.
-        clearFlags(r.attemptId)
-        // S3: a graded test opened here is no longer "Nou" - and the number next to "Testele mele" drops now.
-        if (r.mode === 'TEST' && r.status === 'GRADED') {
-          markResultSeen(r.attemptId)
-            .then(() => window.dispatchEvent(new Event(NAV_COUNTS_CHANGED)))
-            .catch(() => undefined) // only a hint: the result itself is already on screen
-        }
-      })
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-    return () => {
-      cancelled = true
-    }
-  }, [attemptId])
 
   return (
     <Page width="read">
@@ -47,8 +39,9 @@ export function AttemptResultPage() {
         </Link>
       </div>
 
-      {error && <ErrorState message={error} />}
-      {!result && !error && <LoadingCards />}
+      {error !== null && !result && <ErrorState message={errorMessage(error)} />}
+      {stale && <StaleNote onRetry={() => void reload()} />}
+      {!result && error === null && <LoadingCards />}
 
       {result && <AttemptResultView result={result} />}
     </Page>

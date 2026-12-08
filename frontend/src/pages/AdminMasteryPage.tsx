@@ -1,7 +1,7 @@
 import { Page } from '@/components/Page'
 import { LeaderboardSwitch } from '@/components/Gamification'
 import { ClassAnnouncements } from '@/components/Announcements'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
 import { ErrorState } from '@/components/ErrorState'
@@ -26,6 +26,8 @@ import { GradebookExportDialog } from '@/components/GradebookExportDialog'
 import { classAverage, MASTERY_LABELS, MASTERY_TONES, masteryLevel } from '@/lib/mastery'
 import { LoadingCards } from '@/components/LoadingCards'
 import { TutorQuestionsSection } from '@/components/TutorQuestionsSection'
+import { useCached } from '@/lib/useCached'
+import { StaleNote } from '@/components/StaleNote'
 
 /** The class average of one chapter: the mean percent of the students who have data there. */
 function average(grid: ClassMastery, column: number) {
@@ -40,18 +42,20 @@ function average(grid: ClassMastery, column: number) {
 export function AdminMasteryPage() {
   const { classId } = useParams<{ classId: string }>()
   const id = Number(classId)
-  const [grid, setGrid] = useState<ClassMastery | null>(null)
-  const [className, setClassName] = useState<string | null>(null)
-  const [reviewRetry, setReviewRetry] = useState(0)
-  // Each answer is tagged with the request it belongs to, so another class's (or an older try's) review never shows.
-  const reviewKey = `${id}:${reviewRetry}`
-  const [reviewResult, setReviewResult] = useState<
-    { key: string; data?: StudentReviewStatus[]; error?: string } | null
-  >(null)
-  const review = reviewResult?.key === reviewKey ? (reviewResult.data ?? null) : null
-  const reviewError = reviewResult?.key === reviewKey ? (reviewResult.error ?? null) : null
-  const [enGrid, setEnGrid] = useState<EnClassMastery | null>(null)
-  const [enGoals, setEnGoals] = useState<ClassGoalRow[] | null>(null)
+  // Each part is keyed by the class: another class never shows this one's data, and going back to a class shows what
+  // was loaded last time at once, then refreshes it (lib/useCached).
+  const gridC = useCached<ClassMastery>(`class-mastery:${id}`, () => getClassMastery(id))
+  const grid = gridC.data
+  const error = gridC.error !== null && !grid ? errorMessage(gridC.error) : null
+  // only for the title: the page works without it
+  const className = useCached('classes', listClasses).data?.find((c) => c.id === id)?.name ?? null
+  // The daily review on its own, so a failure says so here and "Reîncearcă" loads only this part again.
+  const reviewC = useCached<StudentReviewStatus[]>(`class-review:${id}`, () => getClassReview(id))
+  const review = reviewC.data
+  const reviewError = reviewC.error !== null && !review ? errorMessage(reviewC.error) : null
+  // extras: the class chapters above still work without the EN grid and „Ținta la EN"
+  const enGrid = useCached<EnClassMastery>(`class-en-mastery:${id}`, () => getClassEnMastery(id)).data
+  const enGoals = useCached<ClassGoalRow[]>(`class-en-goals:${id}`, () => getClassEnGoals(id)).data
   // Catch-up homework from the collection („Teme recapitulative”), from the EN grid: the column, approved counts, result.
   const [recapColumn, setRecapColumn] = useState<number | null>(null)
   const [recapCounts, setRecapCounts] = useState<Record<number, number> | null>(null)
@@ -70,7 +74,6 @@ export function AdminMasteryPage() {
       setRecapError(errorMessage(e))
     }
   }
-  const [error, setError] = useState<string | null>(null)
   // Catch-up homework: the chapter column whose dialog is open, the quizzes it offers (loaded on first open), the result.
   const [catchUpColumn, setCatchUpColumn] = useState<number | null>(null)
   const [quizzes, setQuizzes] = useState<QuizSummary[] | null>(null)
@@ -92,36 +95,6 @@ export function AdminMasteryPage() {
       })
       .catch((e) => setCatchUpError(errorMessage(e)))
   }
-
-  useEffect(() => {
-    let cancelled = false
-    getClassMastery(id)
-      .then((g) => !cancelled && setGrid(g))
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-    listClasses()
-      .then((list) => !cancelled && setClassName(list.find((c) => c.id === id)?.name ?? null))
-      .catch(() => undefined)
-    getClassEnMastery(id)
-      .then((g) => !cancelled && setEnGrid(g))
-      .catch(() => undefined) // the class chapters above still work without it
-    getClassEnGoals(id)
-      .then((g) => !cancelled && setEnGoals(g))
-      .catch(() => undefined) // „Ținta la EN" is extra: the grids work without it
-    return () => {
-      cancelled = true
-    }
-  }, [id])
-
-  // The daily review on its own, so a failure says so here and "Reîncearcă" loads only this part again.
-  useEffect(() => {
-    let cancelled = false
-    getClassReview(id)
-      .then((r) => !cancelled && setReviewResult({ key: reviewKey, data: r }))
-      .catch((e) => !cancelled && setReviewResult({ key: reviewKey, error: errorMessage(e) }))
-    return () => {
-      cancelled = true
-    }
-  }, [id, reviewKey])
 
   const title = className ? `Pe capitole — ${className}` : 'Pe capitole'
   const books: { title: string; span: number }[] = []
@@ -148,6 +121,7 @@ export function AdminMasteryPage() {
         <GradebookExportDialog open onClose={() => setExportOpen(false)} classId={id} className={className} />
       )}
       {error && <ErrorState message={error} />}
+      {gridC.stale && <StaleNote onRetry={() => void gridC.reload()} />}
       {!grid && !error && <LoadingCards />}
 
       {enGrid && enGrid.chapters.length > 0 && (
@@ -300,7 +274,7 @@ export function AdminMasteryPage() {
 
       {reviewError && (
         <HomeSection title="Recapitulare zilnică">
-          <PageRetryContext.Provider value={() => setReviewRetry((n) => n + 1)}>
+          <PageRetryContext.Provider value={() => void reviewC.reload()}>
             <ErrorState message={reviewError} kind="server" />
           </PageRetryContext.Provider>
         </HomeSection>

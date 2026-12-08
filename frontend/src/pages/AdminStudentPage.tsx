@@ -1,7 +1,6 @@
 import { Page } from '@/components/Page'
 import { StudentMistakesSection } from '@/components/mistakes/MistakeSummaries'
 import { LoadFailed } from '@/components/LoadFailed'
-import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
@@ -41,6 +40,8 @@ import { formatDate } from '@/lib/format'
 import { scoreLine } from '@/lib/grades'
 import { LoadingCards } from '@/components/LoadingCards'
 import { SimulationsSection } from '@/components/SimulationsSection'
+import { useCached } from '@/lib/useCached'
+import { StaleNote } from '@/components/StaleNote'
 
 /** Where the teacher reads (and, while it waits, grades) one paper: the grading screen opened on it. */
 const paperHref = (attemptId: number) => `/admin/grading?attempt=${attemptId}`
@@ -59,45 +60,24 @@ interface StudentData {
  */
 export function AdminStudentPage() {
   const { studentId } = useParams<{ studentId: string }>()
-  const [data, setData] = useState<StudentData | null>(null)
-  const [mastery, setMastery] = useState<ChapterMastery[] | null>(null)
-  const [enMastery, setEnMastery] = useState<EnChapterMastery[] | null>(null)
-  const [review, setReview] = useState<ReviewStatus | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  // the chapter views are extras: a failure says so instead of looking like no data, and can be retried
-  const [extrasFailed, setExtrasFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    const id = Number(studentId)
-    // another student: never show the previous one while this one loads
-    setData(null)
-    setMastery(null)
-    setEnMastery(null)
-    setReview(null)
-    setError(null)
-    setExtrasFailed(false)
-    Promise.all([getStudentProfile(id), getStudentAttempts(id), getStudentAssignments(id), getStudentProgress(id)])
-      .then(([profile, attempts, assignments, progress]) => {
-        if (!cancelled) setData({ profile, attempts, assignments, progress })
-      })
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-    // The two derived views are extras: the page works without them.
-    getStudentMastery(id)
-      .then((m) => !cancelled && setMastery(m))
-      .catch(() => !cancelled && setExtrasFailed(true))
-    getStudentEnMastery(id)
-      .then((m) => !cancelled && setEnMastery(m))
-      .catch(() => !cancelled && setExtrasFailed(true))
-    getStudentReview(id)
-      .then((r) => !cancelled && setReview(r))
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [studentId, attempt])
+  const id = Number(studentId)
+  // Each student has their own keys: another student's page never shows the previous one while it loads, and going
+  // back to a student shows what was loaded last time at once, then refreshes it (lib/useCached).
+  const core = useCached<StudentData>(`student:${studentId}`, async () => {
+    const [profile, attempts, assignments, progress] = await Promise.all([
+      getStudentProfile(id), getStudentAttempts(id), getStudentAssignments(id), getStudentProgress(id),
+    ])
+    return { profile, attempts, assignments, progress }
+  })
+  const data = core.data
+  const error = core.error !== null && !data ? errorMessage(core.error) : null
+  // The two derived views are extras: the page works without them. A failure says so instead of looking like no data.
+  const masteryC = useCached<ChapterMastery[]>(`student-mastery:${studentId}`, () => getStudentMastery(id))
+  const mastery = masteryC.data
+  const enMasteryC = useCached<EnChapterMastery[]>(`student-en-mastery:${studentId}`, () => getStudentEnMastery(id))
+  const enMastery = enMasteryC.data
+  const extrasFailed = (masteryC.error !== null && !mastery) || (enMasteryC.error !== null && !enMastery)
+  const review = useCached<ReviewStatus>(`student-review:${studentId}`, () => getStudentReview(id)).data
 
   const name = data?.profile.fullName ?? 'Elev'
 
@@ -115,6 +95,7 @@ export function AdminStudentPage() {
       />
 
       {error && <ErrorState message={error} />}
+      {core.stale && <StaleNote onRetry={() => void core.reload()} />}
       {!data && !error && <LoadingCards />}
 
       {data && (
@@ -175,7 +156,7 @@ export function AdminStudentPage() {
               Toate statisticile <span className="font-normal text-muted-foreground">(pe capitole, EN, progres în timp)</span>
             </summary>
             <div className="space-y-4 px-4 pb-4">
-              {extrasFailed && <LoadFailed message="Statisticile pe capitole nu s-au încărcat." onRetry={() => { setExtrasFailed(false); setAttempt((n) => n + 1) }} />}
+              {extrasFailed && <LoadFailed message="Statisticile pe capitole nu s-au încărcat." onRetry={() => { void masteryC.reload(); void enMasteryC.reload() }} />}
               {mastery && (
                 <HomeSection title="Pe capitole">
                   <Card>

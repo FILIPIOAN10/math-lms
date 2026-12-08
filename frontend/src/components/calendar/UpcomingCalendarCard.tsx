@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { getCalendarEvents, type CalendarEvent } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { useCached } from '@/lib/useCached'
 
 const key = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const dayLabel = new Intl.DateTimeFormat('ro-RO', { weekday: 'short', day: 'numeric', month: 'short' })
@@ -19,15 +19,12 @@ function localEventDate(event: CalendarEvent): Date {
 
 /** A compact preview of the next seven days, shared by student and parent home pages. */
 export function UpcomingCalendarCard({ studentId }: { studentId?: number }) {
-  const [events, setEvents] = useState<CalendarEvent[] | null>(null)
-  useEffect(() => {
-    let cancelled = false
-    const today = new Date()
-    const to = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 6)
-    getCalendarEvents(key(today), key(to), studentId).then((list) => !cancelled && setEvents(list))
-      .catch(() => !cancelled && setEvents([]))
-    return () => { cancelled = true }
-  }, [studentId])
+  const today = new Date()
+  const from = key(today)
+  const to = key(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 6))
+  // Shown at once on the way back to a home, then refreshed; the dates are in the key, so tomorrow loads its own week.
+  const events = useCached<CalendarEvent[]>(`calendar-week:${studentId ?? 'mine'}:${from}`,
+    () => getCalendarEvents(from, to, studentId)).data
 
   if (!events || events.length === 0) return null
   return (

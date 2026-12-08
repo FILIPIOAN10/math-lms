@@ -1,5 +1,4 @@
 import { Page } from '@/components/Page'
-import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
@@ -9,6 +8,8 @@ import { getDifferentiatedLevels, type DifferentiatedLevels } from '@/lib/api'
 import { LEVEL_NAMES } from '@/lib/differentiation'
 import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
+import { useCached } from '@/lib/useCached'
+import { StaleNote } from '@/components/StaleNote'
 
 /**
  * 7.2: a differentiated homework's result per level - each student's best graded share on their own test, the level's
@@ -16,22 +17,13 @@ import { formatDate } from '@/lib/format'
  */
 export function DifferentiatedLevelsPage() {
   const id = Number(useParams().id)
-  const [data, setData] = useState<DifferentiatedLevels | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  // Another id has another key: the old data never shows while this one loads (lib/useCached).
+  const { data, error, reload, stale } = useCached<DifferentiatedLevels>(`differentiated-levels:${id}`,
+    () => getDifferentiatedLevels(id))
 
-  useEffect(() => {
-    let cancelled = false
-    // another id: drop the old data at once and ignore its late answer
-    setData(null)
-    setError(null)
-    getDifferentiatedLevels(id).then((d) => !cancelled && setData(d)).catch((e) => !cancelled && setError(errorMessage(e)))
-    return () => {
-      cancelled = true
-    }
-  }, [id])
-
-  if (error) return <Page width="read"><ErrorState message={error} /></Page>
-  if (!data) return <Page width="read"><LoadingCards /></Page>
+  if (!data) {
+    return <Page width="read">{error !== null ? <ErrorState message={errorMessage(error)} /> : <LoadingCards />}</Page>
+  }
   return (
     <Page width="read">
       <PageHeader
@@ -39,6 +31,7 @@ export function DifferentiatedLevelsPage() {
         description={`${data.className} · ${data.questionCount} întrebări de elev · termen ${formatDate(data.dueAt)} · ${data.chapters.join(', ')}`}
         actions={<Link to="/admin/assignments" className="text-sm text-primary underline-offset-4 hover:underline">Înapoi la teme</Link>}
       />
+      {stale && <StaleNote onRetry={() => void reload()} />}
       {data.levels.map((level) => (
         <Card key={level.level}>
           <CardContent className="space-y-2 py-3" data-testid={`level-${level.level}`}>

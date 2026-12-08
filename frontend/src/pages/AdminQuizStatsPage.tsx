@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -23,6 +23,8 @@ import { commonMistakes } from '@/lib/quizStats'
 import { roCount } from '@/lib/format'
 import { formatGrade, formatPoints, GRADE_FILL, GRADE_TEXT, gradeBand, romanianGrade, type GradeBand } from '@/lib/grades'
 import { cn } from '@/lib/utils'
+import { useCached } from '@/lib/useCached'
+import { StaleNote } from '@/components/StaleNote'
 
 /** A horizontal bar: `fraction` (0..1) of the track is filled, in `fill` (the brand colour by default). */
 function Bar({ fraction, fill = 'bg-primary' }: { fraction: number; fill?: string }) {
@@ -182,8 +184,12 @@ export function AdminQuizStatsPage() {
     pendingItem.current = itemId
     setTab('intrebari')
   }
-  const [stats, setStats] = useState<QuizStatsDto | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  // Shown at once on the way back to it, then refreshed (lib/useCached); after a change, reload().
+  const cached = useCached<QuizStatsDto>(`quiz-stats:${quizId}`, () => getQuizStats(Number(quizId)))
+  const stats = cached.data
+  // an action's own failure (changing the correct answer) wins over a load failure
+  const [actionError, setError] = useState<string | null>(null)
+  const error = actionError ?? (cached.error !== null && !stats ? errorMessage(cached.error) : null)
   const [notice, setNotice] = useState<string | null>(null)
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [aiOn, setAiOn] = useState(false) // "Propune cu AI" only where the server has the AI switched on
@@ -198,8 +204,6 @@ export function AdminQuizStatsPage() {
       return next
     })
 
-  const load = useCallback(() => getQuizStats(Number(quizId)), [quizId])
-
   useEffect(() => {
     getAiImportSettings()
       .then((s) => setAiOn(s.enabled))
@@ -208,16 +212,6 @@ export function AdminQuizStatsPage() {
       .then((s) => setTutorOn(s.enabled))
       .catch(() => undefined)
   }, [])
-
-  useEffect(() => {
-    let cancelled = false
-    load()
-      .then((s) => !cancelled && setStats(s))
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-    return () => {
-      cancelled = true
-    }
-  }, [load])
 
   /** A taken question keeps its answer everywhere else: this is the one place that changes it, and it says what follows. */
   async function makeCorrect(label: string, newAnswer: string, correct: () => Promise<{ changedGrades: number }>) {
@@ -231,7 +225,7 @@ export function AdminQuizStatsPage() {
     setNotice(null)
     try {
       const { changedGrades } = await correct()
-      setStats(await load())
+      await cached.reload()
       setNotice(`✓ Răspunsul corect e acum ${newAnswer}. ${changedGrades === 0
         ? 'Nicio notă nu s-a schimbat.' : `S-au schimbat ${roCount(changedGrades, 'notă', 'note')}.`}`)
     } catch (e) {
@@ -264,6 +258,7 @@ export function AdminQuizStatsPage() {
         />
 
         {error && <ErrorState message={error} />}
+        {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
         {!stats && !error && <LoadingCards />}
         {notice && <p role="status" data-testid="stats-notice" className="text-sm text-success-foreground">{notice}</p>}
 
@@ -395,7 +390,7 @@ export function AdminQuizStatsPage() {
                             tutorOn={tutorOn}
                             keyOpen={keyOpen.has(item.itemId)}
                             onMakeCorrect={(option) => void makeCorrect(label, `${option.letter})`, () => correctAnswerKey(item.itemId, option.id))}
-                            onMistakeSaved={() => void load().then(setStats).catch((e) => setError(errorMessage(e)))}
+                            onMistakeSaved={() => void cached.reload()}
                           />
                         )}
                         {item.type === 'NUMERIC' && stats.gradedAttempts > 0 && (

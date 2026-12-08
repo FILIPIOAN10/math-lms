@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
@@ -17,6 +16,7 @@ import {
 import { barPercent, formatGain, formatRange } from '@/lib/enPrediction'
 import { roCount } from '@/lib/format'
 import { goalLine } from '@/lib/studyPlan'
+import { useCached } from '@/lib/useCached'
 
 /**
  * „Ce notă iei la EN?": the estimated EN grade as a range on a 1 - 10 bar, and the chapters that would raise it most.
@@ -29,36 +29,24 @@ import { goalLine } from '@/lib/studyPlan'
  * else's links only where the page gives `planTo`. A target that cannot be read leaves the estimate as it was.
  */
 export function EnPredictionCard({ childId, studentId, planTo }: { childId?: number; studentId?: number; planTo?: string }) {
-  const [prediction, setPrediction] = useState<EnPrediction | null>(null)
-  const [goal, setGoal] = useState<EnGoalSummary | null>(null)
   const own = childId === undefined && studentId === undefined
   const planLink = own ? '/plan' : planTo
-
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    setPrediction(null)
-    setFailed(false)
-    const load = childId !== undefined
+  // Whose estimate this is decides the key: a child's or a student's never shows under another (lib/useCached).
+  const whose = childId !== undefined ? `child:${childId}` : studentId !== undefined ? `student:${studentId}` : 'mine'
+  const predictionC = useCached<EnPrediction>(`en-prediction:${whose}`, () =>
+    childId !== undefined
       ? getChildEnPrediction(childId)
-      : studentId !== undefined ? getStudentEnPrediction(studentId) : getMyEnPrediction()
-    const loadGoal = childId !== undefined
+      : studentId !== undefined ? getStudentEnPrediction(studentId) : getMyEnPrediction())
+  const prediction = predictionC.data
+  // A target that cannot be read leaves the estimate as it was.
+  const goal = useCached<EnGoalSummary>(`en-goal:${whose}`, () =>
+    childId !== undefined
       ? getChildEnGoal(childId)
-      : studentId !== undefined ? getStudentEnGoal(studentId) : getMyEnGoal()
-    load
-      .then((p) => !cancelled && setPrediction(p))
-      .catch(() => !cancelled && setFailed(true))
-    loadGoal
-      .then((g) => !cancelled && setGoal(g))
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [childId, studentId, attempt])
+      : studentId !== undefined ? getStudentEnGoal(studentId) : getMyEnGoal()).data
 
-  if (failed) return <LoadFailed message="Estimarea pentru EN nu s-a încărcat." onRetry={() => setAttempt((n) => n + 1)} />
+  if (predictionC.error !== null && !prediction) {
+    return <LoadFailed message="Estimarea pentru EN nu s-a încărcat." onRetry={() => void predictionC.reload()} />
+  }
   if (!prediction) return null
 
   const target = goal?.target ?? null

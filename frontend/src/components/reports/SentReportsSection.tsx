@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
 import { listSentReports, type SentReport } from '@/lib/api'
+import { useCached } from '@/lib/useCached'
 
 function day(iso: string) {
   const [y, m, d] = iso.split('-')
@@ -10,15 +10,8 @@ function day(iso: string) {
 
 /** 7.4: on the parent's page of a child, the reports the teacher sent for the parents' meetings (none: nothing shown). */
 export function SentReportsSection({ childId }: { childId: number }) {
-  const [reports, setReports] = useState<SentReport[]>([])
-
-  useEffect(() => {
-    let cancelled = false
-    listSentReports(childId).then((list) => !cancelled && setReports(list)).catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [childId])
+  // Shown at once on the way back, then refreshed (lib/useCached); a list that cannot load is simply left out.
+  const reports = useCached<SentReport[]>(`sent-reports:${childId}`, () => listSentReports(childId)).data ?? []
 
   if (reports.length === 0) return null
   return (

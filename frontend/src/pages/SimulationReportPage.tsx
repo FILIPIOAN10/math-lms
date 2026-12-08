@@ -1,5 +1,4 @@
 import { Page } from '@/components/Page'
-import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
@@ -11,27 +10,20 @@ import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
 import { formatGrade, minutesLine } from '@/lib/simulation'
 import { usePageTitle } from '@/lib/usePageTitle'
+import { useCached } from '@/lib/useCached'
+import { StaleNote } from '@/components/StaleNote'
 
 /** The report after a simulation (6.3): the grade against the target, time per section, where points were lost. */
 export function SimulationReportPage() {
   usePageTitle('Raportul simulării')
   const attemptId = Number(useParams().attemptId)
-  const [report, setReport] = useState<SimulationReport | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  // Another id has another key: the old report never shows while this one loads (lib/useCached).
+  const { data: report, error, reload, stale } = useCached<SimulationReport>(`simulation-report:${attemptId}`,
+    () => getSimulationReport(attemptId))
 
-  useEffect(() => {
-    let cancelled = false
-    // another id: drop the old data at once and ignore its late answer
-    setReport(null)
-    setError(null)
-    getSimulationReport(attemptId).then((d) => !cancelled && setReport(d)).catch((e) => !cancelled && setError(errorMessage(e)))
-    return () => {
-      cancelled = true
-    }
-  }, [attemptId])
-
-  if (error) return <Page width="read"><ErrorState message={error} /></Page>
-  if (!report) return <Page width="read"><LoadingCards /></Page>
+  if (!report) {
+    return <Page width="read">{error !== null ? <ErrorState message={errorMessage(error)} /> : <LoadingCards />}</Page>
+  }
 
   // Until the problems are graded the total is not final: the points so far (the grile) are the sections' sum.
   const points = report.score ?? report.sections.reduce((sum, s) => sum + s.points, 0)
@@ -40,6 +32,7 @@ export function SimulationReportPage() {
   return (
     <Page width="read">
       <PageHeader title="Raportul simulării" />
+      {stale && <StaleNote onRetry={() => void reload()} />}
       <Card>
         <CardContent className="space-y-2 py-4" data-testid="simulation-grade">
           {report.grade !== null ? (
