@@ -31,13 +31,21 @@ vi.mock('@/lib/image', () => ({
   cropImage: (file: File) => Promise.resolve(file),
 }))
 // pdf.js does not run in jsdom: a test sets the pages a PDF renders to; null = the browser cannot render it.
-const pdfPages = vi.hoisted(() => ({ images: null as File[] | null }))
-vi.mock('@/lib/pdfPages', () => ({
-  pdfPageImages: async function* (file: File) {
-    if (pdfPages.images === null) throw new Error(`cannot render ${file.name}`)
-    for (const [i, image] of pdfPages.images.entries()) yield { file: image, page: i + 1, total: pdfPages.images.length }
-  },
-}))
+// slowAbove: drawing larger than this many pixels runs out of time.
+const pdfPages = vi.hoisted(() => ({ images: null as File[] | null, calls: [] as unknown[][], slowAbove: Infinity }))
+vi.mock('@/lib/pdfPages', () => {
+  class PdfProcessingError extends Error { override name = 'PdfProcessingError' }
+  class PdfTimeoutError extends PdfProcessingError {}
+  return {
+    PdfTimeoutError,
+    pdfPageImages: async function* (file: File, side: number, quality: number) {
+      pdfPages.calls.push([side, quality])
+      if (pdfPages.images === null) throw new Error(`cannot render ${file.name}`)
+      if (side > pdfPages.slowAbove) throw new PdfTimeoutError('Procesarea PDF-ului a depășit 30 de secunde.')
+      for (const [i, image] of pdfPages.images.entries()) yield { file: image, page: i + 1, total: pdfPages.images.length }
+    },
+  }
+})
 
 const done = (over: Partial<AiImport> = {}): AiImport => ({
   id: 5, status: 'DONE', pageCount: 1, pagesAvailable: true, itemCount: 2, error: null, schoolClassId: 8,
@@ -131,6 +139,64 @@ describe('AdminAiImportPage', () => {
     // the PDF goes too, only for its text layer (app.ai.savings.text-layer)
     await waitFor(() => expect(api.createAiImport).toHaveBeenCalledWith([pageOne, pageTwo], null, null,
       expect.objectContaining({ name: 'subiect.pdf' })))
+    pdfPages.images = null
+  })
+
+  it('draws PDF pages as large as photos, so a small drawing cut out of them stays legible', async () => {
+    const user = userEvent.setup()
+    pdfPages.images = [new File(['jpg1'], 'subiect-p01.jpg', { type: 'image/jpeg' })]
+    pdfPages.calls = []
+    api.createAiImport.mockResolvedValue(done({ status: 'QUEUED', items: null }))
+    renderAt('/admin/quizzes/ai-import')
+    await screen.findByText(/Azi mai poți trimite/)
+
+    await user.upload(screen.getByTestId('ai-gallery'), new File(['%PDF-1.7'], 'subiect.pdf', { type: 'application/pdf' }))
+    await user.click(screen.getByLabelText(/doar pagini din manual/))
+    await user.click(screen.getByRole('button', { name: 'Citește 1 fișier' }))
+
+    await waitFor(() => expect(api.createAiImport).toHaveBeenCalled())
+    expect(pdfPages.calls).toEqual([[3200, 0.92]])
+    pdfPages.images = null
+  })
+
+  it('draws the PDF again at the size the AI reads when large pages take too long', async () => {
+    const user = userEvent.setup()
+    const page = new File(['jpg1'], 'subiect-p01.jpg', { type: 'image/jpeg' })
+    pdfPages.images = [page]
+    pdfPages.calls = []
+    pdfPages.slowAbove = 1800
+    api.createAiImport.mockResolvedValue(done({ status: 'QUEUED', items: null }))
+    renderAt('/admin/quizzes/ai-import')
+    await screen.findByText(/Azi mai poți trimite/)
+
+    await user.upload(screen.getByTestId('ai-gallery'), new File(['%PDF-1.7'], 'subiect.pdf', { type: 'application/pdf' }))
+    await user.click(screen.getByLabelText(/doar pagini din manual/))
+    await user.click(screen.getByRole('button', { name: 'Citește 1 fișier' }))
+
+    await waitFor(() => expect(api.createAiImport).toHaveBeenCalledWith([page], null, null,
+      expect.objectContaining({ name: 'subiect.pdf' })))
+    expect(pdfPages.calls).toEqual([[3200, 0.92], [1800, 0.85]])
+    pdfPages.images = null
+    pdfPages.slowAbove = Infinity
+  })
+
+  it('sends large pages again smaller when together they pass the server cap', async () => {
+    const user = userEvent.setup()
+    const page = (i: number) => new File([new Uint8Array(3 * 1024 * 1024)], `p${i}.jpg`, { type: 'image/jpeg' })
+    pdfPages.images = Array.from({ length: 11 }, (_, i) => page(i)) // 33 MB of pages
+    api.getAiImportSettings.mockResolvedValue({ enabled: true, maxPages: 12, dailyPageLimit: 50, pagesUsedToday: 0 })
+    shrink.calls = []
+    api.createAiImport.mockResolvedValue(done({ status: 'QUEUED', items: null }))
+    renderAt('/admin/quizzes/ai-import')
+    await screen.findByText(/Azi mai poți trimite/)
+
+    await user.upload(screen.getByTestId('ai-gallery'), new File(['%PDF-1.7'], 'subiect.pdf', { type: 'application/pdf' }))
+    await user.click(screen.getByLabelText(/doar pagini din manual/))
+    await user.click(screen.getByRole('button', { name: 'Citește 1 fișier' }))
+
+    await waitFor(() => expect(api.createAiImport).toHaveBeenCalled())
+    expect(shrink.calls).toHaveLength(11)
+    expect(shrink.calls.every((args) => args[0] === 1800 && args[1] === 0.85)).toBe(true)
     pdfPages.images = null
   })
 

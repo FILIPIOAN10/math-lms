@@ -7,6 +7,7 @@ import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageOutputStream;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.awt.image.ConvolveOp;
 import java.awt.image.Kernel;
@@ -50,7 +51,7 @@ final class FigureCropper {
         g.fillRect(0, 0, figure.getWidth(), figure.getHeight());
         g.drawImage(image.getSubimage(x0, y0, x1 - x0, y1 - y0), 0, 0, null);
         g.dispose();
-        BufferedImage clean = enhance(figure);
+        BufferedImage clean = enhance(enlargeIfSmall(figure));
         byte[] png = png(clean);
         return png.length <= MAX_PNG_BYTES ? png : jpeg(clean);
     }
@@ -92,6 +93,34 @@ final class FigureCropper {
         }
         out.setRGB(0, 0, w, h, cleaned, 0, w);
         return sharpen(out);
+    }
+
+    /** A cut whose longer side is under this many pixels is enlarged before cleaning. */
+    static final int SMALL_SIDE = 400;
+    /** ...towards this longer side, at most {@link #MAX_ENLARGE} times. */
+    private static final int ENLARGED_SIDE = 800;
+    private static final double MAX_ENLARGE = 3.0;
+
+    /**
+     * A figure from a small page (a PDF drawn at a low size, a far-off photo) has letters a few pixels tall: darkened and
+     * sharpened as they are, they run together into blots. Enlarged smoothly first, the cleaning has room to keep them
+     * apart. It adds no detail, only room.
+     */
+    static BufferedImage enlargeIfSmall(BufferedImage image) {
+        int longer = Math.max(image.getWidth(), image.getHeight());
+        if (longer >= SMALL_SIDE) {
+            return image;
+        }
+        double scale = Math.min(MAX_ENLARGE, (double) ENLARGED_SIDE / longer);
+        int w = (int) Math.round(image.getWidth() * scale);
+        int h = (int) Math.round(image.getHeight() * scale);
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        g.drawImage(image, 0, 0, w, h, null);
+        g.dispose();
+        return out;
     }
 
     /** A light 3x3 sharpening (the weights add up to 1, so white stays white): crisper letters and vertices. */

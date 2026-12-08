@@ -13,6 +13,9 @@ export class PdfProcessingError extends Error {
   override name = 'PdfProcessingError'
 }
 
+/** The PDF took longer than its time limit: smaller pages may still fit. */
+export class PdfTimeoutError extends PdfProcessingError {}
+
 /** One page of a PDF, as an image file ready to upload. */
 export interface PdfPageImage {
   file: File
@@ -29,7 +32,7 @@ function within<T>(promise: Promise<T>, deadline: number, onTimeout: () => void)
   const remaining = deadline - Date.now()
   if (remaining <= 0) {
     onTimeout()
-    return Promise.reject(new PdfProcessingError('Procesarea PDF-ului a depășit 30 de secunde.'))
+    return Promise.reject(new PdfTimeoutError('Procesarea PDF-ului a depășit 30 de secunde.'))
   }
   let timer: ReturnType<typeof setTimeout> | undefined
   return Promise.race([
@@ -37,7 +40,7 @@ function within<T>(promise: Promise<T>, deadline: number, onTimeout: () => void)
     new Promise<T>((_, reject) => {
       timer = setTimeout(() => {
         onTimeout()
-        reject(new PdfProcessingError('Procesarea PDF-ului a depășit 30 de secunde.'))
+        reject(new PdfTimeoutError('Procesarea PDF-ului a depășit 30 de secunde.'))
       }, remaining)
     }),
   ]).finally(() => { if (timer) clearTimeout(timer) })

@@ -51,8 +51,9 @@ class FigureCropperTest {
         byte[] cut = FigureCropper.crop(page("jpg"), List.of(900, 950, 1000, 1000));
 
         BufferedImage figure = ImageIO.read(new ByteArrayInputStream(cut));
-        assertThat(figure.getWidth()).isEqualTo(100);
-        assertThat(figure.getHeight()).isEqualTo(100);
+        // 100x100 inside the page, then enlarged three times because it is small
+        assertThat(figure.getWidth()).isEqualTo(300);
+        assertThat(figure.getHeight()).isEqualTo(300);
     }
 
     @Test
@@ -76,6 +77,25 @@ class FigureCropperTest {
         assertThat(figure.getRGB(50, 50) & 0xFFFFFF).as("paper").isEqualTo(0xFFFFFF);
         assertThat(figure.getRGB(150, 500) & 0xFFFFFF).as("paper between the lines").isEqualTo(0xFFFFFF);
         assertThat(new Color(figure.getRGB(121, 500)).getRed()).as("ink, no lighter than it was").isLessThanOrEqualTo(70);
+    }
+
+    @Test
+    void aSmallCutIsEnlargedBeforeCleaningSoItsLettersDoNotRunTogether() throws IOException {
+        // 200 x 150 px of the page (x 600-800, y 200-350): too few pixels for the darkening and sharpening
+        byte[] cut = FigureCropper.crop(page("png"), List.of(200, 300, 350, 400));
+
+        BufferedImage figure = ImageIO.read(new ByteArrayInputStream(cut));
+        assertThat(figure.getWidth()).isEqualTo(600); // three times larger, the most it is enlarged
+        assertThat(figure.getHeight()).isEqualTo(450);
+        assertThat(new Color(figure.getRGB(300, 225)).getRed()).isLessThan(40); // still the drawing
+    }
+
+    @Test
+    void aCutOfDecentSizeKeepsItsPixels() throws IOException {
+        // 400 px wide: enough to clean as it is
+        BufferedImage figure = ImageIO.read(new ByteArrayInputStream(
+                FigureCropper.crop(page("png"), List.of(200, 300, 500, 500))));
+        assertThat(figure.getWidth()).isEqualTo(400);
     }
 
     @Test

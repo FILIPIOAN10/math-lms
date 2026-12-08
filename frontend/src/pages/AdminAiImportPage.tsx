@@ -45,7 +45,7 @@ import { errorMessage } from '@/lib/errors'
 import { formatDate, optionLetter, roCount } from '@/lib/format'
 import { shrinkImage, UPLOAD_SIDE } from '@/lib/image'
 import { checkPhoto, PHOTO_PROBLEM_TEXT, type PhotoProblem } from '@/lib/photoCheck'
-import { pdfPageImages } from '@/lib/pdfPages'
+import { pdfPageImages, PdfTimeoutError } from '@/lib/pdfPages'
 import { LoadingCards } from '@/components/LoadingCards'
 import { selectClass } from '@/lib/formClasses'
 
@@ -62,7 +62,38 @@ const PAGE_SIZE_LIMIT = 3.5 * 1024 * 1024
 
 async function importPhoto(file: File): Promise<File> {
   const large = await shrinkImage(file, IMPORT_SIDE, IMPORT_QUALITY)
-  return large.size <= PAGE_SIZE_LIMIT ? large : shrinkImage(file, IMPORT_SIDE, 0.8)
+  return underPageLimit(large)
+}
+
+/** A page too big for the server goes again more compressed, at the same size. */
+const underPageLimit = (page: File): Promise<File> =>
+  page.size <= PAGE_SIZE_LIMIT ? Promise.resolve(page) : shrinkImage(page, IMPORT_SIDE, 0.8)
+
+/**
+ * PDF pages drawn as large as photos, so a small drawing cut out of them stays legible. Too slow to draw that large
+ * (the browser has 30 seconds), they are drawn again at the size the AI reads.
+ */
+async function drawPdfPages(file: File, limit: number): Promise<File[]> {
+  const draw = async (side: number, quality: number) => {
+    const drawn: File[] = []
+    for await (const page of pdfPageImages(file, side, quality, limit)) drawn.push(page.file)
+    return drawn
+  }
+  try {
+    return await Promise.all((await draw(IMPORT_SIDE, IMPORT_QUALITY)).map(underPageLimit))
+  } catch (e) {
+    if (e instanceof PdfTimeoutError) return draw(UPLOAD_SIDE, 0.85)
+    throw e
+  }
+}
+
+/** Large pages over the request cap all go again at the size the AI reads: the import still goes through. */
+async function withinRequestBudget(pages: File[]): Promise<File[]> {
+  const bytes = (files: File[]) => files.reduce((sum, f) => sum + f.size, 0)
+  if (bytes(pages) <= REQUEST_BUDGET) return pages
+  const smaller = await Promise.all(pages.map((f) => (isPdf(f) ? f : shrinkImage(f, UPLOAD_SIDE, 0.85))))
+  if (bytes(smaller) > SERVER_REQUEST_LIMIT) throw new Error('Paginile sunt prea mari pentru o singură trimitere. Trimite mai puține odată.')
+  return smaller
 }
 
 /** A PDF (scanned pages): sent as it is, the server renders its pages. Some browsers leave its type empty. */
@@ -74,6 +105,7 @@ const SOURCE_PDF_LIMIT = 8 * 1024 * 1024
 // The server refuses a request over 35 MB (spring.servlet.multipart.max-request-size): the extra PDF must never be
 // what pushes the pages over it, or the whole import fails instead of just going to the AI.
 const REQUEST_BUDGET = 30 * 1024 * 1024
+const SERVER_REQUEST_LIMIT = 35 * 1024 * 1024
 
 /** The one PDF the pages were drawn from, when that is all the teacher chose and it was drawn here. */
 function sourcePdfOf(files: File[], sent: File[]): File | null {
@@ -92,10 +124,9 @@ async function pagesToSend(files: File[], limit: number): Promise<File[]> {
       out.push(await importPhoto(file))
       continue
     }
-    const remaining = limit - out.length
-    const drawn: File[] = []
+    let drawn: File[]
     try {
-      for await (const page of pdfPageImages(file, UPLOAD_SIDE, 0.85, remaining)) drawn.push(page.file)
+      drawn = await drawPdfPages(file, limit - out.length)
     } catch (e) {
       // Too big, too many pages, not a PDF or too slow: say so. Anything else is this browser failing to draw a valid
       // PDF - then it goes as it is and the server renders it, within its own size, page and time limits.
@@ -106,7 +137,7 @@ async function pagesToSend(files: File[], limit: number): Promise<File[]> {
     }
     out.push(...drawn)
   }
-  return out
+  return withinRequestBudget(out)
 }
 
 const STATUS_LABEL: Record<AiImport['status'], string> = {
