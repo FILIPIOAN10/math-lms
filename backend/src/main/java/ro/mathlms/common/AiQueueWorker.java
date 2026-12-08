@@ -6,8 +6,8 @@ import org.slf4j.LoggerFactory;
 /**
  * Works through one {@link AiQueue} in the background: first fails the jobs a restart interrupted, then runs up to
  * {@code maxPerTick} waiting ones, one at a time (each is one provider call of up to a few minutes). Each queue keeps its
- * own {@code @Scheduled} subclass, so the queues run side by side on the scheduler's pool and a long grading call never
- * holds back an import. Does nothing while the feature is off or {@code app.ai.worker.enabled=false} (tests drive the
+ * own {@code @Scheduled} subclass on the AI scheduler (SchedulingConfig.AI_SCHEDULER), so the queues run side by side
+ * and a long grading call never holds back an import, nor the short jobs on the default pool. Does nothing while the feature is off or {@code app.ai.worker.enabled=false} (tests drive the
  * services directly), and a failing tick is logged, never thrown: it must not stop the scheduler thread.
  */
 public abstract class AiQueueWorker {

@@ -27,10 +27,14 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
-  # Every @Scheduled job shares this pool. Spring's default is ONE thread, so an AI import tick (several provider
-  # reads of up to ~2 min each) held back the timed-test auto-submit, the outbox emails and the reminders. Each
-  # fixed-delay job uses at most one thread at a time; 4 leaves room for the rest while the AI worker is busy.
+  # The short @Scheduled jobs share this pool (live tick, timed-test auto-submit, outbox, reminders). The AI jobs,
+  # each a provider call of up to a few minutes, run on their own pool (aiScheduler, app.ai.worker.scheduler-threads,
+  # see outbox/SchedulingConfig) so they can never take these threads.
   task:
+    # Boot's applicationTaskExecutor backs off when the app declares any Executor, and the two schedulers in
+    # outbox/SchedulingConfig are ones: keep it (password-reset emails and the lesson index run on it).
+    execution:
+      mode: force
     scheduling:
       pool:
         size: 4
@@ -59,6 +63,11 @@ spring:
           auth: true
           starttls:
             enable: true
+          # JavaMail waits forever by default. The outbox sends one email at a time, so a server that stops
+          # answering would hold every email behind it (password resets, reminders): give up and retry later.
+          connectiontimeout: ${SMTP_TIMEOUT_MS:10000}
+          timeout: ${SMTP_TIMEOUT_MS:10000}
+          writetimeout: ${SMTP_TIMEOUT_MS:10000}
 
   security:
     oauth2:

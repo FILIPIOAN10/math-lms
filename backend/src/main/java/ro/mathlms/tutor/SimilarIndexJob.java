@@ -3,6 +3,7 @@ package ro.mathlms.tutor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
+import ro.mathlms.outbox.SchedulingConfig;
 import org.springframework.stereotype.Component;
 
 /**
@@ -24,7 +25,8 @@ public class SimilarIndexJob {
         this.client = client;
     }
 
-    @Scheduled(cron = "${app.tutor.similar-index-cron:0 30 3 * * *}", zone = "Europe/Bucharest")
+    @Scheduled(cron = "${app.tutor.similar-index-cron:0 30 3 * * *}", zone = "Europe/Bucharest",
+            scheduler = SchedulingConfig.AI_SCHEDULER)
     public void run() {
         if (!properties.enabled()) {
             return;

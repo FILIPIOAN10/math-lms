@@ -2,6 +2,7 @@ package ro.mathlms.ingest;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
+import ro.mathlms.outbox.SchedulingConfig;
 import org.springframework.stereotype.Component;
 import ro.mathlms.aigrading.AiGradingProperties;
 import ro.mathlms.common.AiQueueWorker;
@@ -21,7 +22,8 @@ public class BaremWorker extends AiQueueWorker {
     }
 
     @Scheduled(fixedDelayString = "${app.ai.worker.interval-ms:3000}",
-            initialDelayString = "${app.ai.worker.initial-delay-ms:20000}")
+            initialDelayString = "${app.ai.worker.initial-delay-ms:20000}",
+            scheduler = SchedulingConfig.AI_SCHEDULER)
     public void tick() {
         drain();
     }
