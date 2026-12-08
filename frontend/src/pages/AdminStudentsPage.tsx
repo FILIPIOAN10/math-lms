@@ -29,7 +29,7 @@ import {
 import { errorMessage } from '@/lib/errors'
 import { toast } from '@/lib/toast'
 import { selectClass } from '@/lib/formClasses'
-import { formatDate, initials } from '@/lib/format'
+import { formatDate, initials, roCount } from '@/lib/format'
 import { FILTER_FROM, matchesQuery } from '@/lib/search'
 import { formatGrade, GRADE_TEXT, gradeBand, romanianGrade } from '@/lib/grades'
 import { cn } from '@/lib/utils'
@@ -64,6 +64,8 @@ export function AdminStudentsPage() {
   // Parent the admin picked per student row (parent id, or '' for none chosen yet).
   const [selectedParent, setSelectedParent] = useState<Record<number, number | ''>>({})
   const [busyIds, setBusyIds] = useState<Set<number>>(new Set())
+  // Students ticked on the left (an admin only), for one delete of several.
+  const [selected, setSelected] = useState<Set<number>>(new Set())
   // Rows of linked students whose parent the admin is changing: only these show the parent list again.
   const [editingParent, setEditingParent] = useState<Set<number>>(new Set())
   // "✓ Legat de Maria" under a row just linked, so the click visibly did something.
@@ -172,6 +174,43 @@ export function AdminStudentsPage() {
     }
   }
 
+  /** Deletes the ticked students the filters still show, after one question naming them. */
+  async function handleRemoveSelected() {
+    const chosen = visible.filter((s) => selected.has(s.id))
+    if (chosen.length === 0) return
+    const yes = await confirm({
+      title: `Ștergi ${roCount(chosen.length, 'elev', 'elevi')}?`,
+      body: (
+        <>
+          <ul className="mb-2 list-disc pl-5">{chosen.map((s) => <li key={s.id}>{s.fullName}</li>)}</ul>
+          Conturile se închid definitiv: elevii nu se mai pot conecta, ies din clase, iar pozele lor și legătura cu
+          părinții se șterg. Notele rămân fără nume, ca mediile și statisticile clasei să nu se schimbe. Nu se poate anula.
+        </>
+      ),
+      confirmLabel: 'Șterge elevii',
+      destructive: true,
+    })
+    if (!yes) return
+    setActionError(null)
+    const removed: number[] = []
+    const failures: string[] = []
+    for (const s of chosen) {
+      setBusy(s.id, true)
+      try {
+        await removeStudent(s.id)
+        removed.push(s.id)
+      } catch (e) {
+        failures.push(`${s.fullName}: ${errorMessage(e)}`)
+      } finally {
+        setBusy(s.id, false)
+      }
+    }
+    setStudents((prev) => prev.filter((s) => !removed.includes(s.id)))
+    setSelected(new Set())
+    if (removed.length > 0) toast({ tone: 'success', message: `${roCount(removed.length, 'elev șters', 'elevi șterși')}.` })
+    if (failures.length > 0) setActionError(failures.join(' · '))
+  }
+
   /** "Șterge elevul", after a yes: it cannot be undone, so the dialog says what goes and what stays. */
   async function handleRemove(student: AdminUserSummary) {
     const yes = await confirm({
@@ -263,6 +302,30 @@ export function AdminStudentsPage() {
 
             {!loading && !error && students.length > 0 && visible.length === 0 && <NoMatches onClear={clearFilters} />}
 
+            {isAdmin && !loading && !error && visible.length > 0 && (() => {
+              const ticked = visible.filter((s) => selected.has(s.id)).length
+              const all = ticked === visible.length
+              return (
+                <div className="flex min-h-9 flex-wrap items-center gap-3 px-4 text-sm">
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-primary"
+                      checked={all}
+                      onChange={() => setSelected(all ? new Set() : new Set(visible.map((s) => s.id)))}
+                    />
+                    <span>Selectează toți</span>
+                  </label>
+                  {ticked > 0 && (
+                    <>
+                      <span className="text-muted-foreground">{roCount(ticked, 'elev selectat', 'elevi selectați')}</span>
+                      <Button size="sm" variant="destructive" onClick={() => void handleRemoveSelected()}>Șterge selectați</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Deselectează</Button>
+                    </>
+                  )}
+                </div>
+              )
+            })()}
             {!loading && !error && visible.length > 0 && (
               <DataTable label="Elevi și părinți">
                   <thead>
@@ -289,6 +352,20 @@ export function AdminStudentsPage() {
                         <Tr key={s.id}>
                           <Td>
                             <div className="flex items-center gap-2.5">
+                              {isAdmin && (
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Selectează ${s.fullName}`}
+                                  className="size-4 shrink-0 accent-primary"
+                                  checked={selected.has(s.id)}
+                                  onChange={() => setSelected((old) => {
+                                    const next = new Set(old)
+                                    if (next.has(s.id)) next.delete(s.id)
+                                    else next.add(s.id)
+                                    return next
+                                  })}
+                                />
+                              )}
                               <span
                                 aria-hidden="true"
                                 className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary"

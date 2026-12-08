@@ -76,6 +76,36 @@ describe('AdminStudentsPage', () => {
     expect(screen.getByRole('link', { name: 'Radu Nou' })).toBeInTheDocument()
   })
 
+  it('lets an admin delete several students at once: tick them, one question, every one goes', async () => {
+    api.removeStudent.mockResolvedValue(undefined)
+    renderPage()
+    await screen.findByRole('link', { name: 'Ana Pop' })
+    expect(screen.queryByRole('button', { name: 'Șterge selectați' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează Ana Pop' }))
+    expect(screen.getByText('1 elev selectat')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează toți' }))
+    expect(screen.getByText('2 elevi selectați')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Șterge selectați' }))
+    const ask = await screen.findByRole('dialog', { name: 'Ștergi 2 elevi?' })
+    expect(ask).toHaveTextContent('Radu Nou')
+    expect(ask).toHaveTextContent('Notele rămân fără nume')
+    await userEvent.click(within(ask).getByRole('button', { name: 'Șterge elevii' }))
+
+    await waitFor(() => expect(api.removeStudent).toHaveBeenCalledWith(2))
+    expect(api.removeStudent).toHaveBeenCalledWith(1)
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Ana Pop' })).not.toBeInTheDocument())
+    expect(screen.queryByRole('link', { name: 'Radu Nou' })).not.toBeInTheDocument()
+  })
+
+  it('gives a teacher no checkboxes: only an admin deletes students', async () => {
+    auth.value.user = { email: 'ana@scoala.ro', fullName: 'Prof Ana', role: 'TEACHER', status: 'ACTIVE' }
+    renderPage()
+    await screen.findByRole('link', { name: 'Ana Pop' })
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
   it('removes nobody when the admin says no', async () => {
     renderPage()
 
