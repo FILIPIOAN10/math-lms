@@ -1,4 +1,6 @@
 import { Page } from '@/components/Page'
+import { ListCard, ListRow } from '@/components/ListCard'
+import { ResultMark } from '@/components/VerdictPanel'
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
@@ -844,8 +846,8 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
 
                   {item.type !== 'OPEN' ? (
                     <div className="space-y-1 text-sm">
-                      <p className={item.correct ? 'text-success-foreground' : 'text-destructive'}>
-                        {item.correct ? '✓ ' : '✗ '}{item.type === 'NUMERIC' ? 'Scris' : 'Ales'}:{' '}
+                      <p className={cn('flex flex-wrap items-center gap-x-1.5', item.correct ? 'text-success-foreground' : 'text-destructive')}>
+                        <ResultMark right={item.correct === true} />{item.type === 'NUMERIC' ? 'Scris' : 'Ales'}:{' '}
                         {item.selectedOptionText === null ? (
                           <em>fără răspuns</em>
                         ) : (
@@ -989,29 +991,29 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
                 <p className="text-sm text-muted-foreground">
                   Mai repede și mai unitar: aceeași întrebare la toate lucrările unui test, una după alta.
                 </p>
-                {groupByQuiz(visibleAttempts).map((g) => (
-                  <Card key={g.quizId}>
-                    <CardContent data-testid="quiz-group" className="flex flex-wrap items-center justify-between gap-3 py-3">
-                      <p className="font-medium">
+                <ListCard label="Teste cu lucrări de corectat">
+                  {groupByQuiz(visibleAttempts).map((g) => (
+                    <ListRow key={g.quizId} data-testid="quiz-group">
+                      <p className="min-w-0 font-medium">
                         {g.quizTitle}{' '}
                         <span className="font-normal text-muted-foreground">· {roCount(g.attemptIds.length, 'lucrare', 'lucrări')}</span>
                       </p>
                       <Button size="sm" variant="secondary" onClick={() => setByItem({ quizTitle: g.quizTitle, attemptIds: g.attemptIds })}>
                         Corectează pe întrebare
                       </Button>
-                    </CardContent>
-                  </Card>
-                ))}
-                <h3 className="pt-2 text-sm font-medium">Sau lucrare cu lucrare</h3>
+                    </ListRow>
+                  ))}
+                </ListCard>
+                <h3 className="pt-3 text-sm font-medium">Sau lucrare cu lucrare</h3>
               </section>
             )}
             {!loading && !loadError && attempts.length === 0 && (
               <EmptyState text={filter === 'SUBMITTED' ? EMPTY.teacher.nothingToGrade : EMPTY.teacher.nothingGraded} />
             )}
-            <div className="space-y-2">
-              {visibleAttempts.map((a) => (
-                <Card key={a.attemptId}>
-                  <CardContent data-testid="attempt-row" className="flex items-center justify-between gap-3 py-3">
+            {visibleAttempts.length > 0 && (
+              <ListCard label="Lucrări">
+                {visibleAttempts.map((a) => (
+                  <ListRow key={a.attemptId} data-testid="attempt-row" className="flex-nowrap">
                     <div className="min-w-0 space-y-1">
                       <p className="truncate font-medium">{a.studentName} — {a.quizTitle}</p>
                       <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
@@ -1024,10 +1026,10 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
                     <Button size="sm" variant={a.status === 'SUBMITTED' ? 'default' : 'outline'} onClick={() => open(a.attemptId)} data-testid="attempt-open">
                       {a.status === 'SUBMITTED' ? 'Corectează' : 'Vezi'}
                     </Button>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+                  </ListRow>
+                ))}
+              </ListCard>
+            )}
             {!loading && filter === 'GRADED' && more && (
               <Button variant="outline" onClick={() => void loadOlder()} disabled={loadingMore} data-testid="graded-older">
                 {loadingMore ? 'Se încarcă...' : 'Mai vechi'}

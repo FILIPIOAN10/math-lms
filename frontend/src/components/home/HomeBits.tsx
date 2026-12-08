@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react'
-import { type LucideIcon } from 'lucide-react'
+import { ChevronRight, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { EmptyArt } from '@/components/EmptyArt'
 import { Badge } from '@/components/ui/badge'
@@ -23,8 +23,10 @@ export function HomeSection({ title, action, children }: { title: string; action
 
 /**
  * One number with what it counts, the whole tile a link to where it is dealt with. A non-zero count the user has to
- * act on is shown in the accent colour; with `doneLabel`, zero is good news: the tile keeps its number and label (so
- * every tile has the same shape) and adds a green "Totul la zi" chip, with `doneLabel` said to a screen reader.
+ * act on is a to-do, not an error: the brand colour (a filled icon, a ring round the tile), never red. With
+ * `doneLabel`, zero is good news: the tile keeps its number and label (so every tile has the same shape) and adds a
+ * green "Totul la zi" chip, with `doneLabel` said to a screen reader. Three tiles share a row on a phone (stacked
+ * icon, number, label); in the side column on a computer each is one compact row.
  */
 export function StatTile({
   to,
@@ -50,27 +52,33 @@ export function StatTile({
       to={to}
       data-testid={testId}
       data-done={done || undefined}
-      className="block rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      data-pressing={pressing || undefined}
+      className="group block rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <Card className="hover-lift h-full">
-        <CardContent className="flex flex-col gap-3 py-4">
+      <Card className={cn('hover-lift h-full', pressing && 'ring-primary/35')}>
+        <CardContent className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:gap-3 lg:py-3">
           {/* Wraps on a phone, where three tiles share the row: the chip drops under the icon instead of being cut. */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 lg:contents">
             <span
               className={cn(
                 'flex size-9 shrink-0 items-center justify-center rounded-lg',
-                done ? 'bg-success/15 text-success-foreground' : pressing ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary',
+                done ? 'bg-success/15 text-success-foreground'
+                  : pressing ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/30' : 'bg-primary/10 text-primary',
               )}
             >
               <Icon aria-hidden="true" className="size-5" />
             </span>
-            {done && <Badge variant="success" aria-hidden="true">Totul la zi</Badge>}
+            {done && <Badge variant="success" aria-hidden="true" className="lg:order-last lg:ml-auto">Totul la zi</Badge>}
           </div>
-          <div>
-            <p className={cn('text-3xl font-semibold tabular-nums', pressing ? 'text-destructive' : 'text-foreground')}>{value}</p>
+          <div className="lg:flex lg:min-w-0 lg:flex-1 lg:items-baseline lg:gap-2">
+            <p className="text-3xl font-semibold tabular-nums lg:text-2xl">{value}</p>
             <p className="text-sm text-muted-foreground">{label}</p>
             {done && <span className="sr-only">{doneLabel}</span>}
           </div>
+          {!done && (
+            <ChevronRight aria-hidden="true"
+              className="hidden size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 lg:block" />
+          )}
         </CardContent>
       </Card>
     </Link>
