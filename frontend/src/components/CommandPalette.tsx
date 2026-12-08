@@ -127,6 +127,7 @@ export function CommandPalette({ role, open, onClose }: { role: Role; open: bool
                   const i = indexOf.get(entry.id) ?? 0
                   const selected = i === current
                   return (
+                    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus -- listbox option: focus stays in the search box (aria-activedescendant), which handles the keys
                     <div
                       key={entry.id}
                       id={optionId(i)}

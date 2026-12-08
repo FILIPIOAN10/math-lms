@@ -143,6 +143,7 @@ export function PointsPicker({
             autoFocus={autoFocus && n === focusable}
             onClick={() => onChange(n, true)}
             onKeyDown={(e) => onKeyDown(e, n)}
+            // oxlint-disable-next-line jsx-a11y/role-supports-aria-props -- aria-description is a global ARIA 1.3 attribute; it reads out "suggested by AI"
             aria-description={suggested === n ? suggestedBy : undefined}
             data-suggested={suggested === n ? '' : undefined}
             className={cn(

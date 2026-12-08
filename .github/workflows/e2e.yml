@@ -2,9 +2,19 @@ name: E2E (Selenium)
 
 # The whole product in real Chrome against the REAL production stack (docker-compose.prod.yml):
 # nginx + backend + Postgres + Redis, plus Mailpit (docker-compose.e2e.yml) as the inbox of the email tests.
-# Manual — it is slow and builds both images.
+# Slow (builds both images), so not on every push: nightly on main, on every v* tag, and by hand.
+# The tag run is a parallel check — it does not block deploy.yml (and the server is updated by SSH anyway).
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "0 2 * * *" # 02:00 UTC = 04:00 in Bucharest
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   e2e:

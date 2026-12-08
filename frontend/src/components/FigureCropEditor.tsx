@@ -108,6 +108,7 @@ export function FigureCropEditor({ src, box, alt, onDone, onCancel, doneLabel = 
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded">
           <div className="absolute shadow-[0_0_0_9999px_rgb(0_0_0/0.45)]" style={placed} />
         </div>
+        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex -- the crop box is moved and resized with the arrow keys, so it must take focus */}
         <div data-box="" data-testid="figure-box" tabIndex={0} role="group" onKeyDown={key}
              aria-label={`${boxLabel}: săgețile îl mută, Shift și săgețile îi schimbă mărimea`}
              className="absolute cursor-move border-2 border-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
