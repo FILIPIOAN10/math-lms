@@ -21,6 +21,7 @@ import ro.mathlms.enchapter.EnChapter;
 import ro.mathlms.enchapter.EnChapterRepository;
 import ro.mathlms.quiz.QuizAttempt;
 import ro.mathlms.quiz.QuizAttemptRepository;
+import ro.mathlms.quiz.AttemptGradingService;
 import ro.mathlms.quiz.QuizAttemptService;
 import ro.mathlms.quiz.QuizAttemptStatus;
 import ro.mathlms.quiz.Quiz;
@@ -67,6 +68,7 @@ class EnSimulationIntegrationTest {
     @Autowired private QuizItemPartRepository partRepository;
     @Autowired private QuizAttemptRepository attemptRepository;
     @Autowired private QuizAttemptService attemptService;
+    @Autowired private AttemptGradingService grading;
     @Autowired private JdbcTemplate jdbc;
 
     private String stamp;
@@ -272,7 +274,7 @@ class EnSimulationIntegrationTest {
 
         mockMvc.perform(get("/api/student/simulations/" + attemptId + "/self-grade").with(as(ana)))
                 .andExpect(status().isConflict());
-        assertThat(attemptService.listForGrading(QuizAttemptStatus.SUBMITTED))
+        assertThat(grading.listForGrading(QuizAttemptStatus.SUBMITTED))
                 .anyMatch(a -> a.attemptId().equals(attemptId));
     }
 

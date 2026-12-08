@@ -67,6 +67,9 @@ class AdminQuizAttemptControllerTest {
     private QuizAttemptService service;
 
     @MockitoBean
+    private AttemptGradingService grading;
+
+    @MockitoBean
     private ClientRegistrationRepository clientRegistrationRepository;
 
     @MockitoBean
@@ -117,7 +120,7 @@ class AdminQuizAttemptControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isNoContent());
 
-        verify(service).gradeOpenResponse(1L, 2L, 15, "Bine!");
+        verify(grading).gradeOpenResponse(1L, 2L, 15, "Bine!");
     }
 
     @Test
@@ -153,7 +156,7 @@ class AdminQuizAttemptControllerTest {
                         .content("{}"))
                 .andExpect(status().isNoContent());
 
-        verify(service).finalizeGrading(1L);
+        verify(grading).finalizeGrading(1L);
     }
 
     @Test
@@ -162,7 +165,7 @@ class AdminQuizAttemptControllerTest {
         mockMvc.perform(post("/api/admin/quiz/attempts/1/reopen").with(csrf()))
                 .andExpect(status().isNoContent());
 
-        verify(service).reopenGrading(1L);
+        verify(grading).reopenGrading(1L);
     }
 
     @Test
@@ -175,7 +178,7 @@ class AdminQuizAttemptControllerTest {
     @Test
     @WithMockUser(roles = "ADMIN")
     void listDefaultsToSubmittedQueue() throws Exception {
-        when(service.listForGrading(QuizAttemptStatus.SUBMITTED)).thenReturn(List.of(
+        when(grading.listForGrading(QuizAttemptStatus.SUBMITTED)).thenReturn(List.of(
                 new AdminAttemptSummaryDto(1L, 10L, "Simulare EN", 5L, "Ana", QuizAttemptStatus.SUBMITTED, null, null, 35, "Clasa a 8-a")));
 
         mockMvc.perform(get("/api/admin/quiz/attempts"))
@@ -186,21 +189,21 @@ class AdminQuizAttemptControllerTest {
     @Test
     @WithMockUser(roles = "ADMIN")
     void theGradedListIsPagedNewestFirst() throws Exception {
-        when(service.listGradedPage(null, null, QuizAttemptService.GRADED_PAGE)).thenReturn(List.of());
-        when(service.listGradedPage(null, 40L, 10)).thenReturn(List.of());
+        when(grading.listGradedPage(null, null, AttemptGradingService.GRADED_PAGE)).thenReturn(List.of());
+        when(grading.listGradedPage(null, 40L, 10)).thenReturn(List.of());
 
         mockMvc.perform(get("/api/admin/quiz/attempts").param("status", "GRADED")).andExpect(status().isOk());
         mockMvc.perform(get("/api/admin/quiz/attempts").param("status", "GRADED").param("before", "40").param("limit", "10"))
                 .andExpect(status().isOk());
 
-        verify(service).listGradedPage(null, null, QuizAttemptService.GRADED_PAGE); // an ADMIN: every test
-        verify(service).listGradedPage(null, 40L, 10);
+        verify(grading).listGradedPage(null, null, AttemptGradingService.GRADED_PAGE); // an ADMIN: every test
+        verify(grading).listGradedPage(null, 40L, 10);
     }
 
     @Test
     @WithMockUser(roles = "ADMIN")
     void detailReturnsTheAttempt() throws Exception {
-        when(service.getAttemptForGrading(1L)).thenReturn(new AdminAttemptDetailDto(
+        when(grading.getAttemptForGrading(1L)).thenReturn(new AdminAttemptDetailDto(
                 1L, "Simulare EN", "Ana", QuizAttemptStatus.SUBMITTED, null, null, 35, List.of(), null, null, 1));
 
         mockMvc.perform(get("/api/admin/quiz/attempts/1"))
@@ -236,7 +239,7 @@ class AdminQuizAttemptControllerTest {
                         .content("{\"comment\":\"Felicitări!\"}"))
                 .andExpect(status().isNoContent());
 
-        verify(service).commentOnAttempt(1L, "Felicitări!");
+        verify(grading).commentOnAttempt(1L, "Felicitări!");
     }
 
     @Test

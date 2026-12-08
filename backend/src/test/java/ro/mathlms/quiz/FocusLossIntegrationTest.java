@@ -38,6 +38,7 @@ class FocusLossIntegrationTest {
     @Autowired private QuizItemRepository itemRepository;
     @Autowired private QuizOptionRepository optionRepository;
     @Autowired private QuizAttemptService attempts;
+    @Autowired private AttemptGradingService grading;
     @Autowired private QuizAdminService admin;
 
     private User ana;
@@ -75,7 +76,7 @@ class FocusLossIntegrationTest {
                     .andExpect(status().isNoContent());
         }
         attempts.submit(started.attemptId(), ana.getEmail());
-        assertThat(attempts.getAttemptForGrading(started.attemptId()).focusLostCount()).isEqualTo(2);
+        assertThat(grading.getAttemptForGrading(started.attemptId()).focusLostCount()).isEqualTo(2);
     }
 
     @Test
@@ -84,7 +85,7 @@ class FocusLossIntegrationTest {
         assertThat(started.focusTracked()).isFalse();
         assertThat(attempts.focusLost(started.attemptId(), ana.getEmail())).isZero();
         attempts.submit(started.attemptId(), ana.getEmail());
-        assertThat(attempts.getAttemptForGrading(started.attemptId()).focusLostCount()).isNull();
+        assertThat(grading.getAttemptForGrading(started.attemptId()).focusLostCount()).isNull();
     }
 
     @Test

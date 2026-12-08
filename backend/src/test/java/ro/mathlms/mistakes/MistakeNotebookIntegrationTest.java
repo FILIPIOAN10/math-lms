@@ -21,6 +21,7 @@ import ro.mathlms.quiz.EnChapterLinks;
 import ro.mathlms.quiz.ItemResponseRepository;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAttemptRepository;
+import ro.mathlms.quiz.AttemptGradingService;
 import ro.mathlms.quiz.QuizAttemptService;
 import ro.mathlms.quiz.QuizItem;
 import ro.mathlms.quiz.QuizItemPartRepository;
@@ -61,6 +62,7 @@ class MistakeNotebookIntegrationTest {
     @Autowired private QuizAttemptRepository attemptRepository;
     @Autowired private ItemResponseRepository responseRepository;
     @Autowired private QuizAttemptService attemptService;
+    @Autowired private AttemptGradingService grading;
     @Autowired private MistakeNotebookService notebook;
     @Autowired private EnChapterLinks enChapterLinks;
     @Autowired private NamedParameterJdbcTemplate jdbc;
@@ -225,9 +227,9 @@ class MistakeNotebookIntegrationTest {
         QuizItem full = problem(quiz, 2);
         StartedAttemptDto attempt = attemptService.startAttempt(quiz.getId(), ana.getEmail(), AttemptMode.TEST);
         attemptService.submit(attempt.attemptId(), ana.getEmail());
-        attemptService.gradeOpenResponse(attempt.attemptId(), partial.getId(), 3, "Lipsește verificarea");
-        attemptService.gradeOpenResponse(attempt.attemptId(), full.getId(), 5, null);
-        attemptService.finalizeGrading(attempt.attemptId());
+        grading.gradeOpenResponse(attempt.attemptId(), partial.getId(), 3, "Lipsește verificarea");
+        grading.gradeOpenResponse(attempt.attemptId(), full.getId(), 5, null);
+        grading.finalizeGrading(attempt.attemptId());
 
         List<MistakeDto> entries = entries(all());
         assertThat(entries).extracting(MistakeDto::itemId).containsExactly(partial.getId());
@@ -241,8 +243,8 @@ class MistakeNotebookIntegrationTest {
         QuizItem item = problem(quiz, 1);
         StartedAttemptDto attempt = attemptService.startAttempt(quiz.getId(), ana.getEmail(), AttemptMode.TEST);
         attemptService.submit(attempt.attemptId(), ana.getEmail());
-        attemptService.gradeOpenResponse(attempt.attemptId(), item.getId(), 1, null);
-        attemptService.finalizeGrading(attempt.attemptId());
+        grading.gradeOpenResponse(attempt.attemptId(), item.getId(), 1, null);
+        grading.finalizeGrading(attempt.attemptId());
         Long id = entries(all()).get(0).id();
 
         mockMvc.perform(post("/api/student/mistakes/" + id + "/retry").with(csrf())

@@ -30,10 +30,12 @@ import java.util.List;
 public class AdminQuizAttemptController {
 
     private final QuizAttemptService service;
+    private final AttemptGradingService grading;
     private final TeacherScope scope;
 
-    public AdminQuizAttemptController(QuizAttemptService service, TeacherScope scope) {
+    public AdminQuizAttemptController(QuizAttemptService service, AttemptGradingService grading, TeacherScope scope) {
         this.service = service;
+        this.grading = grading;
         this.scope = scope;
     }
 
@@ -45,16 +47,16 @@ public class AdminQuizAttemptController {
             @RequestParam(required = false) Integer limit) {
         if (status == QuizAttemptStatus.GRADED) {
             // Only grows: paged newest first, the teacher's own tests filtered in the query (pages stay full).
-            return service.listGradedPage(scope.restricted() ? scope.currentUserId() : null, before,
-                    limit == null ? QuizAttemptService.GRADED_PAGE : limit);
+            return grading.listGradedPage(scope.restricted() ? scope.currentUserId() : null, before,
+                    limit == null ? AttemptGradingService.GRADED_PAGE : limit);
         }
-        return scope.keepOwnedQuizzes(service.listForGrading(status), AdminAttemptSummaryDto::quizId);
+        return scope.keepOwnedQuizzes(grading.listForGrading(status), AdminAttemptSummaryDto::quizId);
     }
 
     @GetMapping("/{attemptId}")
     public AdminAttemptDetailDto detail(@PathVariable Long attemptId) {
         scope.requireAttempt(attemptId);
-        return service.getAttemptForGrading(attemptId);
+        return grading.getAttemptForGrading(attemptId);
     }
 
     /** S2: one page of a student's answer to an OPEN item, by its id (the attempt detail lists them). */
@@ -73,12 +75,12 @@ public class AdminQuizAttemptController {
         if (request.parts() != null && !request.parts().isEmpty()) {
             java.util.Map<Long, Integer> parts = new java.util.HashMap<>();
             request.parts().forEach(p -> parts.put(p.partId(), p.points()));
-            service.gradeOpenResponseParts(attemptId, itemId, parts, request.comment());
+            grading.gradeOpenResponseParts(attemptId, itemId, parts, request.comment());
         } else {
             if (request.points() == null) {
                 throw new InvalidQuizException("Punctajul este obligatoriu");
             }
-            service.gradeOpenResponse(attemptId, itemId, request.points(), request.comment());
+            grading.gradeOpenResponse(attemptId, itemId, request.points(), request.comment());
         }
         return ResponseEntity.noContent().build();
     }
@@ -88,14 +90,14 @@ public class AdminQuizAttemptController {
     public ResponseEntity<Void> comment(@PathVariable Long attemptId,
                                         @Valid @RequestBody AttemptCommentRequest request) {
         scope.requireAttempt(attemptId);
-        service.commentOnAttempt(attemptId, request.comment());
+        grading.commentOnAttempt(attemptId, request.comment());
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{attemptId}/mark-graded")
     public ResponseEntity<Void> finalizeGrading(@PathVariable Long attemptId) {
         scope.requireAttempt(attemptId);
-        service.finalizeGrading(attemptId);
+        grading.finalizeGrading(attemptId);
         return ResponseEntity.noContent().build();
     }
 
@@ -103,7 +105,7 @@ public class AdminQuizAttemptController {
     @PostMapping("/{attemptId}/reopen")
     public ResponseEntity<Void> reopen(@PathVariable Long attemptId) {
         scope.requireAttempt(attemptId);
-        service.reopenGrading(attemptId);
+        grading.reopenGrading(attemptId);
         return ResponseEntity.noContent().build();
     }
 }

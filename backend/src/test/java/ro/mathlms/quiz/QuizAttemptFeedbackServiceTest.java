@@ -46,6 +46,8 @@ class QuizAttemptFeedbackServiceTest {
             mock(QuizItemHintRepository.class), attemptRepository, responseRepository, userRepository,
             mock(EnrollmentRepository.class), mock(AfterCommitCacheEvictor.class), mock(ResultNotifier.class),
             mock(FileService.class), mock(AuditLog.class), Clock.systemUTC(), "uploads/quiz-photos", mock(QuizItemPartRepository.class), NoEnChapterLinks.create());
+    private final AttemptGradingService grading = new AttemptGradingService(attemptRepository, itemRepository,
+            optionRepository, mock(QuizItemPartRepository.class), responseRepository, mock(AuditLog.class), service);
 
     private static final String EMAIL = "elev@scoala.ro";
 
@@ -102,7 +104,7 @@ class QuizAttemptFeedbackServiceTest {
         when(attemptRepository.findByStatusForGrading(QuizAttemptStatus.SUBMITTED)).thenReturn(List.of(submitted(50L, quiz)));
         when(itemRepository.sumPointsByQuiz(anyCollection())).thenReturn(List.of(new QuizMaxScore(10L, 11L)));
 
-        List<AdminAttemptSummaryDto> queue = service.listForGrading(QuizAttemptStatus.SUBMITTED);
+        List<AdminAttemptSummaryDto> queue = grading.listForGrading(QuizAttemptStatus.SUBMITTED);
 
         assertThat(queue).singleElement().satisfies(a -> assertThat(a.maxScore()).isEqualTo(11));
     }
@@ -119,7 +121,7 @@ class QuizAttemptFeedbackServiceTest {
         when(itemRepository.findById(100L)).thenReturn(Optional.of(item));
         when(responseRepository.findByAttemptIdAndItemId(50L, 100L)).thenReturn(Optional.of(response));
 
-        service.gradeOpenResponse(50L, 100L, 8, "Ai uitat semnul la final.");
+        grading.gradeOpenResponse(50L, 100L, 8, "Ai uitat semnul la final.");
 
         assertThat(response.getAwardedPoints()).isEqualTo(8);
         assertThat(response.getTeacherComment()).isEqualTo("Ai uitat semnul la final.");
@@ -131,7 +133,7 @@ class QuizAttemptFeedbackServiceTest {
         QuizAttempt attempt = submitted(50L, quiz);
         when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
 
-        service.commentOnAttempt(50L, "Lucrare foarte bună.");
+        grading.commentOnAttempt(50L, "Lucrare foarte bună.");
 
         assertThat(attempt.getTeacherComment()).isEqualTo("Lucrare foarte bună.");
         verify(attemptRepository).save(attempt);
@@ -142,7 +144,7 @@ class QuizAttemptFeedbackServiceTest {
         QuizAttempt attempt = withId(new QuizAttempt(quiz, student), 50L);
         when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
 
-        assertThatThrownBy(() -> service.commentOnAttempt(50L, "Prea devreme"))
+        assertThatThrownBy(() -> grading.commentOnAttempt(50L, "Prea devreme"))
                 .isInstanceOf(InvalidQuizException.class);
         verify(attemptRepository, never()).save(any());
     }
@@ -151,7 +153,7 @@ class QuizAttemptFeedbackServiceTest {
     void commentingOnAnUnknownAttemptIsNotFound() {
         when(attemptRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.commentOnAttempt(99L, "?")).isInstanceOf(QuizNotFoundException.class);
+        assertThatThrownBy(() -> grading.commentOnAttempt(99L, "?")).isInstanceOf(QuizNotFoundException.class);
     }
 
     @Test
@@ -184,7 +186,7 @@ class QuizAttemptFeedbackServiceTest {
         when(itemRepository.findByQuizIdOrderByPosition(10L)).thenReturn(List.of(item));
         when(responseRepository.findByAttemptId(50L)).thenReturn(List.of(response));
 
-        AdminAttemptDetailDto detail = service.getAttemptForGrading(50L);
+        AdminAttemptDetailDto detail = grading.getAttemptForGrading(50L);
 
         assertThat(detail.teacherComment()).isEqualTo("Bravo!");
         assertThat(detail.items()).singleElement()

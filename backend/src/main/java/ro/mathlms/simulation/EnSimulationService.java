@@ -23,6 +23,7 @@ import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAdminService;
 import ro.mathlms.quiz.QuizAttempt;
 import ro.mathlms.quiz.QuizAttemptRepository;
+import ro.mathlms.quiz.AttemptGradingService;
 import ro.mathlms.quiz.QuizAttemptService;
 import ro.mathlms.quiz.QuizAttemptStatus;
 import ro.mathlms.quiz.QuizItem;
@@ -103,6 +104,7 @@ public class EnSimulationService {
     private final ItemResponseRepository responseRepository;
     private final QuizAdminService quizAdminService;
     private final QuizAttemptService attemptService;
+    private final AttemptGradingService gradingService;
     private final AssignmentService assignmentService;
     private final EnChapterLinks enChapterLinks;
     private final MistakeNotebookService mistakes;
@@ -115,7 +117,8 @@ public class EnSimulationService {
                                QuizItemRepository itemRepository, QuizOptionRepository optionRepository,
                                QuizItemPartRepository partRepository, QuizAttemptRepository attemptRepository,
                                ItemResponseRepository responseRepository, QuizAdminService quizAdminService,
-                               QuizAttemptService attemptService, AssignmentService assignmentService,
+                               QuizAttemptService attemptService, AttemptGradingService gradingService,
+                               AssignmentService assignmentService,
                                EnChapterLinks enChapterLinks, MistakeNotebookService mistakes,
                                NotificationService notifications, EnGoalService goals, Clock clock) {
         this.jdbc = jdbc;
@@ -129,6 +132,7 @@ public class EnSimulationService {
         this.responseRepository = responseRepository;
         this.quizAdminService = quizAdminService;
         this.attemptService = attemptService;
+        this.gradingService = gradingService;
         this.assignmentService = assignmentService;
         this.enChapterLinks = enChapterLinks;
         this.mistakes = mistakes;
@@ -389,7 +393,7 @@ public class EnSimulationService {
                 if (points == null || points < 0 || points > item.getPoints()) {
                     throw new SimulationException("Dă între 0 și " + item.getPoints() + " puncte la fiecare problemă.");
                 }
-                attemptService.gradeOpenResponse(attemptId, item.getId(), points, null);
+                gradingService.gradeOpenResponse(attemptId, item.getId(), points, null);
             } else {
                 Map<Long, Integer> grades = new LinkedHashMap<>();
                 for (QuizItemPart part : own) {
@@ -400,12 +404,12 @@ public class EnSimulationService {
                     }
                     grades.put(part.getId(), points);
                 }
-                attemptService.gradeOpenResponseParts(attemptId, item.getId(), grades, null);
+                gradingService.gradeOpenResponseParts(attemptId, item.getId(), grades, null);
             }
         }
         attempt.markSelfGraded();
         attemptRepository.save(attempt);
-        attemptService.finalizeGrading(attemptId);
+        gradingService.finalizeGrading(attemptId);
         return report(studentEmail, attemptId);
     }
 

@@ -56,6 +56,8 @@ class QuizAttemptServiceTest {
             mock(QuizItemHintRepository.class), attemptRepository, responseRepository, userRepository,
             enrollmentRepository, cacheEvictor, resultNotifier, fileService, auditLog, java.time.Clock.systemUTC(),
             "uploads/quiz-photos", mock(QuizItemPartRepository.class), NoEnChapterLinks.create());
+    private final AttemptGradingService grading = new AttemptGradingService(attemptRepository, itemRepository,
+            optionRepository, mock(QuizItemPartRepository.class), responseRepository, auditLog, service);
 
     private static final String EMAIL = "elev@scoala.ro";
 
@@ -625,7 +627,7 @@ class QuizAttemptServiceTest {
         when(itemRepository.findById(101L)).thenReturn(Optional.of(deschis));
         when(responseRepository.findByAttemptIdAndItemId(50L, 101L)).thenReturn(Optional.of(response));
 
-        service.gradeOpenResponse(50L, 101L, 15, null);
+        grading.gradeOpenResponse(50L, 101L, 15, null);
 
         assertThat(response.getAwardedPoints()).isEqualTo(15);
         verify(responseRepository).save(response);
@@ -649,7 +651,7 @@ class QuizAttemptServiceTest {
     void gradingAnAnswerIsJournalledWithTheQuestionNumberTheTeacherSeesAndTheStudent() {
         submittedResponse(open(101L, 30));
 
-        service.gradeOpenResponse(50L, 101L, 15, null);
+        grading.gradeOpenResponse(50L, 101L, 15, null);
 
         verify(auditLog).record(new AuditEvent(AuditAction.ANSWER_GRADED, 50L, "Simulare EN · întrebarea 2",
                 "15 p din 30", 1L, null));
@@ -660,7 +662,7 @@ class QuizAttemptServiceTest {
         ItemResponse response = submittedResponse(open(101L, 30));
         response.gradeManual(10);
 
-        service.gradeOpenResponse(50L, 101L, 22, "Lipsește verificarea.");
+        grading.gradeOpenResponse(50L, 101L, 22, "Lipsește verificarea.");
 
         verify(auditLog).record(new AuditEvent(AuditAction.ANSWER_GRADED, 50L, "Simulare EN · întrebarea 2",
                 "10 → 22 p din 30, comentariu adăugat", 1L, null));
@@ -671,7 +673,7 @@ class QuizAttemptServiceTest {
         ItemResponse response = submittedResponse(open(101L, 30));
         response.gradeManual(22, "Bine");
 
-        service.gradeOpenResponse(50L, 101L, 22, "Bine");
+        grading.gradeOpenResponse(50L, 101L, 22, "Bine");
 
         verify(auditLog, never()).record(any());
     }
@@ -684,7 +686,7 @@ class QuizAttemptServiceTest {
         when(responseRepository.findByAttemptId(50L)).thenReturn(List.of(response));
         when(itemRepository.findByQuizIdOrderByPosition(10L)).thenReturn(List.of(deschis));
 
-        service.finalizeGrading(50L);
+        grading.finalizeGrading(50L);
 
         verify(auditLog).record(new AuditEvent(AuditAction.PAPER_GRADED, 50L, "Simulare EN", "22 p din 30", 1L, null));
     }
@@ -703,7 +705,7 @@ class QuizAttemptServiceTest {
     void reopeningAPaperPutsItBackInTheQueueAndTheJournalKeepsTheGradeTakenBack() {
         QuizAttempt attempt = gradedPaper(22, open(101L, 30));
 
-        service.reopenGrading(50L);
+        grading.reopenGrading(50L);
 
         assertThat(attempt.getStatus()).isEqualTo(QuizAttemptStatus.SUBMITTED);
         assertThat(attempt.getScore()).isNull();
@@ -716,7 +718,7 @@ class QuizAttemptServiceTest {
     void reopeningDropsTheCachedGradesWithoutTellingAnyoneOfANewResult() {
         gradedPaper(22, open(101L, 30));
 
-        service.reopenGrading(50L);
+        grading.reopenGrading(50L);
 
         verify(cacheEvictor).evict(CacheNames.PROGRESS, EMAIL);
         verify(cacheEvictor).evict(CacheNames.QUIZ_STATS, 10L);
@@ -733,9 +735,9 @@ class QuizAttemptServiceTest {
         when(responseRepository.findByAttemptIdAndItemId(50L, 101L)).thenReturn(Optional.of(response));
         when(responseRepository.findByAttemptId(50L)).thenReturn(List.of(response));
 
-        service.reopenGrading(50L);
-        service.gradeOpenResponse(50L, 101L, 25, null);
-        service.finalizeGrading(50L);
+        grading.reopenGrading(50L);
+        grading.gradeOpenResponse(50L, 101L, 25, null);
+        grading.finalizeGrading(50L);
 
         assertThat(attempt.getStatus()).isEqualTo(QuizAttemptStatus.GRADED);
         assertThat(attempt.getScore()).isEqualTo(25);
@@ -746,7 +748,7 @@ class QuizAttemptServiceTest {
     void aTestOfGrileOnlyHasNothingToReopen() {
         QuizAttempt attempt = gradedPaper(5, singleChoice(100L, 5));
 
-        assertThatThrownBy(() -> service.reopenGrading(50L))
+        assertThatThrownBy(() -> grading.reopenGrading(50L))
                 .isInstanceOf(InvalidQuizException.class)
                 .hasMessageContaining("doar grile");
         assertThat(attempt.getStatus()).isEqualTo(QuizAttemptStatus.GRADED);
@@ -758,7 +760,7 @@ class QuizAttemptServiceTest {
         attempt.submit();
         when(attemptRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(attempt));
 
-        assertThatThrownBy(() -> service.reopenGrading(50L))
+        assertThatThrownBy(() -> grading.reopenGrading(50L))
                 .isInstanceOf(InvalidQuizException.class)
                 .hasMessageContaining("notată");
         verify(auditLog, never()).record(any());
@@ -768,15 +770,15 @@ class QuizAttemptServiceTest {
     void reopeningAnUnknownPaperIsNotFound() {
         when(attemptRepository.findByIdForUpdate(404L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.reopenGrading(404L)).isInstanceOf(QuizNotFoundException.class);
+        assertThatThrownBy(() -> grading.reopenGrading(404L)).isInstanceOf(QuizNotFoundException.class);
     }
 
     @Test
     void theWholePaperCommentIsJournalledOnlyWhenItChanges() {
         submittedResponse(open(101L, 30));
 
-        service.commentOnAttempt(50L, "Lucrare îngrijită.");
-        service.commentOnAttempt(50L, "Lucrare îngrijită.");
+        grading.commentOnAttempt(50L, "Lucrare îngrijită.");
+        grading.commentOnAttempt(50L, "Lucrare îngrijită.");
 
         verify(auditLog).record(new AuditEvent(AuditAction.PAPER_COMMENTED, 50L, "Simulare EN", "comentariu adăugat",
                 1L, null));
@@ -790,7 +792,7 @@ class QuizAttemptServiceTest {
         when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
         when(itemRepository.findById(101L)).thenReturn(Optional.of(deschis));
 
-        assertThatThrownBy(() -> service.gradeOpenResponse(50L, 101L, 31, null))
+        assertThatThrownBy(() -> grading.gradeOpenResponse(50L, 101L, 31, null))
                 .isInstanceOf(InvalidQuizException.class)
                 .hasMessageContaining("30");
         verify(responseRepository, never()).save(any());
@@ -805,7 +807,7 @@ class QuizAttemptServiceTest {
         when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
         when(itemRepository.findById(200L)).thenReturn(Optional.of(foreign));
 
-        assertThatThrownBy(() -> service.gradeOpenResponse(50L, 200L, 5, null))
+        assertThatThrownBy(() -> grading.gradeOpenResponse(50L, 200L, 5, null))
                 .isInstanceOf(InvalidQuizException.class)
                 .hasMessageContaining("does not belong");
         verify(responseRepository, never()).save(any());
@@ -919,7 +921,7 @@ class QuizAttemptServiceTest {
         when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
         when(itemRepository.findById(100L)).thenReturn(Optional.of(grila));
 
-        assertThatThrownBy(() -> service.gradeOpenResponse(50L, 100L, 5, null))
+        assertThatThrownBy(() -> grading.gradeOpenResponse(50L, 100L, 5, null))
                 .isInstanceOf(InvalidQuizException.class);
     }
 
@@ -931,7 +933,7 @@ class QuizAttemptServiceTest {
         when(attemptRepository.findById(1L)).thenReturn(Optional.of(attempt));
 
         // Act & Assert
-        assertThatThrownBy(() -> service.gradeOpenResponse(1L, 2L, 15, null))
+        assertThatThrownBy(() -> grading.gradeOpenResponse(1L, 2L, 15, null))
                 .isInstanceOf(InvalidQuizException.class)
                 .hasMessageContaining("SUBMITTED");
     }
@@ -959,7 +961,7 @@ class QuizAttemptServiceTest {
         when(responseRepository.findByAttemptId(1L)).thenReturn(List.of(response));
 
         // Act
-        service.finalizeGrading(1L);
+        grading.finalizeGrading(1L);
 
         // Assert
         verify(attempt).markGraded(15);
@@ -992,7 +994,7 @@ class QuizAttemptServiceTest {
         when(responseRepository.findByAttemptId(1L)).thenReturn(List.of(response));
 
         // Act & Assert
-        assertThatThrownBy(() -> service.finalizeGrading(1L))
+        assertThatThrownBy(() -> grading.finalizeGrading(1L))
                 .isInstanceOf(InvalidQuizException.class)
                 .hasMessageContaining("nu a fost corectat");
     }
@@ -1073,7 +1075,7 @@ class QuizAttemptServiceTest {
         when(attemptRepository.findByStatusForGrading(QuizAttemptStatus.SUBMITTED))
                 .thenReturn(List.of(submitted));
 
-        List<AdminAttemptSummaryDto> queue = service.listForGrading(QuizAttemptStatus.SUBMITTED);
+        List<AdminAttemptSummaryDto> queue = grading.listForGrading(QuizAttemptStatus.SUBMITTED);
 
         assertThat(queue).singleElement().satisfies(dto -> {
             assertThat(dto.attemptId()).isEqualTo(50L);
@@ -1101,7 +1103,7 @@ class QuizAttemptServiceTest {
         when(responseRepository.findByAttemptId(50L)).thenReturn(List.of(r1, r2));
         when(optionRepository.findByItemIdOrderByPosition(100L)).thenReturn(List.of(wrong, right));
 
-        AdminAttemptDetailDto detail = service.getAttemptForGrading(50L);
+        AdminAttemptDetailDto detail = grading.getAttemptForGrading(50L);
 
         assertThat(detail.studentName()).isEqualTo("Elev Pop");
         assertThat(detail.maxScore()).isEqualTo(35);
@@ -1149,7 +1151,7 @@ class QuizAttemptServiceTest {
         when(requests.countsForQuiz(10L)).thenReturn(java.util.Map.of(1000L, 2));
         when(lessons.ofId(any(), any())).thenReturn(Optional.empty());
 
-        AdminAttemptDetailDto detail = service.getAttemptForGrading(50L);
+        AdminAttemptDetailDto detail = grading.getAttemptForGrading(50L);
 
         // asked about, not explained yet: the option to explain and the 2 students waiting
         assertThat(detail.items().get(0).selectedOptionId()).isEqualTo(1000L);
@@ -1169,7 +1171,7 @@ class QuizAttemptServiceTest {
         QuizAttempt attempt = attempt(50L, student); // still IN_PROGRESS
         when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
 
-        assertThatThrownBy(() -> service.getAttemptForGrading(50L))
+        assertThatThrownBy(() -> grading.getAttemptForGrading(50L))
                 .isInstanceOf(InvalidQuizException.class);
     }
 }

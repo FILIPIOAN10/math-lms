@@ -41,6 +41,7 @@ class RetakeRulesIntegrationTest {
     @Autowired private SchoolClassRepository schoolClassRepository;
     @Autowired private EnrollmentRepository enrollmentRepository;
     @Autowired private QuizAttemptService attemptService;
+    @Autowired private AttemptGradingService grading;
     @Autowired private QuizStatsService statsService;
     @Autowired private AssignmentService assignmentService;
     @Autowired private JdbcTemplate jdbc;
@@ -136,8 +137,8 @@ class RetakeRulesIntegrationTest {
                 .isInstanceOf(AttemptLimitException.class)
                 .hasMessageContaining("se corectează");
 
-        attemptService.gradeOpenResponse(attempt, open.getId(), 3, null);
-        attemptService.finalizeGrading(attempt);
+        grading.gradeOpenResponse(attempt, open.getId(), 3, null);
+        grading.finalizeGrading(attempt);
 
         assertThat(attemptService.startAttempt(quiz.getId(), ana.getEmail()).attemptId()).isNotEqualTo(attempt);
     }
@@ -148,10 +149,10 @@ class RetakeRulesIntegrationTest {
         QuizItem open = itemRepository.save(new QuizItem(quiz, 3, QuizItemType.OPEN, "d", 5, null));
         Long attempt = attemptService.startAttempt(quiz.getId(), ana.getEmail()).attemptId();
         attemptService.submit(attempt, ana.getEmail());
-        attemptService.gradeOpenResponse(attempt, open.getId(), 3, null);
-        attemptService.finalizeGrading(attempt);
+        grading.gradeOpenResponse(attempt, open.getId(), 3, null);
+        grading.finalizeGrading(attempt);
 
-        attemptService.reopenGrading(attempt);
+        grading.reopenGrading(attempt);
 
         assertThat(offered(ana).blockedBy()).isEqualTo(RetakeBlock.WAITING_FOR_GRADE);
         assertThat(attemptService.getProgress(ana.getEmail())).isEmpty(); // no grade while it is being corrected
@@ -191,7 +192,7 @@ class RetakeRulesIntegrationTest {
         Long attempt = attemptService.startAttempt(quiz.getId(), ana.getEmail()).attemptId();
         attemptService.submit(attempt, ana.getEmail());
 
-        assertThat(attemptService.listForGrading(QuizAttemptStatus.SUBMITTED))
+        assertThat(grading.listForGrading(QuizAttemptStatus.SUBMITTED))
                 .filteredOn(row -> row.attemptId().equals(attempt))
                 .singleElement().satisfies(row -> assertThat(row.schoolClassName()).isEqualTo(schoolClass.getName()));
     }
@@ -231,8 +232,8 @@ class RetakeRulesIntegrationTest {
         assertThat(offered(ana).blockedBy()).isNull();
         assertThat(offered(ana).maxAttempts()).isEqualTo(2);
         assertThat(attemptService.getPreview(quiz.getId(), ana.getEmail()).maxAttempts()).isEqualTo(2);
-        assertThat(attemptService.getAttemptForGrading(anasPaper).attemptsAllowed()).isEqualTo(2);
-        assertThat(attemptService.getAttemptForGrading(anasPaper).attemptsUsed()).isEqualTo(1);
+        assertThat(grading.getAttemptForGrading(anasPaper).attemptsAllowed()).isEqualTo(2);
+        assertThat(grading.getAttemptForGrading(anasPaper).attemptsUsed()).isEqualTo(1);
         assertThat(offered(bob).blockedBy()).isEqualTo(RetakeBlock.NO_ATTEMPTS_LEFT); // the class keeps its limit
 
         take(ana, true, true);
