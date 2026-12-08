@@ -282,6 +282,16 @@ export async function uploadQuestionImage(itemId: number, file: File): Promise<v
   await apiFetch(`/admin/quiz-items/${itemId}/image`, { method: 'PUT', body: formData })
 }
 
+/** The part of the imported page kept around a question's figure, for cutting it again (teachers of the test only). */
+export function figureSourceUrl(itemId: number, version: string): string {
+  return `/api/admin/quiz-items/${itemId}/figure-source?v=${encodeURIComponent(version)}`
+}
+
+/** Cuts the figure again at `box` ([ymin, xmin, ymax, xmax], 0-1000 of the kept part); the picture is replaced. */
+export async function recutQuestionFigure(itemId: number, box: number[]): Promise<void> {
+  await putJson(`/admin/quiz-items/${itemId}/figure`, { box })
+}
+
 export async function removeQuestionImage(itemId: number): Promise<void> {
   await del(`/admin/quiz-items/${itemId}/image`)
 }

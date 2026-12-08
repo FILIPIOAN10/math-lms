@@ -42,6 +42,8 @@ import {
   listQuizSummaries,
   listQuizzes,
   moveQuizItem,
+  figureSourceUrl,
+  recutQuestionFigure,
   removeQuestionImage,
   setQuizPublished,
   updateQuiz,
@@ -61,6 +63,8 @@ import {
 import { SchoolQuizzesDialog } from '@/components/SchoolQuizzesDialog'
 import { EnChapterSuggestionsDialog } from '@/components/EnChapterSuggestionsDialog'
 import { BaremDialog } from '@/components/BaremDialog'
+import { FigureCropEditor } from '@/components/FigureCropEditor'
+import { boxToPhoto, photoToBox } from '@/lib/aiImport'
 import { attemptsLabel } from '@/lib/attempts'
 import { formatDate, roCount } from '@/lib/format'
 import { errorMessage } from '@/lib/errors'
@@ -155,6 +159,8 @@ export function AdminQuizzesPage() {
   const [importing, setImporting] = useState(false)
   // "Sugerează capitolele (AI)": EN chapter proposals for this test's questions (stage 3).
   const [suggesting, setSuggesting] = useState(false)
+  // the question whose imported figure is being cut again, with its number for the labels
+  const [recutting, setRecutting] = useState<{ item: QuizItemDto; label: string } | null>(null)
   // "Publică" opens a dialog that can give the quiz as homework in the same step (T3).
   const [publishing, setPublishing] = useState<{ id: number; title: string; classId: number | null } | null>(null)
   // What just happened, said in words: "published and given as homework to Clasa a 8-a, due …".
@@ -427,6 +433,19 @@ export function AdminQuizzesPage() {
     }
   }
 
+  async function recutFigure(item: QuizItemDto, box: number[]) {
+    if (!quiz) return
+    setError(null)
+    try {
+      await recutQuestionFigure(item.id, box)
+      await reloadQuiz(quiz.id)
+      setRecutting(null)
+    } catch (e) {
+      setRecutting(null)
+      setError(errorMessage(e))
+    }
+  }
+
   async function duplicateItem(item: QuizItemDto) {
     if (!quiz) return
     setError(null)
@@ -542,6 +561,7 @@ export function AdminQuizzesPage() {
                       chapterTitle={item.chapterId === null ? null : chapterTitle(item.chapterId)}
                       enChapter={enChapterOf(item) ?? null}
                       onEdit={() => setDialog({ kind: 'item', item })}
+                      onAdjustFigure={() => setRecutting({ item, label })}
                       menu={quiz.taken ? [] : [
                         ...(sameSection(quiz.items[index - 1], item)
                           ? [{ label: 'Mută mai sus', onClick: () => void moveItem(item, true) }]
@@ -832,6 +852,20 @@ export function AdminQuizzesPage() {
           onClose={() => setReadingBarem(false)}
           onApplied={() => reloadQuiz(quiz.id)}
         />
+      )}
+
+      {recutting && recutting.item.image && recutting.item.figureBox && (
+        <Dialog open onOpenChange={(o) => !o && setRecutting(null)} title="Ajustează decupajul" wide
+                description="Trage de margini sau mută chenarul, apoi salvează. Desenul se taie din nou din pagina importată, fără AI.">
+          <FigureCropEditor
+            src={figureSourceUrl(recutting.item.id, recutting.item.image)}
+            box={boxToPhoto(recutting.item.figureBox)}
+            alt={`Pagina din jurul desenului întrebării ${recutting.label}`}
+            doneLabel="Salvează decupajul"
+            onDone={(box) => void recutFigure(recutting.item, photoToBox(box))}
+            onCancel={() => setRecutting(null)}
+          />
+        </Dialog>
       )}
 
       {suggesting && quiz && (

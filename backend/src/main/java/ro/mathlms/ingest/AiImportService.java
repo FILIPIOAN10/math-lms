@@ -447,7 +447,10 @@ public class AiImportService implements AiQueue {
             try {
                 byte[] page = fileService.loadImage(properties.pagesDir(), pages.get(figure.page() - 1).key())
                         .getContentAsByteArray();
-                questionImages.attach(item.getId(), figureUpload(FigureCropper.crop(page, figure.box())));
+                // the part of the page around it is kept too, so the cut can be adjusted in the test editor later
+                FigureCropper.Region region = FigureCropper.region(page, figure.box());
+                questionImages.attachFigure(item.getId(), figureUpload(FigureCropper.crop(page, figure.box())),
+                        new JpegUpload(region.bytes(), "pagina-desenului.jpg"), region.box());
             } catch (IOException e) {
                 log.warn("Quiz {}: the figure of question {} could not be cut from page {} - left for the teacher",
                         quizId, figure.index() + 1, figure.page(), e);
@@ -456,13 +459,13 @@ public class AiImportService implements AiQueue {
     }
 
     /** A cut figure is a PNG, or a JPEG when it was too big for one. */
-    private static JpegUpload figureUpload(byte[] bytes) {
+    static JpegUpload figureUpload(byte[] bytes) {
         boolean png = bytes.length > 3 && (bytes[0] & 0xFF) == 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G';
         return png ? new JpegUpload(bytes, "figura.png", "image/png") : new JpegUpload(bytes, "figura.jpg", "image/jpeg");
     }
 
     /** An image made here (a cut figure, a rendered PDF page), handed on as an upload of its own. */
-    private record JpegUpload(byte[] bytes, String filename, String contentType) implements MultipartFile {
+    record JpegUpload(byte[] bytes, String filename, String contentType) implements MultipartFile {
 
         JpegUpload(byte[] bytes, String filename) {
             this(bytes, filename, "image/jpeg");

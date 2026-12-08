@@ -18,7 +18,10 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * One subiect within a {@link Quiz}. {@code position} fixes the order (s1, s2, s3…);
@@ -87,6 +90,17 @@ public class QuizItem {
     /** The stored name of the picture shown under the statement, or {@code null}. */
     @Column(name = "image_key", length = 200)
     private String imageKey;
+
+    /**
+     * The part of the imported page around the figure (a stored file next to the pictures), kept so the figure can be
+     * cut again after the page photos are deleted; null for a picture the teacher uploaded (V115).
+     */
+    @Column(name = "figure_source_key", length = 200)
+    private String figureSourceKey;
+
+    /** Where the picture was cut inside {@link #figureSourceKey}: "ymin,xmin,ymax,xmax" on 0-1000. */
+    @Column(name = "figure_source_box", length = 40)
+    private String figureSourceBox;
 
     /** Imported with "[imagine]" and still waiting for its picture; cleared when one is attached. */
     @Column(name = "image_required", nullable = false)
@@ -175,6 +189,39 @@ public class QuizItem {
         String old = imageKey;
         this.imageKey = null;
         return old;
+    }
+
+    /** Keeps the part of the page {@code key} the picture was cut from, and where in it ({@code box}, 0-1000). */
+    public void keepFigureSource(String key, List<Integer> box) {
+        if (key == null || key.isBlank()) {
+            throw new IllegalArgumentException("figure source key must not be blank");
+        }
+        this.figureSourceKey = key;
+        moveFigureBox(box);
+    }
+
+    /** The picture was cut again from the kept part, at {@code box}. */
+    public void moveFigureBox(List<Integer> box) {
+        if (box == null || box.size() != 4) {
+            throw new IllegalArgumentException("a figure box has four numbers");
+        }
+        this.figureSourceBox = box.stream().map(String::valueOf).collect(Collectors.joining(","));
+    }
+
+    /** Forgets the kept part (the picture was replaced or removed); its stored name, to delete the file, or null. */
+    public String removeFigureSource() {
+        String old = figureSourceKey;
+        this.figureSourceKey = null;
+        this.figureSourceBox = null;
+        return old;
+    }
+
+    /** Where the picture sits inside the kept part, or null when nothing was kept. */
+    public List<Integer> getFigureSourceBox() {
+        if (figureSourceKey == null || figureSourceBox == null) {
+            return null;
+        }
+        return Arrays.stream(figureSourceBox.split(",")).map(Integer::valueOf).toList();
     }
 
     /** Marks a question that still needs its picture (import "[imagine]"). */

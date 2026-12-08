@@ -65,6 +65,8 @@ export interface QuizItemDto {
   section?: string | null
   /** The picture under the statement: a version token for questionImageUrl(), or null/absent = none. */
   image?: string | null
+  /** Where the picture was cut in the part of the imported page kept around it (0-1000); null/absent = cannot be cut again. */
+  figureBox?: number[] | null
   /** Imported with "[imagine]" and still waiting for its picture. */
   imageRequired?: boolean
   /** An open problem's requirements a), b)... (EN Subiectul III); empty/absent = none. */

@@ -79,6 +79,31 @@ class FigureCropperTest {
     }
 
     @Test
+    void keepsThePartOfThePageAroundTheCutSoItCanBeCutAgainLater() throws IOException {
+        // the block's box, with a margin of 150/1000 of the page on every side: y 50..650 px, x 300..1300 px
+        FigureCropper.Region region = FigureCropper.region(page("png"), List.of(200, 300, 500, 500));
+
+        BufferedImage kept = ImageIO.read(new ByteArrayInputStream(region.bytes()));
+        assertThat(kept.getWidth()).isEqualTo(1000);
+        assertThat(kept.getHeight()).isEqualTo(600);
+        // the same cut, now on the kept part's own 0-1000 scale
+        assertThat(region.box()).containsExactly(250, 300, 750, 700);
+        BufferedImage again = ImageIO.read(new ByteArrayInputStream(FigureCropper.crop(region.bytes(), region.box())));
+        assertThat(again.getWidth()).isEqualTo(400);
+        assertThat(again.getHeight()).isEqualTo(300);
+    }
+
+    @Test
+    void theKeptPartStopsAtTheEdgeOfThePage() throws IOException {
+        FigureCropper.Region region = FigureCropper.region(page("png"), List.of(0, 0, 100, 100));
+
+        BufferedImage kept = ImageIO.read(new ByteArrayInputStream(region.bytes()));
+        assertThat(kept.getWidth()).isEqualTo(500); // x 0..250 of 1000 → 0..500 px
+        assertThat(kept.getHeight()).isEqualTo(250);
+        assertThat(region.box()).containsExactly(0, 0, 400, 400);
+    }
+
+    @Test
     void somethingThatIsNotAnImageIsAnError() {
         assertThatThrownBy(() -> FigureCropper.crop(new byte[]{1, 2, 3}, List.of(0, 0, 500, 500)))
                 .isInstanceOf(IOException.class);

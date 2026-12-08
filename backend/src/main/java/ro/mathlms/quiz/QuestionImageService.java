@@ -87,6 +87,8 @@ public class QuestionImageService {
         }
         String old = item.removeImage();
         item.attachImage(stored);
+        // a picture put here by hand has no page behind it: the part kept for cutting again goes
+        deleteAfterCommit(item.removeFigureSource());
         itemRepository.save(item);
         deleteAfterCommit(old);
         // Should the transaction fail, the new file is not referenced by anything: remove it again.
@@ -99,10 +101,66 @@ public class QuestionImageService {
         QuizItem item = requireItem(itemId);
         String removed = item.removeImage();
         deleteAfterCommit(removed);
+        deleteAfterCommit(item.removeFigureSource());
         itemRepository.save(item);
         if (removed != null) {
             record(AuditAction.QUESTION_IMAGE_REMOVED, item);
         }
+    }
+
+    /**
+     * A figure cut from an imported page: {@code figure} becomes the picture and {@code source}, the part of the page
+     * around it, is kept with {@code box} (where the cut sits in it, 0-1000) so it can be cut again later.
+     */
+    @Transactional
+    public void attachFigure(Long itemId, MultipartFile figure, MultipartFile source, List<Integer> box) {
+        attach(itemId, figure);
+        String kept;
+        try {
+            kept = fileService.uploadImage(dir, source);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Nu am putut păstra pagina desenului", e);
+        }
+        whenRolledBack(kept);
+        QuizItem item = requireItem(itemId);
+        item.keepFigureSource(kept, box);
+        itemRepository.save(item);
+    }
+
+    /** The part of the page kept around the question's figure (the teacher's crop editor); 404 when none was kept. */
+    @Transactional(readOnly = true)
+    public Resource loadFigureSource(Long itemId) {
+        QuizItem item = requireItem(itemId);
+        if (item.getFigureSourceKey() == null) {
+            throw new QuizNotFoundException("QuizItem", itemId);
+        }
+        try {
+            return fileService.loadImage(dir, item.getFigureSourceKey());
+        } catch (IOException e) {
+            throw new QuizNotFoundException("QuizItem", itemId);
+        }
+    }
+
+    /** The figure cut again ({@code figure}, at {@code box} of the kept part): the picture changes, the part stays. */
+    @Transactional
+    public void replaceFigure(Long itemId, MultipartFile figure, List<Integer> box) {
+        QuizItem item = requireItem(itemId);
+        if (item.getFigureSourceKey() == null) {
+            throw new QuizNotFoundException("QuizItem", itemId);
+        }
+        String stored;
+        try {
+            stored = fileService.uploadImage(dir, figure);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Nu am putut salva imaginea", e);
+        }
+        whenRolledBack(stored);
+        String old = item.removeImage();
+        item.attachImage(stored);
+        item.moveFigureBox(box);
+        itemRepository.save(item);
+        deleteAfterCommit(old);
+        record(AuditAction.QUESTION_IMAGE_SET, item);
     }
 
     /** A stored copy of a picture, for a copied question (each question owns its file). Null in, null out. */

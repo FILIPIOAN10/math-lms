@@ -5,6 +5,7 @@ import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -16,6 +17,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import ro.mathlms.TestcontainersConfiguration;
 import ro.mathlms.audit.AuditAction;
 import ro.mathlms.audit.AuditEntryRepository;
+import ro.mathlms.quiz.QuizItem;
 import ro.mathlms.quiz.QuizItemRepository;
 import ro.mathlms.quiz.QuizItemType;
 import ro.mathlms.quiz.QuizOptionRepository;
@@ -39,6 +41,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -64,6 +67,7 @@ class AiImportIntegrationTest {
     @Autowired private QuizItemRepository itemRepository;
     @Autowired private QuizOptionRepository optionRepository;
     @Autowired private AuditEntryRepository auditRepository;
+    @Value("${app.storage.question-images-dir}") private String questionImagesDir;
 
     private User teacher;
     private User otherTeacher;
@@ -224,6 +228,92 @@ class AiImportIntegrationTest {
         assertThat(figure.getWidth()).isEqualTo(400);
         assertThat(figure.getHeight()).isEqualTo(300);
         assertThat(pageFiles(id)).isEmpty(); // the page photos are gone, the cut is kept
+    }
+
+    @Test
+    void aFigureCutTooTightCanBeCutAgainInTheTestFromThePartOfThePageKeptAroundIt() throws Exception {
+        long id = uploadedId(mockMvc.perform(multipart("/api/admin/ai-imports")
+                .file(new MockMultipartFile("files", "pagina.png", "image/png", pageWithDrawing()))
+                .with(as(teacher)).with(csrf())));
+        assertThat(service.processNext()).isTrue();
+        Map<String, Object> withFigure = Map.of("type", "OPEN", "statement", "Figura", "points", 10, "imageRequired", true);
+        // too tight: only the middle of the black block (x 600-1000, y 200-500 px of a 2000 x 1000 page)
+        long quizId = json(mockMvc.perform(post("/api/admin/ai-imports/" + id + "/quiz").with(as(teacher)).with(csrf())
+                .contentType("application/json").content(objectMapper.writeValueAsString(Map.of("title", "Recut " + id,
+                        "items", List.of(withFigure),
+                        "figures", List.of(Map.of("index", 0, "page", 1, "box", List.of(250, 350, 450, 450)))))))
+                .andExpect(status().isCreated())).get("quizId").asLong();
+        QuizItem item = itemRepository.findByQuizIdOrderByPosition(quizId).getFirst();
+        String sourceKey = item.getFigureSourceKey();
+        assertThat(sourceKey).isNotNull();
+        assertThat(Files.exists(Path.of(questionImagesDir, sourceKey))).isTrue();
+
+        // the editor gets the cut's box inside the kept part: y 100..600 px, x 400..1200 px of the page
+        JsonNode dto = json(mockMvc.perform(get("/api/admin/quizzes/" + quizId).with(as(teacher)))).get("items").get(0);
+        assertThat(dto.get("figureBox").toString()).isEqualTo("[300,375,700,625]");
+        byte[] kept = mockMvc.perform(get("/api/admin/quiz-items/" + item.getId() + "/figure-source").with(as(teacher)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        java.awt.image.BufferedImage part = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(kept));
+        assertThat(part.getWidth()).isEqualTo(800);
+        assertThat(part.getHeight()).isEqualTo(500);
+        // a teacher who does not own the test sees nothing of it
+        User stranger = userRepository.save(new User("strain-" + System.nanoTime() + "@scoala.ro", "Străin", Role.TEACHER));
+        mockMvc.perform(get("/api/admin/quiz-items/" + item.getId() + "/figure-source").with(user(stranger.getEmail()).roles("TEACHER")))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(put("/api/admin/quiz-items/" + item.getId() + "/figure").with(user(stranger.getEmail()).roles("TEACHER"))
+                        .with(csrf()).contentType("application/json").content("{\"box\":[200,250,800,750]}"))
+                .andExpect(status().isNotFound());
+        // a box that is not a rectangle is refused
+        mockMvc.perform(put("/api/admin/quiz-items/" + item.getId() + "/figure").with(as(teacher)).with(csrf())
+                        .contentType("application/json").content("{\"box\":[800,250,200,750]}"))
+                .andExpect(status().isBadRequest());
+
+        // the whole block, on the kept part's scale
+        String oldPicture = itemRepository.findById(item.getId()).orElseThrow().getImageKey();
+        mockMvc.perform(put("/api/admin/quiz-items/" + item.getId() + "/figure").with(as(teacher)).with(csrf())
+                        .contentType("application/json").content("{\"box\":[200,250,800,750]}"))
+                .andExpect(status().isNoContent());
+        QuizItem recut = itemRepository.findById(item.getId()).orElseThrow();
+        assertThat(recut.getImageKey()).isNotEqualTo(oldPicture);
+        assertThat(recut.getFigureSourceKey()).isEqualTo(sourceKey); // the kept part stays for the next adjustment
+        assertThat(recut.getFigureSourceBox()).containsExactly(200, 250, 800, 750);
+        assertThat(Files.exists(Path.of(questionImagesDir, oldPicture))).isFalse();
+        java.awt.image.BufferedImage figure = javax.imageio.ImageIO.read(
+                Path.of(questionImagesDir, recut.getImageKey()).toFile());
+        assertThat(figure.getWidth()).isEqualTo(400);
+        assertThat(figure.getHeight()).isEqualTo(300);
+
+        // a picture the teacher uploads instead has no page behind it: the kept part goes
+        mockMvc.perform(multipart("/api/admin/quiz-items/" + item.getId() + "/image")
+                        .file(new MockMultipartFile("file", "desen.png", "image/png", pageWithDrawing()))
+                        .with(r -> { r.setMethod("PUT"); return r; }).with(as(teacher)).with(csrf()))
+                .andExpect(status().isNoContent());
+        assertThat(itemRepository.findById(item.getId()).orElseThrow().getFigureSourceKey()).isNull();
+        assertThat(Files.exists(Path.of(questionImagesDir, sourceKey))).isFalse();
+        mockMvc.perform(get("/api/admin/quiz-items/" + item.getId() + "/figure-source").with(as(teacher)))
+                .andExpect(status().isNotFound());
+        assertThat(json(mockMvc.perform(get("/api/admin/quizzes/" + quizId).with(as(teacher))))
+                .get("items").get(0).get("figureBox").isNull()).isTrue();
+    }
+
+    @Test
+    void deletingATestDeletesThePartOfThePageKeptForItsFigures() throws Exception {
+        long id = uploadedId(mockMvc.perform(multipart("/api/admin/ai-imports")
+                .file(new MockMultipartFile("files", "pagina.png", "image/png", pageWithDrawing()))
+                .with(as(teacher)).with(csrf())));
+        assertThat(service.processNext()).isTrue();
+        long quizId = json(mockMvc.perform(post("/api/admin/ai-imports/" + id + "/quiz").with(as(teacher)).with(csrf())
+                .contentType("application/json").content(objectMapper.writeValueAsString(Map.of("title", "Șters " + id,
+                        "items", List.of(Map.of("type", "OPEN", "statement", "Figura", "points", 10)),
+                        "figures", List.of(Map.of("index", 0, "page", 1, "box", List.of(200, 300, 500, 500)))))))
+                .andExpect(status().isCreated())).get("quizId").asLong();
+        String sourceKey = itemRepository.findByQuizIdOrderByPosition(quizId).getFirst().getFigureSourceKey();
+        assertThat(Files.exists(Path.of(questionImagesDir, sourceKey))).isTrue();
+
+        mockMvc.perform(delete("/api/admin/quizzes/" + quizId).with(as(teacher)).with(csrf()))
+                .andExpect(status().isNoContent());
+
+        assertThat(Files.exists(Path.of(questionImagesDir, sourceKey))).isFalse();
     }
 
     @Test

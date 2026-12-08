@@ -26,6 +26,7 @@ const api = vi.hoisted(() => ({
   updateQuiz: vi.fn(),
   getAiImportSettings: vi.fn(),
   getAiGradingSettings: vi.fn(),
+  recutQuestionFigure: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -88,6 +89,31 @@ describe('AdminQuizzesPage', () => {
     api.getAiGradingSettings.mockResolvedValue({ enabled: false, baremMaxPages: 0, baremDailyPageLimit: 0, baremPagesUsedToday: 0 })
     api.getQuizActivity.mockResolvedValue({ studentsWriting: 0, homeworkClasses: 0 })
     api.setQuizPublished.mockResolvedValue(summary(7, 'Simulare EN', 'DRAFT'))
+  })
+
+  it('cuts a figure from an imported page again, from the part of the page kept around it', async () => {
+    api.getQuiz.mockResolvedValue(detail({ items: [{ ...detail().items[0], image: 'v1', figureBox: [200, 250, 800, 750] }] }))
+    api.recutQuestionFigure.mockResolvedValue(undefined)
+    renderAt('/admin/quizzes/7')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajustează decupajul întrebării 1' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Ajustează decupajul' })
+    // the page in the editor (and its "Așa va arăta" preview) comes from the part kept on the server
+    expect(within(dialog).getAllByRole('img', { name: 'Pagina din jurul desenului întrebării 1' })[0])
+      .toHaveAttribute('src', '/api/admin/quiz-items/70/figure-source?v=v1')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvează decupajul' }))
+
+    await waitFor(() => expect(api.recutQuestionFigure).toHaveBeenCalledWith(70, [200, 250, 800, 750]))
+    await waitFor(() => expect(api.getQuiz).toHaveBeenCalledTimes(2)) // the new picture is shown
+    expect(screen.queryByRole('dialog', { name: 'Ajustează decupajul' })).not.toBeInTheDocument()
+  })
+
+  it('offers no new cut for a picture that did not come from an imported page', async () => {
+    api.getQuiz.mockResolvedValue(detail({ items: [{ ...detail().items[0], image: 'v1', figureBox: null }] }))
+    renderAt('/admin/quizzes/7')
+
+    expect(await screen.findByText('Cât face 2+2?')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ajustează decupajul/ })).not.toBeInTheDocument()
   })
 
   it('says what the AI import did when it lands here, once', async () => {

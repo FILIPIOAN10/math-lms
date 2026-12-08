@@ -708,6 +708,7 @@ public class QuizAdminService {
             optionRepository.deleteByItemId(item.getId());
             hintRepository.deleteByItemId(item.getId());
             imageService.deleteAfterCommit(item.getImageKey());
+            imageService.deleteAfterCommit(item.getFigureSourceKey());
         }
         itemRepository.deleteAll(itemRepository.findByQuizIdOrderByPosition(id));
         purger.purgeOfQuiz(id); // questions deleted a moment ago still hold the test's row

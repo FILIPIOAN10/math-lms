@@ -108,6 +108,50 @@ final class FigureCropper {
         return new ConvolveOp(new Kernel(3, 3, kernel), ConvolveOp.EDGE_NO_OP, null).filter(image, dest);
     }
 
+    /** How much of the page is kept on each side of a cut, on the 0-1000 scale: room for a letter the AI left out. */
+    static final int REGION_MARGIN = 150;
+
+    /** The part of a page kept around a figure ({@code bytes}, a JPEG) and where the cut sits in it ({@code box}). */
+    record Region(byte[] bytes, List<Integer> box) {
+    }
+
+    /**
+     * The part of {@code page} around {@code box}, {@link #REGION_MARGIN} wider on every side (within the page), as it
+     * is - not cleaned, so cutting it again later starts from the photo - and the same cut on its own 0-1000 scale.
+     */
+    static Region region(byte[] page, List<Integer> box) throws IOException {
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(page));
+        if (image == null) {
+            throw new IOException("not an image ImageIO can read");
+        }
+        int width = image.getWidth();
+        int height = image.getHeight();
+        int rx0 = px(Math.max(0, box.get(1) - REGION_MARGIN), width);
+        int ry0 = px(Math.max(0, box.get(0) - REGION_MARGIN), height);
+        int rx1 = Math.max(rx0 + 1, px(Math.min(1000, box.get(3) + REGION_MARGIN), width));
+        int ry1 = Math.max(ry0 + 1, px(Math.min(1000, box.get(2) + REGION_MARGIN), height));
+        BufferedImage part = new BufferedImage(rx1 - rx0, ry1 - ry0, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = part.createGraphics();
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, part.getWidth(), part.getHeight());
+        g.drawImage(image.getSubimage(rx0, ry0, rx1 - rx0, ry1 - ry0), 0, 0, null);
+        g.dispose();
+        List<Integer> inner = List.of(
+                within(px(box.get(0), height), ry0, ry1), within(px(box.get(1), width), rx0, rx1),
+                within(px(box.get(2), height), ry0, ry1), within(px(box.get(3), width), rx0, rx1));
+        return new Region(jpeg(part), inner);
+    }
+
+    /** A 0-1000 coordinate as a pixel of a side {@code size} long, inside it. */
+    private static int px(int perMille, int size) {
+        return (int) Math.clamp((long) perMille * size / 1000, 0, size);
+    }
+
+    /** A pixel between {@code from} and {@code to} as 0-1000 of that stretch. */
+    private static int within(int pixel, int from, int to) {
+        return (int) Math.clamp(Math.round((pixel - from) * 1000.0 / (to - from)), 0, 1000);
+    }
+
     private static byte[] png(BufferedImage image) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ImageIO.write(image, "png", out);

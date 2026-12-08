@@ -53,7 +53,8 @@ public final class QuizDtos {
             List<PartDtos.PartDto> parts, // requirements a), b)... of an open problem; empty = none
             Long enChapterId, // the EN chapter page the teacher chose; null = automatic (by its place on the paper)
             Long enChapterAuto, // what "automatic" points at for this question; null when its place has no default
-            String numericAnswer // NUMERIC only: the right answer as the teacher wrote it
+            String numericAnswer, // NUMERIC only: the right answer as the teacher wrote it
+            List<Integer> figureBox // where its picture was cut in the part of the page kept (0-1000); null = cannot recut
     ) {
         public static ItemDto from(QuizItem item, List<QuizOption> options, List<QuizItemHint> hints) {
             return from(item, options, hints, List.of());
@@ -82,7 +83,8 @@ public final class QuizDtos {
                     PartDtos.PartDto.of(parts, links),
                     item.getEnChapter() == null ? null : item.getEnChapter().getId(),
                     links == null ? null : EnChapterLinks.idOf(links.itemDefault(item)),
-                    item.getNumericAnswer());
+                    item.getNumericAnswer(),
+                    item.getFigureSourceBox());
         }
     }
 

@@ -22,7 +22,10 @@ public interface QuizItemRepository extends JpaRepository<QuizItem, Long> {
     @Query(value = "select id from quiz_items where quiz_id = :quizId and deleted_at is not null", nativeQuery = true)
     List<Long> findDeletedOfQuiz(@Param("quizId") Long quizId);
 
-    @Query(value = "select image_key from quiz_items where id in :ids and image_key is not null", nativeQuery = true)
+    /** Every file the questions hold: their pictures and the parts of pages kept to cut a figure again (V115). */
+    @Query(value = "select image_key from quiz_items where id in :ids and image_key is not null "
+            + "union all select figure_source_key from quiz_items where id in :ids and figure_source_key is not null",
+            nativeQuery = true)
     List<String> imageKeysOf(@Param("ids") Collection<Long> ids);
 
     @Modifying

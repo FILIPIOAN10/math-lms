@@ -14,7 +14,7 @@ import { optionLetter } from '@/lib/format'
  * the requirements and the options, and the warnings that block publishing. Moving and deleting sit in the ⋯ menu
  * (`menu`, empty once students took the test).
  */
-export function ItemCard({ item, label, local, chapterTitle, enChapter, onEdit, menu }: {
+export function ItemCard({ item, label, local, chapterTitle, enChapter, onEdit, onAdjustFigure, menu }: {
   item: QuizItemDto
   /** The full number ("II.3"), for the screen reader labels. */
   label: string
@@ -25,6 +25,8 @@ export function ItemCard({ item, label, local, chapterTitle, enChapter, onEdit, 
   /** The EN chapter a wrong answer sends the student to, set or automatic. */
   enChapter: { code: string; title: string } | null
   onEdit: () => void
+  /** Cut the picture again from the part of the imported page kept around it; shown only where one was kept. */
+  onAdjustFigure?: () => void
   menu: RowMenuItem[]
 }) {
   return (
@@ -59,6 +61,11 @@ export function ItemCard({ item, label, local, chapterTitle, enChapter, onEdit, 
             </div>
             <MathContent className="text-sm">{item.statement}</MathContent>
             <QuestionImage itemId={item.id} image={item.image} />
+            {item.image && item.figureBox && onAdjustFigure && (
+              <Button size="xs" variant="outline" onClick={onAdjustFigure} aria-label={`Ajustează decupajul întrebării ${label}`}>
+                Ajustează decupajul
+              </Button>
+            )}
             {item.type === 'OPEN' && (item.parts ?? []).length === 0 && hasVariantsInStatement(item.statement) && (
               <p data-testid="variants-in-statement" className="text-sm font-medium text-warning-foreground">
                 ⚠ Variantele a), b)… sunt scrise în enunț, așa că elevul nu le poate bifa (primește doar „Fă o poză”).
