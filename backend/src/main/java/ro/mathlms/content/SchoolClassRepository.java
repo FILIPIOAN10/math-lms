@@ -11,6 +11,10 @@ import java.util.Optional;
 public interface SchoolClassRepository extends JpaRepository<SchoolClass, Long> {
     List<SchoolClass> findAllByTeacherIdOrderByName(Long teacherId);
 
+    /** The ids of every class (an ADMIN's calendar), without loading the classes. */
+    @Query("select c.id from SchoolClass c")
+    List<Long> findAllIds();
+
     /** 7.5: the classes a teacher owns or co-teaches, by name. */
     @Query(value = """
             select c.* from school_classes c

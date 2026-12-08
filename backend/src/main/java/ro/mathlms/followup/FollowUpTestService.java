@@ -243,9 +243,9 @@ public class FollowUpTestService {
      * option, a number question with its number).
      */
     private Map<Long, BankItem> bank(Set<Long> seenQuizzes, Set<String> seenStatements, EnChapterLinks.Snapshot links) {
-        List<Quiz> quizzes = scope.restricted() ? quizRepository.findByTeacherId(scope.currentUserId())
-                : quizRepository.findAll();
-        Set<Long> quizIds = quizzes.stream().map(Quiz::getId).filter(id -> !seenQuizzes.contains(id))
+        List<Long> ownIds = scope.restricted() ? quizRepository.findIdsByTeacherId(scope.currentUserId())
+                : quizRepository.findAllIds();
+        Set<Long> quizIds = ownIds.stream().filter(id -> !seenQuizzes.contains(id))
                 .collect(Collectors.toSet());
         if (quizIds.isEmpty()) {
             return Map.of();

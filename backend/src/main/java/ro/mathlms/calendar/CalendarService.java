@@ -89,8 +89,8 @@ public class CalendarService {
             addStudentEvents(events, contexts, true, from, to);
             if (!contexts.isEmpty()) addExamDate(events, from, to);
         } else {
-            List<Long> classIds = (user.getRole() == Role.ADMIN ? classes.findAll().stream() : classes.findAllByTeacherIdOrderByName(user.getId()).stream())
-                    .map(SchoolClass::getId).toList();
+            List<Long> classIds = user.getRole() == Role.ADMIN ? classes.findAllIds()
+                    : classes.findAllByTeacherIdOrderByName(user.getId()).stream().map(SchoolClass::getId).toList();
             addClassEvents(events, classIds, List.of(), Map.of(), Map.of(), from, to, false);
             addAnnouncementEvents(events, classIds, false, Map.of(), from, to);
             addExamDate(events, from, to);

@@ -30,6 +30,9 @@ public interface UserRepository extends JpaRepository<User,Long> {
 
     List<User> findByStatus(AccountStatus status);
 
+    /** Everyone with this role (e.g. the ADMINs to notify), without loading every user. */
+    List<User> findByRole(Role role);
+
     /** The students linked to one parent, by name. */
     List<User> findByParentIdOrderByFullName(Long parentId);
 

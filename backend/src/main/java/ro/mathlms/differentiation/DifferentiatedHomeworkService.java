@@ -193,11 +193,11 @@ public class DifferentiatedHomeworkService {
      * per statement, never a question of another student's own test.
      */
     private Map<Long, BankItem> bank(Set<Long> chosen) {
-        List<Quiz> quizzes = scope.restricted() ? quizRepository.findByTeacherId(scope.currentUserId())
-                : quizRepository.findAll();
+        List<Long> ownIds = scope.restricted() ? quizRepository.findIdsByTeacherId(scope.currentUserId())
+                : quizRepository.findAllIds();
         Set<Long> personal = new HashSet<>(jdbc.queryForList(
                 "select quiz_id from assignment_student_quizzes", new MapSqlParameterSource(), Long.class));
-        Set<Long> quizIds = quizzes.stream().map(Quiz::getId).filter(id -> !personal.contains(id))
+        Set<Long> quizIds = ownIds.stream().filter(id -> !personal.contains(id))
                 .collect(Collectors.toSet());
         if (quizIds.isEmpty()) {
             return Map.of();

@@ -228,17 +228,12 @@ public class EnSimulationService {
     /** Every answerable question of the bank (the class teacher's tests and templates), by section. */
     private List<Candidate> candidates(User student, SchoolClass schoolClass, Map<Long, QuizItem> byId,
                                        Map<Long, EnChapter> chapterOf) {
-        List<Long> simulationQuizzes = jdbc.queryForList(
-                "SELECT DISTINCT quiz_id FROM quiz_attempts WHERE simulation", Map.of(), Long.class);
-        List<Quiz> quizzes = quizRepository.findAll().stream()
-                .filter(q -> !simulationQuizzes.contains(q.getId()))
-                // the class teacher's own tests and templates (a class without a teacher: the tests nobody owns)
-                .filter(q -> Objects.equals(q.getTeacherId(), schoolClass.getTeacherId()))
-                .toList();
-        if (quizzes.isEmpty()) {
+        // the class teacher's own tests and templates (a class without a teacher: the tests nobody owns)
+        List<Long> quizIds = quizRepository.findSimulationBankIds(schoolClass.getTeacherId());
+        if (quizIds.isEmpty()) {
             return List.of();
         }
-        List<QuizItem> items = itemRepository.findByQuizIdIn(quizzes.stream().map(Quiz::getId).toList()).stream()
+        List<QuizItem> items = itemRepository.findByQuizIdIn(quizIds).stream()
                 .filter(i -> i.getDeletedAt() == null).toList();
         List<Long> ids = items.stream().map(QuizItem::getId).toList();
         Map<Long, List<QuizOption>> options = ids.isEmpty() ? Map.of()
@@ -301,7 +296,7 @@ public class EnSimulationService {
     private void tellTeacher(User student, SchoolClass schoolClass, List<Section> missing) {
         String sections = missing.stream().map(Section::heading).collect(Collectors.joining(", "));
         List<User> recipients = schoolClass.getTeacherId() == null
-                ? userRepository.findAll().stream().filter(u -> u.getRole() == Role.ADMIN).toList()
+                ? userRepository.findByRole(Role.ADMIN)
                 : userRepository.findById(schoolClass.getTeacherId()).stream().toList();
         for (User teacher : recipients) {
             notifications.notify(teacher, NotificationType.SIMULATION_BANK_SHORT,

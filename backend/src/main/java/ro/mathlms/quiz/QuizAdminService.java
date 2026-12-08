@@ -82,7 +82,7 @@ public class QuizAdminService {
     // --- quiz-level ---
 
     public List<Quiz> listQuizzes() {
-        return quizRepository.findAll().stream().filter(q -> !q.isTemplate()).toList();
+        return quizRepository.findByTemplateFalse();
     }
 
     /** 7.5: the given tests (a teacher's own and their classes'), templates left out. */
@@ -136,10 +136,10 @@ public class QuizAdminService {
 
     /** The teacher's own templates (an ADMIN sees every one), newest first. */
     public List<Quiz> listTemplates(Long teacherId, boolean everyone) {
-        List<Quiz> all = everyone ? quizRepository.findAll()
-                : teacherId == null ? List.<Quiz>of() : quizRepository.findByTeacherId(teacherId);
-        return all.stream().filter(Quiz::isTemplate)
-                .sorted(java.util.Comparator.comparing(Quiz::getId).reversed()).toList();
+        if (everyone) {
+            return quizRepository.findByTemplateTrueOrderByIdDesc();
+        }
+        return teacherId == null ? List.of() : quizRepository.findByTeacherIdAndTemplateTrueOrderByIdDesc(teacherId);
     }
 
     /** "Salvează ca șablon": a copy of the test (questions and settings) kept as a template; the test is untouched. */
