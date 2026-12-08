@@ -1,8 +1,11 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { FollowUpComparison } from '@/components/FollowUpComparison'
 import type { FollowUpComparison as Comparison } from '@/lib/api'
+
+const api = vi.hoisted(() => ({ deleteQuiz: vi.fn(), setQuizPublished: vi.fn() }))
+vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
 function renderCard(data: Comparison) {
   const onOpenPaper = vi.fn()
@@ -64,5 +67,29 @@ describe('FollowUpComparison', () => {
     await vi.waitFor(() => expect(load).toHaveBeenCalled())
     expect(screen.queryByTestId('follow-up-comparison')).not.toBeInTheDocument()
     expect(screen.queryByTestId('follow-ups')).not.toBeInTheDocument()
+  })
+
+  it('deletes the similar tests ticked, after one question, and shows the list again', async () => {
+    const user = userEvent.setup()
+    api.deleteQuiz.mockResolvedValue(undefined)
+    const { load } = renderCard({
+      followsUp: null,
+      followUps: [
+        { quizId: 9, quizTitle: 'Testul 1 — test asemănător', attemptId: 61, status: 'GRADED', understood: 2, total: 3 },
+        { quizId: 10, quizTitle: 'Testul 1 — încă unul', attemptId: null, status: null, understood: 0, total: 2 },
+      ],
+    })
+    const card = await screen.findByTestId('follow-ups')
+    expect(within(card).queryByRole('button', { name: 'Șterge selectate' })).not.toBeInTheDocument()
+
+    await user.click(within(card).getByRole('checkbox', { name: 'Selectează Testul 1 — încă unul' }))
+    await user.click(within(card).getByRole('checkbox', { name: 'Selectează toate' }))
+    await user.click(within(card).getByRole('button', { name: 'Șterge selectate' }))
+    const ask = await screen.findByRole('dialog', { name: 'Ștergi 2 teste?' })
+    await user.click(within(ask).getByRole('button', { name: 'Șterge' }))
+
+    await waitFor(() => expect(api.deleteQuiz).toHaveBeenCalledWith(10))
+    expect(api.deleteQuiz).toHaveBeenCalledWith(9)
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2))
   })
 })

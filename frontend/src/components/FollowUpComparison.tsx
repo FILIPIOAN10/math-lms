@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import type { FollowUpComparison as Comparison, FollowUpPair } from '@/lib/api'
 import { roCount } from '@/lib/format'
+import { useConfirm } from '@/components/useConfirm'
+import { deleteQuizzesAsking } from '@/lib/deleteQuizzes'
 
 /**
  * „Test asemănător”, did it stick: on the paper of a similar test, each question next to the old paper's question it
@@ -19,6 +21,10 @@ export function FollowUpComparison({ attemptId, load, onOpenPaper }: {
   const [data, setData] = useState<{ attemptId: number; comparison: Comparison } | null>(null)
   const [failedFor, setFailedFor] = useState<number | null>(null)
   const [attempt, setAttempt] = useState(0)
+  // Similar tests ticked, for one delete of several.
+  const [ticked, setTicked] = useState<number[]>([])
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const { confirm, dialog: confirmDialog } = useConfirm()
 
   useEffect(() => {
     let live = true
@@ -38,8 +44,21 @@ export function FollowUpComparison({ attemptId, load, onOpenPaper }: {
   }
   if (!comparison) return null
   const { followsUp, followUps } = comparison
+  const allTicked = followUps.length > 0 && followUps.every((t) => ticked.includes(t.quizId))
+
+  async function removeTicked() {
+    setDeleteError(null)
+    const chosen = followUps.filter((t) => ticked.includes(t.quizId)).map((t) => ({ id: t.quizId, title: t.quizTitle }))
+    const { asked, failures } = await deleteQuizzesAsking(chosen, confirm)
+    if (!asked) return
+    setTicked([])
+    if (failures.length > 0) setDeleteError(failures.join(' · '))
+    setAttempt((n) => n + 1) // the list again, without the ones gone
+  }
+
   return (
     <>
+      {confirmDialog}
       {followsUp && (
         <Card data-testid="follow-up-comparison">
           <CardContent className="space-y-2 py-3">
@@ -76,15 +95,35 @@ export function FollowUpComparison({ attemptId, load, onOpenPaper }: {
         <Card data-testid="follow-ups">
           <CardContent className="space-y-2 py-3">
             <p className="font-medium">Teste asemănătoare făcute din această lucrare</p>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" className="size-4 accent-primary" checked={allTicked}
+                       onChange={() => setTicked(allTicked ? [] : followUps.map((t) => t.quizId))} />
+                Selectează toate
+              </label>
+              {ticked.length > 0 && (
+                <>
+                  <span className="text-muted-foreground">{roCount(ticked.length, 'test selectat', 'teste selectate')}</span>
+                  <Button size="sm" variant="destructive" onClick={() => void removeTicked()}>Șterge selectate</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setTicked([])}>Deselectează</Button>
+                </>
+              )}
+            </div>
+            {deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}
             <ul className="space-y-1 text-sm">
               {followUps.map((t) => (
                 <li key={t.quizId} className="flex flex-wrap items-center justify-between gap-2">
-                  <span>
+                  <span className="flex items-start gap-2">
+                    <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary"
+                           aria-label={`Selectează ${t.quizTitle}`} checked={ticked.includes(t.quizId)}
+                           onChange={() => setTicked((old) => old.includes(t.quizId) ? old.filter((id) => id !== t.quizId) : [...old, t.quizId])} />
+                    <span>
                     {`„${t.quizTitle}”: `}
                     {t.attemptId === null
                       ? `nu l-a rezolvat încă (${roCount(t.total, 'întrebare', 'întrebări')})`
                       : `s-a prins la ${t.understood} din ${roCount(t.total, 'întrebare', 'întrebări')}`
                         + (t.status === 'SUBMITTED' ? ' (lucrarea e încă de corectat)' : '')}
+                    </span>
                   </span>
                   {t.attemptId !== null && (
                     <Button size="sm" variant="outline" onClick={() => onOpenPaper(t.attemptId!)}
