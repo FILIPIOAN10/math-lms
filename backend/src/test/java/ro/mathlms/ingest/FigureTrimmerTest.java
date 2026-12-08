@@ -96,7 +96,8 @@ class FigureTrimmerTest {
         List<Integer> tight = FigureTrimmer.tighten(page, box);
 
         assertThat(tight.get(0)).isEqualTo(300); // the cut side stays where the AI put it
-        assertThat(tight.get(1)).isBetween(300, 330); // the left still tightens onto the circle
+        // the left still tightens onto the circle - with Mihai's leader line (x 300-320), which starts on the box's edge
+        assertThat(tight.get(1)).isBetween(295, 330);
         // The empty paper below and on the right goes, with every label kept whole.
         int[] ink = inkIn(page, box);
         assertThat(tight.get(2)).isBetween(ink[3], ink[3] + 25);

@@ -127,7 +127,7 @@ public class QuestionImageService {
         itemRepository.save(item);
     }
 
-    /** The part of the page kept around the question's figure (the teacher's crop editor); 404 when none was kept. */
+    /** The page kept with the question's figure (the teacher's crop editor); 404 when none was kept. */
     @Transactional(readOnly = true)
     public Resource loadFigureSource(Long itemId) {
         QuizItem item = requireItem(itemId);

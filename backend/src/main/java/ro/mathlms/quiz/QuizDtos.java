@@ -54,7 +54,7 @@ public final class QuizDtos {
             Long enChapterId, // the EN chapter page the teacher chose; null = automatic (by its place on the paper)
             Long enChapterAuto, // what "automatic" points at for this question; null when its place has no default
             String numericAnswer, // NUMERIC only: the right answer as the teacher wrote it
-            List<Integer> figureBox // where its picture was cut in the part of the page kept (0-1000); null = cannot recut
+            List<Integer> figureBox // where its picture was cut on the page kept with it (0-1000); null = cannot recut
     ) {
         public static ItemDto from(QuizItem item, List<QuizOption> options, List<QuizItemHint> hints) {
             return from(item, options, hints, List.of());

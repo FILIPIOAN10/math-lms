@@ -99,28 +99,48 @@ class FigureCropperTest {
     }
 
     @Test
-    void keepsThePartOfThePageAroundTheCutSoItCanBeCutAgainLater() throws IOException {
-        // the block's box, with a margin of 150/1000 of the page on every side: y 50..650 px, x 300..1300 px
+    void keepsTheWholePageSoTheCutCanBeMovedAnywhereLater() throws IOException {
+        // The AI's box can be far off: the teacher must be able to reach every part of the drawing.
         FigureCropper.Region region = FigureCropper.region(page("png"), List.of(200, 300, 500, 500));
 
         BufferedImage kept = ImageIO.read(new ByteArrayInputStream(region.bytes()));
-        assertThat(kept.getWidth()).isEqualTo(1000);
-        assertThat(kept.getHeight()).isEqualTo(600);
-        // the same cut, now on the kept part's own 0-1000 scale
-        assertThat(region.box()).containsExactly(250, 300, 750, 700);
+        assertThat(kept.getWidth()).isEqualTo(2000);
+        assertThat(kept.getHeight()).isEqualTo(1000);
+        assertThat(region.box()).containsExactly(200, 300, 500, 500);
         BufferedImage again = ImageIO.read(new ByteArrayInputStream(FigureCropper.crop(region.bytes(), region.box())));
         assertThat(again.getWidth()).isEqualTo(400);
         assertThat(again.getHeight()).isEqualTo(300);
     }
 
     @Test
-    void theKeptPartStopsAtTheEdgeOfThePage() throws IOException {
-        FigureCropper.Region region = FigureCropper.region(page("png"), List.of(0, 0, 100, 100));
+    void aJpegPageIsKeptByteForByte() throws IOException {
+        byte[] page = page("jpg");
 
-        BufferedImage kept = ImageIO.read(new ByteArrayInputStream(region.bytes()));
-        assertThat(kept.getWidth()).isEqualTo(500); // x 0..250 of 1000 → 0..500 px
-        assertThat(kept.getHeight()).isEqualTo(250);
-        assertThat(region.box()).containsExactly(0, 0, 400, 400);
+        FigureCropper.Region region = FigureCropper.region(page, List.of(0, 0, 100, 1200));
+
+        assertThat(region.bytes()).isEqualTo(page);
+        assertThat(region.box()).containsExactly(0, 0, 100, 1000); // inside the page
+    }
+
+    @Test
+    void cleaningWhitensTheShadowAlongTheEdgeButKeepsAShadedAreaInside() {
+        // a photo's paper (220), the spine's shadow darkening the right sixth (to 90), a grey filled square inside (120)
+        BufferedImage cut = new BufferedImage(600, 400, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < 400; y++) {
+            for (int x = 0; x < 600; x++) {
+                int v = x < 500 ? 220 : 220 - (x - 500) * 130 / 100;
+                if (x >= 200 && x < 300 && y >= 150 && y < 250) {
+                    v = 120;
+                }
+                cut.setRGB(x, y, v << 16 | v << 8 | v);
+            }
+        }
+
+        BufferedImage clean = FigureCropper.enhance(cut);
+
+        assertThat(clean.getRGB(100, 100) & 0xFFFFFF).isEqualTo(0xFFFFFF); // the paper
+        assertThat(clean.getRGB(590, 200) & 0xFFFFFF).isEqualTo(0xFFFFFF); // the shadow, now paper
+        assertThat(clean.getRGB(250, 200) & 0xFF).isLessThan(140); // the shaded square stays shaded
     }
 
     @Test

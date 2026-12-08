@@ -14,6 +14,7 @@ import java.awt.image.Kernel;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.List;
 
@@ -57,8 +58,10 @@ final class FigureCropper {
     }
 
     /**
-     * The paper white, the ink darker. Most of a figure's cut is paper, so the 80th percentile of brightness is the
-     * paper's: anything within 25 of it (at least 160) becomes white; what is darker is scaled down on a curve from the
+     * The paper white, the ink darker. The paper is measured locally, not once for the whole cut: a photo's paper is
+     * brighter in one corner than in another, and where the page curves into the spine it is a grey band - one paper
+     * level for the whole cut turned that band into black specks. So each pixel is compared with the paper around it
+     * ({@link #paperAround}): within 12% of it, it becomes white; what is darker is scaled down on a curve from the
      * darkest 5%, which keeps the soft edges of a line instead of making it jagged.
      */
     static BufferedImage enhance(BufferedImage source) {
@@ -70,21 +73,25 @@ final class FigureCropper {
             int p = rgb[i];
             lum[i] = (299 * ((p >> 16) & 0xff) + 587 * ((p >> 8) & 0xff) + 114 * (p & 0xff)) / 1000;
         }
-        int[] sorted = lum.clone();
+        float[] paper = paperAround(lum, w, h);
+        float[] ratio = new float[lum.length];
+        for (int i = 0; i < lum.length; i++) {
+            ratio[i] = lum[i] / paper[i];
+        }
+        float[] sorted = ratio.clone();
         Arrays.sort(sorted);
-        int paper = sorted[(int) (sorted.length * 0.80)];
-        int paperCutoff = Math.max(160, paper - 25);
-        int inkFloor = Math.max(20, sorted[(int) (sorted.length * 0.05)]);
+        float inkFloor = Math.min(0.5f, sorted[(int) (sorted.length * 0.05)]);
 
         BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         int[] cleaned = new int[rgb.length];
         for (int i = 0; i < rgb.length; i++) {
-            if (lum[i] >= paperCutoff) {
+            if (ratio[i] >= PAPER_SHARE) {
                 cleaned[i] = 0xFFFFFF;
                 continue;
             }
-            float t = Math.clamp((float) (lum[i] - inkFloor) / Math.max(1, paperCutoff - inkFloor), 0f, 1f);
-            float factor = t * t;
+            float t = Math.clamp((ratio[i] - inkFloor) / (PAPER_SHARE - inkFloor), 0f, 1f);
+            // the colour as it would be on white paper, then darkened on the curve
+            float factor = t * t * 255f / paper[i];
             int p = rgb[i];
             int r = Math.clamp((int) (((p >> 16) & 0xff) * factor), 0, 255);
             int gr = Math.clamp((int) (((p >> 8) & 0xff) * factor), 0, 255);
@@ -93,6 +100,158 @@ final class FigureCropper {
         }
         out.setRGB(0, 0, w, h, cleaned, 0, w);
         return sharpen(out);
+    }
+
+    /** A pixel at least this share of the paper around it is paper. */
+    private static final float PAPER_SHARE = 0.88f;
+    /** The paper is measured in square cells about this share of the cut's longer side. */
+    private static final double PAPER_CELL = 1 / 24.0;
+    /** A cell under this share of the whole cut's paper is dark: shadow, or ink all over. */
+    private static final double DARK_CELL = 0.85;
+
+    /**
+     * The brightness of the paper around each pixel. In each cell the 75th percentile of brightness is its paper - a
+     * line or a letter covers only part of a cell. A dark cell is paper in shadow only when the dark reaches the edge of
+     * the cut, as the spine's shadow or the desk past the page do; a dark cell inside (a shaded rhombus, a grey area)
+     * is ink all over, so it takes the paper of the cells around it and stays as dark as it is printed. Each cell's value
+     * belongs to its centre and is spread over the pixels bilinearly: no cell edge shows, and a shadow that darkens
+     * steadily is followed closely.
+     */
+    static float[] paperAround(int[] lum, int w, int h) {
+        int cell = Math.max(12, (int) Math.round(Math.max(w, h) * PAPER_CELL));
+        int gw = (w + cell - 1) / cell;
+        int gh = (h + cell - 1) / cell;
+        int[] sorted = lum.clone();
+        Arrays.sort(sorted);
+        int overall = Math.max(1, sorted[(int) (sorted.length * 0.80)]);
+
+        float[] level = new float[gw * gh];
+        boolean[] known = new boolean[gw * gh];
+        int[] histogram = new int[256];
+        for (int gy = 0; gy < gh; gy++) {
+            for (int gx = 0; gx < gw; gx++) {
+                Arrays.fill(histogram, 0);
+                int count = 0;
+                for (int y = gy * cell; y < Math.min(h, (gy + 1) * cell); y++) {
+                    for (int x = gx * cell; x < Math.min(w, (gx + 1) * cell); x++) {
+                        histogram[lum[y * w + x]]++;
+                        count++;
+                    }
+                }
+                int seen = 0;
+                int p75 = 255;
+                for (int v = 0; v < 256; v++) {
+                    seen += histogram[v];
+                    if (seen * 4 >= count * 3) {
+                        p75 = v;
+                        break;
+                    }
+                }
+                level[gy * gw + gx] = p75;
+            }
+        }
+        boolean[] dark = new boolean[level.length];
+        for (int i = 0; i < level.length; i++) {
+            dark[i] = level[i] < overall * DARK_CELL;
+        }
+        boolean[] shadow = reachingTheEdge(dark, gw, gh);
+        for (int i = 0; i < level.length; i++) {
+            known[i] = !dark[i] || shadow[i];
+        }
+        fillFromNeighbours(level, known, gw, gh, overall);
+
+        float[] smooth = level;
+        float[] paper = new float[w * h];
+        for (int y = 0; y < h; y++) {
+            float fy = Math.clamp((y + 0.5f) / cell - 0.5f, 0f, gh - 1f);
+            int y0 = (int) fy;
+            int y1 = Math.min(gh - 1, y0 + 1);
+            float ty = fy - y0;
+            for (int x = 0; x < w; x++) {
+                float fx = Math.clamp((x + 0.5f) / cell - 0.5f, 0f, gw - 1f);
+                int x0 = (int) fx;
+                int x1 = Math.min(gw - 1, x0 + 1);
+                float tx = fx - x0;
+                float top = smooth[y0 * gw + x0] * (1 - tx) + smooth[y0 * gw + x1] * tx;
+                float bottom = smooth[y1 * gw + x0] * (1 - tx) + smooth[y1 * gw + x1] * tx;
+                paper[y * w + x] = Math.max(1f, top * (1 - ty) + bottom * ty);
+            }
+        }
+        return paper;
+    }
+
+    /** The {@code dark} cells joined, through dark cells, to the edge of the grid. */
+    private static boolean[] reachingTheEdge(boolean[] dark, int gw, int gh) {
+        boolean[] out = new boolean[dark.length];
+        ArrayDeque<Integer> queue = new ArrayDeque<>();
+        for (int gy = 0; gy < gh; gy++) {
+            for (int gx = 0; gx < gw; gx++) {
+                int i = gy * gw + gx;
+                if (dark[i] && (gx == 0 || gy == 0 || gx == gw - 1 || gy == gh - 1)) {
+                    out[i] = true;
+                    queue.add(i);
+                }
+            }
+        }
+        while (!queue.isEmpty()) {
+            int i = queue.poll();
+            int gx = i % gw;
+            int gy = i / gw;
+            int[][] steps = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            for (int[] step : steps) {
+                int x = gx + step[0];
+                int y = gy + step[1];
+                if (x >= 0 && y >= 0 && x < gw && y < gh && dark[y * gw + x] && !out[y * gw + x]) {
+                    out[y * gw + x] = true;
+                    queue.add(y * gw + x);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Cells of unknown paper take the average of their known neighbours, ring by ring; none known at all: {@code overall}. */
+    private static void fillFromNeighbours(float[] level, boolean[] known, int gw, int gh, int overall) {
+        boolean any = false;
+        for (boolean k : known) {
+            any |= k;
+        }
+        if (!any) {
+            Arrays.fill(level, overall);
+            return;
+        }
+        boolean missing = true;
+        while (missing) {
+            missing = false;
+            boolean[] next = known.clone();
+            for (int gy = 0; gy < gh; gy++) {
+                for (int gx = 0; gx < gw; gx++) {
+                    int i = gy * gw + gx;
+                    if (known[i]) {
+                        continue;
+                    }
+                    float sum = 0;
+                    int n = 0;
+                    for (int dy = -1; dy <= 1; dy++) {
+                        for (int dx = -1; dx <= 1; dx++) {
+                            int x = gx + dx;
+                            int y = gy + dy;
+                            if (x >= 0 && y >= 0 && x < gw && y < gh && known[y * gw + x]) {
+                                sum += level[y * gw + x];
+                                n++;
+                            }
+                        }
+                    }
+                    if (n > 0) {
+                        level[i] = sum / n;
+                        next[i] = true;
+                    } else {
+                        missing = true;
+                    }
+                }
+            }
+            System.arraycopy(next, 0, known, 0, known.length);
+        }
     }
 
     /** A cut whose longer side is under this many pixels is enlarged before cleaning. */
@@ -137,48 +296,33 @@ final class FigureCropper {
         return new ConvolveOp(new Kernel(3, 3, kernel), ConvolveOp.EDGE_NO_OP, null).filter(image, dest);
     }
 
-    /** How much of the page is kept on each side of a cut, on the 0-1000 scale: room for a letter the AI left out. */
-    static final int REGION_MARGIN = 150;
-
-    /** The part of a page kept around a figure ({@code bytes}, a JPEG) and where the cut sits in it ({@code box}). */
+    /** The page kept with a figure ({@code bytes}, a JPEG) and where the cut sits on it ({@code box}). */
     record Region(byte[] bytes, List<Integer> box) {
     }
 
     /**
-     * The part of {@code page} around {@code box}, {@link #REGION_MARGIN} wider on every side (within the page), as it
-     * is - not cleaned, so cutting it again later starts from the photo - and the same cut on its own 0-1000 scale.
+     * The whole page the figure was cut from, as it is - not cleaned, so cutting it again later starts from the photo -
+     * and the cut on it. The whole page, not a strip around the cut: the AI's box can be far off (two letters of a
+     * segment A-B-M-C-D), and in the test editor the teacher must be able to reach any part of the drawing. A JPEG page
+     * is kept byte for byte; anything else is saved as a JPEG.
      */
     static Region region(byte[] page, List<Integer> box) throws IOException {
+        List<Integer> clamped = box.stream().map(v -> Math.clamp(v, 0, 1000)).toList();
+        boolean jpeg = page.length > 2 && (page[0] & 0xFF) == 0xFF && (page[1] & 0xFF) == 0xD8;
+        if (jpeg && ImageIO.read(new ByteArrayInputStream(page)) != null) {
+            return new Region(page, clamped);
+        }
         BufferedImage image = ImageIO.read(new ByteArrayInputStream(page));
         if (image == null) {
             throw new IOException("not an image ImageIO can read");
         }
-        int width = image.getWidth();
-        int height = image.getHeight();
-        int rx0 = px(Math.max(0, box.get(1) - REGION_MARGIN), width);
-        int ry0 = px(Math.max(0, box.get(0) - REGION_MARGIN), height);
-        int rx1 = Math.max(rx0 + 1, px(Math.min(1000, box.get(3) + REGION_MARGIN), width));
-        int ry1 = Math.max(ry0 + 1, px(Math.min(1000, box.get(2) + REGION_MARGIN), height));
-        BufferedImage part = new BufferedImage(rx1 - rx0, ry1 - ry0, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = part.createGraphics();
+        BufferedImage flat = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = flat.createGraphics();
         g.setColor(Color.WHITE);
-        g.fillRect(0, 0, part.getWidth(), part.getHeight());
-        g.drawImage(image.getSubimage(rx0, ry0, rx1 - rx0, ry1 - ry0), 0, 0, null);
+        g.fillRect(0, 0, flat.getWidth(), flat.getHeight());
+        g.drawImage(image, 0, 0, null);
         g.dispose();
-        List<Integer> inner = List.of(
-                within(px(box.get(0), height), ry0, ry1), within(px(box.get(1), width), rx0, rx1),
-                within(px(box.get(2), height), ry0, ry1), within(px(box.get(3), width), rx0, rx1));
-        return new Region(jpeg(part), inner);
-    }
-
-    /** A 0-1000 coordinate as a pixel of a side {@code size} long, inside it. */
-    private static int px(int perMille, int size) {
-        return (int) Math.clamp((long) perMille * size / 1000, 0, size);
-    }
-
-    /** A pixel between {@code from} and {@code to} as 0-1000 of that stretch. */
-    private static int within(int pixel, int from, int to) {
-        return (int) Math.clamp(Math.round((pixel - from) * 1000.0 / (to - from)), 0, 1000);
+        return new Region(jpeg(flat), clamped);
     }
 
     private static byte[] png(BufferedImage image) throws IOException {

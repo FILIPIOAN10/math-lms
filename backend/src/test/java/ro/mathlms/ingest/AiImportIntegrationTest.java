@@ -231,7 +231,7 @@ class AiImportIntegrationTest {
     }
 
     @Test
-    void aFigureCutTooTightCanBeCutAgainInTheTestFromThePartOfThePageKeptAroundIt() throws Exception {
+    void aFigureCutTooTightCanBeCutAgainInTheTestFromTheWholePageKeptWithIt() throws Exception {
         long id = uploadedId(mockMvc.perform(multipart("/api/admin/ai-imports")
                 .file(new MockMultipartFile("files", "pagina.png", "image/png", pageWithDrawing()))
                 .with(as(teacher)).with(csrf())));
@@ -248,14 +248,14 @@ class AiImportIntegrationTest {
         assertThat(sourceKey).isNotNull();
         assertThat(Files.exists(Path.of(questionImagesDir, sourceKey))).isTrue();
 
-        // the editor gets the cut's box inside the kept part: y 100..600 px, x 400..1200 px of the page
+        // the whole page is kept, so the editor gets the cut's box as it was
         JsonNode dto = json(mockMvc.perform(get("/api/admin/quizzes/" + quizId).with(as(teacher)))).get("items").get(0);
-        assertThat(dto.get("figureBox").toString()).isEqualTo("[300,375,700,625]");
+        assertThat(dto.get("figureBox").toString()).isEqualTo("[250,350,450,450]");
         byte[] kept = mockMvc.perform(get("/api/admin/quiz-items/" + item.getId() + "/figure-source").with(as(teacher)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         java.awt.image.BufferedImage part = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(kept));
-        assertThat(part.getWidth()).isEqualTo(800);
-        assertThat(part.getHeight()).isEqualTo(500);
+        assertThat(part.getWidth()).isEqualTo(2000);
+        assertThat(part.getHeight()).isEqualTo(1000);
         // a teacher who does not own the test sees nothing of it
         User stranger = userRepository.save(new User("strain-" + System.nanoTime() + "@scoala.ro", "Străin", Role.TEACHER));
         mockMvc.perform(get("/api/admin/quiz-items/" + item.getId() + "/figure-source").with(user(stranger.getEmail()).roles("TEACHER")))
@@ -268,15 +268,15 @@ class AiImportIntegrationTest {
                         .contentType("application/json").content("{\"box\":[800,250,200,750]}"))
                 .andExpect(status().isBadRequest());
 
-        // the whole block, on the kept part's scale
+        // the whole block
         String oldPicture = itemRepository.findById(item.getId()).orElseThrow().getImageKey();
         mockMvc.perform(put("/api/admin/quiz-items/" + item.getId() + "/figure").with(as(teacher)).with(csrf())
-                        .contentType("application/json").content("{\"box\":[200,250,800,750]}"))
+                        .contentType("application/json").content("{\"box\":[200,300,500,500]}"))
                 .andExpect(status().isNoContent());
         QuizItem recut = itemRepository.findById(item.getId()).orElseThrow();
         assertThat(recut.getImageKey()).isNotEqualTo(oldPicture);
         assertThat(recut.getFigureSourceKey()).isEqualTo(sourceKey); // the kept part stays for the next adjustment
-        assertThat(recut.getFigureSourceBox()).containsExactly(200, 250, 800, 750);
+        assertThat(recut.getFigureSourceBox()).containsExactly(200, 300, 500, 500);
         assertThat(Files.exists(Path.of(questionImagesDir, oldPicture))).isFalse();
         java.awt.image.BufferedImage figure = javax.imageio.ImageIO.read(
                 Path.of(questionImagesDir, recut.getImageKey()).toFile());

@@ -9,8 +9,8 @@ import java.io.UncheckedIOException;
 import java.util.List;
 
 /**
- * A figure imported from a page, cut again in the test editor: from the part of the page kept around it (the page
- * photos themselves are deleted once the test is made), with the same cleaning as the first cut. No AI call.
+ * A figure imported from a page, cut again in the test editor: from the copy of its page kept with it (the import's
+ * page photos themselves are deleted once the test is made), with the same cleaning as the first cut. No AI call.
  */
 @Service
 public class FigureRecutService {

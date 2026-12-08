@@ -258,8 +258,8 @@ final class FigureTrimmer {
 
     /**
      * The drawing's rectangle {@code {x0, y0, x1, y1}} (pixels) grown over the short labels just outside the AI's box:
-     * the AI boxes the polygon and leaves the letters at its corners, or an angle's "30°", a few pixels out - and the
-     * margin, which stops at ink, would then cut them off.
+     * the AI boxes the polygon and leaves the letters at its corners, or an angle's "30°", a few pixels out - or draws
+     * its edge right through them (A, M, B under a cube) - and the margin, which stops at ink, would then cut them off.
      *
      * <p>Only a label that is certainly one counts: right next to the drawing, short (with the letters touching it on
      * its line), and alone - nothing else printed on its line for two letter-heights either way. A word of the
@@ -300,12 +300,12 @@ final class FigureTrimmer {
         }
         int[] out = drawing.clone();
         for (Mark m : letters) {
-            // Only a mark wholly outside: what is inside the box was judged already, and one the box's edge cuts through
-            // is a word the AI cut ("din" of "40% din"), not a letter it left out.
-            boolean touchesBox = m.maxX >= bx0 && m.minX <= bx1 && m.maxY >= by0 && m.minY <= by1;
+            // Outside the box, or cut by its edge: one wholly inside was judged already.
+            boolean insideBox = m.minX > bx0 && m.maxX < bx1 && m.minY > by0 && m.maxY < by1;
+            boolean cutByBox = !insideBox && m.maxX >= bx0 && m.minX <= bx1 && m.maxY >= by0 && m.minY <= by1;
             int dx = Math.max(0, Math.max(d[0] - m.maxX, m.minX - d[2]));
             int dy = Math.max(0, Math.max(d[1] - m.maxY, m.minY - d[3]));
-            if (touchesBox || dx > gap || dy > gap) {
+            if (insideBox || dx > gap || dy > gap) {
                 continue;
             }
             // With the letters touching it on its line ("3", "0", "°"): together the label.
@@ -323,6 +323,11 @@ final class FigureTrimmer {
                 minY = Math.min(minY, part.minY);
                 maxX = Math.max(maxX, part.maxX);
                 maxY = Math.max(maxY, part.maxY);
+            }
+            // The edge through a word ("din" of "40% din") is the AI cutting the text, not leaving a letter out: only a
+            // lone letter, with its prime at most (A, B'), crosses the edge into the drawing.
+            if (cutByBox && together.size() > 2) {
+                continue;
             }
             int reach = 2 * (maxY - minY + 1);
             if (maxX - minX >= label || maxY - minY >= label || minY <= 0 || maxY >= gh - 1

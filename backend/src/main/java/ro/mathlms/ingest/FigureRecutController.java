@@ -30,7 +30,7 @@ public class FigureRecutController {
         this.scope = scope;
     }
 
-    /** The part of the page kept around the figure; 404 when the picture was not cut from an imported page. */
+    /** The page kept with the figure; 404 when the picture was not cut from an imported page. */
     @GetMapping("/api/admin/quiz-items/{itemId}/figure-source")
     @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
     public ResponseEntity<Resource> source(@PathVariable Long itemId) {
