@@ -65,10 +65,9 @@ public class AdminUserController {
         if (scope.restricted() && role != Role.STUDENT) {
             throw new AccessDeniedException("A teacher lists only their own students");
         }
-        List<AdminUserSummaryDto> users = adminUserService.listActiveByRole(role).stream()
-                .map(AdminUserSummaryDto::from)
-                .toList();
-        return ResponseEntity.ok(scope.keepOwnedStudents(users, AdminUserSummaryDto::id));
+        List<User> users = scope.restricted() ? adminUserService.listActiveByRole(role, scope.myStudentIds())
+                : adminUserService.listActiveByRole(role);
+        return ResponseEntity.ok(users.stream().map(AdminUserSummaryDto::from).toList());
     }
 
     /** Accounts awaiting an admin decision, for the review screen. */

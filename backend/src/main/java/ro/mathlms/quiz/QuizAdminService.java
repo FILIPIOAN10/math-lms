@@ -202,6 +202,12 @@ public class QuizAdminService {
         return quizRepository.listSummaries().stream().map(QuizListSummaryDto::from).toList();
     }
 
+    /** {@link #listSummaries()} for these tests only (a teacher's own), without computing everyone else's. */
+    public List<QuizListSummaryDto> listSummaries(java.util.Set<Long> quizIds) {
+        return quizIds.isEmpty() ? List.of()
+                : quizRepository.listSummariesOf(quizIds).stream().map(QuizListSummaryDto::from).toList();
+    }
+
     public Quiz getQuiz(Long id) {
         return quizRepository.findById(id)
                 .orElseThrow(() -> new QuizNotFoundException("Quiz", id));

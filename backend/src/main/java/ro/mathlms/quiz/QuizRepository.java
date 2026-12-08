@@ -202,7 +202,14 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
      * each counted once, with their highest grade - (practice has no grade; a test worth no points is skipped) and the
      * homework deadline - the next one still to come, else the last one that passed.
      */
-    @Query(nativeQuery = true, value = """
+    @Query(nativeQuery = true, value = SUMMARIES)
+    List<QuizListRow> listSummaries();
+
+    /** {@link #listSummaries} for these tests only (a teacher's own), filtered in the query. */
+    @Query(nativeQuery = true, value = SUMMARIES + " where q.id in (:quizIds)")
+    List<QuizListRow> listSummariesOf(@Param("quizIds") Collection<Long> quizIds);
+
+    String SUMMARIES = """
             select q.id as quizId,
                    (select count(*) from quiz_items i where i.quiz_id = q.id and i.deleted_at is null) as questions,
                    (select count(*) from quiz_attempts a
@@ -215,9 +222,7 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
                              group by a.student_id) best) as average,
                    (select coalesce(min(h.due_at) filter (where h.due_at >= now()), max(h.due_at))
                       from assignments h where h.quiz_id = q.id) as dueAt
-              from quizzes q
-            """)
-    List<QuizListRow> listSummaries();
+              from quizzes q""";
 
     interface QuizListRow {
         Long getQuizId();

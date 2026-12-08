@@ -217,16 +217,22 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
      * Each student's latest graded test with what it was worth, for the list of students. Practice has no grade and a
      * test worth no points has none either, so neither counts.
      */
-    @Query(nativeQuery = true, value = """
+    @Query(nativeQuery = true, value = LAST_RESULTS + LAST_RESULTS_ORDER)
+    List<LastResultRow> findLastResults();
+
+    /** {@link #findLastResults} for these students only (a teacher's list), filtered in the query. */
+    @Query(nativeQuery = true, value = LAST_RESULTS + " and a.student_id in (:studentIds)" + LAST_RESULTS_ORDER)
+    List<LastResultRow> findLastResultsOf(@Param("studentIds") Collection<Long> studentIds);
+
+    String LAST_RESULTS = """
             select distinct on (a.student_id)
                    a.student_id as studentId, a.score as score, m.total as maxScore
               from quiz_attempts a
               join users u on u.id = a.student_id and u.erased = false
               join (select quiz_id, sum(points) as total from quiz_items where deleted_at is null group by quiz_id) m on m.quiz_id = a.quiz_id
-             where a.status = 'GRADED' and a.mode = 'TEST' and a.score is not null and m.total > 0
-             order by a.student_id, a.submitted_at desc nulls last, a.id desc
-            """)
-    List<LastResultRow> findLastResults();
+             where a.status = 'GRADED' and a.mode = 'TEST' and a.score is not null and m.total > 0""";
+
+    String LAST_RESULTS_ORDER = " order by a.student_id, a.submitted_at desc nulls last, a.id desc";
 
     interface LastResultRow {
         Long getStudentId();

@@ -52,6 +52,12 @@ public interface UserRepository extends JpaRepository<User,Long> {
     List<User> findByStatusAndRoleFetchParent(@Param("status") AccountStatus status,
                                               @Param("role") Role role);
 
+    /** {@link #findByStatusAndRoleFetchParent} for these accounts only (a teacher's students), filtered in the query. */
+    @Query("select u from User u left join fetch u.parent"
+            + " where u.status = :status and u.role = :role and u.erased = false and u.id in :ids order by u.fullName")
+    List<User> findByStatusAndRoleAndIdInFetchParent(@Param("status") AccountStatus status, @Param("role") Role role,
+                                                     @Param("ids") java.util.Collection<Long> ids);
+
     /** Găsește utilizatorii după rol și status care NU au contul șters (erased = false). */
     List<User> findByRoleAndStatusAndErasedFalse(Role role, AccountStatus status);
 

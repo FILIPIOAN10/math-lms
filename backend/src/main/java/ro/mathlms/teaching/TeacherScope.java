@@ -234,11 +234,16 @@ public class TeacherScope {
         if (!restricted()) {
             return items;
         }
+        Set<Long> students = myStudentIds();
+        return items.stream().filter(item -> students.contains(studentId.apply(item))).toList();
+    }
+
+    /** The students enrolled in one of the signed-in teacher's classes (owned or co-taught). */
+    public Set<Long> myStudentIds() {
         Set<Long> classes = myClassIds();
-        Set<Long> students = classes.isEmpty() ? Set.of() : Set.copyOf(em.createQuery(
+        return classes.isEmpty() ? Set.of() : Set.copyOf(em.createQuery(
                 "select e.student.id from Enrollment e where e.schoolClass.id in :classes", Long.class)
                 .setParameter("classes", classes).getResultList());
-        return items.stream().filter(item -> students.contains(studentId.apply(item))).toList();
     }
 
     /** The classes the signed-in teacher owns or co-teaches (any right). */

@@ -53,7 +53,8 @@ public class QuizAdminController {
      */
     @GetMapping("/api/admin/quizzes/summary")
     public List<QuizListSummaryDto> summaries() {
-        return answerKeyChecks.withToCheck(scope.keepOwnedQuizzes(service.listSummaries(), QuizListSummaryDto::quizId));
+        return answerKeyChecks.withToCheck(scope.restricted() ? service.listSummaries(scope.myQuizIds())
+                : service.listSummaries());
     }
 
     @GetMapping("/api/admin/quizzes/{id}")

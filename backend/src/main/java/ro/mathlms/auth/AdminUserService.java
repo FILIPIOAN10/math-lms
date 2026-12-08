@@ -38,6 +38,11 @@ public class AdminUserService {
         return userRepository.findByStatusAndRoleFetchParent(AccountStatus.ACTIVE, role);
     }
 
+    /** {@link #listActiveByRole} among these accounts only (a teacher's students). */
+    public List<User> listActiveByRole(Role role, java.util.Set<Long> ids) {
+        return ids.isEmpty() ? List.of() : userRepository.findByStatusAndRoleAndIdInFetchParent(AccountStatus.ACTIVE, role, ids);
+    }
+
     /**
      * Approves a pending account and assigns its real role. The admin may confirm or
      * override the applicant's {@code requestedRole} — this is the anti-fraud gate.

@@ -76,6 +76,11 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
             + " where e.student.erased = false order by e.schoolClass.name")
     List<StudentClassRow> findAllStudentClasses();
 
+    /** {@link #findAllStudentClasses} for these students only (a teacher's list), filtered in the query. */
+    @Query("select e.student.id as studentId, e.schoolClass.name as className from Enrollment e"
+            + " where e.student.erased = false and e.student.id in :studentIds order by e.schoolClass.name")
+    List<StudentClassRow> findStudentClassesOf(@Param("studentIds") java.util.Collection<Long> studentIds);
+
     interface StudentClassRow {
         Long getStudentId();
 

@@ -55,11 +55,25 @@ public class AdminStudentService {
     /** One row per non-erased student who has a class or a graded test; a student with neither simply has no row. */
     @Transactional(readOnly = true)
     public List<StudentListRowDto> listRows() {
+        return rows(enrollmentRepository.findAllStudentClasses(), quizAttemptRepository.findLastResults());
+    }
+
+    /** {@link #listRows()} for these students only (a teacher's own), without computing everyone else's rows. */
+    @Transactional(readOnly = true)
+    public List<StudentListRowDto> listRows(java.util.Set<Long> studentIds) {
+        if (studentIds.isEmpty()) {
+            return List.of();
+        }
+        return rows(enrollmentRepository.findStudentClassesOf(studentIds), quizAttemptRepository.findLastResultsOf(studentIds));
+    }
+
+    private static List<StudentListRowDto> rows(List<EnrollmentRepository.StudentClassRow> classRows,
+                                                List<QuizAttemptRepository.LastResultRow> lastRows) {
         Map<Long, List<String>> classes = new HashMap<>();
-        enrollmentRepository.findAllStudentClasses().forEach(row ->
+        classRows.forEach(row ->
                 classes.computeIfAbsent(row.getStudentId(), id -> new ArrayList<>()).add(row.getClassName()));
         Map<Long, QuizAttemptRepository.LastResultRow> last = new HashMap<>();
-        quizAttemptRepository.findLastResults().forEach(row -> last.put(row.getStudentId(), row));
+        lastRows.forEach(row -> last.put(row.getStudentId(), row));
 
         List<Long> ids = new ArrayList<>(classes.keySet());
         last.keySet().stream().filter(id -> !classes.containsKey(id)).forEach(ids::add);

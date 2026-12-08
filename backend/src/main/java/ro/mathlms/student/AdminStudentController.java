@@ -32,7 +32,7 @@ public class AdminStudentController {
     /** Classes and latest result per student, for the list of students (a TEACHER gets their own students). */
     @GetMapping("/api/admin/students/summary")
     public List<StudentListRowDto> summaries() {
-        return scope.keepOwnedStudents(service.listRows(), StudentListRowDto::studentId);
+        return scope.restricted() ? service.listRows(scope.myStudentIds()) : service.listRows();
     }
 
     @GetMapping("/api/admin/students/{studentId}")
