@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { CalendarClock, Camera, CloudUpload, RotateCcw, Timer, type LucideIcon } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import type { QuizPreview } from '@/lib/api'
@@ -6,6 +8,7 @@ import { dueCountdown } from '@/lib/assignments'
 import { attemptRule, RETAKE_BLOCK_TEXT } from '@/lib/attempts'
 import { formatTimeLeft, secondsLeft } from '@/lib/countdown'
 import { formatDate, formatMinutes, roCount } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 /** "Ai început deja testul: ai răspuns la 2 din 4 întrebări." - what the start button will take the student back to. */
 function resumeLine(practice: boolean, answered: number, itemCount: number): string {
@@ -13,6 +16,16 @@ function resumeLine(practice: boolean, answered: number, itemCount: number): str
   return answered === 0
     ? `Ai început deja ${what}, încă fără răspunsuri.`
     : `Ai început deja ${what}: ai răspuns la ${answered} din ${roCount(itemCount, 'întrebare', 'întrebări')}.`
+}
+
+/** One thing to know before starting: a small icon, then the sentence. */
+function Note({ icon: Icon, testId, muted = false, children }: { icon: LucideIcon; testId: string; muted?: boolean; children: ReactNode }) {
+  return (
+    <p data-testid={testId} className={cn('flex gap-2.5 text-sm', muted ? 'text-muted-foreground' : 'font-medium')}>
+      <Icon aria-hidden="true" className={cn('mt-0.5 size-4 shrink-0', muted ? 'text-muted-foreground' : 'text-primary')} />
+      <span>{children}</span>
+    </p>
+  )
 }
 
 /**
@@ -47,8 +60,8 @@ export function QuizIntro({
     <div className="min-h-screen bg-muted p-4">
       <div className="mx-auto max-w-xl space-y-4 pt-12">
         <Card>
-          <CardContent className="space-y-4 py-6">
-            <div className="space-y-1 text-center">
+          <CardContent className="space-y-5 py-6">
+            <div className="space-y-1">
               <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 {practice ? 'Exersare' : 'Test'}
               </p>
@@ -58,9 +71,16 @@ export function QuizIntro({
               {preview?.description && <p className="text-sm text-muted-foreground">{preview.description}</p>}
             </div>
             {preview && (
-              <p data-testid="quiz-facts" className="text-center text-sm font-medium">
-                {roCount(preview.itemCount, 'întrebare', 'întrebări')} · {roCount(preview.maxScore, 'punct', 'puncte')}
-                {!practice && ` · ${limitMinutes !== null ? `⏱ ${formatMinutes(limitMinutes)}` : 'Fără limită de timp'}`}
+              <p data-testid="quiz-facts" className="inline-flex flex-wrap items-center gap-x-1.5 rounded-lg bg-muted px-3 py-2 text-sm font-medium">
+                {roCount(preview.itemCount, 'întrebare', 'întrebări')}
+                <span className="text-muted-foreground"> · </span>
+                {roCount(preview.maxScore, 'punct', 'puncte')}
+                {!practice && (
+                  <>
+                    <span className="text-muted-foreground"> · </span>
+                    {limitMinutes !== null ? formatMinutes(limitMinutes) : 'Fără limită de timp'}
+                  </>
+                )}
               </p>
             )}
             {/* What the student must know before the clock starts, most important first, in text that reads left to right. */}
@@ -72,36 +92,36 @@ export function QuizIntro({
                 </p>
               )}
               {!practice && limitMinutes !== null && (
-                <p className="text-sm font-medium" data-testid="quiz-limit-note">
+                <Note icon={Timer} testId="quiz-limit-note">
                   {openSecondsLeft !== null ? (
                     <>
-                      ⏱ Cronometrul a pornit când ai început testul și nu se oprește dacă închizi pagina: mai ai{' '}
+                      Cronometrul a pornit când ai început testul și nu se oprește dacă închizi pagina: mai ai{' '}
                       {formatTimeLeft(openSecondsLeft)}.
                     </>
                   ) : (
                     <>
-                      ⏱ Testul are limită de timp: {formatMinutes(limitMinutes)}
+                      Testul are limită de timp: {formatMinutes(limitMinutes)}
                       {extraTime && ', cu timpul tău suplimentar'}. Cronometrul pornește când apeși „Începe
                       testul” și nu se oprește dacă închizi pagina.
                     </>
                   )}
-                </p>
+                </Note>
               )}
               {photoItems > 0 && (
-                <p className="text-sm font-medium" data-testid="quiz-photo-note">
-                  📷 Pregătește foi și telefonul: la {photoItems === 1 ? 'o problemă' : roCount(photoItems, 'problemă', 'probleme')}{' '}
+                <Note icon={Camera} testId="quiz-photo-note">
+                  Pregătește foi și telefonul: la {photoItems === 1 ? 'o problemă' : roCount(photoItems, 'problemă', 'probleme')}{' '}
                   scrii rezolvarea pe hârtie și o fotografiezi.
-                </p>
+                </Note>
               )}
               {preview && !practice && !blocked && (
-                <p data-testid="quiz-attempt-rule" className="text-sm font-medium">
+                <Note icon={RotateCcw} testId="quiz-attempt-rule">
                   {attemptRule(preview.maxAttempts, preview.attemptsUsed)}
-                </p>
+                </Note>
               )}
               {homeworkDue && (
-                <p data-testid="quiz-homework-due" className="text-sm">
+                <Note icon={CalendarClock} testId="quiz-homework-due">
                   Temă — termen: {formatDate(homeworkDue)} ({dueCountdown(homeworkDue, Date.now())})
-                </p>
+                </Note>
               )}
               {practice && (
                 <p className="text-sm font-medium" data-testid="quiz-practice-note">
@@ -109,17 +129,18 @@ export function QuizIntro({
                   cronometru și nu afectează progresul — poți relua cât vrei.
                 </p>
               )}
-              <p className="text-sm text-muted-foreground" data-testid="quiz-autosave-note">
+              <Note icon={CloudUpload} testId="quiz-autosave-note" muted>
                 Răspunsurile se salvează automat pe măsură ce lucrezi. Dacă închizi pagina, poți continua
                 de unde ai rămas din „Testele mele”. Dacă pică internetul, alegerile rămân pe dispozitiv și se trimit
                 singure când revine{!practice && limitMinutes !== null ? ' — dar după ce expiră timpul nu mai pot fi primite' : ''}.
-              </p>
+              </Note>
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <div className="flex justify-center gap-2">
-              <Link to="/quizzes" className={buttonVariants({ variant: 'outline' })}>Înapoi</Link>
+            {/* On a phone the start button is the wide one on top, where the thumb is; on a screen it sits right. */}
+            <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
+              <Link to="/quizzes" className={buttonVariants({ variant: 'ghost', size: 'lg' })}>Înapoi</Link>
               {!blocked && (
-                <Button onClick={onStart} disabled={starting} data-testid="quiz-start">
+                <Button size="lg" onClick={onStart} disabled={starting} data-testid="quiz-start">
                   {starting ? 'Se pregătește...'
                     : open ? (practice ? 'Continuă exersarea' : 'Continuă testul')
                       : practice ? 'Începe exersarea' : 'Începe testul'}

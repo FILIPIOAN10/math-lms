@@ -254,6 +254,10 @@ describe('StudentQuizListPage', () => {
     expect(await screen.findAllByTestId('new-result')).toHaveLength(1)
     expect((await screen.findAllByTestId('quiz-card'))[0]).toHaveTextContent('Nouă')
     expect(screen.getAllByRole('link', { name: 'Vezi rezultatul' })[0]).toHaveAttribute('href', '/quizzes/attempts/1/result')
+    // only the grade not seen yet gets the strong button; a result already read is a plain outline one
+    const [fresh, seen] = screen.getAllByRole('link', { name: 'Vezi rezultatul' })
+    expect(fresh).toHaveClass('bg-primary')
+    expect(seen).not.toHaveClass('bg-primary')
   })
 
   it('after "Salvează și ieși", says the work is saved and where to continue it', async () => {
@@ -305,7 +309,7 @@ describe('StudentQuizListPage', () => {
     api.getMyAttempts.mockResolvedValue([])
     renderPage()
 
-    expect(within(await card('Simulare EN')).getByTestId('quiz-time-limit')).toHaveTextContent('⏱ 120 de minute')
+    expect(within(await card('Simulare EN')).getByTestId('quiz-time-limit')).toHaveTextContent('120 de minute')
   })
 
   it('after "Salvează și ieși" from a timed test, says the clock keeps running and how long is left, not "oricând"', async () => {

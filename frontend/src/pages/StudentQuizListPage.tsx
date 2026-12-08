@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Timer } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
 import { AttemptModeBadge } from '@/components/AttemptModeBadge'
@@ -134,11 +135,14 @@ function QuizCardView({ card, now, showClass, clock }: {
           {clock !== null ? (
             <ClockLine seconds={clock} testId="quiz-time-left" />
           ) : open && card.timeLimitMinutes !== null && (
-            <span data-testid="quiz-time-limit" className="text-xs font-medium">⏱ {formatMinutes(card.timeLimitMinutes)}</span>
+            <span data-testid="quiz-time-limit" className="inline-flex items-center gap-1 text-xs font-medium">
+              <Timer aria-hidden="true" className="size-3.5" />
+              {formatMinutes(card.timeLimitMinutes)}
+            </span>
           )}
         </p>
       </div>
-      <div data-testid="quiz-actions" className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
+      <div data-testid="quiz-actions" className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2">
         {grade !== null && (
           <span data-testid="quiz-grade" className="mr-1 text-sm text-muted-foreground">
             nota <span className={cn('text-lg font-semibold tabular-nums', GRADE_TEXT[gradeBand(grade)])}>{formatGrade(grade)}</span>
@@ -169,7 +173,12 @@ function QuizCardView({ card, now, showClass, clock }: {
               </Link>
             )}
             {shown && (
-              <Link to={`/quizzes/attempts/${shown.attemptId}/result`} className={buttonVariants({ size: 'sm' })}>
+              // Filled only for a grade the student has not seen yet: one strong button per row that needs them.
+              <Link
+                to={`/quizzes/attempts/${shown.attemptId}/result`}
+                data-testid="quiz-result"
+                className={buttonVariants({ size: 'sm', variant: card.newResult ? 'default' : 'outline' })}
+              >
                 Vezi rezultatul
               </Link>
             )}
