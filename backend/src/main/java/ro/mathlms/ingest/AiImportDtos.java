@@ -30,7 +30,8 @@ public final class AiImportDtos {
                               String error, Long schoolClassId, Long chapterId, Long quizId, Instant createdAt,
                               Instant finishedAt, List<ExtractedItem> items,
                               Long reusedFrom, // the import whose reading was copied (no AI call); null = read by the AI
-                              int pagesRead) { // pages the AI has finished so far ("Am citit 3 din 9")
+                              int pagesRead, // pages the AI has finished so far ("Am citit 3 din 9")
+                              boolean readWithoutAi) { // read from the PDF's own text (app.ai.savings.text-layer=ON)
     }
 
     /**

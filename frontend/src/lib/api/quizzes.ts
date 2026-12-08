@@ -223,6 +223,8 @@ export interface AiImport {
   items: ExtractedItem[] | null
   /** The same pages were read before: that reading was copied (no AI call, no cost); null = read by the AI. */
   reusedFrom?: number | null
+  /** Read from the PDF's own text, with no AI call (app.ai.savings.text-layer=ON). */
+  readWithoutAi?: boolean
   /** Pages the AI has finished so far: the reading goes a few pages at a time. */
   pagesRead?: number
 }
@@ -233,9 +235,12 @@ export async function getAiImportSettings(): Promise<AiImportSettings> {
 }
 
 /** Uploads the pages to be read (at most settings.maxPages); answers at once (QUEUED), poll getAiImport until DONE or FAILED. */
-export async function createAiImport(pages: File[], schoolClassId: number | null, chapterId: number | null): Promise<AiImport> {
+export async function createAiImport(pages: File[], schoolClassId: number | null, chapterId: number | null,
+  sourcePdf: File | null = null): Promise<AiImport> {
   const formData = new FormData()
   pages.forEach((page) => formData.append('files', page))
+  // only for its text layer: the server reads a born-digital PDF's questions without the AI when it safely can
+  if (sourcePdf) formData.append('sourcePdf', sourcePdf)
   if (schoolClassId !== null) formData.append('schoolClassId', String(schoolClassId))
   if (chapterId !== null) formData.append('chapterId', String(chapterId))
   const response = await apiFetch('/admin/ai-imports', { method: 'POST', body: formData })

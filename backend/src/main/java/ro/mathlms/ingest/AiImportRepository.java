@@ -30,11 +30,24 @@ public interface AiImportRepository extends JpaRepository<AiImport, Long> {
     Optional<AiImport> findFirstByTeacherIdAndPagesHashAndStatusOrderByIdDesc(Long teacherId, String pagesHash,
                                                                             AiImportStatus status);
 
+    /**
+     * Anyone's latest finished AI reading of exactly these pages (app.ai.savings.share-readings): the same official
+     * paper or textbook page uploaded by a second teacher costs nothing. Matching needs byte-identical pages. Readings
+     * made from a PDF's text layer are not shared: that PDF comes from the browser next to the page images, and nothing
+     * proves the two match, so one teacher must never be able to hand another a reading of different pages.
+     */
+    @Query("select a from AiImport a where a.pagesHash = :pagesHash and a.status = ro.mathlms.ingest.AiImportStatus.DONE "
+            + "and (a.provider is null or a.provider <> '" + AiImport.TEXT_LAYER + "') order by a.id desc limit 1")
+    Optional<AiImport> findSharedReading(@Param("pagesHash") String pagesHash);
+
     List<AiImport> findTop20ByTeacherIdOrderByIdDesc(Long teacherId);
 
-    /** Pages one teacher had read since {@code since} (the daily limit). Retries are not new pages, reuses cost nothing. */
+    /**
+     * Pages one teacher had read since {@code since} (the daily limit). Retries are not new pages; reuses and PDFs read
+     * from their own text ({@link AiImport#TEXT_LAYER}) cost nothing.
+     */
     @Query("select coalesce(sum(a.pageCount), 0) from AiImport a where a.teacherId = :teacherId and a.createdAt >= :since "
-            + "and a.reusedFrom is null")
+            + "and a.reusedFrom is null and (a.provider is null or a.provider <> '" + AiImport.TEXT_LAYER + "')")
     long pagesSince(@Param("teacherId") Long teacherId, @Param("since") Instant since);
 
     /** Worked on for too long: the app restarted (or hung) mid-read. */

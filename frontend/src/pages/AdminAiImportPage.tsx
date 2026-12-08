@@ -68,6 +68,21 @@ async function importPhoto(file: File): Promise<File> {
 /** A PDF (scanned pages): sent as it is, the server renders its pages. Some browsers leave its type empty. */
 const isPdf = (f: File) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
 
+// A single born-digital PDF (an official EN paper is well under 1 MB) also goes up as it is, next to the pages drawn
+// here, so the server can read its text with no AI call (app.ai.savings.text-layer). Kept small: the request has a cap.
+const SOURCE_PDF_LIMIT = 8 * 1024 * 1024
+// The server refuses a request over 35 MB (spring.servlet.multipart.max-request-size): the extra PDF must never be
+// what pushes the pages over it, or the whole import fails instead of just going to the AI.
+const REQUEST_BUDGET = 30 * 1024 * 1024
+
+/** The one PDF the pages were drawn from, when that is all the teacher chose and it was drawn here. */
+function sourcePdfOf(files: File[], sent: File[]): File | null {
+  if (files.length !== 1 || !isPdf(files[0]) || files[0].size > SOURCE_PDF_LIMIT) return null
+  if (sent.includes(files[0])) return null // sent as it is: the server already has it
+  const pagesBytes = sent.reduce((sum, f) => sum + f.size, 0)
+  return pagesBytes + files[0].size <= REQUEST_BUDGET ? files[0] : null
+}
+
 /** What goes up: clean photos or PDF pages rendered within the browser's size, page-count and time limits. */
 async function pagesToSend(files: File[], limit: number): Promise<File[]> {
   const out: File[] = []
@@ -200,7 +215,7 @@ function UploadView({ classes, chapters }: { classes: SchoolClass[]; chapters: C
         setBusy(false)
         return
       }
-      const created = await createAiImport(shrunk, classId, chapterId)
+      const created = await createAiImport(shrunk, classId, chapterId, sourcePdfOf(pages, shrunk))
       navigate(`/admin/quizzes/ai-import/${created.id}`)
     } catch (e) {
       setError(errorMessage(e))
@@ -432,7 +447,16 @@ function ImportView({ id, classes, chapters, enChapters }: {
       {ai?.status === 'DONE' && ai.quizId === null && ai.reusedFrom != null && (
         <div data-testid="ai-reused"
              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/40 bg-success/10 p-3 text-sm">
-          <p>Ai mai trimis exact aceste pagini: am refolosit citirea de atunci, fără cost AI.</p>
+          <p>Aceste pagini au mai fost citite: am refolosit citirea de atunci, fără cost AI.</p>
+          {ai.pagesAvailable && (
+            <Button size="sm" variant="outline" onClick={() => void retry()} disabled={busy}>Citește din nou cu AI</Button>
+          )}
+        </div>
+      )}
+      {ai?.status === 'DONE' && ai.quizId === null && ai.readWithoutAi && ai.reusedFrom == null && (
+        <div data-testid="ai-text-layer"
+             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/40 bg-success/10 p-3 text-sm">
+          <p>Am citit întrebările direct din textul PDF-ului, fără cost AI. Verifică-le mai jos înainte de a crea testul.</p>
           {ai.pagesAvailable && (
             <Button size="sm" variant="outline" onClick={() => void retry()} disabled={busy}>Citește din nou cu AI</Button>
           )}

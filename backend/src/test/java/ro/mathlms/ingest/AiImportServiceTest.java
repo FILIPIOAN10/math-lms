@@ -45,7 +45,7 @@ class AiImportServiceTest {
                 mock(ChapterRepository.class), mock(QuizAdminService.class), mock(QuizItemService.class), fileService, mock(AuditLog.class),
                 List.of(extractor), new AiImportProperties(enabled, provider, 5, 50, "pages", 7, 3), new ObjectMapper(),
                 Clock.fixed(NOW, ZoneOffset.UTC), mock(PlatformTransactionManager.class),
-                mock(QuizItemRepository.class), mock(QuestionImageService.class));
+                mock(QuizItemRepository.class), mock(QuestionImageService.class), TokenSavingProperties.none());
     }
 
     @BeforeEach

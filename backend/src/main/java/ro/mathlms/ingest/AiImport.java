@@ -27,6 +27,8 @@ import java.util.Objects;
 public class AiImport {
 
     static final int ERROR_MAX = 500;
+    /** The {@code provider} of a PDF read from its own text layer: no AI call, no tokens, not counted in the daily limit. */
+    static final String TEXT_LAYER = "pdf-text";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -131,6 +133,26 @@ public class AiImport {
         finishedAt = now;
     }
 
+    /**
+     * Done at once from the PDF's own text ({@link EnPaperParser}): no AI call, so no tokens. The teacher can still
+     * ask for an AI reading ("Citește din nou cu AI"), like a reused one.
+     */
+    void readFromTextLayer(String items, Instant now) {
+        requireStatus(AiImportStatus.QUEUED);
+        this.itemsJson = Objects.requireNonNull(items, "items");
+        this.provider = TEXT_LAYER;
+        this.model = "pdfbox";
+        this.inputTokens = 0;
+        this.outputTokens = 0;
+        status = AiImportStatus.DONE;
+        finishedAt = now;
+    }
+
+    /** Read without the AI (from the PDF's text): the teacher may still ask the AI to read it. */
+    boolean readFromTextLayer() {
+        return status == AiImportStatus.DONE && TEXT_LAYER.equals(provider);
+    }
+
     /** The worker took it. */
     void start(Instant now) {
         requireStatus(AiImportStatus.QUEUED);
@@ -186,8 +208,9 @@ public class AiImport {
      * back in the queue for a fresh reading.
      */
     void requeue() {
-        if (!(status == AiImportStatus.FAILED || (status == AiImportStatus.DONE && reusedFrom != null))) {
-            throw new IllegalStateException("AI import " + id + " is " + status + ", expected FAILED or a reused DONE");
+        if (!(status == AiImportStatus.FAILED || (status == AiImportStatus.DONE && (reusedFrom != null || readFromTextLayer())))) {
+            throw new IllegalStateException("AI import " + id + " is " + status
+                    + ", expected FAILED, a reused DONE or one read from the PDF's text");
         }
         if (status == AiImportStatus.DONE) { // "Citește din nou cu AI": a whole new reading, with its own cost
             forgetProgress();
@@ -197,6 +220,7 @@ public class AiImport {
         status = AiImportStatus.QUEUED;
         itemsJson = null;
         reusedFrom = null;
+        provider = null;
         error = null;
         startedAt = null;
         finishedAt = null;

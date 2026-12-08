@@ -49,8 +49,20 @@ final class PdfPages {
     private PdfPages() {
     }
 
+    /** The pages as JPEGs and, when asked for and usable, the PDF's own text layer ({@link PdfTextLayer}). */
+    record Read(List<byte[]> pages, java.util.Optional<PdfTextLayer.Layer> textLayer) {
+    }
+
     /** The pages of {@code pdf} as JPEGs, in order; more than {@code maxPages} pages, or not a PDF, is refused. */
     static List<byte[]> render(byte[] pdf, int maxPages) {
+        return read(pdf, maxPages, false).pages();
+    }
+
+    /**
+     * As {@link #render}, and with {@code withText} the text layer too, from the same parse and within the same time
+     * and memory bounds. A text layer that cannot be read is simply absent: the pages still go to the AI.
+     */
+    static Read read(byte[] pdf, int maxPages, boolean withText) {
         if (pdf == null || pdf.length == 0 || !ImageUploadSanitizer.hasPdfSignature(pdf)) {
             throw new InvalidQuizException("PDF-ul nu poate fi deschis. Trimite un PDF valid.");
         }
@@ -61,9 +73,9 @@ final class PdfPages {
             throw new InvalidQuizException("PDF-ul depășește numărul de pagini permise.");
         }
 
-        Future<List<byte[]>> future;
+        Future<Read> future;
         try {
-            future = RENDERERS.submit(() -> renderNow(pdf, maxPages));
+            future = RENDERERS.submit(() -> renderNow(pdf, maxPages, withText));
         } catch (java.util.concurrent.RejectedExecutionException e) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
@@ -91,12 +103,49 @@ final class PdfPages {
         }
     }
 
-    private static void cancel(Future<List<byte[]>> future) {
+    /**
+     * Only the text layer of {@code pdf}, when the browser already drew its pages: empty when it is not a PDF, has a
+     * different number of pages than {@code pageCount}, has no usable text, or takes too long. Never throws: the page
+     * images are read by the AI as before.
+     */
+    static java.util.Optional<PdfTextLayer.Layer> textLayer(byte[] pdf, int pageCount) {
+        if (pdf == null || pdf.length == 0 || pdf.length > AiImportService.MAX_PDF_BYTES
+                || !ImageUploadSanitizer.hasPdfSignature(pdf)) {
+            return java.util.Optional.empty();
+        }
+        Future<java.util.Optional<PdfTextLayer.Layer>> future;
+        try {
+            future = RENDERERS.submit(() -> {
+                try (PDDocument document = Loader.loadPDF(pdf)) {
+                    if (document.getNumberOfPages() != pageCount) {
+                        return java.util.Optional.<PdfTextLayer.Layer>empty();
+                    }
+                    return PdfTextLayer.read(document);
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            return java.util.Optional.empty();
+        }
+        try {
+            return future.get(MAX_PROCESSING_MILLIS, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            future.cancel(true);
+            return java.util.Optional.empty();
+        } catch (TimeoutException | ExecutionException e) {
+            future.cancel(true);
+            if (future instanceof Runnable task) RENDERERS.remove(task);
+            org.slf4j.LoggerFactory.getLogger(PdfPages.class).info("PDF text layer not usable: {}", e.toString());
+            return java.util.Optional.empty();
+        }
+    }
+
+    private static void cancel(Future<Read> future) {
         future.cancel(true);
         if (future instanceof Runnable task) RENDERERS.remove(task);
     }
 
-    private static List<byte[]> renderNow(byte[] pdf, int maxPages) throws IOException {
+    private static Read renderNow(byte[] pdf, int maxPages, boolean withText) throws IOException {
         try (PDDocument document = Loader.loadPDF(pdf)) {
             int count = document.getNumberOfPages();
             if (count == 0) {
@@ -123,7 +172,15 @@ final class PdfPages {
                 }
                 pages.add(jpeg(image));
             }
-            return pages;
+            java.util.Optional<PdfTextLayer.Layer> text = java.util.Optional.empty();
+            if (withText) {
+                try {
+                    text = PdfTextLayer.read(document);
+                } catch (IOException | RuntimeException e) {
+                    org.slf4j.LoggerFactory.getLogger(PdfPages.class).info("PDF text layer not usable: {}", e.toString());
+                }
+            }
+            return new Read(pages, text);
         }
     }
 

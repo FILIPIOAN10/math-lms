@@ -225,6 +225,16 @@ app:
     pages-dir: ${AI_PAGES_DIR:uploads/ai-pages}
     keep-pages-days: ${AI_KEEP_PAGES_DAYS:7}
     fake-delay-ms: ${AI_FAKE_DELAY_MS:2000}
+    # Work the AI no longer has to do (ingest/TokenSavingProperties).
+    savings:
+      # The same pages already read for ANY teacher are reused (an official EN paper, byte for byte), not only the
+      # uploader's own. Off by default (per-teacher reuse, as before); byte-identical pages only.
+      share-readings: ${AI_SHARE_READINGS:false}
+      # A born-digital PDF read from its own text with no AI call: OFF | SHADOW (log only, still uses the AI) | ON.
+      # Run SHADOW first and look for "PDF text layer" in the logs before switching to ON.
+      text-layer: ${AI_TEXT_LAYER:SHADOW}
+      # EN chapter proposals: AI | HYBRID (keyword rules first, AI only for the doubtful questions) | LOCAL (never AI).
+      chapter-matching: ${AI_CHAPTER_MATCHING:HYBRID}
     # The OpenAI reader (AI_PROVIDER=openai). The key lives only in .env (gitignored). gpt-6-luna is OpenAI's model for
     # cost-sensitive, high-volume work ($0.10 in / $0.50 out per 1M tokens, 2026-10); OPENAI_MODEL switches it.
     openai:

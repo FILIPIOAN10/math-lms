@@ -62,6 +62,24 @@ public final class EnChapterDetector {
         return match == null ? null : match.code();
     }
 
+    /**
+     * Every chapter whose words appear, in rule order (most specific first), each code once. {@link #match} is the
+     * first of these; the rest say whether that first guess is the only reading of the statement.
+     */
+    public static List<Match> matchAll(String statement) {
+        if (statement == null || statement.isBlank()) {
+            return List.of();
+        }
+        List<Match> out = new java.util.ArrayList<>();
+        for (Rule rule : RULES) {
+            Matcher m = rule.pattern().matcher(statement);
+            if (m.find() && out.stream().noneMatch(x -> x.code().equals(rule.code()))) {
+                out.add(new Match(rule.code(), m.group().strip()));
+            }
+        }
+        return out;
+    }
+
     /** The chapter code and the words that gave it away, or null. */
     public static Match match(String statement) {
         if (statement == null || statement.isBlank()) {

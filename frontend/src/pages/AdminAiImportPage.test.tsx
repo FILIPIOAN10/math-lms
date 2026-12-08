@@ -109,7 +109,7 @@ describe('AdminAiImportPage', () => {
     await user.click(screen.getByLabelText(/doar pagini din manual/))
     await user.click(send)
 
-    expect(api.createAiImport).toHaveBeenCalledWith([page], 8, null)
+    expect(api.createAiImport).toHaveBeenCalledWith([page], 8, null, null)
     // kept large for the drawings cut out of it; the server gives the model a smaller copy
     expect(shrink.calls.at(-1)).toEqual([3200, 0.92])
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/admin/quizzes/ai-import/5'))
@@ -128,7 +128,26 @@ describe('AdminAiImportPage', () => {
     await user.click(screen.getByLabelText(/doar pagini din manual/))
     await user.click(screen.getByRole('button', { name: 'Citește 1 fișier' }))
 
-    await waitFor(() => expect(api.createAiImport).toHaveBeenCalledWith([pageOne, pageTwo], null, null))
+    // the PDF goes too, only for its text layer (app.ai.savings.text-layer)
+    await waitFor(() => expect(api.createAiImport).toHaveBeenCalledWith([pageOne, pageTwo], null, null,
+      expect.objectContaining({ name: 'subiect.pdf' })))
+    pdfPages.images = null
+  })
+
+  it('leaves the PDF out when it would push the upload over the server cap, so the pages still go to the AI', async () => {
+    const user = userEvent.setup()
+    const big = (name: string) => new File([new Uint8Array(5.5 * 1024 * 1024)], name, { type: 'image/jpeg' })
+    pdfPages.images = Array.from({ length: 5 }, (_, i) => big(`subiect-p0${i + 1}.jpg`)) // 27.5 MB of pages
+    api.createAiImport.mockResolvedValue(done({ status: 'QUEUED', items: null }))
+    renderAt('/admin/quizzes/ai-import')
+    await screen.findByText(/Azi mai poți trimite/)
+
+    await user.upload(screen.getByTestId('ai-gallery'),
+      new File([new Uint8Array(4 * 1024 * 1024)], 'subiect.pdf', { type: 'application/pdf' }))
+    await user.click(screen.getByLabelText(/doar pagini din manual/))
+    await user.click(screen.getByRole('button', { name: 'Citește 1 fișier' }))
+
+    await waitFor(() => expect(api.createAiImport).toHaveBeenCalledWith(pdfPages.images, null, null, null))
     pdfPages.images = null
   })
 
@@ -146,7 +165,7 @@ describe('AdminAiImportPage', () => {
     await user.click(screen.getByLabelText(/doar pagini din manual/))
     await user.click(screen.getByRole('button', { name: 'Citește 1 fișier' }))
 
-    expect(api.createAiImport).toHaveBeenCalledWith([pdf], null, null)
+    expect(api.createAiImport).toHaveBeenCalledWith([pdf], null, null, null)
   })
 
   it('says so where the server does not read photos', async () => {
@@ -394,6 +413,19 @@ describe('AdminAiImportPage', () => {
     await user.click(screen.getByRole('button', { name: 'Creează testul (2 întrebări)' }))
 
     expect(api.createQuizFromAiImport).toHaveBeenCalledWith(5, expect.objectContaining({ figures: [] }))
+  })
+
+  it('says when a PDF was read from its own text with no AI, and can still ask the AI', async () => {
+    const user = userEvent.setup()
+    api.getAiImport.mockResolvedValue(done({ readWithoutAi: true }))
+    api.retryAiImport.mockResolvedValue(done({ status: 'QUEUED', items: null, readWithoutAi: false }))
+    renderAt('/admin/quizzes/ai-import/5')
+
+    expect(await screen.findByTestId('ai-text-layer')).toHaveTextContent('fără cost AI')
+    expect(screen.getAllByTestId('ai-draft')).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: 'Citește din nou cu AI' }))
+
+    expect(api.retryAiImport).toHaveBeenCalledWith(5)
   })
 
   it('says when the same pages reused an earlier reading at no cost, and can still ask the AI afresh', async () => {

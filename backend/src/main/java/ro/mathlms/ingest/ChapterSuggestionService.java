@@ -59,11 +59,14 @@ public class ChapterSuggestionService {
     private final QuizItemPartRepository partRepository;
     private final QuizOptionRepository optionRepository;
     private final TransactionTemplate readOnly;
+    private final TokenSavingProperties savings;
 
     public ChapterSuggestionService(List<ChapterSuggester> suggesters, AiImportProperties properties,
                                     EnChapterRepository chapterRepository, QuizRepository quizRepository,
                                     QuizItemRepository itemRepository, QuizItemPartRepository partRepository,
-                                    QuizOptionRepository optionRepository, PlatformTransactionManager transactionManager) {
+                                    QuizOptionRepository optionRepository, PlatformTransactionManager transactionManager,
+                                    TokenSavingProperties savings) {
+        this.savings = savings;
         this.optionRepository = optionRepository;
         this.suggesters = suggesters;
         this.properties = properties;
@@ -75,28 +78,62 @@ public class ChapterSuggestionService {
         this.readOnly.setReadOnly(true);
     }
 
-    /** Proposals for every question of an existing test; nothing is changed. */
+    /**
+     * Proposals for every question of an existing test; nothing is changed. In HYBRID mode the keyword rules place
+     * what they can with confidence and only the rest is sent to the AI (often nothing is); LOCAL never calls it.
+     */
     public QuizSuggestionsDto suggestForQuiz(Long quizId) {
         if (!properties.enabled()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        ChapterSuggester suggester = suggester()
-                .orElseThrow(() -> new ChapterSuggestionException(AiImportService.NO_PROVIDER));
+        TokenSavingProperties.ChapterMatchingMode mode = savings.chapterMatching();
+        Optional<ChapterSuggester> ai = suggester();
+        if (ai.isEmpty() && mode != TokenSavingProperties.ChapterMatchingMode.LOCAL) {
+            throw new ChapterSuggestionException(AiImportService.NO_PROVIDER);
+        }
         Loaded loaded = readOnly.execute(status -> load(quizId));
         if (loaded.items().isEmpty()) {
             return new QuizSuggestionsDto(List.of());
         }
-        List<Suggestion> suggestions;
-        try {
-            suggestions = suggester.suggest(loaded.questions(), choices(loaded.chapters()));
-        } catch (ExtractionException e) {
-            throw new ChapterSuggestionException(e.getMessage());
+        List<Choice> choices = choices(loaded.chapters());
+        List<Suggestion> suggestions = new ArrayList<>(java.util.Collections.nCopies(loaded.questions().size(), null));
+        List<Integer> forTheAi = new ArrayList<>();
+        if (mode == TokenSavingProperties.ChapterMatchingMode.AI) {
+            for (int i = 0; i < loaded.questions().size(); i++) forTheAi.add(i);
+        } else {
+            java.util.Set<String> known = choices.stream().map(Choice::code).collect(Collectors.toSet());
+            for (int i = 0; i < loaded.questions().size(); i++) {
+                Optional<Suggestion> local = local(loaded.questions().get(i), known);
+                if (local.isPresent()) {
+                    suggestions.set(i, local.get());
+                } else if (mode == TokenSavingProperties.ChapterMatchingMode.HYBRID) {
+                    forTheAi.add(i);
+                }
+            }
         }
+        if (!forTheAi.isEmpty()) {
+            List<Question> ask = forTheAi.stream().map(loaded.questions()::get).toList();
+            try {
+                List<Suggestion> answered = ai.orElseThrow().suggest(ask, choices);
+                for (int k = 0; k < forTheAi.size() && k < answered.size(); k++) {
+                    suggestions.set(forTheAi.get(k), answered.get(k));
+                }
+            } catch (ExtractionException e) {
+                if (forTheAi.size() == loaded.questions().size()) {
+                    throw new ChapterSuggestionException(e.getMessage());
+                }
+                // Some questions were already placed without the AI: keep those rather than fail them all.
+                log.warn("Quiz {}: AI chapter proposals failed for {} of {} questions: {}", quizId, forTheAi.size(),
+                        loaded.questions().size(), e.getMessage());
+            }
+        }
+        log.info("Quiz {}: EN chapters for {} questions, {} placed without AI, {} sent to the AI ({})", quizId,
+                loaded.questions().size(), loaded.questions().size() - forTheAi.size(), forTheAi.size(), mode);
         Map<String, Long> ids = loaded.chapters().stream().collect(Collectors.toMap(EnChapter::getCode, EnChapter::getId));
         List<ItemSuggestionDto> out = new ArrayList<>();
         for (int i = 0; i < loaded.items().size(); i++) {
             ItemRef item = loaded.items().get(i);
-            Suggestion s = i < suggestions.size() ? suggestions.get(i) : Suggestion.none(item.partIds().size());
+            Suggestion s = suggestions.get(i) != null ? suggestions.get(i) : Suggestion.none(item.partIds().size());
             List<PartSuggestionDto> parts = new ArrayList<>();
             for (int p = 0; p < item.partIds().size(); p++) {
                 PartSuggestion ps = p < s.parts().size() ? s.parts().get(p) : new PartSuggestion(null, null);
@@ -107,6 +144,29 @@ public class ChapterSuggestionService {
                     parts));
         }
         return new QuizSuggestionsDto(out);
+    }
+
+    /**
+     * A question placed by the keyword rules, or empty when the AI should look at it: the question itself is not
+     * matched with confidence, or one of its requirements has words that point two ways. A requirement with no
+     * telling words at all ("Calculează aria.") takes the question's chapter.
+     */
+    static Optional<Suggestion> local(Question question, java.util.Set<String> known) {
+        String whole = question.statement() + " " + String.join(" ", question.options());
+        LocalChapterMatcher.Result item = LocalChapterMatcher.match(whole, known);
+        if (!item.confident()) {
+            return Optional.empty();
+        }
+        List<PartSuggestion> parts = new ArrayList<>();
+        for (String part : question.parts()) {
+            LocalChapterMatcher.Result own = LocalChapterMatcher.match(part, known);
+            if (own.ambiguous()) {
+                return Optional.empty();
+            }
+            parts.add(own.confident() ? new PartSuggestion(own.code(), own.reason())
+                    : new PartSuggestion(item.code(), item.reason()));
+        }
+        return Optional.of(new Suggestion(item.code(), item.reason(), parts));
     }
 
     private record ItemRef(Long id, List<Long> partIds) {

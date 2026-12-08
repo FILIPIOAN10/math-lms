@@ -106,6 +106,7 @@ public class AiImportService implements AiQueue {
     private final TransactionTemplate tx;
     private final QuizItemRepository itemRepository;
     private final QuestionImageService questionImages;
+    private final TokenSavingProperties savings;
 
     public AiImportService(AiImportRepository repository, UserRepository userRepository,
                            SchoolClassRepository schoolClassRepository, ChapterRepository chapterRepository,
@@ -113,7 +114,8 @@ public class AiImportService implements AiQueue {
                            List<PageExtractor> extractors, AiImportProperties properties, ObjectMapper objectMapper,
                            Clock clock, PlatformTransactionManager transactionManager,
                            QuizItemRepository itemRepository,
-                           QuestionImageService questionImages) {
+                           QuestionImageService questionImages, TokenSavingProperties savings) {
+        this.savings = savings;
         this.itemRepository = itemRepository;
         this.questionImages = questionImages;
         this.repository = repository;
@@ -146,13 +148,35 @@ public class AiImportService implements AiQueue {
     /** Stores the pages and queues them for reading; the worker picks them up within seconds. */
     @Transactional
     public AiImportDto create(String email, List<MultipartFile> files, Long schoolClassId, Long chapterId) {
+        return create(email, files, null, schoolClassId, chapterId);
+    }
+
+    /**
+     * As above; {@code sourcePdf} is the PDF the browser drew {@code files} from, sent alongside only so its text layer
+     * can be read (app.ai.savings.text-layer). It is never stored and never shown.
+     */
+    @Transactional
+    public AiImportDto create(String email, List<MultipartFile> files, MultipartFile sourcePdf, Long schoolClassId,
+                              Long chapterId) {
         requireEnabled();
         User teacher = teacher(email);
         List<MultipartFile> uploads = files == null ? List.of() : files.stream().filter(f -> f != null && !f.isEmpty()).toList();
         if (uploads.isEmpty()) {
             throw new InvalidQuizException("Alege cel puțin o poză cu o pagină din manual.");
         }
-        List<MultipartFile> pages = pagesOf(uploads);
+        // A single PDF also gives its text layer, from the same parse (app.ai.savings.text-layer).
+        List<Optional<PdfTextLayer.Layer>> found = new ArrayList<>();
+        boolean wantText = uploads.size() == 1 && savings.textLayer() != TokenSavingProperties.TextLayerMode.OFF;
+        List<MultipartFile> pages = pagesOf(uploads, wantText ? found::add : null);
+        Optional<PdfTextLayer.Layer> textLayer = found.isEmpty() ? Optional.empty() : found.getFirst();
+        if (textLayer.isEmpty() && sourcePdf != null && !sourcePdf.isEmpty()
+                && savings.textLayer() != TokenSavingProperties.TextLayerMode.OFF && pages.size() <= properties.maxPages()) {
+            try {
+                textLayer = PdfPages.textLayer(sourcePdf.getBytes(), pages.size());
+            } catch (IOException e) {
+                textLayer = Optional.empty();
+            }
+        }
         if (pages.size() > properties.maxPages()) {
             throw new InvalidQuizException("Poți trimite cel mult " + properties.maxPages() + " pagini odată.");
         }
@@ -164,15 +188,23 @@ public class AiImportService implements AiQueue {
                 throw new InvalidQuizException("O poză e prea mare (maxim 4 MB).");
             }
         }
-        // The same pages read before (re-importing a test, the same PDF again): reuse that reading, no AI call.
+        // The same pages read before (re-importing a test, the same PDF again): reuse that reading, no AI call. With
+        // share-readings on, a reading made for another teacher counts too (the same official paper, byte for byte).
         String pagesHash = fingerprint(pages);
         Optional<AiImport> earlier = repository.findFirstByTeacherIdAndPagesHashAndStatusOrderByIdDesc(
                 teacher.getId(), pagesHash, AiImportStatus.DONE);
+        if (earlier.isEmpty() && savings.shareReadings()) {
+            earlier = repository.findSharedReading(pagesHash);
+            earlier.ifPresent(source -> log.info("AI import: pages already read in import {}, reused for teacher {}",
+                    source.getId(), teacher.getId()));
+        }
+        // A born-digital PDF whose every question passes EnPaperParser's checks needs no AI at all.
+        List<ExtractedItem> direct = earlier.isEmpty() ? readTextLayer(textLayer, pages.size()) : null;
         // One upload at a time per teacher: the count below then sees the pages of the one before (same transaction
         // as the row that counts them).
         userRepository.lockById(teacher.getId());
         long used = repository.pagesSince(teacher.getId(), startOfToday());
-        if (earlier.isEmpty() && used + pages.size() > properties.dailyPageLimit()) {
+        if (earlier.isEmpty() && direct == null && used + pages.size() > properties.dailyPageLimit()) {
             long left = Math.max(0, properties.dailyPageLimit() - used);
             String limit = RoCount.of(properties.dailyPageLimit(), "pagină", "pagini");
             throw new InvalidQuizException(left == 0
@@ -199,7 +231,32 @@ public class AiImportService implements AiQueue {
         fresh.fingerprint(pagesHash);
         earlier.ifPresent(source -> fresh.reuse(source,
                 write(ExtractedItems.inExamOrder(parse(source.getItemsJson(), ITEMS))), clock.instant()));
+        if (direct != null) {
+            fresh.readFromTextLayer(write(direct), clock.instant());
+        }
         return dto(repository.save(fresh), false);
+    }
+
+    /**
+     * The questions read from the PDF's own text, or null when the AI should read it: no usable text layer, a
+     * question that fails the checks, or SHADOW mode (which only logs what would have happened, to measure first).
+     */
+    private List<ExtractedItem> readTextLayer(Optional<PdfTextLayer.Layer> layer, int pageCount) {
+        if (layer.isEmpty()) {
+            return null;
+        }
+        EnPaperParser.Parsed parsed;
+        try {
+            parsed = EnPaperParser.parse(layer.get());
+        } catch (RuntimeException e) {
+            log.warn("PDF text layer: parser failed, the AI reads it", e);
+            return null;
+        }
+        List<ExtractedItem> items = ExtractedItems.normalize(parsed.items(), pageCount);
+        boolean usable = parsed.allSafe() && !items.isEmpty();
+        log.info("PDF text layer ({}): {} -> {}", savings.textLayer(), parsed.summary(),
+                usable ? "readable without AI" : "needs the AI");
+        return usable && savings.textLayer() == TokenSavingProperties.TextLayerMode.ON ? items : null;
     }
 
     /** SHA-256 of the pages' bytes, in order: the same photos (or the same PDF, rendered alike) give the same hash. */
@@ -223,7 +280,9 @@ public class AiImportService implements AiQueue {
      * Images are signature-checked, orientation-corrected and re-encoded so EXIF is removed. A scanned PDF becomes
      * pages rendered to clean JPEGs; its signature, size, page count and processing time are bounded server-side.
      */
-    private List<MultipartFile> pagesOf(List<MultipartFile> uploads) {
+    private List<MultipartFile> pagesOf(List<MultipartFile> uploads,
+                                        java.util.function.Consumer<Optional<PdfTextLayer.Layer>> textLayer) {
+        boolean withText = textLayer != null;
         List<MultipartFile> pages = new ArrayList<>();
         for (MultipartFile upload : uploads) {
             if (pages.size() >= properties.maxPages()) {
@@ -239,7 +298,11 @@ public class AiImportService implements AiQueue {
                 throw new UncheckedIOException("Nu am putut citi PDF-ul", e);
             }
             if (ImageUploadSanitizer.hasPdfSignature(bytes)) {
-                List<byte[]> rendered = PdfPages.render(bytes, properties.maxPages() - pages.size());
+                PdfPages.Read read = PdfPages.read(bytes, properties.maxPages() - pages.size(), withText);
+                if (withText) {
+                    textLayer.accept(read.textLayer());
+                }
+                List<byte[]> rendered = read.pages();
                 for (int i = 0; i < rendered.size(); i++) {
                     pages.add(new JpegUpload(rendered.get(i), "pagina-" + (i + 1) + ".jpg"));
                 }
@@ -283,9 +346,9 @@ public class AiImportService implements AiQueue {
     public AiImportDto retry(String email, Long id) {
         requireEnabled();
         AiImport ai = own(email, id);
-        boolean reused = ai.getStatus() == AiImportStatus.DONE && ai.getReusedFrom() != null;
+        boolean reused = ai.getStatus() == AiImportStatus.DONE && (ai.getReusedFrom() != null || ai.readFromTextLayer());
         if (ai.getStatus() != AiImportStatus.FAILED && !reused) {
-            throw new AiImportConflictException("Doar o citire eșuată sau refolosită poate fi reluată.");
+            throw new AiImportConflictException("Doar o citire eșuată, refolosită sau făcută fără AI poate fi reluată.");
         }
         if (!ai.hasPages()) {
             throw new AiImportConflictException("Pozele nu mai sunt păstrate. Încarcă paginile din nou.");
@@ -618,7 +681,8 @@ public class AiImportService implements AiQueue {
                 ? null : ExtractedItems.withMathOptionsIn(parse(ai.getItemsJson(), ITEMS));
         return new AiImportDto(ai.getId(), ai.getStatus(), ai.getPageCount(), ai.hasPages(),
                 items == null ? null : items.size(), ai.getError(), ai.getSchoolClassId(), ai.getChapterId(),
-                ai.getQuizId(), ai.getCreatedAt(), ai.getFinishedAt(), withItems ? items : null, ai.getReusedFrom(), ai.getPagesRead());
+                ai.getQuizId(), ai.getCreatedAt(), ai.getFinishedAt(), withItems ? items : null, ai.getReusedFrom(), ai.getPagesRead(),
+                ai.readFromTextLayer());
     }
 
     private List<StoredPage> pages(AiImport ai) {

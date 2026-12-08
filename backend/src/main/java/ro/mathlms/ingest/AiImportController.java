@@ -48,6 +48,7 @@ public class AiImportController {
     public ResponseEntity<AiImportDto> create(@RequestParam("files") List<MultipartFile> files,
                                               @RequestParam(required = false) Long schoolClassId,
                                               @RequestParam(required = false) Long chapterId,
+                                              @RequestParam(required = false) MultipartFile sourcePdf,
                                               Authentication auth) {
         if (schoolClassId != null) {
             scope.requireClass(schoolClassId);
@@ -56,7 +57,7 @@ public class AiImportController {
             scope.requireChapter(chapterId);
         }
         return ResponseEntity.status(HttpStatus.ACCEPTED)
-                .body(service.create(auth.getName(), files, schoolClassId, chapterId));
+                .body(service.create(auth.getName(), files, sourcePdf, schoolClassId, chapterId));
     }
 
     @GetMapping("/api/admin/ai-imports")
