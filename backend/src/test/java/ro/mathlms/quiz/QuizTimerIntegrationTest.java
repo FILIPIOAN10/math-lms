@@ -8,7 +8,6 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
-import org.springframework.http.HttpStatus;
 import ro.mathlms.TestcontainersConfiguration;
 import ro.mathlms.quiz.StudentQuizDtos.StartedAttemptDto;
 import ro.mathlms.user.Role;
@@ -151,12 +150,5 @@ class QuizTimerIntegrationTest {
         service.submit(started.attemptId(), student.getEmail());
 
         assertThat(reload(started.attemptId()).getScore()).isEqualTo(5);
-    }
-
-    @Test
-    void expiredIsReportedToTheBrowserAsConflict() {
-        var response = new QuizExceptionHandler().handleExpired(new AttemptExpiredException());
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
     }
 }

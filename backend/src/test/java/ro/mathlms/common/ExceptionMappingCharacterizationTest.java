@@ -47,14 +47,17 @@ import ro.mathlms.auth.JwtCookieSuccessHandler;
 import ro.mathlms.auth.PasswordChangeException;
 import ro.mathlms.auth.TwoFactorException;
 import ro.mathlms.auth.UserNotFoundException;
+import ro.mathlms.content.ClassHasContentsException;
 import ro.mathlms.content.ContentInUseException;
 import ro.mathlms.content.ContentNotFoundException;
 import ro.mathlms.content.DuplicateContentException;
+import ro.mathlms.content.SchoolClassController;
 import ro.mathlms.enchapter.EnChapterConflictException;
 import ro.mathlms.enchapter.EnChapterController;
 import ro.mathlms.enchapter.EnChapterNotFoundException;
 import ro.mathlms.enchapter.EnChapterService;
 import ro.mathlms.enchapter.EnChapterSlotService;
+import ro.mathlms.formulas.FormulaSheetException;
 import ro.mathlms.gdpr.ErasureNotAllowedException;
 import ro.mathlms.gdpr.GdprErasureService;
 import ro.mathlms.gdpr.GdprExportRequests;
@@ -70,18 +73,26 @@ import ro.mathlms.ingest.ChapterSuggestionException;
 import ro.mathlms.invite.InviteNotFoundException;
 import ro.mathlms.invite.InviteRejectedException;
 import ro.mathlms.invite.InviteUnavailableException;
+import ro.mathlms.mistakes.MistakeNotebookException;
 import ro.mathlms.parent.ParentAccessException;
 import ro.mathlms.quiz.AttemptExpiredException;
 import ro.mathlms.quiz.AttemptLimitException;
 import ro.mathlms.quiz.InvalidQuizException;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAccessException;
+import ro.mathlms.quiz.QuizAdminController;
+import ro.mathlms.quiz.QuizBeingTakenException;
+import ro.mathlms.quiz.QuizHasResultsException;
 import ro.mathlms.quiz.QuizInUseException;
 import ro.mathlms.quiz.QuizNotFoundException;
 import ro.mathlms.quiz.RetakeBlock;
+import ro.mathlms.recap.InvalidRecapException;
+import ro.mathlms.recap.RecapConflictException;
+import ro.mathlms.recap.RecapNotFoundException;
 import ro.mathlms.review.ChapterPracticeController;
 import ro.mathlms.review.ChapterPracticeService;
 import ro.mathlms.review.InvalidReviewException;
+import ro.mathlms.simulation.SimulationException;
 import ro.mathlms.student.AdminStudentController;
 import ro.mathlms.student.AdminStudentService;
 import ro.mathlms.student.StudentNotFoundException;
@@ -298,7 +309,22 @@ class ExceptionMappingCharacterizationTest {
                 // parent, review
                 mapping("ParentAccess", () -> new ParentAccessException("Nu e copilul tău."), 403, "Nu e copilul tău."),
                 mapping("InvalidReview", () -> new InvalidReviewException("Întrebarea nu e în recapitulare."),
-                        409, "Întrebarea nu e în recapitulare."));
+                        409, "Întrebarea nu e în recapitulare."),
+                // the ones carrying a count in a header (headers checked below), mistakes, recap, simulation, formulas
+                mapping("ClassHasContents (409 like its parent)",
+                        () -> new ClassHasContentsException("Clasa are conținut.", 2, 3), 409, "Clasa are conținut."),
+                mapping("QuizHasResults (409 like its parent)",
+                        () -> new QuizHasResultsException("Testul are lucrări.", 4), 409, "Testul are lucrări."),
+                mapping("QuizBeingTaken (409 like its parent)",
+                        () -> new QuizBeingTakenException("Testul e în lucru.", 5), 409, "Testul e în lucru."),
+                mapping("MistakeNotebook", () -> new MistakeNotebookException("Greșeala e deja rezolvată."),
+                        409, "Greșeala e deja rezolvată."),
+                mapping("RecapNotFound", () -> new RecapNotFoundException(8L), 404, "Exercițiul 8 nu există în culegere."),
+                mapping("RecapConflict", () -> new RecapConflictException("E deja aprobat."), 409, "E deja aprobat."),
+                mapping("InvalidRecap", () -> new InvalidRecapException("Lipsește enunțul."), 400, "Lipsește enunțul."),
+                mapping("Simulation", () -> new SimulationException("Simularea e închisă."), 409, "Simularea e închisă."),
+                mapping("FormulaSheet (its own status)",
+                        () -> new FormulaSheetException(HttpStatus.NOT_FOUND, "Nu există fișa."), 404, "Nu există fișa."));
     }
 
     private static Arguments mapping(String name, Supplier<? extends RuntimeException> exception, int status,
@@ -315,6 +341,19 @@ class ExceptionMappingCharacterizationTest {
         assertThat(result.getResponse().getStatus()).as("status of %s", name).isEqualTo(status);
         assertThat(result.getResponse().getContentAsString()).as("body of %s", name).isEqualTo(body);
         assertThat(result.getResponse().getContentType()).as("content type of %s", name).isEqualTo(TEXT);
+    }
+
+    @Test
+    void theCountsTheConfirmDialogsShowTravelInHeaders() throws Exception {
+        MvcResult classResult = perform(() -> new ClassHasContentsException("x", 2, 3));
+        assertThat(classResult.getResponse().getHeader(SchoolClassController.BOOKS_HEADER)).isEqualTo("2");
+        assertThat(classResult.getResponse().getHeader(SchoolClassController.QUIZZES_HEADER)).isEqualTo("3");
+
+        MvcResult resultsResult = perform(() -> new QuizHasResultsException("x", 4));
+        assertThat(resultsResult.getResponse().getHeader(QuizAdminController.HANDED_IN_HEADER)).isEqualTo("4");
+
+        MvcResult takenResult = perform(() -> new QuizBeingTakenException("x", 5));
+        assertThat(takenResult.getResponse().getHeader(QuizAdminController.IN_PROGRESS_HEADER)).isEqualTo("5");
     }
 
     @Test
