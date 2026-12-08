@@ -275,6 +275,29 @@ public class MessagingService {
         }));
     }
 
+    /**
+     * The teacher of a conversation deletes it whole, for both sides: its messages, read marks and pictures, and the
+     * bell entries that point at it. Anyone else - the student or parent in it included - gets the usual 404.
+     */
+    @Transactional
+    public void deleteConversation(String email, Long conversationId) {
+        User actor = requireUser(email);
+        Conversation conversation = requireConversation(conversationId);
+        access.requireCanRead(actor, conversation);
+        if (!actor.getId().equals(conversation.getTeacherId())) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        List<String> imageNames = messages.findAllByConversationIdInOrderByCreatedAtAscIdAsc(List.of(conversationId)).stream()
+                .flatMap(m -> java.util.Arrays.stream(m.getImages())).toList();
+        notificationRepository.deleteByLink("/mesaje/" + conversationId);
+        conversations.delete(conversation); // messages and read marks go with it (ON DELETE CASCADE)
+        if (!imageNames.isEmpty()) AfterTransaction.afterCommit(() -> imageNames.forEach(name -> {
+            try {
+                files.deleteImage(imageDir, name);
+            } catch (IOException e) {
+                log.warn("Photo {} of a deleted conversation could not be removed: {}", name, e.toString());
+            }
+        }));
+    }
+
     @Transactional
     public void resolve(String email, Long conversationId) {
         User actor = requireUser(email);

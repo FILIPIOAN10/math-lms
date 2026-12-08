@@ -77,6 +77,12 @@ public class MessagingController {
         return ResponseEntity.noContent().build();
     }
 
+    @DeleteMapping("/api/messages/conversations/{id}")
+    public ResponseEntity<Void> deleteConversation(@PathVariable Long id, Authentication auth) {
+        service.deleteConversation(auth.getName(), id);
+        return ResponseEntity.noContent().build();
+    }
+
     @DeleteMapping("/api/messages/messages/{messageId}")
     public ResponseEntity<Void> delete(@PathVariable Long messageId, Authentication auth) {
         service.deleteMessage(auth.getName(), messageId);

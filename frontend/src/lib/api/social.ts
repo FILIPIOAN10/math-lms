@@ -195,6 +195,11 @@ export async function resolveConversation(id: number): Promise<void> {
   await postJson(`/messages/conversations/${id}/resolve`, {})
 }
 
+/** Teachers only: the whole conversation, for both sides. */
+export async function deleteConversation(id: number): Promise<void> {
+  await apiFetch(`/messages/conversations/${id}`, { method: 'DELETE' })
+}
+
 export async function deleteConversationMessage(id: number): Promise<void> {
   await apiFetch(`/messages/messages/${id}`, { method: 'DELETE' })
 }

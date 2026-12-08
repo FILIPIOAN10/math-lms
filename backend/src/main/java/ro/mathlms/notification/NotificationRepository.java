@@ -24,6 +24,11 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     /** The user's own notification - someone else's is "not found", the same as a missing one. */
     Optional<Notification> findByIdAndUserId(Long id, Long userId);
 
+    /** The bell entries that point at something deleted (a conversation), so none opens a page that is gone. */
+    @Modifying
+    @Query("delete from Notification n where n.link = :link")
+    int deleteByLink(@Param("link") String link);
+
     @Modifying
     @Query("update Notification n set n.readAt = :now where n.userId = :userId and n.readAt is null")
     int markAllRead(@Param("userId") Long userId, @Param("now") Instant now);

@@ -157,6 +157,28 @@ class MessagingIntegrationTest {
     }
 
     @Test
+    void theTeacherDeletesTheWholeConversationButNobodyElseCan() throws Exception {
+        long id = startAsAna();
+        send(id, ana, "Nu înțeleg exercițiul 4.").andExpect(status().isCreated());
+        send(id, teacher, "Uită-te la exemplul 2.").andExpect(status().isCreated());
+
+        // the student in it, another teacher, an outsider: the same 404, and it stays
+        for (User who : List.of(ana, otherTeacher, outsider)) {
+            mockMvc.perform(delete("/api/messages/conversations/" + id).with(as(who)).with(csrf()))
+                    .andExpect(status().isNotFound());
+        }
+        assertThat(conversationRepository.findById(id)).isPresent();
+
+        mockMvc.perform(delete("/api/messages/conversations/" + id).with(as(teacher)).with(csrf()))
+                .andExpect(status().isNoContent());
+        assertThat(conversationRepository.findById(id)).isEmpty();
+        assertThat(messageRepository.findAll()).noneMatch(m -> m.getConversationId().equals(id));
+        mockMvc.perform(get("/api/messages/conversations/" + id).with(as(ana))).andExpect(status().isNotFound());
+        assertThat(json(mockMvc.perform(get("/api/messages/conversations").with(as(teacher))).andExpect(status().isOk()))
+                .findValuesAsString("otherName")).doesNotContain("Ana Elev");
+    }
+
+    @Test
     void anotherStudentCannotReadWriteOrActOnTheConversation() throws Exception {
         long id = startAsAna();
         long messageId = json(send(id, ana, "Doar pentru profesoară.").andExpect(status().isCreated())).get("id").asLong();

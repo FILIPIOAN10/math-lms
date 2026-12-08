@@ -10,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/context/AuthContext'
 import {
+  deleteConversation,
   deleteConversationMessage,
   getConversation,
   getConversationMessages,
@@ -27,7 +28,8 @@ import { useCommentSnippets } from '@/lib/useCommentSnippets'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { isStaff } from '@/lib/roles'
 import { errorMessage } from '@/lib/errors'
-import { formatDate } from '@/lib/format'
+import { formatDate, roCount } from '@/lib/format'
+import { useConfirm } from '@/components/useConfirm'
 import { LoadingRows } from '@/components/LoadingCards'
 import { PhotoViewer } from '@/components/PhotoViewer'
 
@@ -78,6 +80,9 @@ export function MessagesPage() {
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(() => readCached(listKey('all')) === undefined)
   const [error, setError] = useState<string | null>(null)
+  // Conversations ticked for one delete of several (teachers only).
+  const [ticked, setTicked] = useState<Set<number>>(() => new Set())
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const threadEnd = useRef<HTMLDivElement>(null)
   const form = useRef<HTMLFormElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -200,6 +205,53 @@ export function MessagesPage() {
     finally { setBusy(false) }
   }
 
+  const listed = conversation && conversation.id === conversationId && !conversations.some((c) => c.id === conversation.id)
+    ? [conversation, ...conversations] : conversations
+  const tickedShown = listed.filter((c) => ticked.has(c.id))
+  const allTicked = listed.length > 0 && tickedShown.length === listed.length
+
+  function toggle(id: number) {
+    setTicked((old) => {
+      const next = new Set(old)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  async function removeTicked() {
+    const chosen = tickedShown
+    if (chosen.length === 0) return
+    const yes = await confirm({
+      title: `Ștergi ${roCount(chosen.length, 'conversație', 'conversații')}?`,
+      body: (
+        <>
+          <ul className="mb-2 list-disc pl-5">{chosen.map((c) => <li key={c.id}>{c.otherName}{c.subject ? ` · ${c.subject}` : ''}</li>)}</ul>
+          Se șterg pentru amândoi: toate mesajele și pozele din ele dispar și pentru elev sau părinte. Nu se poate anula.
+        </>
+      ),
+      confirmLabel: 'Șterge',
+      destructive: true,
+    })
+    if (!yes) return
+    setError(null)
+    const failures: string[] = []
+    const gone = new Set<number>()
+    for (const c of chosen) {
+      try {
+        await deleteConversation(c.id)
+        gone.add(c.id)
+      } catch (e) {
+        failures.push(`${c.otherName}: ${errorMessage(e)}`)
+      }
+    }
+    setTicked(new Set())
+    setConversations((old) => old.filter((c) => !gone.has(c.id)))
+    if (conversationId !== null && gone.has(conversationId)) navigate('/mesaje')
+    if (failures.length > 0) setError(failures.join(' · '))
+    await reloadList().catch(() => undefined)
+  }
+
   async function deleteOwnMessage(messageId: number) {
     try { await deleteConversationMessage(messageId); await reloadThread() }
     catch (e) { setError(errorMessage(e)) }
@@ -207,6 +259,7 @@ export function MessagesPage() {
 
   return (
     <Page width="wide">
+      {confirmDialog}
       <PageHeader title="Mesaje" description="Conversații private cu profesorii, elevii și părinții." />
       {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
       <div className="grid min-h-[65vh] gap-3 md:grid-cols-[18rem_minmax(0,1fr)]">
@@ -236,13 +289,33 @@ export function MessagesPage() {
             </div>
             {loading && conversations.length === 0 && <div className="p-3"><LoadingRows rows={3} label="Se încarcă…" /></div>}
             {!loading && conversations.length === 0 && <p className="p-3 text-center text-sm text-muted-foreground">Nu ai conversații încă.</p>}
+            {staff && listed.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 px-1 text-xs">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" className="size-4 accent-primary" checked={allTicked}
+                         onChange={() => setTicked(allTicked ? new Set() : new Set(listed.map((c) => c.id)))} />
+                  Selectează toate
+                </label>
+                {tickedShown.length > 0 && (
+                  <>
+                    <span className="text-muted-foreground">{roCount(tickedShown.length, 'selectată', 'selectate')}</span>
+                    <Button size="sm" variant="destructive" onClick={() => void removeTicked()}>Șterge selectate</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setTicked(new Set())}>Deselectează</Button>
+                  </>
+                )}
+              </div>
+            )}
             <ul className="space-y-1">
               {/* The open conversation stays listed even before its first message (the inbox leaves those out). */}
-              {(conversation && conversation.id === conversationId && !conversations.some((c) => c.id === conversation.id)
-                ? [conversation, ...conversations] : conversations).map((item) => (
-                <li key={item.id}>
+              {listed.map((item) => (
+                <li key={item.id} className="flex items-start gap-1">
+                  {staff && (
+                    <input type="checkbox" className="mt-3 ml-1 size-4 shrink-0 accent-primary"
+                           aria-label={`Selectează conversația cu ${item.otherName}`}
+                           checked={ticked.has(item.id)} onChange={() => toggle(item.id)} />
+                  )}
                   <button type="button" onClick={() => navigate(`/mesaje/${item.id}`)} aria-current={conversationId === item.id ? 'page' : undefined}
-                    className={`w-full rounded-lg px-3 py-2 text-left ${conversationId === item.id ? 'bg-primary/10' : 'hover:bg-muted'}`}>
+                    className={`w-full min-w-0 rounded-lg px-3 py-2 text-left ${conversationId === item.id ? 'bg-primary/10' : 'hover:bg-muted'}`}>
                     <span className="flex items-center justify-between gap-2">
                       <span className={`truncate text-sm ${item.unreadCount ? 'font-semibold' : 'font-medium'}`}>{item.otherName}</span>
                       {item.unreadCount > 0 && <span className="rounded-full bg-primary px-1.5 text-xs text-white">{item.unreadCount}</span>}

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,9 +11,11 @@ const api = vi.hoisted(() => ({
   getConversationMessages: vi.fn(),
   getConversation: vi.fn(),
   markConversationRead: vi.fn(),
+  deleteConversation: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: { email: 'ana@x.ro', role: 'STUDENT', fullName: 'Ana' } }) }))
+const who = vi.hoisted(() => ({ role: 'STUDENT' }))
+vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: { email: 'ana@x.ro', role: who.role, fullName: 'Ana' } }) }))
 
 const conversation: ConversationSummary = {
   id: 5, teacherId: 2, otherId: 2, studentId: 1, attemptId: null, itemId: null, subject: 'Tema', resolvedAt: null,
@@ -34,6 +36,7 @@ function poll() {
 describe('MessagesPage', () => {
   beforeEach(() => {
     Object.values(api).forEach((fn) => fn.mockReset())
+    who.role = 'STUDENT'
     Element.prototype.scrollIntoView = vi.fn()
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
     api.listConversations.mockResolvedValue([conversation])
@@ -106,5 +109,36 @@ describe('MessagesPage', () => {
     at()
     expect(screen.getByText('Prof. Ion')).toBeInTheDocument()
     expect(screen.queryByTestId('skeleton-row')).not.toBeInTheDocument()
+  })
+
+  it('lets a teacher tick conversations and delete them, after one question', async () => {
+    who.role = 'TEACHER'
+    const other = { ...conversation, id: 6, otherName: 'Maria Pop', preview: 'Mulțumesc' }
+    api.listConversations.mockResolvedValueOnce([conversation, other]).mockResolvedValue([])
+    api.deleteConversation.mockResolvedValue(undefined)
+    render(
+      <MemoryRouter initialEntries={['/mesaje']}>
+        <Routes><Route path="/mesaje" element={<MessagesPage />} /></Routes>
+      </MemoryRouter>,
+    )
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Selectează conversația cu Maria Pop' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează toate' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Șterge selectate' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Ștergi 2 conversații?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Șterge' }))
+    await waitFor(() => expect(api.deleteConversation).toHaveBeenCalledTimes(2))
+    expect(api.deleteConversation).toHaveBeenCalledWith(5)
+    expect(api.deleteConversation).toHaveBeenCalledWith(6)
+    await waitFor(() => expect(screen.queryByText('Maria Pop')).not.toBeInTheDocument())
+  })
+
+  it('shows no delete checkboxes to a student', async () => {
+    render(
+      <MemoryRouter initialEntries={['/mesaje']}>
+        <Routes><Route path="/mesaje" element={<MessagesPage />} /></Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('Prof. Ion')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })
 })
