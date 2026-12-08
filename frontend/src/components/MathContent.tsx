@@ -1,8 +1,20 @@
 import { useLayoutEffect, useRef } from 'react'
 import { SpeakButton } from '@/components/SpeakButton'
 import { cn } from '@/lib/utils'
-import renderMathInElement from 'katex/contrib/auto-render'
+import { loadedKatex, loadKatex } from '@/lib/katex'
 import { splitTables } from '@/lib/textTables'
+
+const MATH_DELIMITER = /\$|\\\(|\\\[/
+
+const KATEX_OPTIONS = {
+  delimiters: [
+    { left: '$$', right: '$$', display: true },
+    { left: '$', right: '$', display: false },
+    { left: '\\[', right: '\\]', display: true },
+    { left: '\\(', right: '\\)', display: false },
+  ],
+  throwOnError: false,
+}
 
 const BARE_MATH_COMMANDS = new Set([
   'frac', 'dfrac', 'tfrac', 'sqrt', 'pi', 'cdot', 'times', 'le', 'ge', 'left', 'right', 'text', 'mathrm', 'mathbf',
@@ -173,17 +185,25 @@ function MathText({ children, className, inline = false, large = false }: {
     if (!el) {
       return
     }
-    el.textContent = delimitBareLatex(children)
-    renderMathInElement(el, {
-      delimiters: [
-        { left: '$$', right: '$$', display: true },
-        { left: '$', right: '$', display: false },
-        { left: '\\[', right: '\\]', display: true },
-        { left: '\\(', right: '\\)', display: false },
-      ],
-      throwOnError: false,
-      preProcess: large ? (math) => `\\displaystyle ${math}` : undefined,
-    })
+    const text = delimitBareLatex(children)
+    el.textContent = text
+    if (!MATH_DELIMITER.test(text)) return // no formula: KaTeX is not needed (nor loaded) for this text
+    const options = { ...KATEX_OPTIONS, preProcess: large ? (math: string) => `\\displaystyle ${math}` : undefined }
+    const render = loadedKatex()
+    if (render) {
+      render(el, options)
+      return
+    }
+    // First formula of the visit: the text shows as typed until KaTeX arrives, then the formulas are set.
+    let current = true
+    loadKatex()
+      .then((load) => {
+        if (current) load(el, options)
+      })
+      .catch(() => undefined) // the formula stays readable as its $…$ text
+    return () => {
+      current = false
+    }
   }, [children, large])
 
   const attach = (el: HTMLElement | null) => {
