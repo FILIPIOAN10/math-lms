@@ -41,6 +41,9 @@ jobs:
           JWT_SECRET=$(openssl rand -hex 32)
           EMAIL_TOKEN_SECRET=$(openssl rand -hex 32)
           TOTP_ENC_KEY=$(openssl rand -hex 32)
+          # Required by docker-compose.prod.yml even where their services are not started (tutor, monitoring profiles)
+          TUTOR_SERVICE_TOKEN=$(openssl rand -hex 32)
+          GRAFANA_PASSWORD=$(openssl rand -hex 16)
           GOOGLE_CLIENT_ID=dummy
           GOOGLE_CLIENT_SECRET=dummy
           ADMIN_EMAILS=admin@mathlms.local
@@ -51,6 +54,9 @@ jobs:
           SMTP_USER=e2e@mathlms.test
           SMTP_PASS=e2e
           EOF
+
+      - name: Check the compose configuration (a missing variable fails here, without printing any value)
+        run: docker compose -f docker-compose.prod.yml -f docker-compose.e2e.yml --env-file .env.e2e config --quiet
 
       - name: Start the stack
         run: docker compose -f docker-compose.prod.yml -f docker-compose.e2e.yml --env-file .env.e2e up -d --build --wait --wait-timeout 300
