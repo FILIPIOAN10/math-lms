@@ -11,7 +11,7 @@ import { useAuth } from '@/context/AuthContext'
 import { getMyEnMastery, listEnChapters, type EnChapterMastery, type EnChapterSummary } from '@/lib/api'
 import { EN_AREAS, enPageForStudents, hasEnContent, inArea, rootsOf } from '@/lib/enChapters'
 import { errorMessage } from '@/lib/errors'
-import { MASTERY_LABELS, MASTERY_TONES, masteryLevel } from '@/lib/mastery'
+import { MASTERY_LABELS, masteryLevel, masteryTones } from '@/lib/mastery'
 import { cn } from '@/lib/utils'
 import { LoadingCards } from '@/components/LoadingCards'
 
@@ -56,7 +56,7 @@ export function EnChaptersPage() {
       {error && <ErrorState message={error} />}
       {!chapters && !error && <LoadingCards />}
       {toRevise.length > 0 && (
-        <p data-testid="en-to-revise" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+        <p data-testid="en-to-revise" className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-sm">
           <span className="font-medium">De recapitulat acum:</span>{' '}
           {toRevise.map((c, i) => (
             <Fragment key={c.id}>
@@ -100,7 +100,7 @@ export function EnChaptersPage() {
                           {level !== 'none' && (
                             <span
                               data-testid={`en-level-${c.id}`}
-                              className={cn('rounded-md px-1.5 py-0.5 font-medium', MASTERY_TONES[level])}
+                              className={cn('rounded-md px-1.5 py-0.5 font-medium', masteryTones('student')[level])}
                             >
                               {MASTERY_LABELS[level]} · {mine.get(c.id)?.percent}%
                             </span>

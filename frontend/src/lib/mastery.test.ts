@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { masteryLevel, MASTERY_LABELS, chaptersToRevise } from '@/lib/mastery'
+import { masteryLevel, MASTERY_LABELS, chaptersToRevise, masteryBars, masteryCounts, masteryTones } from '@/lib/mastery'
 
 describe('chaptersToRevise', () => {
   const chapter = (chapterTitle: string, percent: number | null) => ({ chapterTitle, percent })
@@ -38,5 +38,17 @@ describe('masteryLevel', () => {
     expect(MASTERY_LABELS).toEqual({
       high: 'Stăpânit', mid: 'În lucru', low: 'De recapitulat', none: 'Fără date',
     })
+  })
+})
+
+describe('student framing', () => {
+  it('shows the low level in the brand colour for a student, red for staff', () => {
+    expect(masteryTones('student').low).toContain('bg-primary')
+    expect(masteryTones('staff').low).toContain('bg-destructive')
+    expect(masteryBars('student').high).toBe(masteryBars('staff').high)
+  })
+
+  it('counts the chapters at each level, leaving out those with no data', () => {
+    expect(masteryCounts([90, 80, 60, 10, null])).toEqual({ high: 2, mid: 1, low: 1, total: 4 })
   })
 })

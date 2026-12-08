@@ -32,6 +32,33 @@ describe('EnMasteryList', () => {
     expect(screen.queryByText(/Numere întregi/)).not.toBeInTheDocument()
   })
 
+  it('frames a student map: a summary, "Începe cu acestea" with practice, the low level in indigo', () => {
+    render(
+      <EnMasteryList audience="student" rows={[
+        row({}),
+        row({ chapterId: 3, code: 'A3', title: 'Procente', earned: 0, possible: 5, percent: 0 }),
+      ]} />,
+      { wrapper: MemoryRouter },
+    )
+    expect(screen.getByTestId('en-mastery-summary')).toHaveTextContent('1 din 2 capitole stăpânite')
+    const weakest = screen.getByTestId('en-weakest')
+    expect(weakest).toHaveTextContent('Începe cu acestea:')
+    expect(within(weakest).getByRole('link', { name: 'Exersează' })).toHaveAttribute('href', '/capitole/3/exersare')
+    expect(screen.getByText('0% · De recapitulat').className).toContain('bg-primary/10')
+  })
+
+  it('with nothing mastered yet, says how many chapters are started instead of a big zero', () => {
+    render(<EnMasteryList audience="student" rows={[row({ percent: 20, earned: 1 })]} />, { wrapper: MemoryRouter })
+    expect(screen.getByTestId('en-mastery-summary')).toHaveTextContent('Ai început 1 capitol.')
+  })
+
+  it('keeps red for the teacher, with no summary', () => {
+    render(<EnMasteryList rows={[row({ chapterId: 3, code: 'A3', title: 'Procente', earned: 0, percent: 0 })]} />, { wrapper: MemoryRouter })
+    expect(screen.queryByTestId('en-mastery-summary')).not.toBeInTheDocument()
+    expect(screen.getByTestId('en-weakest')).toHaveTextContent('De recapitulat întâi:')
+    expect(screen.getByText('0% · De recapitulat').className).toContain('bg-destructive/20')
+  })
+
   it('says so when nothing has been graded yet', () => {
     render(<EnMasteryList rows={[row({ percent: null, questions: 0, earned: 0, possible: 0 })]} />, { wrapper: MemoryRouter })
     expect(screen.getByText(/Încă nicio întrebare de EN notată/)).toBeInTheDocument()

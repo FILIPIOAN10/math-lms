@@ -36,7 +36,7 @@ export function WeakSpotsSection() {
               <div key={spot.chapterId} data-testid="weak-spot" className="space-y-1.5 border-b pb-3 last:border-b-0 last:pb-0">
                 <p className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="font-medium">{spot.code} {spot.title}</span>
-                  <span className="tabular-nums text-destructive">{spot.percent}%</span>
+                  <span className="font-semibold tabular-nums text-primary">{spot.percent}%</span>
                 </p>
                 <p className="text-muted-foreground">{weakSpotReason(spot)}</p>
                 <div className="flex flex-wrap gap-2">

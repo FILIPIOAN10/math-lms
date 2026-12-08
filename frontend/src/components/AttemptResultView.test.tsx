@@ -114,6 +114,15 @@ describe('AttemptResultView', () => {
     expect(screen.queryByTestId('item-teacher-comment')).not.toBeInTheDocument()
   })
 
+  it('maps the paper under the grade: a tile per question with its verdict, the counts in words', () => {
+    render(<AttemptResultView result={graded} />, { wrapper: MemoryRouter })
+    const map = screen.getByTestId('result-map')
+    expect(within(map).getByRole('button', { name: 'Întrebarea 1: Corect' })).toHaveAttribute('data-verdict', 'right')
+    expect(within(map).getByRole('button', { name: 'Întrebarea 2: Parțial' })).toHaveAttribute('data-verdict', 'partial')
+    expect(screen.getByTestId('result-counts')).toHaveTextContent('1 corectă · 1 parțială')
+    expect(screen.getAllByTestId('item-verdict').map((v) => v.textContent)).toEqual(['Corect', 'Parțial'])
+  })
+
   it('says it is waiting for the teacher while the open item is not graded', () => {
     const waiting: AttemptResultViewDto = {
       ...graded,
@@ -126,7 +135,7 @@ describe('AttemptResultView', () => {
 
     expect(screen.queryByTestId('result-score')).not.toBeInTheDocument()
     expect(screen.getByText(/Grilele sunt corectate \(5 puncte până acum\)/)).toBeInTheDocument()
-    expect(screen.getByText('în corectare')).toBeInTheDocument()
+    expect(screen.getAllByTestId('item-verdict').map((v) => v.textContent)).toContain('În corectare')
   })
 
   it('words the student view in the second person and the parent view about the student', () => {

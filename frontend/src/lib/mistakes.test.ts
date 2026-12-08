@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type ItemResultDto } from '@/lib/api'
-import { mistakesOf, parseOnly, practiceMistakesHref } from '@/lib/mistakes'
+import { itemVerdict, mistakesOf, parseOnly, practiceMistakesHref } from '@/lib/mistakes'
 
 const choice = (itemId: number, correct: boolean | null, section: string | null = null): ItemResultDto => ({
   itemId, position: itemId, type: 'SINGLE_CHOICE', statement: 's', points: 5, awardedPoints: correct ? 5 : 0, correct,
@@ -32,5 +32,17 @@ describe('mistakes', () => {
     expect(parseOnly('2,3')).toEqual(new Set([2, 3]))
     expect(parseOnly('abc,-1,')).toBeNull()
     expect(parseOnly(null)).toBeNull()
+  })
+})
+
+describe('itemVerdict', () => {
+  it('reads a grilă as right or wrong, and an open question by its points', () => {
+    expect(itemVerdict(choice(1, true))).toBe('right')
+    expect(itemVerdict(choice(2, false))).toBe('wrong')
+    expect(itemVerdict(choice(3, null))).toBe('wrong')
+    expect(itemVerdict(open(4, 10))).toBe('right')
+    expect(itemVerdict(open(5, 4))).toBe('partial')
+    expect(itemVerdict(open(6, 0))).toBe('wrong')
+    expect(itemVerdict(open(7, null))).toBe('pending')
   })
 })

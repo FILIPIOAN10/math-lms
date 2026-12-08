@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils'
 import { Confetti } from '@/components/Confetti'
 import { GradeFigure } from '@/components/GradeFigure'
 import { celebrateFirstTen } from '@/lib/celebrate'
-import { chapterExercisesHref, missed, mistakesOf, practiceMistakesHref } from '@/lib/mistakes'
+import { chapterExercisesHref, itemVerdict, missed, mistakesOf, practiceMistakesHref, VERDICT_LABELS, type ItemVerdict } from '@/lib/mistakes'
 import { MistakeNote } from '@/components/MistakeNote'
 import { WhyWrongButton } from '@/components/WhyWrongButton'
 import { SimilarPractice } from '@/components/SimilarPractice'
@@ -51,6 +51,75 @@ function goToQuestion(itemId: number) {
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   title.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
   title.focus({ preventScroll: true })
+}
+
+/** A verdict's colours: the left edge of a question's card, its label, its tile in the map. Always with the word too. */
+const VERDICT_EDGE: Record<ItemVerdict, string> = {
+  right: 'border-l-success',
+  partial: 'border-l-warning',
+  wrong: 'border-l-destructive',
+  pending: 'border-l-info',
+}
+
+const VERDICT_CHIP: Record<ItemVerdict, string> = {
+  right: 'bg-success/15 text-success-foreground',
+  partial: 'bg-warning/20 text-warning-foreground',
+  wrong: 'bg-destructive/10 text-destructive',
+  pending: 'bg-info/10 text-info-foreground',
+}
+
+const VERDICT_TILE: Record<ItemVerdict, string> = {
+  right: 'border-success/40 bg-success/15 text-success-foreground',
+  partial: 'border-warning/50 bg-warning/20 text-warning-foreground',
+  wrong: 'border-destructive/30 bg-destructive/10 text-destructive',
+  pending: 'border-border bg-muted text-muted-foreground',
+}
+
+const VERDICT_COUNTS: { verdict: ItemVerdict; one: string; many: string }[] = [
+  { verdict: 'right', one: 'corectă', many: 'corecte' },
+  { verdict: 'partial', one: 'parțială', many: 'parțiale' },
+  { verdict: 'wrong', one: 'greșită', many: 'greșite' },
+  { verdict: 'pending', one: 'în corectare', many: 'în corectare' },
+]
+
+/**
+ * The whole paper at a glance, under the grade: one tile per question in its verdict's colour (the verdict is in each
+ * tile's name and in the count line, never only in the colour); a tile jumps to its question.
+ */
+function ResultMap({ items }: { items: ItemResultDto[] }) {
+  const numbered = numberItems(items)
+  const verdicts = numbered.map((n) => itemVerdict(n.item))
+  const counts = VERDICT_COUNTS.map((c) => ({ ...c, n: verdicts.filter((v) => v === c.verdict).length })).filter((c) => c.n > 0)
+  return (
+    <div data-testid="result-map" className="space-y-2 border-t pt-3">
+      <nav aria-label="Întrebările lucrării" className="flex flex-wrap gap-1.5">
+        {numbered.map((n, i) => (
+          <button
+            key={n.item.itemId}
+            type="button"
+            data-verdict={verdicts[i]}
+            aria-label={`Întrebarea ${n.label}: ${VERDICT_LABELS[verdicts[i]]}`}
+            onClick={() => goToQuestion(n.item.itemId)}
+            className={cn(
+              'h-9 min-w-9 rounded-lg border px-1.5 text-sm font-semibold tabular-nums outline-none transition-transform',
+              'hover:-translate-y-px focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none max-sm:h-11 max-sm:min-w-11',
+              VERDICT_TILE[verdicts[i]],
+            )}
+          >
+            {n.label}
+          </button>
+        ))}
+      </nav>
+      <p data-testid="result-counts" className="text-sm text-muted-foreground">
+        {counts.map((c, i) => (
+          <Fragment key={c.verdict}>
+            {i > 0 && ' · '}
+            <span className="font-medium text-foreground tabular-nums">{c.n}</span> {c.n === 1 ? c.one : c.many}
+          </Fragment>
+        ))}
+      </p>
+    </div>
+  )
 }
 
 function PracticeMistakes({ result }: { result: AttemptResultViewDto }) {
@@ -169,12 +238,18 @@ function ItemResult({
       ? 'în corectare'
       : `${item.awardedPoints ?? 0} / ${item.points} p`
 
+  const verdict = itemVerdict(item)
   return (
-    <Card>
+    <Card data-verdict={verdict} className={cn('border-l-4', VERDICT_EDGE[verdict])}>
       <CardContent className={cn('space-y-3 py-4', readingTextClass)}>
         <div className="flex items-center justify-between gap-2">
           <p id={itemTitleId(item.itemId)} tabIndex={-1} className="scroll-mt-4 text-sm font-medium outline-none">{title}</p>
-          <span className="text-sm text-muted-foreground">{points}</span>
+          <span className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span data-testid="item-verdict" className={cn('rounded-md px-2 py-0.5 text-xs font-semibold', VERDICT_CHIP[verdict])}>
+              {VERDICT_LABELS[verdict]}
+            </span>
+            {verdict !== 'pending' && <span className="tabular-nums">{points}</span>}
+          </span>
         </div>
         <MathContent>{item.statement}</MathContent>
         <QuestionImage itemId={item.itemId} image={item.image} />
@@ -338,6 +413,7 @@ export function AttemptResultView({ result, audience = 'student' }: { result: At
               așteaptă corectura profesorului — revino mai târziu pentru nota finală.
             </p>
           )}
+          {result.items.length > 1 && <ResultMap items={result.items} />}
           {result.answerKeyHidden && (
             <p data-testid="answer-key-hidden" className="text-sm text-muted-foreground">
               {audience === 'student'

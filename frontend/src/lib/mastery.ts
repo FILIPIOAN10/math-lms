@@ -57,3 +57,33 @@ export function classAverage(percents: (number | null | undefined)[]): { percent
   if (known.length === 0) return null
   return { percent: Math.round(known.reduce((a, b) => a + b, 0) / known.length), students: known.length }
 }
+
+/**
+ * Who reads a mastery view. The teacher (and a parent) sees "De recapitulat" in red: it asks for action on someone
+ * else's work. The student reads about their own work, where red under every chapter they have not got yet only
+ * discourages: the same level is the brand's indigo, "start here", and the words are the same in both.
+ */
+export type MasteryAudience = 'staff' | 'student'
+
+const STUDENT_TONES: Record<MasteryLevel, string> = { ...MASTERY_TONES, low: 'bg-primary/10 text-primary' }
+const STUDENT_BARS: Record<MasteryLevel, string> = { ...MASTERY_BARS, low: 'bg-primary/70' }
+
+export function masteryTones(audience: MasteryAudience): Record<MasteryLevel, string> {
+  return audience === 'student' ? STUDENT_TONES : MASTERY_TONES
+}
+
+export function masteryBars(audience: MasteryAudience): Record<MasteryLevel, string> {
+  return audience === 'student' ? STUDENT_BARS : MASTERY_BARS
+}
+
+/** How many chapters sit at each level - the summary over a student's own map. Chapters with no data are left out. */
+export function masteryCounts(percents: (number | null)[]): Record<Exclude<MasteryLevel, 'none'>, number> & { total: number } {
+  const counts = { high: 0, mid: 0, low: 0, total: 0 }
+  for (const p of percents) {
+    const level = masteryLevel(p)
+    if (level === 'none') continue
+    counts[level] += 1
+    counts.total += 1
+  }
+  return counts
+}

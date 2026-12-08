@@ -41,3 +41,21 @@ export function parseOnly(value: string | null): Set<number> | null {
   const ids = value.split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0)
   return ids.length > 0 ? new Set(ids) : null
 }
+
+/** How one question of a result went: full marks, some, none, or still with the teacher (an open answer not graded). */
+export type ItemVerdict = 'right' | 'partial' | 'wrong' | 'pending'
+
+export function itemVerdict(item: ItemResultDto): ItemVerdict {
+  if (item.type !== 'OPEN') return item.correct === true ? 'right' : 'wrong'
+  if (item.awardedPoints === null) return 'pending'
+  if (item.awardedPoints >= item.points) return 'right'
+  return item.awardedPoints > 0 ? 'partial' : 'wrong'
+}
+
+/** The verdict in words, next to its colour: "Corect", "Parțial", "Greșit", "În corectare". */
+export const VERDICT_LABELS: Record<ItemVerdict, string> = {
+  right: 'Corect',
+  partial: 'Parțial',
+  wrong: 'Greșit',
+  pending: 'În corectare',
+}

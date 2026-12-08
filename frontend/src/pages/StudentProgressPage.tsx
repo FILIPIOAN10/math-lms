@@ -100,7 +100,7 @@ export function StudentProgressPage() {
         <HomeSection title="Pe capitole">
           <Card>
             <CardContent className="py-4">
-              <MasteryList rows={mastery} />
+              <MasteryList rows={mastery} audience="student" />
             </CardContent>
           </Card>
         </HomeSection>
@@ -110,7 +110,7 @@ export function StudentProgressPage() {
         <HomeSection title="Pe capitolele EN">
           <Card>
             <CardContent className="py-4">
-              <EnMasteryList rows={enMastery} />
+              <EnMasteryList rows={enMastery} audience="student" />
             </CardContent>
           </Card>
         </HomeSection>
