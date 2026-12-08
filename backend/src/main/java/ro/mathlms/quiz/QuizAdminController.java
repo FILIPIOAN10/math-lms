@@ -25,13 +25,15 @@ import java.util.List;
 public class QuizAdminController {
 
     private final QuizAdminService service;
+    private final QuizItemService itemService;
     private final TeacherScope scope;
     private final AnswerKeyChecks answerKeyChecks;
     private final WhyWrongService whyWrong;
 
-    public QuizAdminController(QuizAdminService service, TeacherScope scope, AnswerKeyChecks answerKeyChecks,
+    public QuizAdminController(QuizAdminService service, QuizItemService itemService, TeacherScope scope, AnswerKeyChecks answerKeyChecks,
                                WhyWrongService whyWrong) {
         this.service = service;
+        this.itemService = itemService;
         this.scope = scope;
         this.answerKeyChecks = answerKeyChecks;
         this.whyWrong = whyWrong;
@@ -223,20 +225,20 @@ public class QuizAdminController {
     @PostMapping("/api/admin/quizzes/{quizId}/items")
     public ResponseEntity<ItemDto> addItem(@PathVariable Long quizId, @Valid @RequestBody ItemRequest request) {
         scope.requireQuiz(quizId);
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.addItem(quizId, request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(itemService.addItem(quizId, request));
     }
 
     @PutMapping("/api/admin/quiz-items/{itemId}")
     public ItemDto updateItem(@PathVariable Long itemId, @Valid @RequestBody ItemRequest request) {
         scope.requireQuizItem(itemId);
-        return service.updateItem(itemId, request);
+        return itemService.updateItem(itemId, request);
     }
 
     /** Applies the EN chapters the teacher kept (stage 3: proposals from "Sugerează capitolele (AI)"). */
     @PutMapping("/api/admin/quizzes/{id}/en-chapters")
     public ResponseEntity<Void> assignEnChapters(@PathVariable Long id, @Valid @RequestBody EnChapterAssignments request) {
         scope.requireQuiz(id);
-        service.assignEnChapters(id, request.items());
+        itemService.assignEnChapters(id, request.items());
         return ResponseEntity.noContent().build();
     }
 
@@ -259,7 +261,7 @@ public class QuizAdminController {
     /** What a wrong option gives away, in the teacher's words; allowed on a test already taken. */
     @PutMapping("/api/admin/quiz-options/{optionId}/mistake")
     public ResponseEntity<Void> explainMistake(@PathVariable Long optionId, @Valid @RequestBody MistakeRequest request) {
-        scope.requireQuizItem(service.itemIdOfOption(optionId));
+        scope.requireQuizItem(itemService.itemIdOfOption(optionId));
         whyWrong.explain(optionId, request.mistake(), request.lessonId(), request.lessonPage());
         return ResponseEntity.noContent().build();
     }
@@ -267,15 +269,15 @@ public class QuizAdminController {
     @DeleteMapping("/api/admin/quiz-items/{itemId}")
     public ResponseEntity<Void> deleteItem(@PathVariable Long itemId) {
         scope.requireQuizItem(itemId);
-        service.deleteItem(itemId);
+        itemService.deleteItem(itemId);
         return ResponseEntity.noContent().build();
     }
 
     /** "Anulează" right after deleting a question: 409 once the 10 minutes are over or students started the test. */
     @PostMapping("/api/admin/quiz-items/{itemId}/restore")
     public ResponseEntity<Void> restoreItem(@PathVariable Long itemId) {
-        scope.requireQuiz(service.quizIdOfDeletedItem(itemId));
-        service.restoreItem(itemId);
+        scope.requireQuiz(itemService.quizIdOfDeletedItem(itemId));
+        itemService.restoreItem(itemId);
         return ResponseEntity.noContent().build();
     }
 }

@@ -35,6 +35,8 @@ class OptionMistakeIntegrationTest {
     private static final String MISTAKE = "Ai adunat numitorii: aduci întâi la același numitor.";
 
     @Autowired private QuizAdminService service;
+
+    @Autowired private QuizItemService itemService;
     @Autowired private QuizAttemptService attemptService;
     @Autowired private QuizStatsService statsService;
     @Autowired private QuizRepository quizRepository;
@@ -76,7 +78,7 @@ class OptionMistakeIntegrationTest {
 
     @Test
     void theStudentWhoChoseTheWrongOptionReadsWhyAndTheOtherDoesNot() {
-        service.explainMistake(wrong.getId(), MISTAKE);
+        itemService.explainMistake(wrong.getId(), MISTAKE);
 
         assertThat(handIn(wrong).mistake()).isEqualTo(MISTAKE);
         assertThat(handIn(right).mistake()).isNull();
@@ -89,16 +91,16 @@ class OptionMistakeIntegrationTest {
         attemptService.saveResponse(attempt.attemptId(), item.getId(), wrong.getId(), student.getEmail());
         attemptService.submit(attempt.attemptId(), student.getEmail());
 
-        service.explainMistake(wrong.getId(), MISTAKE);
+        itemService.explainMistake(wrong.getId(), MISTAKE);
         assertThat(attemptService.getResult(attempt.attemptId(), student.getEmail()).items().get(0).mistake()).isEqualTo(MISTAKE);
 
-        service.explainMistake(wrong.getId(), "  ");
+        itemService.explainMistake(wrong.getId(), "  ");
         assertThat(attemptService.getResult(attempt.attemptId(), student.getEmail()).items().get(0).mistake()).isNull();
     }
 
     @Test
     void aPracticeSaysItOnTheSpot() {
-        service.explainMistake(wrong.getId(), MISTAKE);
+        itemService.explainMistake(wrong.getId(), MISTAKE);
         User student = student();
         StartedAttemptDto attempt = attemptService.startAttempt(quiz.getId(), student.getEmail(), AttemptMode.PRACTICE);
 
@@ -111,7 +113,7 @@ class OptionMistakeIntegrationTest {
 
     @Test
     void aGradedTestRevealsNothingBeforeHandIn() {
-        service.explainMistake(wrong.getId(), MISTAKE);
+        itemService.explainMistake(wrong.getId(), MISTAKE);
         User student = student();
         StartedAttemptDto attempt = attemptService.startAttempt(quiz.getId(), student.getEmail());
 
@@ -120,12 +122,12 @@ class OptionMistakeIntegrationTest {
 
     @Test
     void theRightOptionHasNoMistakeToExplain() {
-        assertThatThrownBy(() -> service.explainMistake(right.getId(), MISTAKE)).isInstanceOf(InvalidQuizException.class);
+        assertThatThrownBy(() -> itemService.explainMistake(right.getId(), MISTAKE)).isInstanceOf(InvalidQuizException.class);
     }
 
     @Test
     void anUnknownOptionIsNotFound() {
-        assertThatThrownBy(() -> service.itemIdOfOption(-1L)).isInstanceOf(QuizNotFoundException.class);
+        assertThatThrownBy(() -> itemService.itemIdOfOption(-1L)).isInstanceOf(QuizNotFoundException.class);
     }
 
     @Test
@@ -133,14 +135,14 @@ class OptionMistakeIntegrationTest {
         handIn(wrong);
         assertThat(statsService.getStats(quiz.getId()).items().get(0).options().get(1).mistake()).isNull();
 
-        service.explainMistake(wrong.getId(), MISTAKE);
+        itemService.explainMistake(wrong.getId(), MISTAKE);
 
         assertThat(statsService.getStats(quiz.getId()).items().get(0).options().get(1).mistake()).isEqualTo(MISTAKE);
     }
 
     @Test
     void aCopyOfTheTestKeepsTheExplanation() {
-        service.explainMistake(wrong.getId(), MISTAKE);
+        itemService.explainMistake(wrong.getId(), MISTAKE);
 
         Quiz copy = service.copyQuiz(quiz.getId());
 
@@ -153,7 +155,7 @@ class OptionMistakeIntegrationTest {
         ItemRequest request = new ItemRequest(QuizItemType.SINGLE_CHOICE, 0, "1/2 + 1/4 =", 5, null,
                 List.of(new OptionRequest(0, "3/4", true), new OptionRequest(1, "2/6", false, MISTAKE)));
 
-        service.updateItem(item.getId(), request);
+        itemService.updateItem(item.getId(), request);
 
         assertThat(optionRepository.findByItemIdOrderByPosition(item.getId())).extracting(QuizOption::getMistake)
                 .containsExactly(null, MISTAKE);

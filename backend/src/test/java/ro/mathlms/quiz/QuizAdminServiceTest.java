@@ -46,7 +46,11 @@ class QuizAdminServiceTest {
                     chapterRepository, exerciseRepository, cacheEvictor, mock(QuestionImageService.class), auditLog,
                     mock(QuizItemPartRepository.class), NoEnChapterLinks.create(),
                     unfinishedAttempts, new TeacherScope(null, org.mockito.Mockito.mock(ro.mathlms.audit.SecurityAuditLog.class)),
-                    mock(DeletedQuestionPurger.class), java.time.Clock.fixed(java.time.Instant.parse("2026-12-03T10:00:00Z"), java.time.ZoneOffset.UTC));
+                    mock(DeletedQuestionPurger.class));
+    private final QuizItemService items = new QuizItemService(itemRepository, optionRepository, hintRepository,
+            mock(QuizItemPartRepository.class), NoEnChapterLinks.create(), cacheEvictor, auditLog,
+            new TeacherScope(null, org.mockito.Mockito.mock(ro.mathlms.audit.SecurityAuditLog.class)),
+            java.time.Clock.fixed(java.time.Instant.parse("2026-12-03T10:00:00Z"), java.time.ZoneOffset.UTC), service);
 
     private final Quiz quiz = new Quiz("Simulare EN", null);
     private final SchoolClass ninth = new SchoolClass("Clasa a 9-a", null);
@@ -56,7 +60,7 @@ class QuizAdminServiceTest {
         when(quizRepository.findById(1L)).thenReturn(Optional.of(quiz));
         when(itemRepository.save(any(QuizItem.class))).thenAnswer(i -> i.getArgument(0));
 
-        service.addItem(1L, new ItemRequest(QuizItemType.OPEN, 1, "deschis", 10, null, null));
+        items.addItem(1L, new ItemRequest(QuizItemType.OPEN, 1, "deschis", 10, null, null));
 
         verify(cacheEvictor).evictAll(CacheNames.QUIZ_STATS);
         verify(cacheEvictor).evictAll(CacheNames.PROGRESS);
@@ -143,13 +147,13 @@ class QuizAdminServiceTest {
         QuizItem open = new QuizItem(quiz, 1, QuizItemType.OPEN, "x", 5, "barem");
         when(itemRepository.findById(9L)).thenReturn(Optional.of(open));
 
-        service.updateItem(9L, new ItemRequest(QuizItemType.OPEN, 1, "x", 5, "barem", List.of()));
+        items.updateItem(9L, new ItemRequest(QuizItemType.OPEN, 1, "x", 5, "barem", List.of()));
         InOrder update = inOrder(quizRepository);
         update.verify(quizRepository).lockForEdit(1L);
         update.verify(quizRepository, atLeastOnce()).countAttempts(1L);
 
         clearInvocations(quizRepository);
-        service.deleteItem(9L);
+        items.deleteItem(9L);
         InOrder delete = inOrder(quizRepository);
         delete.verify(quizRepository).lockForEdit(1L);
         delete.verify(quizRepository, atLeastOnce()).countAttempts(1L);
@@ -196,7 +200,7 @@ class QuizAdminServiceTest {
         when(itemRepository.save(any(QuizItem.class))).thenAnswer(i -> i.getArgument(0));
         when(optionRepository.save(any(QuizOption.class))).thenAnswer(i -> i.getArgument(0));
 
-        ItemDto dto = service.addItem(1L, new ItemRequest(
+        ItemDto dto = items.addItem(1L, new ItemRequest(
                 QuizItemType.SINGLE_CHOICE, 1, "Cât e $2+2$?", 5, null,
                 List.of(new OptionRequest(0, "$4$", true), new OptionRequest(1, "$5$", false))));
 
@@ -211,7 +215,7 @@ class QuizAdminServiceTest {
         when(quizRepository.findById(1L)).thenReturn(Optional.of(quiz));
         when(itemRepository.save(any(QuizItem.class))).thenAnswer(i -> i.getArgument(0));
 
-        assertThatThrownBy(() -> service.addItem(1L, new ItemRequest(
+        assertThatThrownBy(() -> items.addItem(1L, new ItemRequest(
                 QuizItemType.SINGLE_CHOICE, 1, "x", 5, null,
                 List.of(new OptionRequest(0, "$4$", true)))))
                 .isInstanceOf(InvalidQuizException.class);
@@ -224,7 +228,7 @@ class QuizAdminServiceTest {
         when(itemRepository.save(any(QuizItem.class))).thenAnswer(i -> i.getArgument(0));
 
         // Two correct.
-        assertThatThrownBy(() -> service.addItem(1L, new ItemRequest(
+        assertThatThrownBy(() -> items.addItem(1L, new ItemRequest(
                 QuizItemType.SINGLE_CHOICE, 1, "x", 5, null,
                 List.of(new OptionRequest(0, "A", true), new OptionRequest(1, "B", true)))))
                 .isInstanceOf(InvalidQuizException.class);
@@ -233,7 +237,7 @@ class QuizAdminServiceTest {
 
         // Zero correct: a grilă read from photos waits for its barem (publishing is what needs the answer).
         when(optionRepository.save(any(QuizOption.class))).thenAnswer(i -> i.getArgument(0));
-        service.addItem(1L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "x", 5, null,
+        items.addItem(1L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "x", 5, null,
                 List.of(new OptionRequest(0, "A", false), new OptionRequest(1, "B", false))));
         verify(optionRepository, times(2)).save(any());
     }
@@ -245,13 +249,13 @@ class QuizAdminServiceTest {
         when(itemRepository.save(any(QuizItem.class))).thenAnswer(i -> i.getArgument(0));
         when(optionRepository.save(any(QuizOption.class))).thenAnswer(i -> i.getArgument(0));
 
-        assertThatThrownBy(() -> service.addItem(1L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "x", 5, null,
+        assertThatThrownBy(() -> items.addItem(1L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "x", 5, null,
                 List.of(new OptionRequest(0, "A", false), new OptionRequest(1, "B", false)))))
                 .isInstanceOf(InvalidQuizException.class).hasMessageContaining("bifează varianta corectă");
         verify(optionRepository, never()).save(any());
 
         // with the answer ticked it goes in
-        service.addItem(1L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "x", 5, null,
+        items.addItem(1L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "x", 5, null,
                 List.of(new OptionRequest(0, "A", true), new OptionRequest(1, "B", false))));
         verify(optionRepository, times(2)).save(any());
     }
@@ -278,7 +282,7 @@ class QuizAdminServiceTest {
         when(quizRepository.findById(1L)).thenReturn(Optional.of(quiz));
         when(itemRepository.save(any(QuizItem.class))).thenAnswer(i -> i.getArgument(0));
 
-        ItemDto dto = service.addItem(1L, new ItemRequest(
+        ItemDto dto = items.addItem(1L, new ItemRequest(
                 QuizItemType.OPEN, 3, "Rezolvă.", 30, "barem",
                 List.of(new OptionRequest(0, "ignored", false))));
 
@@ -293,7 +297,7 @@ class QuizAdminServiceTest {
         when(itemRepository.findById(9L)).thenReturn(Optional.of(open));
         when(optionRepository.save(any(QuizOption.class))).thenAnswer(i -> i.getArgument(0));
 
-        ItemDto dto = service.updateItem(9L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "Cât face 2 + 2?", 5, null,
+        ItemDto dto = items.updateItem(9L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "Cât face 2 + 2?", 5, null,
                 List.of(new OptionRequest(0, "4", true), new OptionRequest(1, "5", false))));
 
         assertThat(dto.type()).isEqualTo(QuizItemType.SINGLE_CHOICE);
@@ -308,7 +312,7 @@ class QuizAdminServiceTest {
         numeric.expectNumber("4");
         when(itemRepository.findById(9L)).thenReturn(Optional.of(numeric));
 
-        service.updateItem(9L, new ItemRequest(QuizItemType.OPEN, 1, "x", 5, "barem", List.of()));
+        items.updateItem(9L, new ItemRequest(QuizItemType.OPEN, 1, "x", 5, "barem", List.of()));
 
         assertThat(numeric.getType()).isEqualTo(QuizItemType.OPEN);
         assertThat(numeric.getNumericAnswer()).isNull();
@@ -320,7 +324,7 @@ class QuizAdminServiceTest {
         QuizItem open = new QuizItem(quiz, 1, QuizItemType.OPEN, "x", 5, null);
         when(itemRepository.findById(9L)).thenReturn(Optional.of(open));
 
-        assertThatThrownBy(() -> service.updateItem(9L, new ItemRequest(
+        assertThatThrownBy(() -> items.updateItem(9L, new ItemRequest(
                 QuizItemType.SINGLE_CHOICE, 1, "x", 5, null, List.of())))
                 .isInstanceOf(InvalidQuizException.class)
                 .hasMessageContaining("ciornă");
@@ -334,7 +338,7 @@ class QuizAdminServiceTest {
         when(itemRepository.findById(9L)).thenReturn(Optional.of(open));
         when(quizRepository.countAttempts(1L)).thenReturn(1L); // unpublished after students took it
 
-        assertThatThrownBy(() -> service.updateItem(9L, new ItemRequest(
+        assertThatThrownBy(() -> items.updateItem(9L, new ItemRequest(
                 QuizItemType.SINGLE_CHOICE, 1, "x", 5, null, List.of())))
                 .isInstanceOf(InvalidQuizException.class);
     }
@@ -344,7 +348,7 @@ class QuizAdminServiceTest {
         QuizItem item = new QuizItem(quiz, 1, QuizItemType.SINGLE_CHOICE, "x", 5, null);
         when(itemRepository.findById(9L)).thenReturn(Optional.of(item));
 
-        service.deleteItem(9L);
+        items.deleteItem(9L);
 
         assertThat(item.getDeletedAt()).isEqualTo(java.time.Instant.parse("2026-12-03T10:00:00Z"));
         verify(itemRepository).save(item);
@@ -407,7 +411,7 @@ class QuizAdminServiceTest {
         when(itemRepository.save(any(QuizItem.class))).thenAnswer(i -> i.getArgument(0));
         when(hintRepository.save(any(QuizItemHint.class))).thenAnswer(i -> i.getArgument(0));
 
-        ItemDto dto = service.addItem(1L, openWithHints(List.of("primul", "al doilea")));
+        ItemDto dto = items.addItem(1L, openWithHints(List.of("primul", "al doilea")));
 
         ArgumentCaptor<QuizItemHint> saved = ArgumentCaptor.forClass(QuizItemHint.class);
         verify(hintRepository, org.mockito.Mockito.times(2)).save(saved.capture());
@@ -421,7 +425,7 @@ class QuizAdminServiceTest {
         when(quizRepository.findById(1L)).thenReturn(Optional.of(quiz));
         when(itemRepository.save(any(QuizItem.class))).thenAnswer(i -> i.getArgument(0));
 
-        ItemDto dto = service.addItem(1L, new ItemRequest(QuizItemType.OPEN, 1, "deschis", 10, null, null));
+        ItemDto dto = items.addItem(1L, new ItemRequest(QuizItemType.OPEN, 1, "deschis", 10, null, null));
 
         assertThat(dto.hints()).isEmpty();
         verify(hintRepository, never()).save(any());
@@ -431,7 +435,7 @@ class QuizAdminServiceTest {
     void moreThanFiveHintsAreRejectedAndNothingIsSaved() {
         when(quizRepository.findById(1L)).thenReturn(Optional.of(quiz));
 
-        assertThatThrownBy(() -> service.addItem(1L, openWithHints(List.of("1", "2", "3", "4", "5", "6"))))
+        assertThatThrownBy(() -> items.addItem(1L, openWithHints(List.of("1", "2", "3", "4", "5", "6"))))
                 .isInstanceOf(InvalidQuizException.class);
 
         verify(itemRepository, never()).save(any());
@@ -442,7 +446,7 @@ class QuizAdminServiceTest {
     void aBlankHintIsRejected() {
         when(quizRepository.findById(1L)).thenReturn(Optional.of(quiz));
 
-        assertThatThrownBy(() -> service.addItem(1L, openWithHints(List.of("bun", "  "))))
+        assertThatThrownBy(() -> items.addItem(1L, openWithHints(List.of("bun", "  "))))
                 .isInstanceOf(InvalidQuizException.class);
 
         verify(hintRepository, never()).save(any());
@@ -454,7 +458,7 @@ class QuizAdminServiceTest {
         when(itemRepository.findById(9L)).thenReturn(Optional.of(existing));
         when(hintRepository.save(any(QuizItemHint.class))).thenAnswer(i -> i.getArgument(0));
 
-        ItemDto dto = service.updateItem(9L, openWithHints(List.of("nou")));
+        ItemDto dto = items.updateItem(9L, openWithHints(List.of("nou")));
 
         verify(hintRepository).deleteByItemId(any());
         assertThat(dto.hints()).containsExactly("nou");
@@ -575,7 +579,7 @@ class QuizAdminServiceTest {
         ReflectionTestUtils.setField(quiz, "id", 1L);
         when(quizRepository.countAttempts(1L)).thenReturn(2L);
 
-        assertThatThrownBy(() -> service.addItem(1L, new ItemRequest(QuizItemType.OPEN, 2, "Demonstrează", 3, null, null)))
+        assertThatThrownBy(() -> items.addItem(1L, new ItemRequest(QuizItemType.OPEN, 2, "Demonstrează", 3, null, null)))
                 .isInstanceOf(QuizInUseException.class)
                 .hasMessageContaining("2 încercări")
                 .hasMessageContaining("nu mai poți adăuga");
@@ -586,7 +590,7 @@ class QuizAdminServiceTest {
     void noItemCanBeDeletedOnceStudentsHaveAttempts() {
         lockedChoiceItem();
 
-        assertThatThrownBy(() -> service.deleteItem(7L))
+        assertThatThrownBy(() -> items.deleteItem(7L))
                 .isInstanceOf(QuizInUseException.class)
                 .hasMessageContaining("nu mai poți șterge");
         verify(itemRepository, never()).delete(any(QuizItem.class));
@@ -597,12 +601,12 @@ class QuizAdminServiceTest {
         lockedChoiceItem();
         List<OptionRequest> same = List.of(new OptionRequest(0, "$4$", true), new OptionRequest(1, "$5$", false));
 
-        assertThatThrownBy(() -> service.updateItem(7L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "Cât e $2+2$?", 5, null, same)))
+        assertThatThrownBy(() -> items.updateItem(7L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "Cât e $2+2$?", 5, null, same)))
                 .as("points").isInstanceOf(QuizInUseException.class).hasMessageContaining("doar textele");
-        assertThatThrownBy(() -> service.updateItem(7L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "Cât e $2+2$?", 2, null,
+        assertThatThrownBy(() -> items.updateItem(7L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "Cât e $2+2$?", 2, null,
                 List.of(new OptionRequest(0, "$4$", false), new OptionRequest(1, "$5$", true)))))
                 .as("correct option").isInstanceOf(QuizInUseException.class);
-        assertThatThrownBy(() -> service.updateItem(7L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "Cât e $2+2$?", 2, null,
+        assertThatThrownBy(() -> items.updateItem(7L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "Cât e $2+2$?", 2, null,
                 List.of(new OptionRequest(0, "$4$", true), new OptionRequest(1, "$5$", false), new OptionRequest(2, "$6$", false)))))
                 .as("option count").isInstanceOf(QuizInUseException.class);
         verify(optionRepository, never()).deleteByItemId(any());
@@ -613,7 +617,7 @@ class QuizAdminServiceTest {
         QuizItem item = lockedChoiceItem();
         when(hintRepository.save(any(QuizItemHint.class))).thenAnswer(i -> i.getArgument(0));
 
-        ItemDto dto = service.updateItem(7L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "Cât face $2+2$?", 2, "$2+2=4$",
+        ItemDto dto = items.updateItem(7L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "Cât face $2+2$?", 2, "$2+2=4$",
                 List.of(new OptionRequest(0, "$4$ (patru)", true), new OptionRequest(1, "$5$", false)), List.of("Numără pe degete.")));
 
         assertThat(item.getStatement()).isEqualTo("Cât face $2+2$?");
@@ -628,7 +632,7 @@ class QuizAdminServiceTest {
         QuizItem item = lockedChoiceItem();
         when(itemRepository.findByQuizIdOrderByPosition(1L)).thenReturn(List.of(item));
 
-        service.updateItem(7L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "Cât face $2+2$?", 2, null,
+        items.updateItem(7L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "Cât face $2+2$?", 2, null,
                 List.of(new OptionRequest(0, "$4$ (patru)", true), new OptionRequest(1, "$5$", false))));
 
         verify(auditLog).record(new AuditEvent(AuditAction.QUESTION_UPDATED, 1L, "Simulare EN · întrebarea 1",
@@ -639,7 +643,7 @@ class QuizAdminServiceTest {
     void reSavingATakenQuestionUnchangedWritesNoJournalRow() {
         lockedChoiceItem();
 
-        service.updateItem(7L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "Cât e $2+2$?", 2, null,
+        items.updateItem(7L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "Cât e $2+2$?", 2, null,
                 List.of(new OptionRequest(0, "$4$", true), new OptionRequest(1, "$5$", false))));
 
         verify(auditLog, never()).record(any());
@@ -657,7 +661,7 @@ class QuizAdminServiceTest {
                 new QuizOption(item, 0, "$4$", false), new QuizOption(item, 1, "$5$", true)));
         when(optionRepository.save(any(QuizOption.class))).thenAnswer(i -> i.getArgument(0));
 
-        service.updateItem(7L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 0, "Cât e $2+2$?", 3, null,
+        items.updateItem(7L, new ItemRequest(QuizItemType.SINGLE_CHOICE, 0, "Cât e $2+2$?", 3, null,
                 List.of(new OptionRequest(0, "$4$", true), new OptionRequest(1, "$5$", false))));
 
         verify(auditLog).record(new AuditEvent(AuditAction.QUESTION_UPDATED, 1L, "Simulare EN · întrebarea 1",
@@ -670,7 +674,7 @@ class QuizAdminServiceTest {
         when(quizRepository.findById(1L)).thenReturn(Optional.of(quiz));
         when(itemRepository.save(any(QuizItem.class))).thenAnswer(i -> i.getArgument(0));
 
-        service.addItem(1L, new ItemRequest(QuizItemType.OPEN, 0, "Demonstrează", 3, null, null));
+        items.addItem(1L, new ItemRequest(QuizItemType.OPEN, 0, "Demonstrează", 3, null, null));
 
         verify(auditLog, never()).record(any());
     }
@@ -731,7 +735,7 @@ class QuizAdminServiceTest {
         when(itemRepository.findById(7L)).thenReturn(Optional.of(only));
         when(itemRepository.countByQuizId(1L)).thenReturn(1L);
 
-        assertThatThrownBy(() -> service.deleteItem(7L))
+        assertThatThrownBy(() -> items.deleteItem(7L))
                 .isInstanceOf(InvalidQuizException.class)
                 .hasMessageContaining("Depublică");
         verify(itemRepository, never()).delete(any(QuizItem.class));
@@ -838,7 +842,7 @@ class QuizAdminServiceTest {
         when(quizRepository.findById(1L)).thenReturn(Optional.of(quiz));
         when(itemRepository.save(any(QuizItem.class))).thenAnswer(i -> i.getArgument(0));
 
-        ItemDto item = service.addItem(1L, new ItemRequest(QuizItemType.OPEN, 0, "deschis", 4, null, null, null, 32L));
+        ItemDto item = items.addItem(1L, new ItemRequest(QuizItemType.OPEN, 0, "deschis", 4, null, null, null, 32L));
 
         assertThat(item.chapterId()).isEqualTo(32L);
     }
@@ -854,7 +858,7 @@ class QuizAdminServiceTest {
         when(quizRepository.countAttempts(1L)).thenReturn(3L);
         when(itemRepository.save(any(QuizItem.class))).thenAnswer(i -> i.getArgument(0));
 
-        ItemDto item = service.updateItem(7L, new ItemRequest(QuizItemType.OPEN, 0, "deschis", 4, null, null, null, 32L));
+        ItemDto item = items.updateItem(7L, new ItemRequest(QuizItemType.OPEN, 0, "deschis", 4, null, null, null, 32L));
 
         assertThat(item.chapterId()).isEqualTo(32L);
     }

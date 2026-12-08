@@ -26,6 +26,7 @@ class QuizHintsIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private QuizRepository quizRepository;
     @Autowired private QuizAdminService adminService;
+    @Autowired private QuizItemService itemService;
     @Autowired private QuizAttemptService service;
 
     private User student;
@@ -41,7 +42,7 @@ class QuizHintsIntegrationTest {
         q.changeTimeLimit(30);
         q.publish();
         quiz = quizRepository.save(q);
-        ItemDto item = adminService.addItem(quiz.getId(), new ItemRequest(QuizItemType.OPEN, 1, "Rezolva ecuatia", 10,
+        ItemDto item = itemService.addItem(quiz.getId(), new ItemRequest(QuizItemType.OPEN, 1, "Rezolva ecuatia", 10,
                 "x = 2", null, List.of("Muta termenii", "Imparte la coeficient", "Verifica solutia")));
         itemId = item.id();
         assertThat(item.hints()).containsExactly("Muta termenii", "Imparte la coeficient", "Verifica solutia");
@@ -96,7 +97,7 @@ class QuizHintsIntegrationTest {
 
     @Test
     void updatingTheItemReplacesItsHints() {
-        ItemDto updated = adminService.updateItem(itemId, new ItemRequest(QuizItemType.OPEN, 1, "Rezolva ecuatia", 10,
+        ItemDto updated = itemService.updateItem(itemId, new ItemRequest(QuizItemType.OPEN, 1, "Rezolva ecuatia", 10,
                 "x = 2", null, List.of("Doar un indiciu nou")));
 
         assertThat(updated.hints()).containsExactly("Doar un indiciu nou");

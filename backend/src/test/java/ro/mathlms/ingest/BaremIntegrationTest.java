@@ -17,6 +17,7 @@ import ro.mathlms.quiz.OptionRequest;
 import ro.mathlms.quiz.PartDtos.PartRequest;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAdminService;
+import ro.mathlms.quiz.QuizItemService;
 import ro.mathlms.quiz.QuizAttemptService;
 import ro.mathlms.quiz.QuizItem;
 import ro.mathlms.quiz.QuizItemPartRepository;
@@ -65,6 +66,7 @@ class BaremIntegrationTest {
     @Autowired private ro.mathlms.aigrading.AiGradingProperties gradingProperties;
     @Autowired private AiImportProperties importProperties;
     @Autowired private QuizAdminService quizAdminService;
+    @Autowired private QuizItemService itemService;
     @Autowired private QuizAttemptService attemptService;
     @Autowired private QuizItemRepository itemRepository;
     @Autowired private QuizOptionRepository optionRepository;
@@ -85,10 +87,10 @@ class BaremIntegrationTest {
             // other tests' leftovers must not be read as ours
         }
         quiz = quizAdminService.createQuiz("Simulare EN " + stamp, null, null, null, false);
-        quizAdminService.addItem(quiz.getId(), new ItemRequest(QuizItemType.SINGLE_CHOICE, 0, "Cât face $6 - 6 : 2$?", 5,
+        itemService.addItem(quiz.getId(), new ItemRequest(QuizItemType.SINGLE_CHOICE, 0, "Cât face $6 - 6 : 2$?", 5,
                 null, List.of(new OptionRequest(0, "0", true), new OptionRequest(1, "3", false),
                 new OptionRequest(2, "6", false)), null, null, "SUBIECTUL I"));
-        quizAdminService.addItem(quiz.getId(), new ItemRequest(QuizItemType.OPEN, 1, "Un teren dreptunghiular.", 0,
+        itemService.addItem(quiz.getId(), new ItemRequest(QuizItemType.OPEN, 1, "Un teren dreptunghiular.", 0,
                 null, null, null, null, "SUBIECTUL al III-lea", null,
                 List.of(new PartRequest("Calculează perimetrul.", 2, null), new PartRequest("Arată că aria e mai mare.", 3, null))));
         List<QuizItem> items = itemRepository.findByQuizIdOrderByPosition(quiz.getId());
@@ -190,7 +192,7 @@ class BaremIntegrationTest {
 
     @Test
     void aGrilaMayWaitForTheBaremButTheTestIsNotPublishedWithoutItsAnswer() throws Exception {
-        quizAdminService.addItem(quiz.getId(), new ItemRequest(QuizItemType.SINGLE_CHOICE, 2, "Încă una, fără răspuns", 5,
+        itemService.addItem(quiz.getId(), new ItemRequest(QuizItemType.SINGLE_CHOICE, 2, "Încă una, fără răspuns", 5,
                 null, List.of(new OptionRequest(0, "1", false), new OptionRequest(1, "2", false)), null, null, "SUBIECTUL I"));
         QuizItem unanswered = itemRepository.findByQuizIdOrderByPosition(quiz.getId()).stream()
                 .filter(i -> i.getStatement().equals("Încă una, fără răspuns")).findFirst().orElseThrow();
@@ -211,7 +213,7 @@ class BaremIntegrationTest {
 
     @Test
     void aGrilaHasAtMostOneRightAnswer() {
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> quizAdminService.addItem(quiz.getId(), new ItemRequest(
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> itemService.addItem(quiz.getId(), new ItemRequest(
                         QuizItemType.SINGLE_CHOICE, 3, "Două răspunsuri", 5, null,
                         List.of(new OptionRequest(0, "1", true), new OptionRequest(1, "2", true)), null, null)))
                 .isInstanceOf(ro.mathlms.quiz.InvalidQuizException.class);

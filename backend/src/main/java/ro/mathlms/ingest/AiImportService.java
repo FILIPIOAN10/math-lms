@@ -33,6 +33,7 @@ import ro.mathlms.quiz.QuestionImageService;
 import ro.mathlms.quiz.ItemRequest;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAdminService;
+import ro.mathlms.quiz.QuizItemService;
 import ro.mathlms.quiz.QuizItem;
 import ro.mathlms.quiz.QuizItemRepository;
 import ro.mathlms.quiz.QuizNotFoundException;
@@ -95,6 +96,7 @@ public class AiImportService implements AiQueue {
     private final SchoolClassRepository schoolClassRepository;
     private final ChapterRepository chapterRepository;
     private final QuizAdminService quizAdminService;
+    private final QuizItemService itemService;
     private final FileService fileService;
     private final AuditLog auditLog;
     private final List<PageExtractor> extractors;
@@ -107,7 +109,7 @@ public class AiImportService implements AiQueue {
 
     public AiImportService(AiImportRepository repository, UserRepository userRepository,
                            SchoolClassRepository schoolClassRepository, ChapterRepository chapterRepository,
-                           QuizAdminService quizAdminService, FileService fileService, AuditLog auditLog,
+                           QuizAdminService quizAdminService, QuizItemService itemService, FileService fileService, AuditLog auditLog,
                            List<PageExtractor> extractors, AiImportProperties properties, ObjectMapper objectMapper,
                            Clock clock, PlatformTransactionManager transactionManager,
                            QuizItemRepository itemRepository,
@@ -119,6 +121,7 @@ public class AiImportService implements AiQueue {
         this.schoolClassRepository = schoolClassRepository;
         this.chapterRepository = chapterRepository;
         this.quizAdminService = quizAdminService;
+        this.itemService = itemService;
         this.fileService = fileService;
         this.auditLog = auditLog;
         this.extractors = extractors;
@@ -342,7 +345,7 @@ public class AiImportService implements AiQueue {
                     item.chapterId(), item.section(),
                     item.imageRequired(), item.parts(), item.enChapterId()));
         }
-        quizAdminService.addItems(quiz.getId(), items);
+        itemService.addItems(quiz.getId(), items);
         attachFigures(quiz.getId(), figures, pages);
         ai.linkQuiz(quiz.getId());
         ai.forgetPages();

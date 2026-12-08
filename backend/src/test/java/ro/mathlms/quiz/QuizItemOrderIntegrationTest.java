@@ -26,6 +26,8 @@ class QuizItemOrderIntegrationTest {
     private static final String SECOND = "SUBIECTUL al II-lea";
 
     @Autowired private QuizAdminService service;
+
+    @Autowired private QuizItemService itemService;
     @Autowired private QuizRepository quizRepository;
     @Autowired private QuizItemRepository itemRepository;
     @Autowired private QuizOptionRepository optionRepository;
@@ -108,7 +110,7 @@ class QuizItemOrderIntegrationTest {
         service.duplicateItem(b.getId());
         ItemDto copy = service.getQuizDetail(quiz.getId()).items().get(2);
 
-        service.deleteItem(copy.id());
+        itemService.deleteItem(copy.id());
 
         assertThat(order()).containsExactly("a", "b", "c");
     }

@@ -16,6 +16,7 @@ import ro.mathlms.quiz.OptionRequest;
 import ro.mathlms.quiz.PartDtos.PartRequest;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAdminService;
+import ro.mathlms.quiz.QuizItemService;
 import ro.mathlms.quiz.QuizAttemptService;
 import ro.mathlms.quiz.QuizItem;
 import ro.mathlms.quiz.QuizItemRepository;
@@ -55,6 +56,7 @@ class AiGradingIntegrationTest {
     @Autowired private AiGradingService service;
     @Autowired private AiGradeProposalRepository proposalRepository;
     @Autowired private QuizAdminService quizAdminService;
+    @Autowired private QuizItemService itemService;
     @Autowired private QuizAttemptService attemptService;
     @Autowired private QuizItemRepository itemRepository;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
@@ -76,13 +78,13 @@ class AiGradingIntegrationTest {
             // other tests' leftovers must not be read as ours
         }
         quiz = quizAdminService.createQuiz("Simulare EN " + stamp, null, null, null, false);
-        quizAdminService.addItem(quiz.getId(), new ItemRequest(QuizItemType.SINGLE_CHOICE, 0, "Cât face 2+2?", 5, null,
+        itemService.addItem(quiz.getId(), new ItemRequest(QuizItemType.SINGLE_CHOICE, 0, "Cât face 2+2?", 5, null,
                 List.of(new OptionRequest(0, "4", true), new OptionRequest(1, "5", false)), null, null, "SUBIECTUL I"));
-        quizAdminService.addItem(quiz.getId(), new ItemRequest(QuizItemType.OPEN, 1, "Un teren dreptunghiular.", 0, null,
+        itemService.addItem(quiz.getId(), new ItemRequest(QuizItemType.OPEN, 1, "Un teren dreptunghiular.", 0, null,
                 null, null, null, "SUBIECTUL al III-lea", null,
                 List.of(new PartRequest("Calculează perimetrul.", 2, "$P = 130$ m ... 2p"),
                         new PartRequest("Arată că aria e mai mare.", 3, "$A = 1000$ ... 2p\nConcluzia ... 1p"))));
-        quizAdminService.addItem(quiz.getId(), new ItemRequest(QuizItemType.OPEN, 2, "Fără barem.", 4, null, null,
+        itemService.addItem(quiz.getId(), new ItemRequest(QuizItemType.OPEN, 2, "Fără barem.", 4, null, null,
                 null, null, "SUBIECTUL al III-lea"));
         List<QuizItem> items = itemRepository.findByQuizIdOrderByPosition(quiz.getId());
         grila = items.get(0);
@@ -207,7 +209,7 @@ class AiGradingIntegrationTest {
     void theQueueTakesTheSameQuestionsAnswersOneAfterAnother() {
         Quiz paper = quizAdminService.createQuiz("Subiectul III " + System.nanoTime(), null, null, null, false);
         for (int position = 0; position < 2; position++) {
-            quizAdminService.addItem(paper.getId(), new ItemRequest(QuizItemType.OPEN, position, "Problema " + position, 0,
+            itemService.addItem(paper.getId(), new ItemRequest(QuizItemType.OPEN, position, "Problema " + position, 0,
                     null, null, null, null, "SUBIECTUL al III-lea", null,
                     List.of(new PartRequest("Calculează.", 2, "Rezultatul ... 2p"))));
         }

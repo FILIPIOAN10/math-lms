@@ -10,6 +10,7 @@ import ro.mathlms.quiz.ItemRequest;
 import ro.mathlms.quiz.OptionRequest;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAdminService;
+import ro.mathlms.quiz.QuizItemService;
 import ro.mathlms.quiz.QuizAttemptService;
 import ro.mathlms.quiz.QuizInUseException;
 import ro.mathlms.quiz.QuizItem;
@@ -42,6 +43,7 @@ class QuizCachingIntegrationTest {
     @Autowired private QuizStatsService statsService;
     @Autowired private QuizAttemptService attemptService;
     @Autowired private QuizAdminService adminService;
+    @Autowired private QuizItemService itemService;
     @Autowired private UserRepository userRepository;
     @Autowired private QuizRepository quizRepository;
     @Autowired private QuizItemRepository itemRepository;
@@ -84,11 +86,11 @@ class QuizCachingIntegrationTest {
 
         // a taken quiz keeps its scoring (adding an item would re-grade the attempt above)...
         Long quizId = quiz.getId();
-        assertThatThrownBy(() -> adminService.addItem(quizId, new ItemRequest(QuizItemType.OPEN, 2, "deschis", 5, null, null)))
+        assertThatThrownBy(() -> itemService.addItem(quizId, new ItemRequest(QuizItemType.OPEN, 2, "deschis", 5, null, null)))
                 .isInstanceOf(QuizInUseException.class);
         // ...but its texts can still be corrected, and any item edit drops both caches as a whole
         assertThat(cached(CacheNames.QUIZ_STATS, quiz.getId())).isNotNull();
-        adminService.updateItem(item.getId(), new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "s (corectat)", 5, null,
+        itemService.updateItem(item.getId(), new ItemRequest(QuizItemType.SINGLE_CHOICE, 1, "s (corectat)", 5, null,
                 List.of(new OptionRequest(0, "A", true), new OptionRequest(1, "B", false))));
         assertThat(cached(CacheNames.QUIZ_STATS, quiz.getId())).isNull();
         assertThat(cached(CacheNames.PROGRESS, email)).isNull();

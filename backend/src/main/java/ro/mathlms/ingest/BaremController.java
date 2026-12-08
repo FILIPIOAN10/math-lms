@@ -19,7 +19,7 @@ import ro.mathlms.ingest.BaremDtos.BaremReadDto;
 import ro.mathlms.ingest.BaremDtos.QuestionBaremReadDto;
 import ro.mathlms.ingest.BaremDtos.QuestionRequest;
 import ro.mathlms.quiz.BaremApply;
-import ro.mathlms.quiz.QuizAdminService;
+import ro.mathlms.quiz.QuizItemService;
 import ro.mathlms.teaching.TeacherScope;
 
 import java.util.List;
@@ -33,12 +33,12 @@ import java.util.List;
 public class BaremController {
 
     private final BaremService service;
-    private final QuizAdminService quizAdminService;
+    private final QuizItemService itemService;
     private final TeacherScope scope;
 
-    public BaremController(BaremService service, QuizAdminService quizAdminService, TeacherScope scope) {
+    public BaremController(BaremService service, QuizItemService itemService, TeacherScope scope) {
         this.service = service;
-        this.quizAdminService = quizAdminService;
+        this.itemService = itemService;
         this.scope = scope;
     }
 
@@ -76,7 +76,7 @@ public class BaremController {
     @PutMapping("/api/admin/quizzes/{quizId}/barem")
     public ResponseEntity<Void> apply(@PathVariable Long quizId, @Valid @RequestBody BaremApply.Request request) {
         scope.requireQuiz(quizId);
-        quizAdminService.applyBarem(quizId, request.items());
+        itemService.applyBarem(quizId, request.items());
         return ResponseEntity.noContent().build();
     }
 }

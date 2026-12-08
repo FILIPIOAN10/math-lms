@@ -219,7 +219,7 @@ class ExceptionMappingCharacterizationTest {
     @MockitoBean
     private ro.mathlms.tutor.MistakeDraftService mistakeDraftService;
     @MockitoBean
-    private ro.mathlms.quiz.QuizAdminService quizAdminService;
+    private ro.mathlms.quiz.QuizItemService quizItemService;
     @MockitoBean
     private TeacherScope teacherScope;
     @MockitoBean

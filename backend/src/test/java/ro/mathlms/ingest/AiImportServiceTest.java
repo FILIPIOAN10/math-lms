@@ -11,6 +11,7 @@ import ro.mathlms.content.ChapterRepository;
 import ro.mathlms.content.SchoolClassRepository;
 import ro.mathlms.quiz.QuestionImageService;
 import ro.mathlms.quiz.QuizAdminService;
+import ro.mathlms.quiz.QuizItemService;
 import ro.mathlms.quiz.QuizItemRepository;
 import ro.mathlms.storage.FileService;
 import ro.mathlms.user.UserRepository;
@@ -41,7 +42,7 @@ class AiImportServiceTest {
 
     private AiImportService service(String provider, boolean enabled) {
         return new AiImportService(repository, users, mock(SchoolClassRepository.class),
-                mock(ChapterRepository.class), mock(QuizAdminService.class), fileService, mock(AuditLog.class),
+                mock(ChapterRepository.class), mock(QuizAdminService.class), mock(QuizItemService.class), fileService, mock(AuditLog.class),
                 List.of(extractor), new AiImportProperties(enabled, provider, 5, 50, "pages", 7, 3), new ObjectMapper(),
                 Clock.fixed(NOW, ZoneOffset.UTC), mock(PlatformTransactionManager.class),
                 mock(QuizItemRepository.class), mock(QuestionImageService.class));

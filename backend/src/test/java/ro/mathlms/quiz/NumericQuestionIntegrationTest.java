@@ -29,6 +29,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class NumericQuestionIntegrationTest {
 
     @Autowired private QuizAdminService service;
+
+    @Autowired private QuizItemService itemService;
     @Autowired private QuizAttemptService attemptService;
     @Autowired private QuizStatsService statsService;
     @Autowired private AnswerKeyCorrection correction;
@@ -52,7 +54,7 @@ class NumericQuestionIntegrationTest {
         q.publish();
         q.allowPractice(true);
         quiz = quizRepository.save(q);
-        itemId = service.addItem(quiz.getId(), numeric("3/4")).id();
+        itemId = itemService.addItem(quiz.getId(), numeric("3/4")).id();
     }
 
     private User student() {
@@ -161,19 +163,19 @@ class NumericQuestionIntegrationTest {
 
     @Test
     void theTeacherMustGiveANumber() {
-        assertThatThrownBy(() -> service.addItem(quiz.getId(), numeric("20 cm"))).isInstanceOf(InvalidQuizException.class);
-        assertThatThrownBy(() -> service.addItem(quiz.getId(), numeric(null))).isInstanceOf(InvalidQuizException.class);
+        assertThatThrownBy(() -> itemService.addItem(quiz.getId(), numeric("20 cm"))).isInstanceOf(InvalidQuizException.class);
+        assertThatThrownBy(() -> itemService.addItem(quiz.getId(), numeric(null))).isInstanceOf(InvalidQuizException.class);
     }
 
     @Test
     void theAnswerCanChangeBeforeTheTestIsTakenButNotQuietlyAfter() {
-        ItemDto changed = service.updateItem(itemId, numeric("1/4"));
+        ItemDto changed = itemService.updateItem(itemId, numeric("1/4"));
         assertThat(changed.numericAnswer()).isEqualTo("1/4");
 
         handIn("1/4");
 
-        assertThatThrownBy(() -> service.updateItem(itemId, numeric("1/2"))).isInstanceOf(QuizInUseException.class);
-        assertThat(service.updateItem(itemId, numeric("0,25")).numericAnswer()).isEqualTo("0,25"); // the same value
+        assertThatThrownBy(() -> itemService.updateItem(itemId, numeric("1/2"))).isInstanceOf(QuizInUseException.class);
+        assertThat(itemService.updateItem(itemId, numeric("0,25")).numericAnswer()).isEqualTo("0,25"); // the same value
     }
 
     @Test

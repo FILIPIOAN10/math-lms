@@ -34,15 +34,15 @@ public class WhyWrongService {
     private final ExplanationRequests requests;
     private final AfterCommitCacheEvictor cacheEvictor;
     private final Clock clock;
-    private final QuizAdminService adminService;
+    private final QuizItemService itemService;
     private final QuizOptionRepository optionRepository;
     private final LessonLinks lessonLinks;
 
     public WhyWrongService(QuizAttemptRepository attemptRepository, ItemResponseRepository responseRepository,
                            QuizRepository quizRepository, ExplanationRequests requests, AfterCommitCacheEvictor cacheEvictor,
-                           Clock clock, QuizAdminService adminService, QuizOptionRepository optionRepository,
+                           Clock clock, QuizItemService itemService, QuizOptionRepository optionRepository,
                            LessonLinks lessonLinks) {
-        this.adminService = adminService;
+        this.itemService = itemService;
         this.optionRepository = optionRepository;
         this.lessonLinks = lessonLinks;
         this.attemptRepository = attemptRepository;
@@ -91,7 +91,7 @@ public class WhyWrongService {
         if (lessonId != null && !lessonLinks.exists(lessonId)) {
             throw new InvalidQuizException("Lecția aleasă nu mai există.");
         }
-        adminService.explainMistake(optionId, mistake); // the rules, the audit and the statistics cache, as before
+        itemService.explainMistake(optionId, mistake); // the rules, the audit and the statistics cache, as before
         QuizOption option = optionRepository.findById(optionId)
                 .orElseThrow(() -> new QuizNotFoundException("QuizOption", optionId));
         if (option.getMistake() != null) {

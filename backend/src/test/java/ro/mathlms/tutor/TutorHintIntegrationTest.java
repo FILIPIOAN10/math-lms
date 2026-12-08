@@ -16,6 +16,7 @@ import ro.mathlms.quiz.OptionRequest;
 import ro.mathlms.quiz.PartDtos.PartRequest;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAdminService;
+import ro.mathlms.quiz.QuizItemService;
 import ro.mathlms.quiz.QuizItem;
 import ro.mathlms.quiz.QuizItemHintRepository;
 import ro.mathlms.quiz.QuizItemRepository;
@@ -56,6 +57,7 @@ class TutorHintIntegrationTest {
     @Autowired private ObjectMapper objectMapper;
     @Autowired private UserRepository userRepository;
     @Autowired private QuizAdminService quizAdminService;
+    @Autowired private QuizItemService itemService;
     @Autowired private QuizItemRepository itemRepository;
     @Autowired private QuizItemHintRepository hintRepository;
     @MockitoBean private TutorClient tutor;
@@ -83,7 +85,7 @@ class TutorHintIntegrationTest {
     private List<QuizItem> quiz(ItemRequest... items) {
         Quiz quiz = quizAdminService.createQuiz("Simulare EN " + System.nanoTime(), null, null, null, false);
         for (ItemRequest item : items) {
-            quizAdminService.addItem(quiz.getId(), item);
+            itemService.addItem(quiz.getId(), item);
         }
         return itemRepository.findByQuizIdOrderByPosition(quiz.getId());
     }

@@ -19,6 +19,7 @@ import ro.mathlms.quiz.PartDtos.PartRequest;
 import ro.mathlms.quiz.QuestionImageService;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAdminService;
+import ro.mathlms.quiz.QuizItemService;
 import ro.mathlms.quiz.QuizItem;
 import ro.mathlms.quiz.QuizItemRepository;
 import ro.mathlms.quiz.QuizItemType;
@@ -63,6 +64,7 @@ public class RecapService {
     private final RecapExerciseRepository repository;
     private final EnChapterRepository enChapterRepository;
     private final QuizAdminService quizAdminService;
+    private final QuizItemService itemService;
     private final QuizItemRepository itemRepository;
     private final QuestionImageService questionImages;
     private final AssignmentService assignmentService;
@@ -73,13 +75,14 @@ public class RecapService {
     private final String imagesDir;
 
     public RecapService(RecapExerciseRepository repository, EnChapterRepository enChapterRepository,
-                        QuizAdminService quizAdminService, QuizItemRepository itemRepository,
+                        QuizAdminService quizAdminService, QuizItemService itemService, QuizItemRepository itemRepository,
                         QuestionImageService questionImages, AssignmentService assignmentService,
                         FileService fileService, TeacherScope scope, AuditLog auditLog, Clock clock,
                         @Value("${app.storage.question-images-dir}") String imagesDir) {
         this.repository = repository;
         this.enChapterRepository = enChapterRepository;
         this.quizAdminService = quizAdminService;
+        this.itemService = itemService;
         this.itemRepository = itemRepository;
         this.questionImages = questionImages;
         this.assignmentService = assignmentService;
@@ -290,7 +293,7 @@ public class RecapService {
         for (int i = 0; i < chosen.size(); i++) {
             items.add(item(chosen.get(i), i));
         }
-        quizAdminService.addItems(quiz.getId(), items);
+        itemService.addItems(quiz.getId(), items);
         List<QuizItem> created = itemRepository.findByQuizIdOrderByPosition(quiz.getId());
         for (int i = 0; i < chosen.size(); i++) {
             placed(chosen.get(i), created.get(i));
@@ -308,7 +311,7 @@ public class RecapService {
     @Transactional
     public QuizItem addToQuiz(Long quizId, Long exerciseId, int position) {
         RecapExercise exercise = approved(List.of(exerciseId)).getFirst();
-        Long itemId = quizAdminService.addItem(quizId, item(exercise, position)).id();
+        Long itemId = itemService.addItem(quizId, item(exercise, position)).id();
         return placed(exercise, itemRepository.findById(itemId).orElseThrow());
     }
 

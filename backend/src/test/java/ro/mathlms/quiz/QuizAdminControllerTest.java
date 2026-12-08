@@ -18,7 +18,8 @@ import static org.mockito.Mockito.when;
 class QuizAdminControllerTest {
 
     private final QuizAdminService service = mock(QuizAdminService.class);
-    private final QuizAdminController controller = new QuizAdminController(service, new TeacherScope(null, org.mockito.Mockito.mock(ro.mathlms.audit.SecurityAuditLog.class)),
+    private final QuizItemService itemService = mock(QuizItemService.class);
+    private final QuizAdminController controller = new QuizAdminController(service, itemService, new TeacherScope(null, org.mockito.Mockito.mock(ro.mathlms.audit.SecurityAuditLog.class)),
             new AnswerKeyChecks(mock(QuizStatsService.class)), mock(WhyWrongService.class));
 
     @Test
@@ -61,7 +62,7 @@ class QuizAdminControllerTest {
     void addItemReturns201AndDelegates() {
         ItemRequest request = new ItemRequest(QuizItemType.OPEN, 1, "x", 10, null, null);
         ItemDto dto = new ItemDto(1L, 1, QuizItemType.OPEN, "x", 10, null, List.of(), List.of(), null, null, null, false, List.of(), null, null, null);
-        when(service.addItem(3L, request)).thenReturn(dto);
+        when(itemService.addItem(3L, request)).thenReturn(dto);
 
         ResponseEntity<ItemDto> response = controller.addItem(3L, request);
 
@@ -86,7 +87,7 @@ class QuizAdminControllerTest {
         ResponseEntity<Void> response = controller.deleteItem(7L);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-        verify(service).deleteItem(7L);
+        verify(itemService).deleteItem(7L);
     }
 
     @Test
