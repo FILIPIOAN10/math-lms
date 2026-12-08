@@ -11,7 +11,9 @@ import { QuestionImage } from '@/components/QuestionImage'
 import { RevisionNote } from '@/components/RevisionNote'
 import type { AnswerFeedback, StudentItemDto } from '@/lib/api'
 import { optionLetter } from '@/lib/format'
-import { optionRadioClass, optionRowClass, readingTextClass } from '@/lib/formClasses'
+import { optionRadioClass, optionRowClass, optionStateClass, readingTextClass } from '@/lib/formClasses'
+import { OptionVerdict, VerdictPanel } from '@/components/VerdictPanel'
+import { Solution } from '@/components/Solution'
 import { headingId } from '@/lib/useQuestionNavigation'
 import { cn } from '@/lib/utils'
 
@@ -95,7 +97,7 @@ export function QuestionCard({
             {flagged ? 'Marcată' : 'Revin la ea'}
           </Button>
         </div>
-        <MathContent speakable options={item.options.map((o) => o.text)}>{item.statement}</MathContent>
+        <MathContent speakable large options={item.options.map((o) => o.text)}>{item.statement}</MathContent>
         <QuestionImage itemId={item.id} image={item.image} />
         <PartsView parts={item.parts ?? []} />
         {(item.parts ?? []).some((part) => part.asksResult) && (
@@ -133,15 +135,8 @@ export function QuestionCard({
               return (
               <label
                 key={option.id}
-                className={`${optionRowClass} cursor-pointer ${
-                  isRight
-                    ? 'border-success bg-success/10'
-                    : isWrongPick
-                      ? 'border-destructive bg-destructive/10'
-                      : selected === option.id
-                        ? 'border-primary bg-primary/5'
-                        : 'border-border hover:bg-muted'
-                }`}
+                className={cn(optionRowClass, 'cursor-pointer',
+                  optionStateClass(isRight ? 'right' : isWrongPick ? 'wrong' : selected === option.id ? 'picked' : 'idle', !timeUp))}
               >
                 <input
                   type="radio"
@@ -154,43 +149,24 @@ export function QuestionCard({
                 <OptionLetter index={optionIndex} />
                 <MathContent inline large>{option.text}</MathContent>
                 {/* A sign as well as a colour: the verdict must not depend on telling green from red. */}
-                {isRight && (
-                  <span className="ml-auto font-semibold text-success-foreground">
-                    <span aria-hidden="true">✓</span>
-                    <span className="sr-only"> (răspunsul corect)</span>
-                  </span>
-                )}
-                {isWrongPick && (
-                  <span className="ml-auto font-semibold text-destructive">
-                    <span aria-hidden="true">✗</span>
-                    <span className="sr-only"> (alegerea ta, greșită)</span>
-                  </span>
-                )}
+                {(isRight || isWrongPick) && <OptionVerdict right={isRight} />}
               </label>
               )
             })}
             {feedback && (
-              <div data-testid="item-feedback" className="space-y-2 rounded-lg bg-muted p-3 text-sm">
-                <p
-                  className={`font-medium ${
-                    feedback?.correct ? 'text-success-foreground' : 'text-destructive'
-                  }`}
-                >
-                  {feedback?.correct
-                    ? '✓ Corect!'
-                    : `✗ Greșit — răspunsul corect e ${optionLetter(
-                        item.options.findIndex((o) => o.id === feedback?.correctOptionId),
-                      )}), marcat cu ✓.`}
-                </p>
-                {feedback?.mistake && <MistakeNote text={feedback!.mistake!} />}
-                {feedback?.solution && (
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground">Rezolvare</p>
-                    <MathContent>{feedback!.solution!}</MathContent>
-                  </div>
-                )}
-                {feedback?.enChapter?.ready && <RevisionNote chapter={feedback!.enChapter!} newTab />}
-              </div>
+              <VerdictPanel
+                testId="item-feedback"
+                right={feedback.correct === true}
+                title={feedback.correct
+                  ? 'Corect!'
+                  : `Greșit — răspunsul corect e ${optionLetter(
+                      item.options.findIndex((o) => o.id === feedback.correctOptionId),
+                    )}), marcat mai sus.`}
+              >
+                {feedback.mistake && <MistakeNote text={feedback.mistake} />}
+                {feedback.solution && <Solution text={feedback.solution} />}
+                {feedback.enChapter?.ready && <RevisionNote chapter={feedback.enChapter} newTab />}
+              </VerdictPanel>
             )}
           </div>
         ) : item.type === 'NUMERIC' ? (
@@ -217,18 +193,14 @@ export function QuestionCard({
               )}
             </NumberAnswer>
             {feedback && (
-              <div data-testid="item-feedback" className="space-y-2 rounded-lg bg-muted p-3 text-sm">
-                <p className={`font-medium ${feedback?.correct ? 'text-success-foreground' : 'text-destructive'}`}>
-                  {feedback?.correct ? '✓ Corect!' : `✗ Greșit — răspunsul corect e ${feedback?.correctNumber}.`}
-                </p>
-                {feedback?.solution && (
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground">Rezolvare</p>
-                    <MathContent>{feedback!.solution!}</MathContent>
-                  </div>
-                )}
-                {feedback?.enChapter?.ready && <RevisionNote chapter={feedback!.enChapter!} newTab />}
-              </div>
+              <VerdictPanel
+                testId="item-feedback"
+                right={feedback.correct === true}
+                title={feedback.correct ? 'Corect!' : `Greșit — răspunsul corect e ${feedback.correctNumber}.`}
+              >
+                {feedback.solution && <Solution text={feedback.solution} />}
+                {feedback.enChapter?.ready && <RevisionNote chapter={feedback.enChapter} newTab />}
+              </VerdictPanel>
             )}
           </div>
         ) : (

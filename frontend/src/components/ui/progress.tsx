@@ -17,6 +17,7 @@ export function Progress({
   label,
   valueText,
   tone = 'primary',
+  size = 'sm',
   className,
   testId,
 }: {
@@ -25,6 +26,8 @@ export function Progress({
   label: string
   valueText?: string
   tone?: keyof typeof FILL
+  /** sm: the thin line under a header; md: a bar that is the point of its card (a goal, a chapter). */
+  size?: 'sm' | 'md'
   className?: string
   testId?: string
 }) {
@@ -38,10 +41,10 @@ export function Progress({
       aria-valuenow={value}
       aria-valuetext={valueText}
       data-testid={testId}
-      className={cn('h-1.5 w-full overflow-hidden rounded-full bg-muted', className)}
+      className={cn('w-full overflow-hidden rounded-full bg-muted', size === 'md' ? 'h-2.5' : 'h-1.5', className)}
     >
       <div
-        className={cn('h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none', FILL[tone])}
+        className={cn('h-full rounded-full transition-[width] duration-500 ease-(--ease-out) motion-reduce:transition-none', FILL[tone])}
         style={{ width: `${share * 100}%` }}
       />
     </div>

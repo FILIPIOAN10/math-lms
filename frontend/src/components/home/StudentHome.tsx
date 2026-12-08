@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Award, CalendarDays, ChevronRight, NotebookPen, Target, type LucideIcon } from 'lucide-react'
+import { Award, CalendarDays, ChevronRight, NotebookPen, type LucideIcon } from 'lucide-react'
 import { AnnouncementsStrip } from '@/components/Announcements'
 import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
@@ -32,7 +32,7 @@ import { GradeFigure } from '@/components/GradeFigure'
 import { NewResultBadge } from '@/components/NewResultBadge'
 import { latestGrade, studentFirstRunSteps, todoAssignments } from '@/lib/home'
 import { FirstRunChecklist } from '@/components/home/FirstRunChecklist'
-import { NewBadges } from '@/components/Gamification'
+import { DailyGoalRing, NewBadges } from '@/components/Gamification'
 import { digestWeekLabel, goalLine, showDigestCard } from '@/lib/gamification'
 import { useAuth } from '@/context/AuthContext'
 import { LoadingCards } from '@/components/LoadingCards'
@@ -135,13 +135,37 @@ function ForYouCard({ newResults, digest, mistakesLine }: {
   )
 }
 
-/** The daily goal as one quiet line; the full card, with "Schimbă", is on Progresul meu. */
-function DailyGoalLine({ goal }: { goal: DailyGoal }) {
+/**
+ * "Azi": the day's goal as a ring, with the review streak and the badges earned beside it - the rewarding part of the
+ * day in one glance. The whole card opens Progresul meu, where the goal is changed and the badges are shown.
+ */
+function TodayCard({ goal, streak, badges }: { goal: DailyGoal; streak: number; badges: number }) {
   return (
     <Link to="/progress" data-testid="daily-goal-line"
-          className="flex items-center gap-2 rounded-lg px-1 py-1 text-sm text-muted-foreground hover:text-foreground">
-      <Target aria-hidden="true" className="size-4 shrink-0" />
-      <span>{goal.reached ? 'Obiectivul de azi e atins 🎉' : `Obiectivul zilnic: ${goalLine(goal)}`}</span>
+          className="group block rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <Card className={cn('hover-lift', goal.reached && 'ring-success/40')}>
+        <CardContent className="flex items-center gap-4 py-4">
+          <DailyGoalRing goal={goal} size={56} decorative />
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Azi</p>
+            <p className="text-sm font-medium">
+              {goal.reached ? 'Obiectivul de azi e atins!' : `Obiectivul zilnic: ${goalLine(goal)}`}
+            </p>
+            {(streak > 0 || badges > 0) && (
+              <p className="flex flex-wrap items-center gap-1.5">
+                {streak > 0 && <StreakPill>seria {roCount(streak, 'zi', 'zile')}</StreakPill>}
+                {badges > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
+                    <Award aria-hidden="true" className="size-3.5" />
+                    {roCount(badges, 'insignă', 'insigne')}
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+        </CardContent>
+      </Card>
     </Link>
   )
 }
@@ -388,14 +412,14 @@ export function StudentHome() {
       side={
         <>
       <UpcomingCalendarCard />
-      {game?.dailyGoal && <DailyGoalLine goal={game.dailyGoal} />}
+      {game?.dailyGoal && <TodayCard goal={game.dailyGoal} streak={review?.streak ?? 0} badges={game.badges.length} />}
       {review && review.remainingToday > 0 && hero !== 'review' && (
         <HomeSection title="Recapitulare">
           <Card data-testid="home-review">
             <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4 text-sm">
               <p className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{roCount(review.remainingToday, 'întrebare', 'întrebări')} de recapitulat azi</span>
-                {review.streak > 0 && <StreakPill>seria {roCount(review.streak, 'zi', 'zile')}</StreakPill>}
+                {review.streak > 0 && !game?.dailyGoal && <StreakPill>seria {roCount(review.streak, 'zi', 'zile')}</StreakPill>}
               </p>
               <Link to="/review" className={buttonVariants({ size: 'sm' })}>Începe recapitularea</Link>
             </CardContent>

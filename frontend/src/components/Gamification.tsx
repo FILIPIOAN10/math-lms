@@ -27,12 +27,18 @@ function motionOk(): boolean {
 }
 
 /** The day's goal as a ring: the share done, and the count in the middle. */
-export function DailyGoalRing({ goal, size = 64 }: { goal: DailyGoal; size?: number }) {
+export function DailyGoalRing({ goal, size = 64, decorative = false }: {
+  goal: DailyGoal
+  size?: number
+  /** The words next to it already say the count (a card that is a link): the ring is then hidden from a reader. */
+  decorative?: boolean
+}) {
   const r = (size - 8) / 2
   const c = 2 * Math.PI * r
   const pct = goalPercent(goal)
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${goalLine(goal)}, ${pct}%`}>
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0"
+         {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': `${goalLine(goal)}, ${pct}%` })}>
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={6} className="stroke-muted" />
       <circle
         cx={size / 2}
@@ -44,7 +50,8 @@ export function DailyGoalRing({ goal, size = 64 }: { goal: DailyGoal; size?: num
         strokeDasharray={c}
         strokeDashoffset={c - (c * pct) / 100}
         transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        className={goal.reached ? 'stroke-success' : 'stroke-primary'}
+        className={cn('transition-[stroke-dashoffset] duration-700 ease-(--ease-out) motion-reduce:transition-none',
+          goal.reached ? 'stroke-success' : 'stroke-primary')}
       />
       <text x="50%" y="50%" dominantBaseline="central" textAnchor="middle" className="fill-foreground text-sm font-semibold">
         {goal.done}
@@ -133,7 +140,7 @@ export function DailyGoalCard({ goal, onChange }: { goal: DailyGoal | null; onCh
         <DailyGoalRing goal={goal} />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-muted-foreground">Obiectivul zilnic</p>
-          <p className="font-medium">{goal.reached ? 'Obiectiv atins! 🎉' : goalLine(goal)}</p>
+          <p className="font-medium">{goal.reached ? 'Obiectiv atins!' : goalLine(goal)}</p>
           {goal.reached && <p className="text-sm text-muted-foreground">{goalLine(goal)}</p>}
         </div>
         <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>Schimbă</Button>

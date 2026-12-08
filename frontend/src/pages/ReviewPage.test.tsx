@@ -79,7 +79,7 @@ describe('ReviewPage', () => {
     expect(feedback).toHaveTextContent('Greșit')
     expect(feedback).toHaveTextContent('Doi.')
     expect(feedback).toHaveTextContent('Revine pe 12 oct.')
-    expect(screen.getByText('corect').closest('label')).toHaveTextContent('✓')
+    expect(screen.getByText('corect').closest('label')).toHaveTextContent('(răspunsul corect)')
 
     await userEvent.click(screen.getByRole('button', { name: 'Următoarea' }))
     expect(screen.getByText('Cât face 2+2?')).toBeInTheDocument()

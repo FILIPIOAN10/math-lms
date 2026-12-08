@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import { OptionVerdict, VerdictPanel } from '@/components/VerdictPanel'
+import { Solution } from '@/components/Solution'
+import { optionStateClass } from '@/lib/formClasses'
 import { Confetti } from '@/components/Confetti'
 import { MathContent } from '@/components/MathContent'
 import { Button } from '@/components/ui/button'
@@ -70,8 +73,8 @@ export function RetryPanel({ mistakeId, onDone }: { mistakeId: number; onDone: (
       {question.type === 'SINGLE_CHOICE' && (
         <div role="radiogroup" aria-label="Variantele" className="space-y-2">
           {question.options.map((o, i) => {
-            const right = result && o.id === result.correctOptionId
-            const wrong = result && o.id === selected && !result.correct
+            const right = !!result && o.id === result.correctOptionId
+            const wrong = !!result && o.id === selected && !result.correct
             return (
               <button
                 key={o.id}
@@ -82,14 +85,13 @@ export function RetryPanel({ mistakeId, onDone }: { mistakeId: number; onDone: (
                 disabled={!!result || busy}
                 onClick={() => setSelected(o.id)}
                 className={cn(
-                  'flex w-full items-start gap-2 rounded-md border bg-background p-2 text-left',
-                  selected === o.id && 'border-primary ring-1 ring-primary',
-                  right && 'border-success bg-success/10',
-                  wrong && 'border-destructive bg-destructive/10',
+                  'flex w-full items-start gap-2 rounded-xl border bg-background p-2.5 text-left transition-[background-color,border-color,box-shadow] duration-150',
+                  optionStateClass(right ? 'right' : wrong ? 'wrong' : selected === o.id ? 'picked' : 'idle', !result),
                 )}
               >
                 <span className="font-semibold">{letterOf(i)}.</span>
                 <MathContent inline>{o.text}</MathContent>
+                {(right || wrong) && <OptionVerdict right={right} />}
               </button>
             )
           })}
@@ -159,17 +161,18 @@ export function RetryPanel({ mistakeId, onDone }: { mistakeId: number; onDone: (
 
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
       {result && (
-        <div data-testid="retry-result" className="space-y-2 text-sm">
-          <p className={cn('font-medium', result.correct ? 'text-success' : 'text-destructive')}>
-            {result.correct
-              ? result.learned
-                ? 'Corect! Greșeala e învățată ✓'
-                : `Corect! ${result.correctStreak} din 2 — mai rezolv-o o dată, altă zi.`
-              : 'Încă nu. Uită-te la rezolvare și încearcă altă dată.'}
-          </p>
+        <VerdictPanel
+          testId="retry-result"
+          right={result.correct}
+          title={result.correct
+            ? result.learned
+              ? 'Corect! Greșeala e învățată.'
+              : `Corect! ${result.correctStreak} din 2 — mai rezolv-o o dată, altă zi.`
+            : 'Încă nu. Uită-te la rezolvare și încearcă altă dată.'}
+        >
           {result.correctNumeric && <p>Răspunsul corect: <MathContent inline>{result.correctNumeric}</MathContent></p>}
-          {question.type !== 'OPEN' && result.solution && <MathContent>{result.solution}</MathContent>}
-        </div>
+          {question.type !== 'OPEN' && result.solution && <Solution text={result.solution} />}
+        </VerdictPanel>
       )}
     </div>
   )

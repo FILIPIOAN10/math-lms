@@ -95,6 +95,12 @@
     --radius: 0.75rem;
     /* A card lifts off the misty page by a soft, wide shadow under its hairline ring. */
     --card-shadow: 0 1px 2px oklch(0.3 0.05 277 / 6%), 0 4px 12px -4px oklch(0.3 0.05 277 / 8%);
+    /* Motion, one rhythm for the whole app: things arrive decelerating (ease-out), a reward overshoots a hair (spring).
+       Feedback is quick (fast), something entering the page a little slower (base). Leaving is always faster. */
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --duration-fast: 160ms;
+    --duration-base: 240ms;
 }
 
 .dark {
@@ -140,7 +146,21 @@
     }
   body {
     @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     }
+  /* Headings a touch tighter, as display type is set; short titles wrap into balanced lines, never one lonely word. */
+  h1, h2 {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  h3 {
+    letter-spacing: -0.01em;
+  }
+  /* Grades and timers in figures of one width: "8,50" and "10,00" line up, a ticking clock never jitters. */
+  .grade-number, [role='timer'] {
+    font-variant-numeric: tabular-nums;
+  }
   html {
     @apply font-sans;
     }
@@ -232,7 +252,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .page-in {
-    animation: page-in 180ms ease-out;
+    animation: page-in 180ms var(--ease-out);
   }
 
   .toast-in {
@@ -285,4 +305,86 @@
     display: inline-block;
     animation: grade-number 400ms ease-out;
   }
+}
+
+/* Formulas. A long display formula scrolls inside its own line on a phone instead of pushing the page sideways, and
+   sits with a little air above and below. The glyphs are drawn with geometric precision, crisp at any zoom. */
+.katex {
+  text-rendering: geometricPrecision;
+}
+
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.25em;
+  margin-block: 0.75em;
+}
+
+/* The verdict of an answer (VerdictPanel, OptionVerdict, optionStateClass). With motion: the panel rises in, the right
+   answer settles with a tiny pop, a wrong pick gives one short shake, and the icon springs in. Each runs once, when the
+   class appears; none of it is needed to read the verdict, which is in words and colour from the first frame. */
+@keyframes feedback-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes answer-pop {
+  40% {
+    transform: scale(1.015);
+  }
+}
+
+@keyframes answer-shake {
+  20%, 60% {
+    transform: translateX(-3px);
+  }
+  40%, 80% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes verdict-icon-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-20deg);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .feedback-in {
+    animation: feedback-in var(--duration-base) var(--ease-out);
+  }
+
+  .answer-right {
+    animation: answer-pop 320ms var(--ease-out);
+  }
+
+  .answer-wrong {
+    animation: answer-shake 360ms ease-in-out;
+  }
+
+  .verdict-icon {
+    animation: verdict-icon-in 280ms var(--ease-spring);
+  }
+
+  /* Cards of a list arriving one after another, 40 ms apart (the first eight; the rest come with the eighth). */
+  .stagger-in > * {
+    animation: fade-up var(--duration-base) var(--ease-out) both;
+  }
+  .stagger-in > :nth-child(2) { animation-delay: 40ms; }
+  .stagger-in > :nth-child(3) { animation-delay: 80ms; }
+  .stagger-in > :nth-child(4) { animation-delay: 120ms; }
+  .stagger-in > :nth-child(5) { animation-delay: 160ms; }
+  .stagger-in > :nth-child(6) { animation-delay: 200ms; }
+  .stagger-in > :nth-child(7) { animation-delay: 240ms; }
+  .stagger-in > :nth-child(n + 8) { animation-delay: 280ms; }
 }

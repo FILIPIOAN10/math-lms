@@ -216,7 +216,9 @@ function MarkdownBody({ children, className, photoUrl, drawingUrl, headingLevel 
   const blocks = useMemo(() => parseBlocks(children), [children])
   const Heading = `h${headingLevel}` as const
   return (
-    <div className={cn('space-y-3', className)}>
+    // Running text stops at ~70 characters a line, where the eye still finds the next line; figures and tables keep
+    // the full width.
+    <div className={cn('space-y-3 [&>p]:max-w-[70ch] [&>ul]:max-w-[70ch] [&>h3]:max-w-[70ch] [&>h4]:max-w-[70ch]', className)}>
       {blocks.map((block, i) => {
         if (block.kind === 'drawing') {
           return drawingUrl ? (
@@ -238,11 +240,11 @@ function MarkdownBody({ children, className, photoUrl, drawingUrl, headingLevel 
           )
         }
         if (block.kind === 'heading') {
-          return <Heading key={i} className="pt-1 text-base font-semibold"><Inline text={block.text} /></Heading>
+          return <Heading key={i} className="pt-2 text-[1.0625rem] font-semibold text-foreground"><Inline text={block.text} /></Heading>
         }
         if (block.kind === 'list') {
           return (
-            <ul key={i} className="list-disc space-y-1 pl-5 marker:text-muted-foreground">
+            <ul key={i} className="list-disc space-y-1.5 pl-5 marker:text-primary/60">
               {block.items.map((item, j) => (
                 <li key={j}><Inline text={item} /></li>
               ))}

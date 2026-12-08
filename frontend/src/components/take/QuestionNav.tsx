@@ -1,4 +1,5 @@
 import { Check, CloudOff, Flag, LoaderCircle } from 'lucide-react'
+import { Progress } from '@/components/ui/progress'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -47,8 +48,10 @@ export function QuestionNav({
   const answered = questions.filter((q) => q.answered).length
   // Stays out of the way of the iPhone's home bar: viewport-fit=cover lets the page run under it.
   return (
-    <div data-testid="quiz-bar" className="fixed inset-x-0 bottom-0 border-t bg-background px-3 md:left-16 lg:left-60 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+    // Full width, centred over the question: the test page has no side menu, so nothing to leave room for on the left.
+    <div data-testid="quiz-bar" className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/90 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_-8px_oklch(0.3_0.05_277/12%)] backdrop-blur-md">
       <div className="mx-auto max-w-3xl space-y-1.5">
+        <Progress value={answered} max={questions.length} label="Cât ai răspuns" valueText={`${answered} din ${questions.length}`} />
         <nav aria-label="Întrebări" className="flex gap-1.5 overflow-x-auto p-1">
           {questions.map(({ id, label, answered: done }) => {
             const unsentYet = statusOf(id) !== undefined
@@ -67,7 +70,7 @@ export function QuestionNav({
                 onClick={() => onGo(id)}
                 className={cn(
                   'relative h-11 min-w-11 shrink-0 rounded-lg border px-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-9 sm:min-w-9',
-                  done ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background hover:bg-muted',
+                  done ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background hover:border-primary/40 hover:bg-muted',
                   // Where the student is: a thick outline around the button, whether answered or not.
                   here && 'ring-2 ring-foreground ring-offset-2 ring-offset-background',
                 )}

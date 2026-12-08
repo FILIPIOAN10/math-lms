@@ -9,10 +9,32 @@ export const selectClass =
  * One answer of a grilă, wherever a student reads it: at least 44 px tall, with 16 px text on a phone. Pair it with
  * MathContent's `large`, so the digits of a fraction are full size too.
  */
-export const optionRowClass = 'flex min-h-11 items-center gap-3 rounded-lg border p-2 text-sm max-sm:text-base'
+export const optionRowClass =
+  'flex min-h-11 items-center gap-3 rounded-xl border p-2.5 text-[0.9375rem] transition-[background-color,border-color,box-shadow] duration-150 max-sm:text-base'
+
+/** Where an answer row stands: the right one, a wrong pick, the student's pick so far, or untouched. */
+export type OptionState = 'right' | 'wrong' | 'picked' | 'idle'
+
+/**
+ * The colours of an answer row for its state - one set for the test, the practice and the review. The right answer
+ * settles with a small pop, a wrong pick gives one short shake (both only without reduced motion, see index.css).
+ * `interactive` = it can still be clicked: only then does an untouched row answer the mouse.
+ */
+export function optionStateClass(state: OptionState, interactive = true): string {
+  switch (state) {
+    case 'right':
+      return 'answer-right border-success bg-success/10'
+    case 'wrong':
+      return 'answer-wrong border-destructive bg-destructive/10'
+    case 'picked':
+      return 'border-primary bg-primary/5 ring-1 ring-primary/25'
+    default:
+      return interactive ? 'border-border hover:border-primary/40 hover:bg-muted/60' : 'border-border'
+  }
+}
 
 /** The radio of such a row, a size bigger on a phone. */
 export const optionRadioClass = 'size-4 shrink-0 max-sm:size-5'
 
-/** Where a student reads a question or a lesson: 16 px with airy lines on a phone, compact from 640 px up. */
-export const readingTextClass = 'max-sm:text-base max-sm:leading-relaxed'
+/** Where a student reads a question or a lesson: 15 px with airy lines (16 px on a phone), not the 14 px of a form. */
+export const readingTextClass = 'text-[0.9375rem] leading-7 max-sm:text-base max-sm:leading-relaxed'

@@ -13,6 +13,7 @@ import { SectionHeadingView } from '@/components/SectionHeadingView'
 import { numberItems } from '@/lib/sections'
 import { ownPhotoUrl, startConversation, type AttemptResultViewDto, type ItemResultDto } from '@/lib/api'
 import { roCount } from '@/lib/format'
+import { ResultMark } from '@/components/VerdictPanel'
 import { readingTextClass } from '@/lib/formClasses'
 import { cn } from '@/lib/utils'
 import { Confetti } from '@/components/Confetti'
@@ -197,8 +198,8 @@ function ItemResult({
 
         {item.type !== 'OPEN' ? (
           <div className="space-y-1 text-sm max-sm:text-base">
-            <p className={item.correct ? 'text-success-foreground' : 'text-destructive'}>
-              {item.correct ? '✓ ' : '✗ '}
+            <p className={cn('flex flex-wrap items-center gap-x-1.5', item.correct ? 'text-success-foreground' : 'text-destructive')}>
+              <ResultMark right={item.correct === true} />
               {own ? 'Răspunsul tău:' : 'Răspunsul elevului:'}{' '}
               {item.selectedOptionText === null ? (
                 <em>fără răspuns</em>

@@ -136,7 +136,7 @@ export function EnPredictionCard({ childId, studentId, planTo }: { childId?: num
                     {prediction.topGains.map((g) => {
                       const chip = (
                         <>
-                          <span className="font-medium">{g.code}</span> {g.title}{' '}
+                          <span className="font-medium">{g.code}</span> <span>{g.title}</span>{' '}
                           <span className="font-semibold text-success-foreground">{formatGain(g.gradeGain)}</span>
                         </>
                       )
@@ -145,12 +145,12 @@ export function EnPredictionCard({ childId, studentId, planTo }: { childId?: num
                           {own ? (
                             <Link
                               to={'/capitole/' + g.chapterId}
-                              className="inline-flex rounded-full border px-3 py-1 text-sm hover:bg-muted"
+                              className="inline-flex items-baseline gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors hover:border-primary/40 hover:bg-muted"
                             >
                               {chip}
                             </Link>
                           ) : (
-                            <span className="inline-flex rounded-full border px-3 py-1 text-sm">{chip}</span>
+                            <span className="inline-flex items-baseline gap-1.5 rounded-full border px-3 py-1 text-sm">{chip}</span>
                           )}
                         </li>
                       )

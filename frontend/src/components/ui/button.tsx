@@ -9,7 +9,8 @@ const variants = cva(
     variants: {
       variant: {
         // Switched off, a primary button goes grey: dark-at-half-strength still reads as "press me".
-        default: "bg-primary text-primary-foreground hover:bg-primary/80 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100",
+        // A hair of depth (a soft indigo shadow, a light inner top edge) so the one main action reads as pressable.
+        default: "bg-primary text-primary-foreground shadow-[0_1px_2px_oklch(0.35_0.2_277/0.25),inset_0_1px_0_oklch(1_0_0/0.14)] hover:bg-primary/88 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none",
         outline:
           "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:

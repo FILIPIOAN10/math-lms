@@ -6,7 +6,9 @@ import { OptionLetter } from '@/components/OptionLetter'
 import { QuestionImage } from '@/components/QuestionImage'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { optionRadioClass, optionRowClass, readingTextClass } from '@/lib/formClasses'
+import { optionRadioClass, optionRowClass, optionStateClass, readingTextClass } from '@/lib/formClasses'
+import { OptionVerdict, VerdictPanel } from '@/components/VerdictPanel'
+import { Solution } from '@/components/Solution'
 import { cn } from '@/lib/utils'
 
 /** The question as both the daily review and a chapter's practice send it. */
@@ -99,7 +101,7 @@ export function PracticeQuestionCard({
           )}
         </div>
         {(!hideSource || revealed) && <p className="text-xs text-muted-foreground">{question.quizTitle}</p>}
-        <MathContent speakable options={question.options.map((o) => o.text)}>{question.statement}</MathContent>
+        <MathContent speakable large options={question.options.map((o) => o.text)}>{question.statement}</MathContent>
         <QuestionImage itemId={question.itemId} image={question.image} />
 
         <div className="space-y-2">
@@ -111,11 +113,10 @@ export function PracticeQuestionCard({
             return (
               <label
                 key={option.id}
-                className={`${optionRowClass} ${locked ? '' : 'cursor-pointer'} ${
-                  isRight ? 'border-success bg-success/10'
-                    : isWrongPick || (retrying && firstWrong) ? 'border-destructive bg-destructive/10'
-                      : shownPick === option.id ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted'
-                }`}
+                className={cn(optionRowClass, !locked && 'cursor-pointer', optionStateClass(
+                  isRight ? 'right' : isWrongPick || (retrying && firstWrong) ? 'wrong' : shownPick === option.id ? 'picked' : 'idle',
+                  !locked,
+                ))}
               >
                 <input
                   type="radio"
@@ -127,18 +128,7 @@ export function PracticeQuestionCard({
                 />
                 <OptionLetter index={optionIndex} />
                 <MathContent inline large>{option.text}</MathContent>
-                {isRight && (
-                  <span className="ml-auto font-semibold text-success-foreground">
-                    <span aria-hidden="true">✓</span>
-                    <span className="sr-only"> (răspunsul corect)</span>
-                  </span>
-                )}
-                {(isWrongPick || (retrying && firstWrong)) && (
-                  <span className="ml-auto font-semibold text-destructive">
-                    <span aria-hidden="true">✗</span>
-                    <span className="sr-only"> (alegerea ta, greșită)</span>
-                  </span>
-                )}
+                {(isRight || isWrongPick || (retrying && firstWrong)) && <OptionVerdict right={isRight} />}
               </label>
             )
           })}
@@ -161,30 +151,23 @@ export function PracticeQuestionCard({
         )}
 
         {retrying && result && (
-          <div data-testid={`${name}-retry`} role="status" className="space-y-2 rounded-lg bg-muted p-3 text-sm">
-            <p className="font-medium text-destructive">
-              ✗ Nu e corect. Mai încearcă o dată — prima încercare s-a socotit deja.
-            </p>
+          <VerdictPanel testId={`${name}-retry`} right={false} title="Nu e corect. Mai încearcă o dată — prima încercare s-a socotit deja.">
             {result.mistake && <MistakeNote text={result.mistake} />}
-          </div>
+          </VerdictPanel>
         )}
 
         {revealed && result && (
-          <div data-testid={`${name}-feedback`} role="status" className="space-y-2 rounded-lg bg-muted p-3 text-sm">
-            <p className={`font-medium ${result.correct || secondRight ? 'text-success-foreground' : 'text-destructive'}`}>
-              {result.correct ? '✓ Corect!'
-                : secondRight ? '✓ Corect, din a doua încercare! Data viitoare o știi din prima.'
-                  : '✗ Greșit — răspunsul corect e marcat cu ✓.'}
-            </p>
+          <VerdictPanel
+            testId={`${name}-feedback`}
+            right={result.correct || secondRight}
+            title={result.correct ? 'Corect!'
+              : secondRight ? 'Corect, din a doua încercare! Data viitoare o știi din prima.'
+                : 'Greșit — răspunsul corect e marcat mai sus.'}
+          >
             {result.mistake && !secondChecked && !gaveUp && <MistakeNote text={result.mistake} />}
-            {result.solution && (
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Rezolvare</p>
-                <MathContent>{result.solution}</MathContent>
-              </div>
-            )}
+            {result.solution && <Solution text={result.solution} />}
             {extraFeedback}
-          </div>
+          </VerdictPanel>
         )}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {result === null && beforeCheck}

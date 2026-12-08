@@ -34,7 +34,7 @@ describe('DailyGoalCard', () => {
     expect(screen.getByText('3 din 10 întrebări azi')).toBeInTheDocument()
     unmount()
     render(<DailyGoalCard goal={{ kind: 'MINUTES', target: 20, done: 25, reached: true }} onChange={vi.fn()} />)
-    expect(screen.getByText('Obiectiv atins! 🎉')).toBeInTheDocument()
+    expect(screen.getByText('Obiectiv atins!')).toBeInTheDocument()
   })
 })
 

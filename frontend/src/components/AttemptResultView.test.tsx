@@ -161,7 +161,7 @@ describe('AttemptResultView', () => {
 
     render(<AttemptResultView result={wrong} />, { wrapper: MemoryRouter })
 
-    expect(screen.getByText(/Răspunsul tău:/)).toHaveTextContent('✗')
+    expect(screen.getByText(/Răspunsul tău:/)).toHaveTextContent('(greșit)')
     // the letters as on the paper test, so "b)" means the same thing in the barem and in class
     expect(screen.getByText(/Răspunsul tău:/)).toHaveTextContent('a) Varianta A')
     expect(screen.getByText(/Răspuns corect:/)).toHaveTextContent('b) Varianta B')
@@ -294,7 +294,7 @@ describe('AttemptResultView', () => {
 
       expect(screen.getByTestId('answer-key-hidden')).toHaveTextContent(
         'Răspunsurile corecte și baremul apar după ultima ta încercare la acest test.')
-      expect(screen.getByText(/Răspunsul tău:/)).toHaveTextContent('✗')
+      expect(screen.getByText(/Răspunsul tău:/)).toHaveTextContent('(greșit)')
       expect(screen.queryByText(/Răspuns corect:/)).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Arată baremul' })).not.toBeInTheDocument()
     })
