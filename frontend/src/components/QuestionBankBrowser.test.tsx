@@ -36,6 +36,25 @@ describe('QuestionBankBrowser', () => {
     expect(screen.getByTestId('selected')).toHaveTextContent('2')
   })
 
+  it('ticks every question on the page with "Selectează toate", and clears them again', async () => {
+    const search = vi.fn().mockResolvedValue(pageOf([item({}), item({ itemId: 2, statement: 'Aria' })]))
+    render(<Harness searchQuestionBank={search} />)
+    await screen.findByText('Aria')
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează toate' }))
+    expect(screen.getByTestId('selected')).toHaveTextContent('1,2')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează toate' }))
+    expect(screen.getByTestId('selected')).toHaveTextContent('')
+  })
+
+  it('asks the server again when told the list changed', async () => {
+    const search = vi.fn().mockResolvedValue(pageOf([item({})]))
+    const { rerender } = render(<Harness searchQuestionBank={search} reloadKey={0} />)
+    await screen.findByText('Cât face 2+2?')
+    rerender(<Harness searchQuestionBank={search} reloadKey={1} />)
+    await waitFor(() => expect(search).toHaveBeenCalledTimes(2))
+  })
+
   it('asks the server again with the filters chosen', async () => {
     const search = vi.fn().mockResolvedValue(pageOf([]))
     render(<Harness searchQuestionBank={search} />)

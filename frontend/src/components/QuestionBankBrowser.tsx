@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -27,6 +27,10 @@ interface Props {
   searchQuestionBank?: typeof searchRequest
   listEnChapters?: typeof listEnChaptersRequest
   setItemDifficulty?: typeof setDifficultyRequest
+  /** Changed by the page after it deleted questions: the list is fetched again. */
+  reloadKey?: number
+  /** Each page of questions as it arrives (the page names a refused delete by its test). */
+  onItems?: (items: BankItem[]) => void
 }
 
 const TONES: Record<BankDifficulty, string> = {
@@ -42,11 +46,15 @@ const TONES: Record<BankDifficulty, string> = {
  * "Banca de întrebări" page and the "Adaugă din bancă" dialog of the test editor.
  */
 export function QuestionBankBrowser({ selected, onSelectedChange, searchQuestionBank = searchRequest,
-  listEnChapters = listEnChaptersRequest, setItemDifficulty = setDifficultyRequest }: Props) {
+  listEnChapters = listEnChaptersRequest, setItemDifficulty = setDifficultyRequest, reloadKey = 0, onItems }: Props) {
   const [filter, setFilter] = useState<BankFilter>({ q: '', type: '', difficulty: '', maxSuccess: null, unused: false, page: 0 })
   const [page, setPage] = useState<BankPage | null>(null)
   const [chapters, setChapters] = useState<EnChapterSummary[]>([])
   const [error, setError] = useState<string | null>(null)
+  const onItemsRef = useRef(onItems)
+  useEffect(() => {
+    onItemsRef.current = onItems
+  })
 
   useEffect(() => {
     listEnChapters().then(setChapters).catch(() => undefined) // the filter is extra: the list works without it
@@ -59,6 +67,7 @@ export function QuestionBankBrowser({ selected, onSelectedChange, searchQuestion
         .then((p) => {
           if (cancelled) return
           setPage(p)
+          onItemsRef.current?.(p.items)
           setError(null)
         })
         .catch((e) => !cancelled && setError(errorMessage(e)))
@@ -67,7 +76,7 @@ export function QuestionBankBrowser({ selected, onSelectedChange, searchQuestion
       cancelled = true
       clearTimeout(timer)
     }
-  }, [filter, searchQuestionBank])
+  }, [filter, searchQuestionBank, reloadKey])
 
   const change = (patch: Partial<BankFilter>) => setFilter((f) => ({ ...f, ...patch, page: patch.page ?? 0 }))
   const toggle = (id: number) =>
@@ -84,6 +93,8 @@ export function QuestionBankBrowser({ selected, onSelectedChange, searchQuestion
   }
 
   const pages = page ? Math.max(1, Math.ceil(page.total / page.pageSize)) : 1
+  const onPage = page?.items.map((i) => i.itemId) ?? []
+  const allTicked = onPage.length > 0 && onPage.every((id) => selected.includes(id))
 
   return (
     <div className="space-y-4">
@@ -141,10 +152,19 @@ export function QuestionBankBrowser({ selected, onSelectedChange, searchQuestion
       )}
       {page && page.items.length > 0 && (
         <>
-          <p className="text-sm text-muted-foreground" aria-live="polite">
-            {page.total === 1 ? '1 întrebare' : `${page.total} întrebări`}
-            {selected.length > 0 && ` · ${selected.length} bifate`}
-          </p>
+          <div className="flex flex-wrap items-center gap-4 text-sm">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" className="size-4 accent-primary" checked={allTicked}
+                onChange={() => onSelectedChange(allTicked
+                  ? selected.filter((id) => !onPage.includes(id))
+                  : [...selected, ...onPage.filter((id) => !selected.includes(id))])} />
+              Selectează toate
+            </label>
+            <p className="text-muted-foreground" aria-live="polite">
+              {page.total === 1 ? '1 întrebare' : `${page.total} întrebări`}
+              {selected.length > 0 && ` · ${selected.length} bifate`}
+            </p>
+          </div>
           <ul className="space-y-2" data-testid="bank-items">
             {page.items.map((item) => (
               <li key={item.itemId} className={cn('flex gap-3 rounded-lg border p-3', selected.includes(item.itemId) && 'border-primary bg-primary/5')}>
