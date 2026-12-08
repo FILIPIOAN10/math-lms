@@ -225,6 +225,19 @@ public class RecapService {
         return RecapExerciseDto.of(repository.save(exercise));
     }
 
+    /**
+     * Deletes exercises from the collection, with their requirements and drawings. A test already made from one keeps
+     * its questions: they were copied, with a copy of the drawing. Ids that are not there (already deleted) are skipped.
+     */
+    @Transactional
+    public void delete(List<Long> ids) {
+        for (RecapExercise exercise : repository.findAllById(ids)) {
+            questionImages.deleteAfterCommit(exercise.getImageKey());
+            auditLog.record(AuditEvent.of(AuditAction.RECAP_DELETED, exercise.getId(), exercise.getSourceKey()));
+            repository.delete(exercise);
+        }
+    }
+
     // --- into tests ---
 
     /** A DRAFT test of the chosen approved exercises, in the order chosen; the teacher publishes and assigns it. */

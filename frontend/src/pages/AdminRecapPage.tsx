@@ -17,7 +17,7 @@ import { ZoomableImage } from '@/components/QuestionImage'
 import { TestsTabs } from '@/components/TestsTabs'
 import { useAuth } from '@/context/AuthContext'
 import {
-  attachRecapImage, createRecapQuiz, importRecap, listClasses, listEnChapters, listRecapExercises, recapImageUrl,
+  attachRecapImage, createRecapQuiz, deleteRecapExercises, importRecap, listClasses, listEnChapters, listRecapExercises, recapImageUrl,
   reviewRecapExercise, updateRecapExercise, waiveRecapFigure,
   type EnChapterSummary, type RecapEdit, type RecapExercise, type RecapReview, type SchoolClass,
 } from '@/lib/api'
@@ -27,6 +27,7 @@ import { roCount } from '@/lib/format'
 import { selectClass } from '@/lib/formClasses'
 import { recapMatches, recapStatusLabel, REVIEW_LABELS, type RecapListFilter } from '@/lib/recap'
 import { LoadingRows } from '@/components/LoadingCards'
+import { useConfirm } from '@/components/useConfirm'
 
 const PAGE = 30
 
@@ -39,6 +40,7 @@ export function AdminRecapPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const isAdmin = user?.role === 'ADMIN'
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const [all, setAll] = useState<RecapExercise[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [chapters, setChapters] = useState<EnChapterSummary[]>([])
@@ -89,6 +91,37 @@ export function AdminRecapPage() {
     if (updated.review !== 'APPROVED') setSelected((prev) => prev.filter((id) => id !== updated.id))
   }
 
+  // Only approved exercises with their drawing go into a test; an admin may also tick others, to delete them.
+  const chosen = (all ?? []).filter((e) => selected.includes(e.id))
+  const testable = chosen.length > 0 && chosen.every((e) => e.review === 'APPROVED' && !e.figureMissing)
+  const onScreen = matching.slice(0, shown)
+  const allTicked = onScreen.length > 0 && onScreen.every((e) => selected.includes(e.id))
+
+  async function removeChosen() {
+    const yes = await confirm({
+      title: `Ștergi ${roCount(chosen.length, 'exercițiu', 'exerciții')} din culegere?`,
+      body: (
+        <>
+          <p className="mb-2">{chosen.map((e) => e.key).join(', ')}</p>
+          Dispar din culegere pentru toți profesorii, cu rezolvările și desenele lor. Testele făcute deja din ele își
+          păstrează întrebările. Le poți aduce înapoi doar reîncărcând arhiva culegerii.
+        </>
+      ),
+      confirmLabel: 'Șterge',
+      destructive: true,
+    })
+    if (!yes) return
+    const ids = chosen.map((e) => e.id)
+    try {
+      await deleteRecapExercises(ids)
+      setAll((prev) => (prev ?? []).filter((e) => !ids.includes(e.id)))
+      setSelected([])
+      setNotice(`Am șters ${roCount(ids.length, 'exercițiu', 'exerciții')} din culegere.`)
+    } catch (e) {
+      setNotice(errorMessage(e))
+    }
+  }
+
   function changeFilter(next: Partial<RecapListFilter>) {
     setFilter((prev) => ({ ...prev, ...next }))
     setShown(PAGE)
@@ -114,6 +147,7 @@ export function AdminRecapPage() {
 
   return (
     <Page width="work">
+      {confirmDialog}
       {header}
       <TestsTabs current="culegere" />
       {notice && <p role="status" className="text-sm">{notice}</p>}
@@ -146,12 +180,26 @@ export function AdminRecapPage() {
           </FilterBar>
           {all === null ? <LoadingRows rows={3} label="Se încarcă…" /> : matching.length === 0 ? <NoMatches onClear={() => changeFilter({ review: '', chapter: '', ai: '', search: '' })} /> : (
             <ul className="space-y-3">
-              {matching.slice(0, shown).map((exercise) => (
+              {isAdmin && (
+                <li className="px-4 text-sm">
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-primary"
+                      checked={allTicked}
+                      onChange={() => setSelected(allTicked ? [] : onScreen.map((e) => e.id))}
+                    />
+                    <span>Selectează toate</span>
+                  </label>
+                </li>
+              )}
+              {onScreen.map((exercise) => (
                 <li key={exercise.id}>
                   <ExerciseCard
                     exercise={exercise}
                     imageVersion={imageVersion[exercise.id] ?? 0}
                     selected={selected.includes(exercise.id)}
+                    canDelete={isAdmin}
                     onSelect={(on) => setSelected((prev) => (on ? [...prev, exercise.id] : prev.filter((id) => id !== exercise.id)))}
                     onChanged={(updated, newImage) => {
                       replace(updated)
@@ -172,10 +220,14 @@ export function AdminRecapPage() {
       )}
       {selected.length > 0 && (
         <div className="sticky bottom-20 z-20 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 shadow-lg lg:bottom-4">
-          <span className="text-sm">{roCount(selected.length, 'exercițiu ales', 'exerciții alese')}</span>
+          <span className="text-sm">
+            {roCount(selected.length, 'exercițiu ales', 'exerciții alese')}
+            {!testable && <span className="block text-xs text-muted-foreground">În test intră doar exerciții aprobate, cu desen.</span>}
+          </span>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setSelected([])}>Renunță</Button>
-            <Button onClick={() => setCreating(true)}>Creează test</Button>
+            {isAdmin && <Button variant="destructive" onClick={() => void removeChosen()}>Șterge</Button>}
+            <Button disabled={!testable} onClick={() => setCreating(true)}>Creează test</Button>
           </div>
         </div>
       )}
@@ -229,10 +281,11 @@ function ImportButton({ onDone }: { onDone: (text: string) => void }) {
   )
 }
 
-function ExerciseCard({ exercise, imageVersion, selected, onSelect, onChanged, onEdit }: {
+function ExerciseCard({ exercise, imageVersion, selected, canDelete, onSelect, onChanged, onEdit }: {
   exercise: RecapExercise
   imageVersion: number
   selected: boolean
+  canDelete: boolean
   onSelect: (on: boolean) => void
   onChanged: (updated: RecapExercise, newImage?: boolean) => void
   onEdit: () => void
@@ -260,11 +313,11 @@ function ExerciseCard({ exercise, imageVersion, selected, onSelect, onChanged, o
     <Card data-testid={`recap-${exercise.key}`}>
       <CardContent className="space-y-3 py-4">
         <div className="flex flex-wrap items-center gap-2">
-          {exercise.review === 'APPROVED' && (
-            <input type="checkbox" className="size-4" checked={selected} disabled={exercise.figureMissing}
+          {(exercise.review === 'APPROVED' || canDelete) && (
+            <input type="checkbox" className="size-4 accent-primary" checked={selected} disabled={exercise.figureMissing && !canDelete}
                    onChange={(e) => onSelect(e.target.checked)}
                    title={exercise.figureMissing ? 'Lipsește desenul: nu poate intra în test până nu are figură.' : undefined}
-                   aria-label={`Alege ${exercise.key} pentru test`} />
+                   aria-label={`Alege ${exercise.key}`} />
           )}
           <span className="font-mono text-sm font-semibold">{exercise.key}</span>
           <span className="text-xs text-muted-foreground">Tema {exercise.tema}, nr. {exercise.number}</span>

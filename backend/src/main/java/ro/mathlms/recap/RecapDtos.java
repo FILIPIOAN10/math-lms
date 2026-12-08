@@ -74,6 +74,10 @@ public final class RecapDtos {
     public record ImportResult(int added, int skipped, int total, int figuresAdded) {
     }
 
+    /** Exercises an admin deletes from the collection; at most a few hundred at once. */
+    public record DeleteRequest(@NotEmpty @Size(max = 500) List<@NotNull Long> ids) {
+    }
+
     public record CreatedQuizDto(Long quizId) {
     }
 

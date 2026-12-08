@@ -60,6 +60,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   PAPER_SCANNED: 'Lucrare pe hârtie scanată de profesor',
   RECAP_REVIEWED: 'Exercițiu din culegere verificat',
   RECAP_EDITED: 'Exercițiu aprobat din culegere corectat',
+  RECAP_DELETED: 'Exercițiu șters din culegere',
   ANSWER_GRADED: 'Punctaj dat',
   PAPER_COMMENTED: 'Comentariu pe lucrare',
   PAPER_GRADED: 'Lucrare notată',

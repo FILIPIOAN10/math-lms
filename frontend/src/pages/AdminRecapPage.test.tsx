@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   importRecap: vi.fn(),
   waiveRecapFigure: vi.fn(),
   attachRecapImage: vi.fn(),
+  deleteRecapExercises: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -86,7 +87,7 @@ describe('AdminRecapPage', () => {
     renderPage()
 
     await user.selectOptions(await screen.findByLabelText('Stare'), 'APPROVED')
-    await user.click(screen.getByLabelText('Alege T3-3 pentru test'))
+    await user.click(screen.getByLabelText('Alege T3-3'))
     await user.click(screen.getByRole('button', { name: 'Creează test' }))
     await user.selectOptions(screen.getByLabelText('Clasa'), '4')
     await user.click(screen.getByRole('button', { name: 'Creează ciorna' }))
@@ -97,13 +98,41 @@ describe('AdminRecapPage', () => {
 
   it('keeps an approved exercise whose drawing is missing out of a new test', async () => {
     const user = userEvent.setup()
+    auth.value = { user: { role: 'TEACHER' }, loading: false }
     renderPage()
 
     await user.selectOptions(await screen.findByLabelText('Stare'), 'APPROVED')
 
-    expect(screen.getByLabelText('Alege T8-1 pentru test')).toBeDisabled()
+    expect(screen.getByLabelText('Alege T8-1')).toBeDisabled()
     expect(within(screen.getByTestId('recap-T8-1')).getByText(/nu intră în niciun test/)).toBeInTheDocument()
-    expect(screen.getByLabelText('Alege T3-3 pentru test')).toBeEnabled()
+    expect(screen.getByLabelText('Alege T3-3')).toBeEnabled()
+  })
+
+  it('lets an admin tick exercises and delete them from the collection after one question', async () => {
+    const user = userEvent.setup()
+    api.deleteRecapExercises.mockResolvedValue(undefined)
+    renderPage()
+    await screen.findByTestId('recap-T3-1')
+
+    await user.click(screen.getByRole('checkbox', { name: 'Selectează toate' }))
+    expect(screen.getByText('3 exerciții alese')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Creează test' })).toBeDisabled() // not approved yet
+    await user.click(screen.getByRole('button', { name: 'Șterge' }))
+    const ask = await screen.findByRole('dialog', { name: 'Ștergi 3 exerciții din culegere?' })
+    expect(ask).toHaveTextContent('T9-4')
+    await user.click(within(ask).getByRole('button', { name: 'Șterge' }))
+
+    expect(api.deleteRecapExercises).toHaveBeenCalledWith([1, 2, 4])
+    await waitFor(() => expect(screen.queryByTestId('recap-T3-1')).not.toBeInTheDocument())
+    expect(screen.getByTestId('recap-counts')).toHaveTextContent('2 exerciții aprobate, 0 de verificat.')
+  })
+
+  it('gives a teacher no delete: the collection is shared', async () => {
+    auth.value = { user: { role: 'TEACHER' }, loading: false }
+    renderPage()
+    await screen.findByTestId('recap-T3-1')
+    expect(screen.queryByRole('checkbox', { name: 'Selectează toate' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Alege T3-1' })).not.toBeInTheDocument() // not approved
   })
 
   it('says how many drawings a reload added to the exercises already there', async () => {

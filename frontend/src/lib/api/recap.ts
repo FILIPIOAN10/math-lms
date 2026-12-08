@@ -98,6 +98,11 @@ export async function importRecap(file: File): Promise<{ added: number; skipped:
   return response.json()
 }
 
+/** Deletes exercises from the collection (an admin only); tests already made from them keep their questions. */
+export async function deleteRecapExercises(ids: number[]): Promise<void> {
+  await postJson('/admin/recap/exercises/delete', { ids })
+}
+
 /** A DRAFT test of the chosen approved exercises, in that order. */
 export async function createRecapQuiz(input: { title: string; exerciseIds: number[]; schoolClassId: number | null }): Promise<number> {
   const response = await postJson('/admin/recap/quizzes', input)

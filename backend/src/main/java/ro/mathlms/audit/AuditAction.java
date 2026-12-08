@@ -71,6 +71,7 @@ public enum AuditAction {
     PAPER_SCANNED(AuditCategory.QUIZ),
     RECAP_REVIEWED(AuditCategory.CONTENT),
     RECAP_EDITED(AuditCategory.CONTENT),
+    RECAP_DELETED(AuditCategory.CONTENT),
     /** A question's right answer changed after the fact, every paper marked again. */
     ANSWER_KEY_CORRECTED(AuditCategory.QUIZ),
 

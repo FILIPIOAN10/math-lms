@@ -19,6 +19,7 @@ import ro.mathlms.recap.RecapDtos.CatchUpRequest;
 import ro.mathlms.recap.RecapDtos.ChapterCountDto;
 import ro.mathlms.recap.RecapDtos.CreateQuizRequest;
 import ro.mathlms.recap.RecapDtos.CreatedQuizDto;
+import ro.mathlms.recap.RecapDtos.DeleteRequest;
 import ro.mathlms.recap.RecapDtos.ImportResult;
 import ro.mathlms.recap.RecapDtos.RecapExerciseDto;
 import ro.mathlms.recap.RecapDtos.ReviewRequest;
@@ -92,6 +93,14 @@ public class RecapController {
     public ResponseEntity<Resource> image(@PathVariable Long id) {
         Resource image = service.image(id);
         return StoredImage.ok(image).cacheControl(CacheControl.noCache().cachePrivate()).body(image);
+    }
+
+    /** Only an admin, like the import: the collection is shared by every teacher. */
+    @PostMapping("/api/admin/recap/exercises/delete")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> delete(@Valid @RequestBody DeleteRequest request) {
+        service.delete(request.ids());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/api/admin/recap/quizzes")

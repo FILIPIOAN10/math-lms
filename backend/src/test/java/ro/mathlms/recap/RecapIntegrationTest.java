@@ -227,6 +227,38 @@ class RecapIntegrationTest {
                 .contains(ro.mathlms.audit.AuditAction.RECAP_REVIEWED, ro.mathlms.audit.AuditAction.RECAP_EDITED);
     }
 
+    @Test
+    void anAdminDeletesSeveralExercisesAndATestAlreadyMadeFromOneKeepsItsQuestions() throws Exception {
+        upload(asAdmin()).andExpect(status().isOk());
+        long first = byKey(1).getId();
+        long second = byKey(2).getId();
+        long kept = byKey(3).getId();
+        approve(first).andExpect(status().isOk());
+        long quizId = json(mockMvc.perform(post("/api/admin/recap/quizzes").with(asAdmin()).with(csrf())
+                .contentType("application/json")
+                .content("{\"title\":\"Recapitulare\",\"exerciseIds\":[" + first + "]}"))
+                .andExpect(status().isCreated())).get("quizId").asLong();
+        User teacher = userRepository.save(new User("t-" + stamp + "@scoala.ro", "Prof T", Role.TEACHER));
+        String body = "{\"ids\":[" + first + "," + second + "]}";
+
+        mockMvc.perform(post("/api/admin/recap/exercises/delete").with(user(teacher.getEmail()).roles("TEACHER"))
+                        .with(csrf()).contentType("application/json").content(body))
+                .andExpect(status().isForbidden());
+        assertThat(repository.findById(first)).isPresent();
+
+        mockMvc.perform(post("/api/admin/recap/exercises/delete").with(asAdmin()).with(csrf())
+                        .contentType("application/json").content(body))
+                .andExpect(status().isNoContent());
+
+        assertThat(repository.findById(first)).isEmpty();
+        assertThat(repository.findById(second)).isEmpty();
+        assertThat(repository.findById(kept)).isPresent();
+        assertThat(quizRepository.findById(quizId)).isPresent();
+        assertThat(itemRepository.findByQuizIdOrderByPosition(quizId)).isNotEmpty();
+        assertThat(auditRepository.findAll()).filteredOn(e -> Long.valueOf(first).equals(e.getEntityId()))
+                .extracting(e -> e.getAction()).contains(ro.mathlms.audit.AuditAction.RECAP_DELETED);
+    }
+
     private ResultActions approve(long id) throws Exception {
         return mockMvc.perform(post("/api/admin/recap/exercises/" + id + "/review").with(asAdmin()).with(csrf())
                 .contentType("application/json").content("{\"review\":\"APPROVED\"}"));
