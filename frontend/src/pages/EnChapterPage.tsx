@@ -293,7 +293,7 @@ export function EnChapterPage() {
             </Button>
           )}
           {contentsOpen && (
-            <ul className="space-y-1">
+            <ul className="space-y-0.5">
               {sections.map((section) => {
                 const index = photoIndexOf(section.bookPage, page.bookPage, page.photos.length)
                 const nested = section.parentId !== page.id
@@ -305,7 +305,7 @@ export function EnChapterPage() {
                       <button
                         type="button"
                         onClick={() => openSection(section)}
-                        className="flex w-full items-baseline justify-between gap-3 rounded px-1 py-0.5 text-left hover:bg-muted"
+                        className="flex min-h-9 w-full items-baseline justify-between gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <span>{label}</span>
                         {section.bookPage !== null && (
@@ -313,7 +313,7 @@ export function EnChapterPage() {
                         )}
                       </button>
                     ) : (
-                      <span className="text-muted-foreground">{label}</span>
+                      <span className="block px-2 py-1.5 text-muted-foreground">{label}</span>
                     )}
                   </li>
                 )

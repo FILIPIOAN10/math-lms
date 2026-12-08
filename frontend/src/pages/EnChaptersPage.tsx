@@ -1,9 +1,11 @@
 import { Page } from '@/components/Page'
-import { Fragment, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { useCached } from '@/lib/useCached'
 import { EmptyState } from '@/components/EmptyState'
 import { Link } from 'react-router-dom'
-import { Card, CardContent } from '@/components/ui/card'
+import { ListCard, ListRow } from '@/components/ListCard'
+import { buttonVariants } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
 import { PageHeader } from '@/components/PageHeader'
 import { HomeSection } from '@/components/home/HomeBits'
@@ -20,6 +22,9 @@ import { LoadingCards } from '@/components/LoadingCards'
  * has not filled yet is listed (so the student sees what is coming) but does not open. A student also sees, from
  * their own answers, which chapters to go back to: named first, and marked on their rows.
  */
+/** How many weak chapters the box at the top names; the others are marked on their rows. */
+const TOP_TO_REVISE = 3
+
 export function EnChaptersPage() {
   const { user } = useAuth()
   const isStudent = user?.role === 'STUDENT'
@@ -56,17 +61,42 @@ export function EnChaptersPage() {
       {error && <ErrorState message={error} />}
       {!chapters && !error && <LoadingCards />}
       {toRevise.length > 0 && (
-        <p data-testid="en-to-revise" className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-sm">
-          <span className="font-medium">De recapitulat acum:</span>{' '}
-          {toRevise.map((c, i) => (
-            <Fragment key={c.id}>
-              {i > 0 && ', '}
-              <Link to={`/capitole/${c.id}`} className="font-medium underline underline-offset-2 hover:no-underline">
-                {c.code} · {c.title}
-              </Link>
-            </Fragment>
-          ))}
-        </p>
+        <section
+          data-testid="en-to-revise"
+          aria-labelledby="en-to-revise-title"
+          className="space-y-2 rounded-xl border border-primary/25 bg-primary/5 p-4"
+        >
+          <h2 id="en-to-revise-title" className="text-sm font-semibold">De recapitulat acum:</h2>
+          {/* The three weakest first, each with its next step; the rest are marked on their rows below. */}
+          <ul className="space-y-3">
+            {toRevise.slice(0, TOP_TO_REVISE).map((c) => {
+              const row = mine.get(c.id)
+              return (
+                <li key={c.id} className="flex items-center gap-3">
+                  <span className="min-w-0 flex-1">
+                    <Link to={`/capitole/${c.id}`} className="block font-medium underline-offset-2 hover:underline">
+                      {c.code} · {c.title}
+                    </Link>
+                    <span className="grade-number text-xs text-primary">{row?.percent}% corect până acum</span>
+                  </span>
+                  {row?.ready && (
+                    <Link
+                      to={`/capitole/${c.id}/exersare`}
+                      className={cn(buttonVariants({ size: 'xs', variant: 'outline' }), 'shrink-0 bg-background')}
+                    >
+                      Exersează
+                    </Link>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          {toRevise.length > TOP_TO_REVISE && (
+            <p className="text-xs text-muted-foreground">
+              {`Încă ${toRevise.length - TOP_TO_REVISE} ${toRevise.length - TOP_TO_REVISE === 1 ? 'capitol e marcat' : 'capitole sunt marcate'} mai jos.`}
+            </p>
+          )}
+        </section>
       )}
       {chapters?.length === 0 && (
         <EmptyState title="Niciun capitol încă" body="Capitolele pentru Evaluarea Națională apar aici când profesorul le pregătește." />
@@ -77,40 +107,53 @@ export function EnChaptersPage() {
           if (list.length === 0) return null
           return (
             <HomeSection key={area.value} title={area.label}>
-              <Card>
-                <CardContent className="divide-y py-1">
-                  {list.map((c) => {
-                    const level = masteryLevel(mine.get(c.id)?.percent ?? null)
-                    return (
-                      <div key={c.id} className="py-2.5">
-                        {hasEnContent(c) ? (
-                          <Link to={`/capitole/${c.id}`} className="font-medium hover:underline">
-                            <span className="mr-1 font-mono text-sm text-muted-foreground">{c.code}</span>{' '}
-                            {c.title}
-                          </Link>
-                        ) : (
-                          <span className="text-muted-foreground">
-                            <span className="mr-1 font-mono text-sm">{c.code}</span>{' '}
-                            {c.title}
+              <ListCard label={area.label}>
+                {list.map((c) => {
+                  const level = masteryLevel(mine.get(c.id)?.percent ?? null)
+                  const open = hasEnContent(c)
+                  const details = (
+                    // Always under the title: the count no longer jumps between the right side and the next line.
+                    <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <span>{open ? enPageForStudents(c) : 'în pregătire'}</span>
+                      {level !== 'none' && (
+                        <span
+                          data-testid={`en-level-${c.id}`}
+                          className={cn('rounded-md px-1.5 py-0.5 font-medium', masteryTones('student')[level])}
+                        >
+                          {MASTERY_LABELS[level]} · {mine.get(c.id)?.percent}%
+                        </span>
+                      )}
+                    </span>
+                  )
+                  const title = (
+                    <span className="block">
+                      <span className="mr-1 font-mono text-sm text-muted-foreground">{c.code}</span> {c.title}
+                    </span>
+                  )
+                  return (
+                    <ListRow key={c.id} className="p-0">
+                      {open ? (
+                        // The whole row opens the chapter, not only its title.
+                        <Link
+                          to={`/capitole/${c.id}`}
+                          className="flex min-h-12 w-full items-center gap-3 px-4 py-2.5 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                        >
+                          <span className="min-w-0 flex-1">
+                            {title}
+                            {details}
                           </span>
-                        )}
-                        {/* Always under the title: the count no longer jumps between the right side and the next line. */}
-                        <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                          <span>{hasEnContent(c) ? enPageForStudents(c) : 'în pregătire'}</span>
-                          {level !== 'none' && (
-                            <span
-                              data-testid={`en-level-${c.id}`}
-                              className={cn('rounded-md px-1.5 py-0.5 font-medium', masteryTones('student')[level])}
-                            >
-                              {MASTERY_LABELS[level]} · {mine.get(c.id)?.percent}%
-                            </span>
-                          )}
-                        </p>
-                      </div>
-                    )
-                  })}
-                </CardContent>
-              </Card>
+                          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                        </Link>
+                      ) : (
+                        <div className="w-full px-4 py-2.5 text-muted-foreground">
+                          {title}
+                          {details}
+                        </div>
+                      )}
+                    </ListRow>
+                  )
+                })}
+              </ListCard>
             </HomeSection>
           )
         })}

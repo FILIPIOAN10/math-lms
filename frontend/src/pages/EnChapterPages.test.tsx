@@ -67,6 +67,24 @@ describe('EnChaptersPage', () => {
     expect(within(algebra).queryByTestId('en-level-3')).not.toBeInTheDocument() // no answers there yet: no label
   })
 
+  it('names only the three weakest chapters at the top, each with a way to practise, and counts the rest', async () => {
+    api.listEnChapters.mockResolvedValue([1, 2, 3, 4, 5].map((id) => chapter(id, { exampleCount: 1 })))
+    api.getMyEnMastery.mockResolvedValue([
+      mastered(1, 'A1', 40), mastered(2, 'A2', 10), { ...mastered(3, 'A3', 20), ready: false }, mastered(4, 'A4', 30), mastered(5, 'A5', 45),
+    ])
+    renderAt('/capitole')
+
+    const toRevise = await screen.findByTestId('en-to-revise')
+    const named = within(toRevise).getAllByRole('link', { name: /^A\d · / }).map((a) => a.textContent)
+    expect(named).toEqual(['A2 · Capitolul 2', 'A3 · Capitolul 3', 'A4 · Capitolul 4']) // weakest first
+    const practise = within(toRevise).getAllByRole('link', { name: 'Exersează' }).map((a) => a.getAttribute('href'))
+    expect(practise).toEqual(['/capitole/2/exersare', '/capitole/4/exersare']) // A3 has no questions ready yet
+    expect(toRevise).toHaveTextContent('Încă 2 capitole sunt marcate mai jos.')
+    // every row opens its chapter, not only the words of its title
+    const algebra = screen.getByRole('region', { name: 'Algebră' })
+    expect(within(algebra).getByRole('link', { name: /A5 Capitolul 5/ })).toContainElement(within(algebra).getByTestId('en-level-5'))
+  })
+
   it('asks for nothing personal when a parent or teacher browses the chapters', async () => {
     auth.value.user.role = 'PARENT'
     api.listEnChapters.mockResolvedValue([chapter(1, { exampleCount: 1 })])
