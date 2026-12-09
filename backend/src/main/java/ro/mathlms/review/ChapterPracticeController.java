@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import ro.mathlms.enchapter.EnChapterNotFoundException;
 import ro.mathlms.review.ReviewDtos.ChapterPracticeDto;
@@ -30,9 +31,11 @@ public class ChapterPracticeController {
         this.service = service;
     }
 
+    /** {@code round}: rounds already done on this visit; each one goes on to the next grile of the chapter. */
     @GetMapping("/api/quiz/en-chapters/{chapterId}/practice")
-    public ChapterPracticeDto practice(@PathVariable Long chapterId, Authentication auth) {
-        return service.practice(auth.getName(), chapterId);
+    public ChapterPracticeDto practice(@PathVariable Long chapterId, @RequestParam(defaultValue = "0") int round,
+                                       Authentication auth) {
+        return service.practice(auth.getName(), chapterId, round);
     }
 
     @PostMapping("/api/quiz/en-chapters/{chapterId}/practice/items/{itemId}/answer")

@@ -37,6 +37,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Practise one EN chapter from its page (Khan-style "practice this unit"): up to {@value #SIZE} grile linked to the
@@ -85,17 +86,25 @@ public class ChapterPracticeService {
         this.practicePool = new PracticePool(quizAttemptService, quizRepository);
     }
 
+    /**
+     * One round: five of the chapter's grile, the ones wrong last time first. {@code round} (0 = the first of a visit)
+     * moves on by five each time and starts over past the end, so the study plan's second round is not the same five.
+     */
     @Transactional(readOnly = true)
-    public ChapterPracticeDto practice(String studentEmail, Long chapterId) {
+    public ChapterPracticeDto practice(String studentEmail, Long chapterId, int round) {
         User student = requireStudent(studentEmail);
         EnChapter chapter = requireChapter(chapterId);
         List<QuizAttempt> attempts = attemptRepository.findByStudentIdOrderByStartedAtDesc(student.getId());
         List<QuizItem> pool = pool(student, chapter, attempts, null);
         Map<Long, Boolean> lastVerdict = lastVerdicts(student, pool, attempts);
-        List<ReviewQuestionDto> questions = practiceQuestions.of(pool.stream()
+        List<QuizItem> ordered = pool.stream()
                 .sorted(Comparator.comparingInt((QuizItem i) -> rank(lastVerdict.get(i.getId())))
                         .thenComparing(i -> i.getQuiz().getId())
                         .thenComparingInt(QuizItem::getPosition))
+                .toList();
+        int from = ordered.isEmpty() ? 0 : Math.floorMod((long) round * SIZE, ordered.size());
+        List<ReviewQuestionDto> questions = practiceQuestions.of(Stream.concat(
+                        ordered.subList(from, ordered.size()).stream(), ordered.subList(0, from).stream())
                 .limit(SIZE)
                 .toList(), item -> 0);
         return new ChapterPracticeDto(chapter.getId(), chapter.getCode(), chapter.getTitle(), pool.size(), questions);

@@ -30,6 +30,7 @@ import ro.mathlms.user.UserRepository;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -125,7 +126,7 @@ class ChapterPracticeIntegrationTest {
         QuizItem other = grila(quiz, 3, radicali);
         handIn(quiz, right, wrong);
 
-        ChapterPracticeDto practice = service.practice(ana.getEmail(), fractii.getId());
+        ChapterPracticeDto practice = service.practice(ana.getEmail(), fractii.getId(), 0);
 
         assertThat(practice.code()).isEqualTo(fractii.getCode());
         assertThat(practice.available()).isEqualTo(2);
@@ -159,7 +160,7 @@ class ChapterPracticeIntegrationTest {
         grila(running, 1, fractii);
         attemptService.startAttempt(running.getId(), ana.getEmail(), AttemptMode.TEST);
 
-        ChapterPracticeDto practice = service.practice(ana.getEmail(), fractii.getId());
+        ChapterPracticeDto practice = service.practice(ana.getEmail(), fractii.getId(), 0);
 
         assertThat(practice.available()).isZero();
         assertThat(practice.questions()).isEmpty();
@@ -172,11 +173,11 @@ class ChapterPracticeIntegrationTest {
         QuizItem wrong = grila(twice, 2, fractii);
         handIn(twice, right, wrong);
 
-        assertThat(service.practice(ana.getEmail(), fractii.getId()).available()).isZero();
+        assertThat(service.practice(ana.getEmail(), fractii.getId(), 0).available()).isZero();
 
         handIn(twice, right, wrong); // the second and last attempt: now the answers are hers to see
 
-        assertThat(ids(service.practice(ana.getEmail(), fractii.getId()))).containsExactly(wrong.getId(), right.getId());
+        assertThat(ids(service.practice(ana.getEmail(), fractii.getId(), 0))).containsExactly(wrong.getId(), right.getId());
     }
 
     @Test
@@ -184,7 +185,24 @@ class ChapterPracticeIntegrationTest {
         Quiz exersare = test("Exersare fracții", true);
         QuizItem item = grila(exersare, 1, fractii);
 
-        assertThat(ids(service.practice(ana.getEmail(), fractii.getId()))).containsExactly(item.getId());
+        assertThat(ids(service.practice(ana.getEmail(), fractii.getId(), 0))).containsExactly(item.getId());
+    }
+
+    /** The plan's practice step is two rounds: the second goes on to the next five grile, not the same five again. */
+    @Test
+    void aNextRoundGoesOnToTheNextGrileAndStartsOverPastTheEnd() throws Exception {
+        Quiz exersare = test("Exersare fracții", true);
+        List<Long> all = IntStream.rangeClosed(1, 7).mapToObj(position -> grila(exersare, position, fractii).getId()).toList();
+
+        assertThat(ids(service.practice(ana.getEmail(), fractii.getId(), 0))).containsExactlyElementsOf(all.subList(0, 5));
+        ChapterPracticeDto second = service.practice(ana.getEmail(), fractii.getId(), 1);
+        assertThat(second.available()).isEqualTo(7);
+        assertThat(ids(second)).containsExactly(all.get(5), all.get(6), all.get(0), all.get(1), all.get(2));
+
+        mockMvc.perform(get("/api/quiz/en-chapters/" + fractii.getId() + "/practice").param("round", "1")
+                        .with(user(ana.getEmail()).authorities(STUDENT)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.questions[0].itemId").value(all.get(5)));
     }
 
     @Test

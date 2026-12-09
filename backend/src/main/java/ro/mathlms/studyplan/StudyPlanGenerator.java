@@ -33,7 +33,10 @@ public final class StudyPlanGenerator {
     static final int MAX_PER_WEEK = 4;
     static final int LESSON_BELOW = 40;
     static final double SURE_MISTAKES_BOOST = 0.5;
-    /** Two rounds of the chapter's practice page, which asks five grile at a time. */
+    /**
+     * Two rounds of the chapter's practice page, which asks five grile at a time; one round when the chapter has five
+     * or fewer for the student, as a second would bring the same ones (the frontend's practiceRounds).
+     */
     public static final int PRACTICE_QUESTIONS = 10;
     /** The level a never-met chapter counts at, as in the grade estimate. */
     private static final int UNSEEN_PERCENT = 30;
