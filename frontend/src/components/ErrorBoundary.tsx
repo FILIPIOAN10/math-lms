@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { reloadState } from '@/lib/staleBuild'
 
 interface State {
   error: Error | null
@@ -23,6 +24,18 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   render() {
     if (!this.state.error) {
       return this.props.children
+    }
+    if (reloadState.forNewBuild) {
+      // a page file of the previous version was gone after a deploy: the page is already reloading (lib/staleBuild)
+      return (
+        <div role="status" className="flex min-h-screen items-center justify-center bg-muted p-4">
+          <div className="max-w-md space-y-4 rounded-xl border border-border bg-background p-6 text-center">
+            <h1 className="text-xl font-semibold">Aplicația s-a actualizat</h1>
+            <p className="text-sm text-muted-foreground">Se încarcă versiunea nouă. Ce ai salvat deja nu s-a pierdut.</p>
+            <Button onClick={() => window.location.reload()}>Reîncarcă</Button>
+          </div>
+        </div>
+      )
     }
     return (
       <div role="alert" className="flex min-h-screen items-center justify-center bg-muted p-4">
