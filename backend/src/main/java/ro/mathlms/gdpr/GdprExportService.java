@@ -163,6 +163,9 @@ public class GdprExportService {
         List<GdprExportData.EnEstimate> estimates = goalService.history(user.getId()).stream()
                 .map(e -> new GdprExportData.EnEstimate(e.day().toString(), e.grade(), e.low(), e.high()))
                 .toList();
+        List<GdprExportData.StudyPlanStep> planSteps = goalService.stepsOf(user.getId()).stream()
+                .map(s -> new GdprExportData.StudyPlanStep(s.chapterCode(), s.step(), s.doneAt().toString()))
+                .toList();
 
         List<GdprExportData.Notification> bell = notifications.allOf(user.getId()).stream()
                 .map(n -> new GdprExportData.Notification(n.type(), n.title(), n.body(), n.createdAt().toString(),
@@ -190,7 +193,7 @@ public class GdprExportService {
                 .toList();
 
         return new GdprExportData.Archive(Instant.now().toString(), profile, enrollments, attempts, reviews, tutorQuestions,
-                explanationRequests, enGoal, estimates, bell, earned, dailyGoal, weeks, devices, preferences,
+                explanationRequests, enGoal, estimates, planSteps, bell, earned, dailyGoal, weeks, devices, preferences,
                 user.getQuietFrom().toString(), user.getQuietTo().toString(), messagesData,
                 formulaSheet.export(user.getId()).stream()
                         .map(e -> new GdprExportData.FormulaEntry(e.chapterCode(), e.name(), e.latex(), e.note(), e.own(),

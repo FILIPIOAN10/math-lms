@@ -82,4 +82,39 @@ class StudyPlanSchemaTest {
         assertThat(jdbc.queryForObject("select count(*) from study_plan_pins where student_id = ?", Integer.class, student))
                 .isZero();
     }
+
+    /** V116: a chapter's lesson, practice or mini test, once per student (the time of the last one), gone with it. */
+    @Test
+    void aPlanStepIsOneOfAChaptersThreeStepsKeptOncePerStudent() {
+        long student = newStudent();
+        long chapter = jdbc.queryForObject("""
+                insert into en_chapters (code, title, area, position) values ('Z8', 'De probă', 'ALGEBRA', 998)
+                returning id""", Long.class);
+        String insert = "insert into study_plan_steps (student_id, chapter_id, step, done_at) values (?, ?, ?, now())";
+        jdbc.update(insert, student, chapter, "LESSON");
+        jdbc.update(insert, student, chapter, "MINI_TEST");
+
+        jdbc.update("delete from en_chapters where id = ?", chapter);
+        assertThat(jdbc.queryForObject("select count(*) from study_plan_steps where student_id = ?", Integer.class, student))
+                .isZero();
+
+        long other = jdbc.queryForObject("""
+                insert into en_chapters (code, title, area, position) values ('Z7', 'De probă', 'ALGEBRA', 997)
+                returning id""", Long.class);
+        jdbc.update(insert, student, other, "PRACTICE");
+        assertThatThrownBy(() -> jdbc.update(insert, student, other, "PRACTICE"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void aMockPaperOrTheReviewIsNotAChaptersStep() {
+        long student = newStudent();
+        long chapter = jdbc.queryForObject("""
+                insert into en_chapters (code, title, area, position) values ('Z6', 'De probă', 'ALGEBRA', 996)
+                returning id""", Long.class);
+
+        assertThatThrownBy(() -> jdbc.update(
+                "insert into study_plan_steps (student_id, chapter_id, step, done_at) values (?, ?, 'MOCK', now())",
+                student, chapter)).isInstanceOf(DataIntegrityViolationException.class);
+    }
 }

@@ -16,6 +16,7 @@ import ro.mathlms.mastery.EnPredictionService;
 import ro.mathlms.studyplan.EnGoalService.Goal;
 import ro.mathlms.studyplan.EnGoalService.Snapshot;
 import ro.mathlms.studyplan.StudyPlanGenerator.ChapterInput;
+import ro.mathlms.studyplan.StudyPlanGenerator.ItemType;
 import ro.mathlms.studyplan.StudyPlanGenerator.Mode;
 import ro.mathlms.studyplan.StudyPlanGenerator.StudyPlan;
 import ro.mathlms.studyplan.StudyPlanGenerator.Week;
@@ -63,6 +64,9 @@ public class StudyPlanService {
     public record ClassGoalRowDto(Long studentId, String fullName, Double grade, Double low, Double high, Double target,
                                   Double expectedToday, boolean behind) {
     }
+
+    /** The steps of a chapter a student can tick (the review and a mock paper have their own pages). */
+    private static final List<ItemType> CHAPTER_STEPS = List.of(ItemType.LESSON, ItemType.PRACTICE, ItemType.MINI_TEST);
 
     private final EnMasteryService masteryService;
     private final EnPredictionService predictionService;
@@ -117,9 +121,21 @@ public class StudyPlanService {
                 : GoalPace.expectedToday(goal.setOn(), goal.baseline(), examDate, goal.target(), today);
         boolean behind = goal != null
                 && GoalPace.behind(goal.setOn(), goal.baseline(), examDate, goal.target(), prediction.grade(), today);
+        List<Week> weeks = PlanProgress.withDone(plan.weeks(), goalService.doneSteps(student.getId()));
         return new StudyPlanDto(examDate, plan.daysLeft(), target, prediction.grade(), prediction.low(), prediction.high(),
-                prediction.answers(), prediction.answersNeeded(), plan.mode(), behind, expected, plan.weeks(),
+                prediction.answers(), prediction.answersNeeded(), plan.mode(), behind, expected, weeks,
                 goalService.history(student.getId()), pins, StudyPlanGenerator.PRACTICE_QUESTIONS);
+    }
+
+    /**
+     * The student did a step of a chapter - read the lesson, practised, passed the mini test - so their plan ticks it
+     * and points at the next one. Only a chapter's own steps: the review and a mock paper have their own pages.
+     */
+    @Transactional
+    public void markStepDone(User student, Long chapterId, String step) {
+        ItemType type = CHAPTER_STEPS.stream().filter(t -> t.name().equals(step)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Se poate bifa doar lecția, exersarea sau mini-testul."));
+        goalService.markStepDone(student.getId(), chapter(chapterId).getId(), type);
     }
 
     /** The student picks (or changes) their target; the answer is their new plan. */

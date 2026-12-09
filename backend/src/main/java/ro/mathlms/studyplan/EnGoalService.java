@@ -14,19 +14,24 @@ import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * What the study plan is worked out from (V84): the school's EN exam date, each student's target grade, the teacher's
- * pins, and the estimate kept day by day for the chart. The exam date and the pins are teachers' changes, so each goes
- * into the journal in the same transaction; a student's own target does not.
+ * pins, and the estimate kept day by day for the chart - and (V116) the steps of a chapter the student did, so the plan
+ * points at the next one. The exam date and the pins are teachers' changes, so each goes into the journal in the same
+ * transaction; a student's own target and steps do not.
  */
 @Service
 public class EnGoalService {
@@ -193,13 +198,59 @@ public class EnGoalService {
         return label.length() > 300 ? label.substring(0, 300) : label;
     }
 
+    // --- the steps the student did (V116) ---
+
+    /** How long a step counts as done: a chapter still in the plan a week later is to be worked on again. */
+    static final int STEP_DAYS = 7;
+
+    /** One step done, for the GDPR export: the chapter's code, the step, and the last time it was done. */
+    public record StepDone(String chapterCode, String step, Instant doneAt) {
+    }
+
+    /** The student did a step of a chapter now (doing it again only moves the time). */
+    @Transactional
+    public void markStepDone(long studentId, long chapterId, StudyPlanGenerator.ItemType step) {
+        jdbc.update("""
+                insert into study_plan_steps (student_id, chapter_id, step, done_at) values (?, ?, ?, ?)
+                on conflict (student_id, chapter_id, step) do update set done_at = excluded.done_at""",
+                studentId, chapterId, step.name(), Timestamp.from(clock.instant()));
+    }
+
+    /** Chapter id → the steps done there in the last {@value #STEP_DAYS} days. */
+    @Transactional(readOnly = true)
+    public Map<Long, Set<StudyPlanGenerator.ItemType>> doneSteps(long studentId) {
+        Map<Long, Set<StudyPlanGenerator.ItemType>> done = new HashMap<>();
+        jdbc.query("select chapter_id, step from study_plan_steps where student_id = ? and done_at >= ?",
+                rs -> {
+                    done.computeIfAbsent(rs.getLong("chapter_id"), id -> EnumSet.noneOf(StudyPlanGenerator.ItemType.class))
+                            .add(StudyPlanGenerator.ItemType.valueOf(rs.getString("step")));
+                },
+                studentId, Timestamp.from(clock.instant().minus(STEP_DAYS, ChronoUnit.DAYS)));
+        return done;
+    }
+
+    /** Every step kept for the student, oldest first (the GDPR export). */
+    @Transactional(readOnly = true)
+    public List<StepDone> stepsOf(long studentId) {
+        return jdbc.query("""
+                select c.code, s.step, s.done_at from study_plan_steps s join en_chapters c on c.id = s.chapter_id
+                where s.student_id = ? order by s.done_at, c.code, s.step""",
+                (rs, n) -> new StepDone(rs.getString("code"), rs.getString("step"),
+                        rs.getTimestamp("done_at").toInstant()),
+                studentId);
+    }
+
     // --- GDPR ---
 
-    /** Erasure: the target, the history and the pins go (the account row stays as a tombstone, so nothing cascades). */
+    /**
+     * Erasure: the target, the history, the pins and the steps done go (the account row stays as a tombstone, so
+     * nothing cascades).
+     */
     @Transactional
     public void eraseStudent(long studentId) {
         jdbc.update("delete from student_en_goals where student_id = ?", studentId);
         jdbc.update("delete from en_prediction_snapshots where student_id = ?", studentId);
         jdbc.update("delete from study_plan_pins where student_id = ?", studentId);
+        jdbc.update("delete from study_plan_steps where student_id = ?", studentId);
     }
 }

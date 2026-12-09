@@ -43,6 +43,15 @@ class StudyPlanSecurityTest {
         mockMvc.perform(get("/api/quiz/study-plan")).andExpect(status().isForbidden());
         mockMvc.perform(put("/api/quiz/en-goal").with(csrf()).contentType("application/json").content("{\"targetGrade\":9}"))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/quiz/study-plan/steps/3/LESSON").with(csrf())).andExpect(status().isForbidden());
+        verify(service, never()).markStepDone(any(), any(), any());
+    }
+
+    @Test
+    @WithMockUser(username = "prof@scoala.ro", authorities = {"STATUS_ACTIVE", "ROLE_TEACHER"})
+    void aTeacherCannotTickAStepForAStudent() throws Exception {
+        mockMvc.perform(put("/api/quiz/study-plan/steps/3/LESSON").with(csrf())).andExpect(status().isForbidden());
+        verify(service, never()).markStepDone(any(), any(), any());
     }
 
     @Test

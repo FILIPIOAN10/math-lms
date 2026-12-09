@@ -261,6 +261,71 @@ class StudyPlanIntegrationTest {
         assertThat(goal.get("target").asDouble()).isEqualTo(10.0);
     }
 
+    // --- the steps the student did ---
+
+    /** type -> done for the plan's steps of one chapter. */
+    private static Map<String, Boolean> stepsOf(JsonNode plan, long chapterId) {
+        Map<String, Boolean> steps = new LinkedHashMap<>();
+        for (JsonNode week : plan.get("weeks")) {
+            for (JsonNode item : week.get("items")) {
+                if (!item.get("chapterId").isNull() && item.get("chapterId").asLong() == chapterId) {
+                    steps.put(item.get("type").asString(), item.get("done").asBoolean());
+                }
+            }
+        }
+        return steps;
+    }
+
+    private ResultActions markStep(Object chapterId, String step) throws Exception {
+        return mockMvc.perform(put("/api/quiz/study-plan/steps/" + chapterId + "/" + step).with(as(student)).with(csrf()));
+    }
+
+    @Test
+    void aStepTheStudentDidShowsAsDoneInTheirPlanForAWeek() throws Exception {
+        answerTwentyGrile(List.of("A1", "G5"), List.of("A1"));
+        JsonNode plan = json(send(put("/api/quiz/en-goal"), as(student), Map.of("targetGrade", 10))
+                .andExpect(status().isOk()));
+        long first = plannedChapters(plan).getFirst();
+        assertThat(stepsOf(plan, first)).containsExactly(
+                Map.entry("LESSON", false), Map.entry("PRACTICE", false), Map.entry("MINI_TEST", false));
+
+        markStep(first, "LESSON").andExpect(status().isNoContent());
+        assertThat(stepsOf(json(mockMvc.perform(get("/api/quiz/study-plan").with(as(student)))), first)).containsExactly(
+                Map.entry("LESSON", true), Map.entry("PRACTICE", false), Map.entry("MINI_TEST", false));
+
+        // The mini test passed covers the practice before it; marking it again only moves its time.
+        markStep(first, "MINI_TEST").andExpect(status().isNoContent());
+        markStep(first, "MINI_TEST").andExpect(status().isNoContent());
+        assertThat(stepsOf(json(mockMvc.perform(get("/api/quiz/study-plan").with(as(student)))), first).values())
+                .containsOnly(true);
+        assertThat(jdbc.queryForObject("select count(*) from study_plan_steps where student_id = ?", Integer.class,
+                student.getId())).isEqualTo(2);
+
+        // The parent sees the same progress in the plan they read.
+        assertThat(stepsOf(json(mockMvc.perform(get("/api/parent/children/" + student.getId() + "/study-plan")
+                .with(as(parent)))), first).values()).containsOnly(true);
+
+        // A week on, a chapter still in the plan is to be worked on again.
+        jdbc.update("update study_plan_steps set done_at = now() - interval '8 days' where student_id = ?", student.getId());
+        assertThat(stepsOf(json(mockMvc.perform(get("/api/quiz/study-plan").with(as(student)))), first).values())
+                .containsOnly(false);
+    }
+
+    @Test
+    void onlyAChaptersOwnStepsCanBeMarkedAndOnlyOnAChapterThatExists() throws Exception {
+        long chapter = chapters.get("A1");
+
+        markStep(chapter, "MOCK").andExpect(status().isBadRequest());
+        markStep(chapter, "REVIEW").andExpect(status().isBadRequest());
+        markStep(chapter, "ORICE").andExpect(status().isBadRequest());
+        markStep(999_999, "LESSON").andExpect(status().isNotFound());
+        mockMvc.perform(put("/api/quiz/study-plan/steps/" + chapter + "/LESSON").with(as(parent)).with(csrf()))
+                .andExpect(status().isForbidden());
+
+        assertThat(jdbc.queryForObject("select count(*) from study_plan_steps where student_id = ?", Integer.class,
+                student.getId())).isZero();
+    }
+
     // --- the daily job ---
 
     @Test

@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import ro.mathlms.parent.ParentAccessException;
@@ -68,6 +69,14 @@ public class StudyPlanController {
     @PreAuthorize("hasRole('STUDENT')")
     public StudyPlanDto setMyGoal(@RequestBody GoalRequest request, Authentication auth) {
         return service.setGoal(me(auth), request == null ? null : request.targetGrade());
+    }
+
+    /** The student did a step of a chapter (LESSON, PRACTICE or MINI_TEST); doing it again only moves its time. */
+    @PutMapping("/api/quiz/study-plan/steps/{chapterId}/{step}")
+    @PreAuthorize("hasRole('STUDENT')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markStepDone(@PathVariable Long chapterId, @PathVariable String step, Authentication auth) {
+        service.markStepDone(me(auth), chapterId, step);
     }
 
     private User me(Authentication auth) {

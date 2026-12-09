@@ -204,7 +204,7 @@ public class GdprErasureService {
         exportRepository.deleteByUserId(userId); // the archives are a copy of everything about them
         recoveryCodeRepository.deleteByUserId(userId); // a credential like the password (User.erase drops the secret)
         studentTutor.eraseStudent(userId); // the AI box's unanswered questions (their own words) and its day counters
-        goalService.eraseStudent(userId); // the EN target, the estimate day by day and the teacher's pins (V84)
+        goalService.eraseStudent(userId); // the EN target, the estimate day by day, the pins (V84), the steps done (V116)
         pushSubscriptions.deleteAllByUserId(userId);
         pushPreferences.deleteAllByUserId(userId);
         formulaSheet.eraseStudent(userId); // 6.5: their sheet, own formulas and notes

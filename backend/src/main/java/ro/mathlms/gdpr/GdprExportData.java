@@ -67,6 +67,9 @@ public final class GdprExportData {
     /** The estimated EN grade on one day (V84), as drawn on the plan's chart. */
     public record EnEstimate(String day, double grade, double low, double high) {}
 
+    /** A step of „Planul până la EN" the student did (V116): the chapter's code, the step, the last time. */
+    public record StudyPlanStep(String chapterCode, String step, String doneAt) {}
+
     /** One notification of the in-app bell (V86); {@code readAt} null = never read. */
     public record Notification(String type, String title, String body, String createdAt, String readAt) {}
 
@@ -111,6 +114,7 @@ public final class GdprExportData {
             List<ExplanationRequest> explanationRequests,
             EnGoal enGoal, // null = no target set
             List<EnEstimate> enEstimateHistory,
+            List<StudyPlanStep> studyPlanSteps,
             List<Notification> notifications,
             List<Badge> badges,
             DailyGoal dailyGoal, // null = none picked

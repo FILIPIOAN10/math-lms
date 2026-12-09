@@ -69,8 +69,19 @@ public final class StudyPlanGenerator {
                                boolean sureMistakes, boolean pinned) {
     }
 
-    /** Something to do. {@code chapterId}, {@code code} and {@code title} are null for a mock paper and the review. */
-    public record Item(ItemType type, Long chapterId, String code, String title) {
+    /**
+     * Something to do. {@code chapterId}, {@code code} and {@code title} are null for a mock paper and the review.
+     * {@code done}: the student did it lately ({@link PlanProgress}); a plan fresh from here has nothing done.
+     */
+    public record Item(ItemType type, Long chapterId, String code, String title, boolean done) {
+
+        public Item(ItemType type, Long chapterId, String code, String title) {
+            this(type, chapterId, code, title, false);
+        }
+
+        Item withDone(boolean isDone) {
+            return new Item(type, chapterId, code, title, isDone);
+        }
     }
 
     /** {@code finalWeek}: one of the last weeks, mock papers and review. */

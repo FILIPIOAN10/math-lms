@@ -118,21 +118,28 @@ class GdprErasureServiceTest {
         assertThat(kept.getAwardedPoints()).isEqualTo(25);
     }
 
-    /** V84: the account row stays as a tombstone, so nothing cascades - the target, history and pins go explicitly. */
+    /**
+     * V84 + V116: the account row stays as a tombstone, so nothing cascades - the target, history, pins and the plan's
+     * steps done go explicitly.
+     */
     @Test
-    void erasingAStudentTakesTheirEnTargetTheirEstimateHistoryAndTheirPinsWithThem() {
+    void erasingAStudentTakesTheirEnTargetTheirEstimateHistoryTheirPinsAndTheirPlanStepsWithThem() {
         Seed seed = seedStudentWithData("elev-tinta@scoala.ro");
         User student = userRepository.findById(seed.userId()).orElseThrow();
         goalService.setGoal(student.getId(), new java.math.BigDecimal("9.00"),
                 new ro.mathlms.mastery.EnPrediction(true, 30, 20, 7.4, 6.9, 7.9, java.util.List.of()));
-        goalService.pin(student, enChapterRepository.findAllByOrderByPositionAscIdAsc().getFirst(), null);
+        var chapter = enChapterRepository.findAllByOrderByPositionAscIdAsc().getFirst();
+        goalService.pin(student, chapter, null);
+        goalService.markStepDone(student.getId(), chapter.getId(), ro.mathlms.studyplan.StudyPlanGenerator.ItemType.LESSON);
         assertThat(goalService.history(student.getId())).hasSize(1);
+        assertThat(goalService.stepsOf(student.getId())).hasSize(1);
 
         service.confirmErasure(tokenService.generate("elev-tinta@scoala.ro", TokenPurpose.ERASE_ACCOUNT));
 
         assertThat(goalService.goal(student.getId())).isEmpty();
         assertThat(goalService.history(student.getId())).isEmpty();
         assertThat(goalService.pins(student.getId())).isEmpty();
+        assertThat(goalService.stepsOf(student.getId())).isEmpty();
     }
 
     @Test

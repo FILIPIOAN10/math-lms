@@ -152,6 +152,21 @@ class GdprExportServiceTest {
                 .contains("\"enEstimateHistory\"").contains("6.9");
     }
 
+    /** The steps of the plan the student did (V116): which chapter, which step, when. */
+    @Test
+    void exportsTheStepsOfThePlanTheStudentDid() throws Exception {
+        User student = withId(new User("elev@scoala.ro", "Elev Pop", Role.STUDENT), 1L);
+        when(userRepository.findByEmail("elev@scoala.ro")).thenReturn(Optional.of(student));
+        when(goalService.stepsOf(1L)).thenReturn(List.of(new ro.mathlms.studyplan.EnGoalService.StepDone(
+                "A3", "MINI_TEST", java.time.Instant.parse("2026-12-08T10:00:00Z"))));
+
+        String manifest = new String(unzip(service.exportZip("elev@scoala.ro")).get("manifest.json"));
+
+        assertThat(manifest)
+                .contains("\"studyPlanSteps\"").contains("\"A3\"").contains("MINI_TEST")
+                .contains("2026-12-08T10:00:00Z");
+    }
+
     /** The bell's notifications (V86) are the account's too: every one, with when it was read. */
     @Test
     void exportsTheNotifications() throws Exception {
