@@ -10,11 +10,12 @@ import { ErrorState } from '@/components/ErrorState'
 import { PageHeader } from '@/components/PageHeader'
 import { HomeSection } from '@/components/home/HomeBits'
 import { useAuth } from '@/context/AuthContext'
-import { getMyEnMastery, listEnChapters, type EnChapterMastery, type EnChapterSummary } from '@/lib/api'
+import { getMyEnMastery, getWeakSpots, listEnChapters, type EnChapterMastery, type EnChapterSummary, type WeakSpot } from '@/lib/api'
 import { EN_AREAS, enPageForStudents, hasEnContent, inArea, rootsOf } from '@/lib/enChapters'
 import { errorMessage } from '@/lib/errors'
 import { MASTERY_LABELS, masteryLevel, masteryTones } from '@/lib/mastery'
 import { cn } from '@/lib/utils'
+import { weakSpotGain } from '@/lib/weakSpots'
 import { LoadingCards } from '@/components/LoadingCards'
 import { StaleNote } from '@/components/StaleNote'
 
@@ -23,9 +24,6 @@ import { StaleNote } from '@/components/StaleNote'
  * has not filled yet is listed (so the student sees what is coming) but does not open. A student also sees, from
  * their own answers, which chapters to go back to: named first, and marked on their rows.
  */
-/** How many weak chapters the box at the top names; the others are marked on their rows. */
-const TOP_TO_REVISE = 3
-
 export function EnChaptersPage() {
   const { user } = useAuth()
   const isStudent = user?.role === 'STUDENT'
@@ -40,10 +38,13 @@ export function EnChaptersPage() {
     [marks],
   )
 
+  // The box at the top is the app's one "start here" list („La ce stau prost?”, same cache entry), in its order.
+  const spots = useCached<WeakSpot[]>(isStudent ? 'my-weak-spots' : null, getWeakSpots).data ?? []
+
   const roots = chapters ? rootsOf(chapters) : []
-  const toRevise = roots
-    .filter((c) => hasEnContent(c) && masteryLevel(mine.get(c.id)?.percent ?? null) === 'low')
-    .sort((a, b) => (mine.get(a.id)?.percent ?? 0) - (mine.get(b.id)?.percent ?? 0))
+  const toRevise = roots.filter((c) => hasEnContent(c) && masteryLevel(mine.get(c.id)?.percent ?? null) === 'low')
+  const named = new Set(spots.map((s) => s.chapterId))
+  const othersMarked = toRevise.filter((c) => !named.has(c.id)).length
 
   return (
     <Page width="work">
@@ -54,28 +55,35 @@ export function EnChaptersPage() {
       {error && <ErrorState message={error} />}
       {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
       {!chapters && !error && <LoadingCards />}
-      {toRevise.length > 0 && (
+      {chapters && spots.length > 0 && (
         <section
           data-testid="en-to-revise"
           aria-labelledby="en-to-revise-title"
           className="space-y-2 rounded-xl border border-primary/25 bg-primary/5 p-4"
         >
           <h2 id="en-to-revise-title" className="text-sm font-semibold">De recapitulat acum:</h2>
-          {/* The three weakest first, each with its next step; the rest are marked on their rows below. */}
+          {/* The same chapters as „La ce stau prost?”, each with its next step; the rest are marked on their rows. */}
           <ul className="space-y-3">
-            {toRevise.slice(0, TOP_TO_REVISE).map((c) => {
-              const row = mine.get(c.id)
+            {spots.map((spot) => {
+              const gain = weakSpotGain(spot)
               return (
-                <li key={c.id} className="flex items-center gap-3">
+                <li key={spot.chapterId} className="flex items-center gap-3">
                   <span className="min-w-0 flex-1">
-                    <Link to={`/capitole/${c.id}`} className="block font-medium underline-offset-2 hover:underline">
-                      {c.code} · {c.title}
-                    </Link>
-                    <span className="grade-number text-xs text-primary">{row?.percent}% corect până acum</span>
-                  </span>
-                  {row?.ready && (
                     <Link
-                      to={`/capitole/${c.id}/exersare`}
+                      to={spot.lessonSectionId === null
+                        ? `/capitole/${spot.lessonChapterId}`
+                        : `/capitole/${spot.lessonChapterId}?sectiune=${spot.lessonSectionId}`}
+                      className="block font-medium underline-offset-2 hover:underline"
+                    >
+                      {spot.code} · {spot.title}
+                    </Link>
+                    <span className="grade-number text-xs text-primary">
+                      {spot.percent}% corect până acum{gain && ` · ${gain}`}
+                    </span>
+                  </span>
+                  {spot.ready && (
+                    <Link
+                      to={`/capitole/${spot.chapterId}/exersare`}
                       className={cn(buttonVariants({ size: 'xs', variant: 'outline' }), 'shrink-0 bg-background')}
                     >
                       Exersează
@@ -85,9 +93,9 @@ export function EnChaptersPage() {
               )
             })}
           </ul>
-          {toRevise.length > TOP_TO_REVISE && (
+          {othersMarked > 0 && (
             <p className="text-xs text-muted-foreground">
-              {`Încă ${toRevise.length - TOP_TO_REVISE} ${toRevise.length - TOP_TO_REVISE === 1 ? 'capitol e marcat' : 'capitole sunt marcate'} mai jos.`}
+              {`Încă ${othersMarked} ${othersMarked === 1 ? 'capitol e marcat' : 'capitole sunt marcate'} mai jos.`}
             </p>
           )}
         </section>

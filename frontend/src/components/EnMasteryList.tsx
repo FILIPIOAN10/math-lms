@@ -1,14 +1,10 @@
 import { Link } from 'react-router-dom'
-import { buttonVariants } from '@/components/ui/button'
 import { MasteryLegend } from '@/components/MasteryLegend'
 import { type EnChapterMastery } from '@/lib/api'
 import { EN_AREAS } from '@/lib/enChapters'
 import { roCount } from '@/lib/format'
 import { MASTERY_LABELS, masteryBars, masteryCounts, masteryLevel, masteryTones, type MasteryAudience } from '@/lib/mastery'
 import { cn } from '@/lib/utils'
-
-/** How many weak chapters the "start here" line names. */
-const WEAKEST = 3
 
 /** A chapter's name, linked to its page when the page has something on it. */
 function ChapterName({ row, showCode }: { row: EnChapterMastery; showCode: boolean }) {
@@ -41,7 +37,7 @@ function MasterySummary({ rows }: { rows: EnChapterMastery[] }) {
       ) : (
         <p className="text-sm">
           <span className="font-semibold">Ai început {roCount(counts.total, 'capitol', 'capitole')}.</span>{' '}
-          <span className="text-muted-foreground">Primul stăpânit vine din exersare — pornește de la cele de mai jos.</span>
+          <span className="text-muted-foreground">Primul stăpânit vine din exersare — pornește de la „La ce stau prost?”.</span>
         </p>
       )}
       <div aria-hidden="true" className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-muted">
@@ -59,10 +55,12 @@ function MasterySummary({ rows }: { rows: EnChapterMastery[] }) {
 
 /**
  * One student's level in each EN chapter they have met (their own page, their parent's, the teacher's view of them):
- * first the weakest chapters to revise, then algebra and geometry with a bar each. Chapters not met yet are left out.
+ * algebra and geometry with a bar each. Chapters not met yet are left out. It names no "start here" chapters of its
+ * own: every page that shows it also shows the one weak-spot list (WeakSpotsSection, StudentFocusCard, the parent's
+ * "De lucrat acum"), so two boxes never disagree.
  * `showCodes` is off for a parent: "A3" means something to whoever works with the EN paper, not to them.
- * `audience` student = the student's own page: a summary on top, the weakest as "Începe cu acestea" with a practice
- * button each, and the low level in indigo rather than red (see MasteryAudience).
+ * `audience` student = the student's own page: a summary on top, and the low level in indigo rather than red (see
+ * MasteryAudience).
  */
 export function EnMasteryList({ rows, showCodes = true, audience = 'staff' }: {
   rows: EnChapterMastery[]
@@ -80,34 +78,9 @@ export function EnMasteryList({ rows, showCodes = true, audience = 'staff' }: {
       </p>
     )
   }
-  const weakest = [...met].filter((r) => masteryLevel(r.percent) === 'low')
-    .sort((a, b) => (a.percent ?? 0) - (b.percent ?? 0)).slice(0, WEAKEST)
-
   return (
     <div className="space-y-4">
       {own && <MasterySummary rows={met} />}
-      {weakest.length > 0 && (
-        <div
-          className={cn('rounded-lg border p-3 text-sm', own ? 'border-primary/25 bg-primary/5' : 'border-destructive/30 bg-destructive/5')}
-          data-testid="en-weakest"
-        >
-          <p className="font-medium">{own ? 'Începe cu acestea:' : 'De recapitulat întâi:'}</p>
-          <ul className="mt-1 space-y-1">
-            {weakest.map((row) => (
-              <li key={row.chapterId} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <ChapterName row={row} showCode={showCodes} />
-                <span className="text-xs text-muted-foreground">{row.percent}%</span>
-                {own && row.ready && (
-                  <Link to={`/capitole/${row.chapterId}/exersare`}
-                        className={cn(buttonVariants({ size: 'xs', variant: 'outline' }), 'ml-auto')}>
-                    Exersează
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       {EN_AREAS.map((area) => {
         const list = met.filter((r) => r.area === area.value)
         if (list.length === 0) return null

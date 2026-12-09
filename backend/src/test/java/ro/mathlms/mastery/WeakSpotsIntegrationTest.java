@@ -53,6 +53,8 @@ class WeakSpotsIntegrationTest {
 
     private static final List<SimpleGrantedAuthority> STUDENT =
             List.of(new SimpleGrantedAuthority("ROLE_STUDENT"), new SimpleGrantedAuthority("STATUS_ACTIVE"));
+    private static final List<SimpleGrantedAuthority> PARENT =
+            List.of(new SimpleGrantedAuthority("ROLE_PARENT"), new SimpleGrantedAuthority("STATUS_ACTIVE"));
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -155,6 +157,25 @@ class WeakSpotsIntegrationTest {
     @Test
     void aStudentWithNoAnswersHasNothingToShow() throws Exception {
         assertThat(weakSpots()).isEmpty();
+    }
+
+    @Test
+    void aParentSeesTheSameListForTheirChildAndNobodyElses() throws Exception {
+        User parent = userRepository.save(new User("parinte." + System.nanoTime() + "@scoala.ro", "Părinte", Role.PARENT));
+        ana.linkParent(parent);
+        ana = userRepository.save(ana);
+        User stranger = userRepository.save(new User("strain." + System.nanoTime() + "@scoala.ro", "Străin", Role.PARENT));
+        Quiz quiz = test();
+        QuizItem f1 = grila(quiz, 0, fractii);
+        QuizItem f2 = grila(quiz, 1, fractii);
+        handIn(Map.of(f1, false, f2, true));
+        String url = "/api/parent/children/" + ana.getId() + "/weak-spots";
+
+        JsonNode spots = objectMapper.readTree(mockMvc.perform(get(url).with(user(parent.getEmail()).authorities(PARENT)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        assertThat(spots.toString()).isEqualTo(weakSpots().toString());
+        mockMvc.perform(get(url).with(user(stranger.getEmail()).authorities(PARENT))).andExpect(status().isForbidden());
     }
 
     @Test

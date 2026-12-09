@@ -22,17 +22,17 @@ describe('EnMasteryList', () => {
       { wrapper: MemoryRouter },
     )
 
-    const weakest = screen.getByTestId('en-weakest')
-    expect(within(weakest).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['A3 Procente0%', 'G9 Drepte și plane33%'])
-    expect(within(weakest).getByRole('link', { name: 'A3 Procente' })).toHaveAttribute('href', '/capitole/3')
-    expect(within(weakest).queryByRole('link', { name: /G9/ })).not.toBeInTheDocument() // its page is still empty
+    // No "start here" box of its own: the page next to it shows the one weak-spot list.
+    expect(screen.queryByTestId('en-weakest')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'A3 Procente' })).toHaveAttribute('href', '/capitole/3')
+    expect(screen.queryByRole('link', { name: /G9/ })).not.toBeInTheDocument() // its page is still empty
 
     expect(within(screen.getByRole('group', { name: 'Algebră' })).getAllByTestId('en-mastery-row')).toHaveLength(2)
     expect(within(screen.getByRole('group', { name: 'Geometrie' })).getByText('1 / 3 p · 1 întrebare')).toBeInTheDocument()
     expect(screen.queryByText(/Numere întregi/)).not.toBeInTheDocument()
   })
 
-  it('frames a student map: a summary, "Începe cu acestea" with practice, the low level in indigo', () => {
+  it('frames a student map: a summary, no second "start here" list, the low level in indigo', () => {
     render(
       <EnMasteryList audience="student" rows={[
         row({}),
@@ -41,9 +41,7 @@ describe('EnMasteryList', () => {
       { wrapper: MemoryRouter },
     )
     expect(screen.getByTestId('en-mastery-summary')).toHaveTextContent('1 din 2 capitole stăpânite')
-    const weakest = screen.getByTestId('en-weakest')
-    expect(weakest).toHaveTextContent('Începe cu acestea:')
-    expect(within(weakest).getByRole('link', { name: 'Exersează' })).toHaveAttribute('href', '/capitole/3/exersare')
+    expect(screen.queryByText('Începe cu acestea:')).not.toBeInTheDocument()
     expect(screen.getByText('0% · De recapitulat').className).toContain('bg-primary/10')
   })
 
@@ -55,7 +53,7 @@ describe('EnMasteryList', () => {
   it('keeps red for the teacher, with no summary', () => {
     render(<EnMasteryList rows={[row({ chapterId: 3, code: 'A3', title: 'Procente', earned: 0, percent: 0 })]} />, { wrapper: MemoryRouter })
     expect(screen.queryByTestId('en-mastery-summary')).not.toBeInTheDocument()
-    expect(screen.getByTestId('en-weakest')).toHaveTextContent('De recapitulat întâi:')
+    expect(screen.queryByTestId('en-weakest')).not.toBeInTheDocument()
     expect(screen.getByText('0% · De recapitulat').className).toContain('bg-destructive/20')
   })
 

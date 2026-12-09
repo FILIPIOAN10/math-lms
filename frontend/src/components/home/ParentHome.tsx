@@ -12,14 +12,14 @@ import { ReviewStatusLine } from '@/components/ReviewStatusLine'
 import {
   getChildAssignments,
   getChildAttempts,
-  getChildEnMastery,
+  getChildWeakSpots,
   getChildLatestDigest,
   getChildProgress,
   hideChecklist,
   getChildReview,
   listMyChildren,
   type ChildDto,
-  type EnChapterMastery,
+  type WeakSpot,
   type ProgressPointDto,
   type ReviewStatus,
   type WeeklyDigest,
@@ -27,7 +27,7 @@ import {
 import { errorMessage } from '@/lib/errors'
 import { formatDate, roCount } from '@/lib/format'
 import { GradeFigure } from '@/components/GradeFigure'
-import { latestGrade, parentFirstRunSteps, todoAssignments, weakestChapter, weekSummary, type WeekSummary } from '@/lib/home'
+import { latestGrade, parentFirstRunSteps, todoAssignments, weekSummary, type WeekSummary } from '@/lib/home'
 import { FirstRunChecklist } from '@/components/home/FirstRunChecklist'
 import { digestWeekLabel, showDigestCard } from '@/lib/gamification'
 import { useAuth } from '@/context/AuthContext'
@@ -47,14 +47,14 @@ interface ChildOverview {
   /** Homework handed in over the last seven days. */
   week: WeekSummary
   /** The EN chapter to revise first; null when none is weak (or the map could not be loaded). */
-  weakest: EnChapterMastery | null
+  weakest: WeakSpot | null
   /** Monday's summary of last week (C); null before the first one (or when it could not be loaded). */
   digest: WeeklyDigest | null
   extrasFailed: boolean
 }
 
 /** The child's week in one plain sentence each: what was handed in, and what to revise first. */
-function WeekLine({ week, weakest }: { week: WeekSummary; weakest: EnChapterMastery | null }) {
+function WeekLine({ week, weakest }: { week: WeekSummary; weakest: WeakSpot | null }) {
   return (
     <div data-testid="child-week" className="space-y-1 rounded-lg bg-muted/60 px-3 py-2 text-sm">
       <p className="text-xs font-medium text-muted-foreground">Săptămâna aceasta</p>
@@ -96,9 +96,9 @@ export function ParentHome() {
           extrasFailed = true
           return fallback
         }
-        const [review, mastery, digest] = await Promise.all([
+        const [review, spots, digest] = await Promise.all([
           getChildReview(child.id).catch(miss(null)),
-          getChildEnMastery(child.id).catch(miss([] as EnChapterMastery[])),
+          getChildWeakSpots(child.id).catch(miss([] as WeakSpot[])),
           getChildLatestDigest(child.id).catch(miss(null)),
         ])
         const todo = todoAssignments(homework)
@@ -110,7 +110,8 @@ export function ParentHome() {
           homeworkOverdue: todo.filter((a) => a.overdue).length,
           review,
           week: weekSummary(homework, attempts, Date.now()),
-          weakest: weakestChapter(mastery),
+          // The first of the app's one "start here" list, as the child sees it on "Progresul meu".
+          weakest: spots[0] ?? null,
           digest,
           extrasFailed,
         }

@@ -75,6 +75,19 @@ class WeakSpotsTest {
     }
 
     @Test
+    void theChapterThatRaisesTheEnGradeMostComesFirstThenTheWeakest() {
+        List<Answer> all = new ArrayList<>();
+        all.addAll(answers(10, 100, 1, 3, 2));  // 25%, worth little on the paper
+        all.addAll(answers(20, 200, 1, 1, 2));  // 50%, worth a lot
+        all.addAll(answers(30, 300, 0, 2, 2));  // 0%, not on the paper at all
+
+        List<WeakSpots.Spot> spots = WeakSpots.rank(all, Map.of(), Map.of(10L, 0.3, 20L, 0.9), NOW);
+
+        assertThat(spots).extracting(WeakSpots.Spot::chapterId).containsExactly(20L, 10L, 30L);
+        assertThat(spots).extracting(WeakSpots.Spot::gradeGain).containsExactly(0.9, 0.3, 0.0);
+    }
+
+    @Test
     void onATieTheConfidentMistakesComeFirst() {
         List<Answer> all = new ArrayList<>();
         all.addAll(answers(10, 100, 1, 1, 2));

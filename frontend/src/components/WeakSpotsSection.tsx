@@ -3,12 +3,14 @@ import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { HomeSection } from '@/components/home/HomeBits'
 import { getWeakSpots, type WeakSpot } from '@/lib/api'
-import { weakSpotReason } from '@/lib/weakSpots'
+import { weakSpotGain, weakSpotReason } from '@/lib/weakSpots'
 import { useCached } from '@/lib/useCached'
 
 /**
- * „La ce stau prost?” on the student's home: the (at most three) EN chapters where they stand worst, from their own
- * answers only - each with why, in numbers, and what to do: read the lesson, practise the chapter. No AI involved.
+ * „La ce stau prost?” on the student's progress page: the app's one "start here" list - the (at most three) weak EN
+ * chapters, the one that raises the EN estimate most first, from their own answers only - each with why, in numbers,
+ * and what to do: read the lesson, practise the chapter. No AI involved. The other "where to begin" boxes (EN map,
+ * chapters page, parent and teacher views) show this same list rather than ranking on their own.
  * Nothing at all when the list cannot be read.
  */
 export function WeakSpotsSection() {
@@ -29,6 +31,9 @@ export function WeakSpotsSection() {
                   <span className="font-medium">{spot.code} {spot.title}</span>
                   <span className="font-semibold tabular-nums text-primary">{spot.percent}%</span>
                 </p>
+                {weakSpotGain(spot) && (
+                  <p className="text-xs font-medium text-success-foreground">{weakSpotGain(spot)}</p>
+                )}
                 <p className="text-muted-foreground">{weakSpotReason(spot)}</p>
                 <div className="flex flex-wrap gap-2">
                   {spot.ready && (

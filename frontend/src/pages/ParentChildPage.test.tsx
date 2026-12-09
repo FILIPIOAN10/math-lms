@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   listMyChildren: vi.fn(),
   getChildMastery: vi.fn(),
   getChildEnMastery: vi.fn(),
+  getChildWeakSpots: vi.fn(),
   getChildBadges: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
@@ -40,6 +41,7 @@ describe('ParentChildPage', () => {
     api.listMyChildren.mockResolvedValue([{ id: 4, fullName: 'Ana Student', email: 'ana@x.ro' }])
     api.getChildMastery.mockResolvedValue([])
     api.getChildEnMastery.mockResolvedValue([])
+    api.getChildWeakSpots.mockResolvedValue([])
     api.getChildBadges.mockResolvedValue([])
   })
 
@@ -50,11 +52,18 @@ describe('ParentChildPage', () => {
     chapterId: 2, code, title, area: 'ALGEBRA', earned: 1, possible: 10, percent, questions: 2, ready: true,
   })
 
+  const spot = (title: string, percent: number) => ({
+    chapterId: 2, code: 'A3', title, percent, questions: 2, recentWrong: 0, recentAnswered: 0, sureWrong: 0,
+    lastAnsweredAt: null, lessonChapterId: 2, lessonSectionId: null, ready: true, gradeGain: 0.5,
+  })
+
   describe('De lucrat acum', () => {
     it('says what to do next in plain words, before anything else', async () => {
       api.getChildAssignments.mockResolvedValue([homework(1, 'Fracții', { overdue: true }), homework(2, 'Ecuații')])
       api.getChildMastery.mockResolvedValue([chapter('Fracții', 30)])
       api.getChildEnMastery.mockResolvedValue([enChapter('A3', 'Procente și fracții', 10)])
+      // The EN chapters come from the app's one "start here" list, in its order.
+      api.getChildWeakSpots.mockResolvedValue([spot('Procente și fracții', 10)])
       renderPage()
 
       const summary = await screen.findByTestId('child-summary')
@@ -72,7 +81,7 @@ describe('ParentChildPage', () => {
     })
 
     it('waits for the chapters before it says nothing is urgent', async () => {
-      api.getChildEnMastery.mockReturnValue(new Promise(() => undefined))
+      api.getChildWeakSpots.mockReturnValue(new Promise(() => undefined))
       renderPage()
 
       await screen.findByRole('heading', { level: 1, name: 'Ana Student' })

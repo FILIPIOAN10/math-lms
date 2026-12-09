@@ -5,13 +5,13 @@ describe('chaptersToRevise', () => {
   const chapter = (chapterTitle: string, percent: number | null) => ({ chapterTitle, percent })
   const en = (title: string, percent: number | null) => ({ title, percent })
 
-  it('names the chapters under 50%, weakest first, from both maps', () => {
+  it('names the EN "start here" chapters first, in their order, then class chapters under 50%, weakest first', () => {
     expect(chaptersToRevise([chapter('Fracții', 40), chapter('Ecuații', 90)], [en('Numere întregi', 10)]))
       .toEqual(['Numere întregi', 'Fracții'])
   })
 
   it('leaves out a chapter with no answers yet: nothing says it is weak', () => {
-    expect(chaptersToRevise([chapter('Geometrie', null)], [en('Arii', null)])).toEqual([])
+    expect(chaptersToRevise([chapter('Geometrie', null)], [])).toEqual([])
   })
 
   it('names a chapter once when both maps have it', () => {

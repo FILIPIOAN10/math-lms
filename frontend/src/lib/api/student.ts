@@ -469,10 +469,18 @@ export interface WeakSpot {
   lessonChapterId: number
   lessonSectionId: number | null
   ready: boolean
+  /** How much the estimated EN grade would rise with this chapter mastered; null when it is not on the paper. */
+  gradeGain: number | null
 }
 
 export async function getWeakSpots(): Promise<WeakSpot[]> {
   const response = await apiFetch('/quiz/weak-spots')
+  return response.json()
+}
+
+/** The same list for a parent's child (their home and the child's page). */
+export async function getChildWeakSpots(childId: number): Promise<WeakSpot[]> {
+  const response = await apiFetch(`/parent/children/${childId}/weak-spots`)
   return response.json()
 }
 

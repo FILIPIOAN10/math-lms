@@ -66,6 +66,17 @@ public class EnMasteryController {
         return service.forStudent(child);
     }
 
+    /** The same „La ce stau prost?" list, for a parent's own child: the app's one "start here" order. */
+    @GetMapping("/api/parent/children/{studentId}/weak-spots")
+    @PreAuthorize("hasRole('PARENT')")
+    public List<EnMasteryService.WeakSpotDto> childWeakSpots(@PathVariable Long studentId, Authentication auth) {
+        User parent = userRepository.findByEmail(auth.getName())
+                .orElseThrow(() -> new ParentAccessException("Contul de părinte nu există."));
+        User child = userRepository.findByIdAndParentId(studentId, parent.getId())
+                .orElseThrow(() -> new ParentAccessException("Acesta nu e copilul tău."));
+        return service.weakSpots(child);
+    }
+
     @GetMapping("/api/admin/students/{studentId}/en-mastery")
     @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
     public List<EnChapterMasteryDto> student(@PathVariable Long studentId) {

@@ -13,7 +13,7 @@ import {
   type EnGoalSummary,
   type EnPrediction,
 } from '@/lib/api'
-import { barPercent, formatGain, formatRange } from '@/lib/enPrediction'
+import { barPercent, formatRange } from '@/lib/enPrediction'
 import { roCount } from '@/lib/format'
 import { goalLine } from '@/lib/studyPlan'
 import { useCached } from '@/lib/useCached'
@@ -117,35 +117,6 @@ export function EnPredictionCard({ childId, studentId, planTo }: { childId?: num
                 <span>10</span>
               </div>
               {goalRow}
-              {prediction.topGains.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-sm font-medium">Cel mai mult urci dacă exersezi:</p>
-                  <ul className="flex flex-wrap gap-2">
-                    {prediction.topGains.map((g) => {
-                      const chip = (
-                        <>
-                          <span className="font-medium">{g.code}</span> <span>{g.title}</span>{' '}
-                          <span className="font-semibold text-success-foreground">{formatGain(g.gradeGain)}</span>
-                        </>
-                      )
-                      return (
-                        <li key={g.chapterId}>
-                          {own ? (
-                            <Link
-                              to={'/capitole/' + g.chapterId}
-                              className="inline-flex items-baseline gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors hover:border-primary/40 hover:bg-muted"
-                            >
-                              {chip}
-                            </Link>
-                          ) : (
-                            <span className="inline-flex items-baseline gap-1.5 rounded-full border px-3 py-1 text-sm">{chip}</span>
-                          )}
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </div>
-              )}
               <p className="text-xs text-muted-foreground">
                 Estimare din {roCount(prediction.answers, 'răspuns', 'răspunsuri')}. Nu e o notă oficială.
               </p>

@@ -43,6 +43,17 @@ describe('EnPredictionCard', () => {
     expect(screen.getByRole('link', { name: 'Vezi planul' })).toHaveAttribute('href', '/plan')
   })
 
+  it('names no chapters of its own: "where to begin" is the one weak-spot list next to it', async () => {
+    api.getMyEnPrediction.mockResolvedValue(prediction())
+    api.getMyEnGoal.mockResolvedValue(goal())
+
+    renderCard()
+
+    expect(await screen.findByTestId('en-prediction-range')).toBeInTheDocument()
+    expect(screen.queryByText(/Cel mai mult urci/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Arii')).not.toBeInTheDocument()
+  })
+
   it('asks the student to pick a target when they have none', async () => {
     api.getMyEnPrediction.mockResolvedValue(prediction())
     api.getMyEnGoal.mockResolvedValue(goal({ target: null }))

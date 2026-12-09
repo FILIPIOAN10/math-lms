@@ -46,7 +46,7 @@ const api = vi.hoisted(() => ({
   getChildAttempts: vi.fn(),
   getChildProgress: vi.fn(),
   getChildAssignments: vi.fn(),
-  getChildEnMastery: vi.fn(),
+  getChildWeakSpots: vi.fn(),
   sendAssignmentReminder: vi.fn(),
   getGamification: vi.fn(),
   getMyAnnouncements: vi.fn(),
@@ -734,7 +734,7 @@ describe('DashboardPage — parent', () => {
     auth.value = { user: user({ role: 'PARENT', fullName: 'Maria Parinte' }), loading: false }
     api.getChildAssignments.mockResolvedValue([])
     api.getChildReview.mockResolvedValue({ doneToday: 0, remainingToday: 0, streak: 0, totalCards: 0, mastered: 0, lastReviewOn: null })
-    api.getChildEnMastery.mockResolvedValue([])
+    api.getChildWeakSpots.mockResolvedValue([])
   })
 
   it("says whether each child did today's review, with their streak", async () => {
@@ -812,8 +812,9 @@ describe('DashboardPage — parent', () => {
       { ...homework(1, 'Fracții', 'GRADED'), attemptId: 11 },
       { ...homework(2, 'Ecuații', 'SUBMITTED'), attemptId: 12, late: true },
     ])
-    api.getChildEnMastery.mockResolvedValue([
-      { chapterId: 1, code: 'A1', title: 'Numere reale', area: 'ALGEBRA', earned: 3, possible: 10, percent: 30, questions: 4, ready: true },
+    api.getChildWeakSpots.mockResolvedValue([
+      { chapterId: 1, code: 'A1', title: 'Numere reale', percent: 30, questions: 4, recentWrong: 0, recentAnswered: 0, sureWrong: 0,
+        lastAnsweredAt: null, lessonChapterId: 1, lessonSectionId: null, ready: true, gradeGain: 0.6 },
     ])
     renderHome()
 
@@ -826,7 +827,7 @@ describe('DashboardPage — parent', () => {
     api.listMyChildren.mockResolvedValue([{ id: 4, fullName: 'Ana Student', email: 'ana@x.ro' }])
     api.getChildProgress.mockResolvedValue([])
     api.getChildAttempts.mockResolvedValue([])
-    api.getChildEnMastery.mockRejectedValue(new Error('down'))
+    api.getChildWeakSpots.mockRejectedValue(new Error('down'))
     renderHome()
 
     const week = await screen.findByTestId('child-week')
@@ -838,12 +839,12 @@ describe('DashboardPage — parent', () => {
     api.listMyChildren.mockResolvedValue([{ id: 4, fullName: 'Ana Student', email: 'ana@x.ro' }])
     api.getChildProgress.mockResolvedValue([])
     api.getChildAttempts.mockResolvedValue([])
-    api.getChildEnMastery.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce([])
+    api.getChildWeakSpots.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce([])
     renderHome()
 
     expect(await screen.findByText(/O parte din date nu s-a încărcat/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Încearcă din nou' }))
-    await waitFor(() => expect(api.getChildEnMastery).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(api.getChildWeakSpots).toHaveBeenCalledTimes(2))
     expect(screen.queryByText(/O parte din date nu s-a încărcat/)).not.toBeInTheDocument()
   })
 

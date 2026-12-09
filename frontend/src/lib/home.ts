@@ -1,5 +1,4 @@
-import { type AssignmentSummary, type EnChapterMastery, type MyAttemptDto, type ProgressPointDto, type StudentAssignment } from '@/lib/api'
-import { masteryLevel } from '@/lib/mastery'
+import { type AssignmentSummary, type MyAttemptDto, type ProgressPointDto, type StudentAssignment } from '@/lib/api'
 
 const DAY = 86_400_000
 
@@ -114,13 +113,6 @@ export function weekSummary(homework: StudentAssignment[], attempts: MyAttemptDt
     return at != null && nowMs - Date.parse(at) <= 7 * DAY
   })
   return { handedIn: thisWeek.length, late: thisWeek.filter((h) => h.late).length }
-}
-
-/** The EN chapter to revise first: the lowest of those under 50%, or null when none is weak (or none met yet). */
-export function weakestChapter(rows: EnChapterMastery[]): EnChapterMastery | null {
-  return rows
-    .filter((r) => r.questions > 0 && masteryLevel(r.percent) === 'low')
-    .reduce<EnChapterMastery | null>((low, r) => (low === null || (r.percent ?? 0) < (low.percent ?? 0) ? r : low), null)
 }
 
 /** "Bună dimineața" before 12:00, "Bună ziua" until 18:00, "Bună seara" after. */

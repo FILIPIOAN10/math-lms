@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   listEnChapters: vi.fn(),
   getEnChapter: vi.fn(),
   getMyEnMastery: vi.fn(),
+  getWeakSpots: vi.fn(),
   getEnChapterLesson: vi.fn(),
   showEnChapterLesson: vi.fn(),
   markEnLessonPageReviewed: vi.fn(),
@@ -46,6 +47,7 @@ describe('EnChaptersPage', () => {
   beforeEach(() => {
     Object.values(api).forEach((fn) => fn.mockReset())
     api.getMyEnMastery.mockResolvedValue([])
+    api.getWeakSpots.mockResolvedValue([])
     auth.value.user.role = 'STUDENT'
   })
 
@@ -53,9 +55,15 @@ describe('EnChaptersPage', () => {
     chapterId, code, title: `Capitolul ${chapterId}`, area: 'ALGEBRA', earned: 2, possible: 10, percent, questions: 2, ready: true,
   })
 
+  const spot = (chapterId: number, percent: number, over: Record<string, unknown> = {}) => ({
+    chapterId, code: `A${chapterId}`, title: `Capitolul ${chapterId}`, percent, questions: 2, recentWrong: 0, recentAnswered: 0,
+    sureWrong: 0, lastAnsweredAt: null, lessonChapterId: chapterId, lessonSectionId: null, ready: true, gradeGain: null, ...over,
+  })
+
   it("marks the student's own chapters to revise, and names them first", async () => {
     api.listEnChapters.mockResolvedValue([chapter(1, { exampleCount: 1 }), chapter(2, { exampleCount: 1 }), chapter(3, { exampleCount: 1 })])
     api.getMyEnMastery.mockResolvedValue([mastered(1, 'A1', 85), mastered(2, 'A2', 30), mastered(3, 'A3', null)])
+    api.getWeakSpots.mockResolvedValue([spot(2, 30)])
     renderAt('/capitole')
 
     const toRevise = await screen.findByTestId('en-to-revise')
@@ -67,18 +75,21 @@ describe('EnChaptersPage', () => {
     expect(within(algebra).queryByTestId('en-level-3')).not.toBeInTheDocument() // no answers there yet: no label
   })
 
-  it('names only the three weakest chapters at the top, each with a way to practise, and counts the rest', async () => {
+  it('names the same three chapters as „La ce stau prost?”, in its order, each with a way to practise, and counts the rest', async () => {
     api.listEnChapters.mockResolvedValue([1, 2, 3, 4, 5].map((id) => chapter(id, { exampleCount: 1 })))
     api.getMyEnMastery.mockResolvedValue([
       mastered(1, 'A1', 40), mastered(2, 'A2', 10), { ...mastered(3, 'A3', 20), ready: false }, mastered(4, 'A4', 30), mastered(5, 'A5', 45),
     ])
+    // The one "start here" order: A4 raises the EN estimate most, so it leads although A2 is weaker.
+    api.getWeakSpots.mockResolvedValue([spot(4, 30, { gradeGain: 0.9 }), spot(2, 10, { gradeGain: 0.4 }), spot(3, 20, { ready: false })])
     renderAt('/capitole')
 
     const toRevise = await screen.findByTestId('en-to-revise')
     const named = within(toRevise).getAllByRole('link', { name: /^A\d · / }).map((a) => a.textContent)
-    expect(named).toEqual(['A2 · Capitolul 2', 'A3 · Capitolul 3', 'A4 · Capitolul 4']) // weakest first
+    expect(named).toEqual(['A4 · Capitolul 4', 'A2 · Capitolul 2', 'A3 · Capitolul 3'])
+    expect(toRevise).toHaveTextContent('+0,9 la nota estimată')
     const practise = within(toRevise).getAllByRole('link', { name: 'Exersează' }).map((a) => a.getAttribute('href'))
-    expect(practise).toEqual(['/capitole/2/exersare', '/capitole/4/exersare']) // A3 has no questions ready yet
+    expect(practise).toEqual(['/capitole/4/exersare', '/capitole/2/exersare']) // A3 has no questions ready yet
     expect(toRevise).toHaveTextContent('Încă 2 capitole sunt marcate mai jos.')
     // every row opens its chapter, not only the words of its title
     const algebra = screen.getByRole('region', { name: 'Algebră' })

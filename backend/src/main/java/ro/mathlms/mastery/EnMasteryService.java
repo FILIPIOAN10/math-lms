@@ -9,6 +9,8 @@ import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.content.SchoolClassRepository;
 import ro.mathlms.enchapter.EnArea;
 import ro.mathlms.enchapter.EnChapter;
+import ro.mathlms.enchapter.EnChapterSlot;
+import ro.mathlms.enchapter.EnChapterSlotRepository;
 import ro.mathlms.enchapter.EnChapterRepository;
 import ro.mathlms.enchapter.EnChapterService;
 import ro.mathlms.enchapter.LessonLinks;
@@ -65,7 +67,7 @@ public class EnMasteryService {
      */
     public record WeakSpotDto(Long chapterId, String code, String title, int percent, int questions, int recentWrong,
                               int recentAnswered, int sureWrong, Instant lastAnsweredAt, Long lessonChapterId,
-                              Long lessonSectionId, boolean ready) {
+                              Long lessonSectionId, boolean ready, Double gradeGain) {
     }
 
     /** A column of the teacher's grid. */
@@ -87,13 +89,25 @@ public class EnMasteryService {
     private final ItemResponseRepository responseRepository;
     private final ReviewAnswerRepository reviewAnswerRepository;
     private LessonLinks lessonLinks;
+    private EnChapterSlotRepository slotRepository;
     private Clock clock = Clock.systemUTC();
 
     /** „La ce stau prost?": set by Spring (setter, so the existing constructor and its callers stay as they are). */
     @Autowired
-    void useForWeakSpots(LessonLinks lessonLinks, Clock clock) {
+    void useForWeakSpots(LessonLinks lessonLinks, EnChapterSlotRepository slotRepository, Clock clock) {
         this.lessonLinks = lessonLinks;
+        this.slotRepository = slotRepository;
         this.clock = clock;
+    }
+
+    /** Paper points per EN chapter code, from the places on the paper as the admin linked them. */
+    @Transactional(readOnly = true)
+    public Map<String, Double> examPoints() {
+        Map<String, String> slotToCode = new HashMap<>();
+        for (EnChapterSlot slot : slotRepository.findAllFetched()) {
+            slotToCode.put(slot.getSlot(), slot.getChapter().getCode());
+        }
+        return EnPredictionCalculator.examPoints(slotToCode);
     }
 
     public EnMasteryService(EnrollmentRepository enrollmentRepository, SchoolClassRepository schoolClassRepository,
@@ -149,10 +163,16 @@ public class EnMasteryService {
         return sureWrong(student);
     }
 
-    /** „La ce stau prost?": the student's weakest EN chapters ({@link WeakSpots}), weakest first, with their lessons. */
+    /**
+     * „La ce stau prost?": the student's weak EN chapters ({@link WeakSpots}) in the app's one "start here" order - the
+     * biggest rise of the estimated EN grade first - with their lessons.
+     */
     @Transactional(readOnly = true)
     public List<WeakSpotDto> weakSpots(User student) {
-        List<WeakSpots.Spot> spots = WeakSpots.rank(answersOf(List.of(student.getId())), sureWrong(student), clock.instant());
+        Map<Long, Double> gains = EnPredictionCalculator.gainPerChapter(forStudent(student), examPoints()).stream()
+                .collect(Collectors.toMap(EnPrediction.Gain::chapterId, EnPrediction.Gain::gradeGain, (a, b) -> a));
+        List<WeakSpots.Spot> spots = WeakSpots.rank(answersOf(List.of(student.getId())), sureWrong(student), gains,
+                clock.instant());
         if (spots.isEmpty()) {
             return List.of();
         }
@@ -169,7 +189,8 @@ public class EnMasteryService {
             Long page = lesson == null ? chapter.getId() : lesson.chapterId();
             result.add(new WeakSpotDto(chapter.getId(), chapter.getCode(), chapter.getTitle(), spot.percent(),
                     spot.questions(), spot.recentWrong(), spot.recentAnswered(), spot.sureWrong(), spot.lastAnsweredAt(),
-                    page, lesson == null ? null : lesson.sectionId(), ready.contains(page) || ready.contains(chapter.getId())));
+                    page, lesson == null ? null : lesson.sectionId(), ready.contains(page) || ready.contains(chapter.getId()),
+                    spot.gradeGain() > 0 ? spot.gradeGain() : null));
         }
         return result;
     }

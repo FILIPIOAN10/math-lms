@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { weakSpotReason } from './weakSpots'
+import { weakSpotGain, weakSpotReason } from './weakSpots'
 import { type WeakSpot } from './api'
 
 const spot = (over: Partial<WeakSpot> = {}): WeakSpot => ({
   chapterId: 5, code: 'A3', title: 'Fracții', percent: 33, questions: 3, recentWrong: 0, recentAnswered: 0,
-  sureWrong: 0, lastAnsweredAt: '2026-11-10T10:00:00Z', lessonChapterId: 5, lessonSectionId: null, ready: true, ...over,
+  sureWrong: 0, lastAnsweredAt: '2026-11-10T10:00:00Z', lessonChapterId: 5, lessonSectionId: null, ready: true, gradeGain: null, ...over,
 })
 const NOW = new Date('2026-11-14T10:00:00Z')
 
@@ -34,5 +34,15 @@ describe('weakSpotReason', () => {
     expect(weakSpotReason(spot({ recentWrong: 4, recentAnswered: 6, sureWrong: 1, lastAnsweredAt: '2026-10-01T10:00:00Z' }), NOW, 'teacher'))
       .toBe('Are 33% din puncte, din 3 întrebări. În ultimele 2 săptămâni a greșit 4 din 6.'
         + ' O dată a zis „Știu sigur” și era greșit. Nu a mai lucrat la el de 44 de zile.')
+  })
+})
+
+describe('weakSpotGain', () => {
+  it('says how much the EN estimate rises, in Romanian decimals', () => {
+    expect(weakSpotGain(spot({ gradeGain: 0.8 }))).toBe('+0,8 la nota estimată')
+  })
+
+  it('says nothing for a chapter that is not on the EN paper', () => {
+    expect(weakSpotGain(spot({ gradeGain: null }))).toBeNull()
   })
 })

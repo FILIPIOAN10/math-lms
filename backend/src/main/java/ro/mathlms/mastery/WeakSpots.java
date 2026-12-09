@@ -13,9 +13,11 @@ import java.util.Map;
 /**
  * „La ce stau prost?": the student's weakest EN chapters, from their own answers only - no model is asked. A chapter is
  * weak below {@value #WEAK_BELOW}% of its points (the latest answer to each question, as on the map), and only once it
- * rests on at least {@value #MIN_QUESTIONS} questions (one slip says nothing). Weakest first; on a tie, the one with more
- * "Știu sigur" mistakes (a confident error is a misconception, not a guess), then the one with more questions. Each
- * comes with what explains it: the answers of the last {@value #RECENT_DAYS} days and when it was last worked on.
+ * rests on at least {@value #MIN_QUESTIONS} questions (one slip says nothing). This is the one "start here" order of the
+ * app: first the chapter that would raise the estimated EN grade most (its weight on the paper times what is still
+ * missing, {@link EnPredictionCalculator#gainPerChapter}), then the weakest; on a tie, the one with more "Știu sigur"
+ * mistakes (a confident error is a misconception, not a guess), then the one with more questions. Each comes with what
+ * explains it: the answers of the last {@value #RECENT_DAYS} days and when it was last worked on.
  */
 final class WeakSpots {
 
@@ -26,14 +28,22 @@ final class WeakSpots {
 
     /** One weak chapter and the numbers it is explained with. */
     record Spot(Long chapterId, int percent, int questions, int recentWrong, int recentAnswered, int sureWrong,
-                Instant lastAnsweredAt) {
+                Instant lastAnsweredAt, double gradeGain) {
     }
 
     private WeakSpots() {
     }
 
-    /** {@code sureWrong}: per chapter, the review answers given with "Știu sigur" that were wrong. */
+    /** {@link #rank(List, Map, Map, Instant)} without the paper's weights: weakest first. */
     static List<Spot> rank(List<Answer> answers, Map<Long, Integer> sureWrong, Instant now) {
+        return rank(answers, sureWrong, Map.of(), now);
+    }
+
+    /**
+     * {@code sureWrong}: per chapter, the review answers given with "Știu sigur" that were wrong; {@code gradeGain}: per
+     * chapter, how much the estimated EN grade would rise if it were mastered (absent = 0, not on the paper).
+     */
+    static List<Spot> rank(List<Answer> answers, Map<Long, Integer> sureWrong, Map<Long, Double> gradeGain, Instant now) {
         Map<Long, Tally> levels = MasteryCalculator.latestPerQuestion(answers).values().stream()
                 .findFirst().orElse(Map.of()); // one student
         Instant since = now.minus(Duration.ofDays(RECENT_DAYS));
@@ -58,9 +68,10 @@ final class WeakSpots {
                 .map(e -> {
                     int[] counts = recent.getOrDefault(e.getKey(), new int[2]);
                     return new Spot(e.getKey(), e.getValue().percent(), e.getValue().questions(), counts[0], counts[1],
-                            sureWrong.getOrDefault(e.getKey(), 0), last.get(e.getKey()));
+                            sureWrong.getOrDefault(e.getKey(), 0), last.get(e.getKey()), gradeGain.getOrDefault(e.getKey(), 0.0));
                 })
-                .sorted(Comparator.comparingInt(Spot::percent)
+                .sorted(Comparator.comparingDouble(Spot::gradeGain).reversed()
+                        .thenComparing(Comparator.comparingInt(Spot::percent))
                         .thenComparing(Comparator.comparingInt(Spot::sureWrong).reversed())
                         .thenComparing(Comparator.comparingInt(Spot::questions).reversed())
                         .thenComparing(Spot::chapterId))

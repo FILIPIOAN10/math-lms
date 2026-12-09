@@ -9,7 +9,7 @@ vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/
 
 const spot = (over: Partial<WeakSpot> = {}): WeakSpot => ({
   chapterId: 9, code: 'A3P2', title: 'Puteri', percent: 33, questions: 3, recentWrong: 2, recentAnswered: 3,
-  sureWrong: 1, lastAnsweredAt: new Date().toISOString(), lessonChapterId: 4, lessonSectionId: 9, ready: true, ...over,
+  sureWrong: 1, lastAnsweredAt: new Date().toISOString(), lessonChapterId: 4, lessonSectionId: 9, ready: true, gradeGain: null, ...over,
 })
 
 function renderSection() {
@@ -19,6 +19,16 @@ function renderSection() {
 describe('WeakSpotsSection', () => {
   beforeEach(() => {
     api.getWeakSpots.mockReset()
+  })
+
+  it('says, for each chapter, how much it raises the EN estimate: the reason it is in this order', async () => {
+    api.getWeakSpots.mockResolvedValue([spot({ gradeGain: 0.8 }), spot({ chapterId: 5, title: 'Fracții', gradeGain: null })])
+
+    renderSection()
+
+    const items = await screen.findAllByTestId('weak-spot')
+    expect(items[0]).toHaveTextContent('+0,8 la nota estimată')
+    expect(items[1]).not.toHaveTextContent('la nota estimată')
   })
 
   it('lists the weakest chapters with why, the lesson and the practice', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { firstRunSteps, parentFirstRunSteps, studentFirstRunSteps, latestGrade, todoAssignments, upcomingDeadlines, weakestChapter, weekSummary } from '@/lib/home'
-import type { AssignmentSummary, EnChapterMastery, MyAttemptDto, ProgressPointDto, StudentAssignment } from '@/lib/api'
+import { firstRunSteps, parentFirstRunSteps, studentFirstRunSteps, latestGrade, todoAssignments, upcomingDeadlines, weekSummary } from '@/lib/home'
+import type { AssignmentSummary, MyAttemptDto, ProgressPointDto, StudentAssignment } from '@/lib/api'
 
 const DAY = 86_400_000
 const NOW = Date.parse('2026-10-10T12:00:00Z')
@@ -82,20 +82,6 @@ describe('weekSummary', () => {
       now,
     )
     expect(summary).toEqual({ handedIn: 2, late: 1 })
-  })
-})
-
-describe('weakestChapter', () => {
-  const row = (chapterId: number, percent: number | null, questions = 4) =>
-    ({ chapterId, percent, questions, title: `C${chapterId}` }) as EnChapterMastery
-
-  it('picks the lowest chapter under 50%', () => {
-    expect(weakestChapter([row(1, 45), row(2, 20), row(3, 90)])?.chapterId).toBe(2)
-  })
-
-  it('finds none when nothing is weak or nothing was met', () => {
-    expect(weakestChapter([row(1, 60), row(2, null, 0)])).toBeNull()
-    expect(weakestChapter([])).toBeNull()
   })
 })
 

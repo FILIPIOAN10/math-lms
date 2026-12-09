@@ -6,7 +6,7 @@ import { HomeSection } from '@/components/home/HomeBits'
 import { getStudentWeakSpots, type ProgressPointDto, type WeakSpot } from '@/lib/api'
 import { formatGrade, GRADE_TEXT, gradeBand } from '@/lib/grades'
 import { gradeTrend } from '@/lib/studentSummary'
-import { weakSpotReason } from '@/lib/weakSpots'
+import { weakSpotGain, weakSpotReason } from '@/lib/weakSpots'
 import { roCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -61,6 +61,7 @@ export function StudentFocusCard({ studentId, progress }: { studentId: number; p
                 <span className="font-medium">{spot.code} {spot.title}</span>
                 <span className="tabular-nums text-destructive">{spot.percent}%</span>
               </p>
+              {weakSpotGain(spot) && <p className="text-xs font-medium text-success-foreground">{weakSpotGain(spot)}</p>}
               <p className="text-muted-foreground">{weakSpotReason(spot, new Date(), 'teacher')}</p>
               {spot.ready && (
                 <Link

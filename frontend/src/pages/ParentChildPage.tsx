@@ -20,8 +20,10 @@ import {
   getChildBadges,
   type Badge,
   getChildEnMastery,
+  getChildWeakSpots,
   getChildMastery,
   type EnChapterMastery,
+  type WeakSpot,
   getChildProgress,
   getChildSimulations,
   listMyChildren,
@@ -124,6 +126,8 @@ export function ParentChildPage() {
   const masteryC = useCached<ChapterMastery[]>(`child-mastery:${childId}`, () => getChildMastery(id))
   const enMasteryC = useCached<EnChapterMastery[]>(`child-en-mastery:${childId}`, () => getChildEnMastery(id))
   const badgesC = useCached<Badge[]>(`child-badges:${childId}`, () => getChildBadges(id))
+  // The EN chapters of "De lucrat acum": the app's one "start here" list, as the child sees it. Unreadable = none.
+  const spotsC = useCached<WeakSpot[]>(`child-weak-spots:${childId}`, () => getChildWeakSpots(id).catch(() => []))
 
   const error = core.error && !core.data ? errorMessage(core.error) : null
   const attempts = core.data?.attempts ?? null
@@ -166,8 +170,8 @@ export function ParentChildPage() {
         <>
           {!attempts && <LoadingCards />}
           {/* Only with everything in: "nothing urgent" must not flash up before the chapters arrive. */}
-          {assignments && mastery && enMastery && (
-            <WorkOnNow homework={assignments} chapters={chaptersToRevise(mastery, enMastery)} />
+          {assignments && mastery && spotsC.data && (
+            <WorkOnNow homework={assignments} chapters={chaptersToRevise(mastery, spotsC.data)} />
           )}
           <SentReportsSection childId={id} />
           {progress && (

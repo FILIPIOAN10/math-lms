@@ -9,7 +9,7 @@ vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/
 
 const spot = (over: Partial<WeakSpot> = {}): WeakSpot => ({
   chapterId: 9, code: 'A3', title: 'Puteri', percent: 33, questions: 3, recentWrong: 0, recentAnswered: 0,
-  sureWrong: 0, lastAnsweredAt: new Date().toISOString(), lessonChapterId: 4, lessonSectionId: null, ready: true, ...over,
+  sureWrong: 0, lastAnsweredAt: new Date().toISOString(), lessonChapterId: 4, lessonSectionId: null, ready: true, gradeGain: null, ...over,
 })
 
 const point = (score: number): ProgressPointDto => ({
