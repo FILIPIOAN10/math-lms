@@ -209,20 +209,37 @@ function NewGradesHero({ results }: { results: MyAttemptDto[] }) {
   )
 }
 
-/** Nothing waits: say so plainly, keep the streak in sight, and leave one way to keep going. */
+/**
+ * Nothing waits: say so plainly, keep the streak in sight, and leave one way to keep going. Without the review
+ * (`review` null: it could not be loaded) only the homework is known to be done, so the card says no more than that.
+ */
 function AllClearHero({ review }: { review: ReviewToday | null }) {
   const reviewDone = review !== null && review.totalCards > 0 && review.remainingToday === 0
   return (
     <HeroCard
       testId="home-all-clear"
-      kicker="Totul e la zi"
-      title="Nicio temă de făcut acum. 🎉"
+      kicker={review ? 'Totul e la zi' : 'Teme'}
+      title={review ? 'Nicio temă de făcut acum. 🎉' : 'Nicio temă de făcut acum.'}
       meta={<>
         {reviewDone && <span>Și recapitularea de azi e gata.</span>}
         {review && review.streak > 0 && <StreakPill>seria {roCount(review.streak, 'zi', 'zile')}</StreakPill>}
       </>}
       action={<Link to="/quizzes" className={HERO_BUTTON}>Vezi toate testele</Link>}
     />
+  )
+}
+
+/** The review did not load: its place says so, with a way to ask again (the rest of the page stands as loaded). */
+function ReviewUnavailable({ busy, onRetry }: { busy: boolean; onRetry: () => void }) {
+  return (
+    <p role="status" data-testid="home-review-failed"
+       className="rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+      Recapitularea de azi nu s-a putut încărca, așa că nu știm dacă mai ai întrebări de recapitulat.{' '}
+      <button type="button" disabled={busy} onClick={onRetry}
+              className="font-medium text-foreground underline underline-offset-2 hover:text-primary disabled:opacity-50">
+        Încearcă din nou
+      </button>
+    </p>
   )
 }
 
@@ -245,6 +262,9 @@ export function StudentHome() {
   const [review, setReview] = useState<ReviewToday | null>(null)
   // Until the review has answered, the big card waits: "Totul e la zi" must not flash before "6 întrebări azi".
   const [reviewSettled, setReviewSettled] = useState(false)
+  // The review could not be loaded: the page never reads that as "nothing to review" (ReviewUnavailable).
+  const [reviewFailed, setReviewFailed] = useState(false)
+  const [reviewRetrying, setReviewRetrying] = useState(false)
   useNow(CLOCK_TICK_MS) // re-render once a tick: the clocks read elapsedClock()
   const { user } = useAuth()
   // B and C: the badges and daily goal, the EN target (for "Primii pași"), last week's summary. All extras: the page
@@ -269,12 +289,24 @@ export function StudentHome() {
     let cancelled = false
     getReviewToday()
       .then((r) => !cancelled && setReview(r))
-      .catch(() => undefined) // the home still works without the review card
+      .catch(() => !cancelled && setReviewFailed(true)) // the home still works without it, and says it is missing
       .finally(() => !cancelled && setReviewSettled(true))
     return () => {
       cancelled = true
     }
   }, [])
+
+  async function retryReview() {
+    setReviewRetrying(true)
+    try {
+      setReview(await getReviewToday())
+      setReviewFailed(false)
+    } catch {
+      // still not there: the note stays, ready for another try
+    } finally {
+      setReviewRetrying(false)
+    }
+  }
 
   if (!data) return error ? <ErrorState message={error} /> : <LoadingCards />
 
@@ -306,8 +338,9 @@ export function StudentHome() {
   const hero: NextStep | null = !nothingToDo || !reviewSettled ? null
     : review && review.remainingToday > 0 ? 'review'
       : newResults.length > 0 ? 'grade' : 'clear'
-  // A1: "Primii pași", ticked off by the student's own data; shown once everything it needs has answered.
-  const firstRun = game && enGoalSet !== null && reviewSettled ? studentFirstRunSteps({
+  // A1: "Primii pași", ticked off by the student's own data; shown once everything it needs has answered (a review
+  // that did not load cannot say whether the first one is done).
+  const firstRun = game && enGoalSet !== null && reviewSettled && !reviewFailed ? studentFirstRunSteps({
     handedIn: data.attempts.some((a) => a.mode === 'TEST' && (a.status === 'SUBMITTED' || a.status === 'GRADED')),
     reviewed: review !== null && (review.doneToday > 0 || review.streak > 0 || review.mastered > 0),
     dailyGoalSet: game.dailyGoal !== null,
@@ -395,6 +428,7 @@ export function StudentHome() {
           })}
         </HomeSection>
       )}
+      {reviewFailed && <ReviewUnavailable busy={reviewRetrying} onRetry={() => void retryReview()} />}
       <ForYouCard newResults={hero === 'grade' ? [] : newResults} digest={digest} mistakesLine={mistakesLine} />
       {game && <NewBadges badges={game.badges} />}
       {firstRun && (
