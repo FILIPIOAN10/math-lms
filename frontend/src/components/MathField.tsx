@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { MathContent } from '@/components/MathContent'
@@ -33,6 +33,31 @@ export function MathField({
   livePreview?: boolean
 }) {
   const [editing, setEditing] = useState(false)
+  // Whether a mouse button is down right now, watched while the box is being edited
+  const pressed = useRef(false)
+  useEffect(() => {
+    if (!editing) return
+    pressed.current = false
+    const press = () => { pressed.current = true }
+    const release = () => { pressed.current = false }
+    window.addEventListener('mousedown', press, true)
+    window.addEventListener('mouseup', release, true)
+    return () => {
+      window.removeEventListener('mousedown', press, true)
+      window.removeEventListener('mouseup', release, true)
+    }
+  }, [editing])
+
+  // Typesetting changes the field's height (and drops the live preview), so whatever lies below it moves. When a press
+  // elsewhere took the focus away, it waits for the release: done at once, it moved the button being clicked from under
+  // the pointer between press and release, and the click was lost ("Trimite anunțul" needed a second click).
+  const leave = () => {
+    if (!pressed.current) {
+      setEditing(false)
+      return
+    }
+    window.addEventListener('mouseup', () => setTimeout(() => setEditing(false)), { capture: true, once: true })
+  }
 
   if (!editing && value.trim() !== '') {
     return (
@@ -62,7 +87,7 @@ export function MathField({
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         onFocus={() => setEditing(true)}
-        onBlur={() => setEditing(false)}
+        onBlur={leave}
         className={className}
       />
       {livePreview && value.trim() !== '' && (
@@ -77,7 +102,7 @@ export function MathField({
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
       onFocus={() => setEditing(true)} // an empty box being typed into stays a box
-      onBlur={() => setEditing(false)}
+      onBlur={leave}
       onKeyDown={onKeyDown}
       className={className}
     />
