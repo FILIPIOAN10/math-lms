@@ -176,7 +176,37 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
         }
         main={
           <>
-            {/* The papers waiting for a grade come first: they are the teacher's next task. */}
+            {/* A marked answer that looks wrong comes first, before any marking: until it is fixed it marks every paper
+                of that test wrong. Only a suspicion (the best students chose another option), so it asks for a check. */}
+            {keysToCheck.length > 0 && (
+              <HomeSection title="De verificat">
+                {keysToCheck.map((k) => (
+                  <Link
+                    key={k.quizId}
+                    to={`/admin/quizzes/${k.quizId}/stats`}
+                    className="block rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    <Card data-testid="key-to-check" className="hover-lift border-warning/40 bg-warning/10">
+                      <CardContent className="flex flex-wrap items-start gap-3 py-3">
+                        <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-warning-foreground" />
+                        <div className="min-w-0 flex-1 basis-56 space-y-0.5">
+                          <p className="truncate font-medium">{k.title}</p>
+                          <p className="text-sm">
+                            {roCount(k.count, 'întrebare', 'întrebări')} cu răspunsul marcat de verificat: elevii cei mai
+                            buni au ales altă variantă. Poate fi o greșeală în barem, așa că merită văzută înainte de
+                            corectură.
+                          </p>
+                        </div>
+                        <span className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'shrink-0 bg-background')}>
+                          Verifică răspunsurile
+                        </span>
+                      </CardContent>
+                    </Card>
+                  </Link>
+                ))}
+              </HomeSection>
+            )}
+            {/* Then the papers waiting for a grade: the teacher's next task. */}
             {data.toGrade.length > 0 && (
               <HomeSection
                 title="De corectat"
@@ -207,30 +237,6 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
                     )}
                   </CardContent>
                 </Card>
-              </HomeSection>
-            )}
-            {keysToCheck.length > 0 && (
-              <HomeSection title="De verificat">
-                {keysToCheck.map((k) => (
-                  <Link
-                    key={k.quizId}
-                    to={`/admin/quizzes/${k.quizId}/stats`}
-                    className="block rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                  >
-                    <Card data-testid="key-to-check" className="hover-lift border-warning/40 bg-warning/10">
-                      <CardContent className="flex items-start gap-3 py-3">
-                        <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-warning-foreground" />
-                        <div className="min-w-0 space-y-0.5">
-                          <p className="truncate font-medium">{k.title}</p>
-                          <p className="text-sm">
-                            {roCount(k.count, 'întrebare', 'întrebări')} cu răspunsul marcat de verificat: elevii cei mai
-                            buni au ales altă variantă.
-                          </p>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </Link>
-                ))}
               </HomeSection>
             )}
             <ExplanationRequestsSection />
