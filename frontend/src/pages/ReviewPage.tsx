@@ -26,6 +26,9 @@ import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
 import { calibrationLine } from '@/lib/confidence'
 import { LoadingCards } from '@/components/LoadingCards'
+import { ErrorState } from '@/components/ErrorState'
+import { StaleNote } from '@/components/StaleNote'
+import { PageRetryContext } from '@/lib/pageRetry'
 
 /** "12 oct." from the server's "2026-10-12" (a calendar day, not an instant: no time-zone shift). */
 function shortDay(isoDay: string): string {
@@ -41,7 +44,11 @@ function whereNext(result: ReviewResult): string {
  * The daily review (E4, Leitner boxes): one question at a time from today's queue - the multiple-choice questions the
  * student answered before, those answered wrong coming back sooner. Check → the verdict, the explanation and which box
  * the question moves to → next. At most 10 a day; when they are done, "Gata pe azi" - and "Încă 5" for whoever wants to
- * keep going: more of their own questions, the weakest first, checked but not stored (no box moves, the plan stays).
+ * keep going: more of their own questions, the weakest first, checked but not stored (no box moves, the plan stays, and
+ * the daily goal does not count them - the page says so, and counts them apart for this visit).
+ *
+ * A load that fails with nothing on screen yet takes the page (with "Reîncearcă", here, without reloading the app); a
+ * later refresh that fails keeps what is shown, with a note and "Încearcă din nou".
  */
 export function ReviewPage() {
   const [today, setToday] = useState<ReviewToday | null>(null)
@@ -49,6 +56,8 @@ export function ReviewPage() {
   const [extra, setExtra] = useState<ReviewQuestion[] | null>(null)
   const [seen, setSeen] = useState<number[]>([])
   const [exhausted, setExhausted] = useState(false)
+  // How many extra questions were checked in this visit: not stored anywhere, but worth a word on "Gata pe azi".
+  const [extraAnswered, setExtraAnswered] = useState(0)
   const [index, setIndex] = useState(0)
   const [selected, setSelected] = useState<number | null>(null)
   // "Cât de bine o știi?" for the question on screen: belongs to it alone, so it is cleared with the pick.
@@ -73,10 +82,15 @@ export function ReviewPage() {
       setSelected(null)
       setConfidence(null)
       setResult(null)
+      setLoadError(null)
     } catch (e) {
       setLoadError(errorMessage(e))
     }
   }, [])
+  const retry = useCallback(() => {
+    setLoadError(null)
+    void load()
+  }, [load])
 
   useEffect(() => {
     let cancelled = false
@@ -101,7 +115,8 @@ export function ReviewPage() {
       setResult(extra
         ? await answerReviewExtra(question.itemId, selected)
         : await answerReview(question.itemId, selected, confidence))
-      if (!extra) refreshGoal() // "Încă 5" stores nothing, so it does not count either
+      if (extra) setExtraAnswered((n) => n + 1)
+      else refreshGoal() // "Încă 5" stores nothing, so it does not count either
     } catch (e) {
       setError(errorMessage(e))
       void load() // the queue changed under us (another tab, a new day): start again from the server's view
@@ -161,10 +176,20 @@ export function ReviewPage() {
         title="Recapitulare"
         description="Câte puțin în fiecare zi: întrebările greșite revin a doua zi, cele știute tot mai rar (după 3, 7, 14, 30 de zile)."
       />
-      {loadError && <p className="text-sm text-destructive">{loadError}</p>}
+      {loadError && !today && (
+        <PageRetryContext.Provider value={retry}>
+          <ErrorState message={loadError} />
+        </PageRetryContext.Provider>
+      )}
+      {loadError && today && <StaleNote onRetry={retry} />}
       {!today && !loadError && <LoadingCards />}
 
       {goal && <GoalProgressBar goal={goal} />}
+      {extra !== null && extra.length > 0 && (
+        <p data-testid="review-extra-note" className="text-sm text-muted-foreground">
+          Exersare în plus: nu intră în obiectivul zilnic și nu mută întrebările în recapitulare.
+        </p>
+      )}
       {today && (
         <p data-testid="review-stats" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span>
@@ -196,13 +221,19 @@ export function ReviewPage() {
             ) : (
               <p className="text-muted-foreground">Nimic de recapitulat azi. Ești la zi!</p>
             )}
+            {extraAnswered > 0 && (
+              <p data-testid="review-extra-done" className="text-sm font-medium">
+                Ai mai exersat {roCount(extraAnswered, 'întrebare', 'întrebări')} în plus. Bravo!
+              </p>
+            )}
             {today.totalCards > 0 && !exhausted && (
               <div data-testid="review-extra" className="space-y-1">
                 <Button onClick={() => void loadExtra()} disabled={busy}>
                   {seen.length === 0 ? 'Încă 5 întrebări' : 'Încă 5'}
                 </Button>
                 <p className="text-xs text-muted-foreground">
-                  Din întrebările tale, cele mai slabe întâi. Exersare în plus: nu schimbă când revin în recapitulare.
+                  Din întrebările tale, cele mai slabe întâi. Nu intră în obiectivul zilnic și nu schimbă când revin
+                  întrebările în recapitulare.
                 </p>
               </div>
             )}

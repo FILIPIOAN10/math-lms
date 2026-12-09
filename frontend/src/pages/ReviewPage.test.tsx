@@ -237,6 +237,58 @@ describe('ReviewPage', () => {
     expect(await screen.findByTestId('review-calibration')).toHaveTextContent('ai avut dreptate la 8 din 10')
   })
 
+  it('when today cannot be loaded, says so and tries again in place', async () => {
+    api.getReviewToday
+      .mockRejectedValueOnce(new ApiError(503, 'Serverul nu răspunde.'))
+      .mockResolvedValue(today())
+    renderPage()
+
+    expect(await screen.findByTestId('error-state')).toHaveTextContent('Serverul nu răspunde.')
+    await userEvent.click(screen.getByRole('button', { name: 'Reîncearcă' }))
+    expect(await screen.findByText('Cât face 1+1?')).toBeInTheDocument()
+    expect(screen.queryByTestId('error-state')).not.toBeInTheDocument()
+    expect(api.getReviewToday).toHaveBeenCalledTimes(2)
+  })
+
+  it('a refresh that fails after an answer keeps the page and offers to try again', async () => {
+    api.answerReview.mockRejectedValue(new ApiError(409, 'Întrebarea nu e de recapitulat azi.'))
+    api.getReviewToday
+      .mockResolvedValueOnce(today())
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(today({ questions: [question(2, 'Cât face 2+2?', 2)], remainingToday: 1, doneToday: 1 }))
+    renderPage()
+
+    await userEvent.click(await screen.findByLabelText('a) corect'))
+    await userEvent.click(screen.getByRole('button', { name: 'Verifică' }))
+    const note = await screen.findByTestId('stale-note')
+    expect(screen.getByTestId('review-stats')).toBeInTheDocument() // what was loaded stays
+    await userEvent.click(within(note).getByRole('button', { name: 'Încearcă din nou' }))
+    expect(await screen.findByText('Cât face 2+2?')).toBeInTheDocument()
+    expect(screen.queryByTestId('stale-note')).not.toBeInTheDocument()
+  })
+
+  it('says plainly that "Încă 5" does not count for the daily goal, and counts it apart', async () => {
+    api.getReviewToday.mockResolvedValue(today({ questions: [], remainingToday: 0, doneToday: 10 }))
+    api.getGamification.mockResolvedValue({ badges: [], dailyGoal: { kind: 'QUESTIONS', target: 10, done: 10, reached: true } })
+    api.getReviewExtra.mockResolvedValue([question(7, 'Cât face 3+3?', 2)])
+    api.answerReviewExtra.mockResolvedValue({
+      correct: true, correctOptionId: 70, solution: null, boxBefore: 2, boxAfter: 2, nextDueOn: '2026-10-14',
+    })
+    renderPage()
+
+    expect(await screen.findByTestId('review-extra')).toHaveTextContent('Nu intră în obiectivul zilnic')
+    await userEvent.click(screen.getByRole('button', { name: 'Încă 5 întrebări' }))
+    expect(await screen.findByTestId('review-extra-note')).toHaveTextContent('nu intră în obiectivul zilnic')
+    await userEvent.click(screen.getByLabelText('a) corect'))
+    await userEvent.click(screen.getByRole('button', { name: 'Verifică' }))
+    await screen.findByTestId('review-feedback')
+    expect(api.getGamification).toHaveBeenCalledTimes(1) // the goal is not re-read: nothing of it moved
+    await userEvent.click(screen.getByRole('button', { name: 'Termină' }))
+
+    expect(await screen.findByTestId('review-extra-done')).toHaveTextContent('Ai mai exersat 1 întrebare în plus')
+    expect(screen.queryByTestId('review-extra-note')).not.toBeInTheDocument()
+  })
+
   it('does not ask how sure in "Încă 5", which stores nothing', async () => {
     api.getReviewToday.mockResolvedValue(today({ remainingToday: 0, doneToday: 10, questions: [] }))
     api.getReviewExtra.mockResolvedValue([question(5, 'Cât face 5+5?')])
