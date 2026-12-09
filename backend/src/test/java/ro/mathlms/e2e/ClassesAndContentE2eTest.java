@@ -188,7 +188,12 @@ class ClassesAndContentE2eTest extends E2eBase {
         open("/admin/content");
         chooseFromMenu(className, "Șterge");
         wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("[data-testid='confirm-yes']"))).click();
-        waitForText("Clasa „" + className + "” nu poate fi ștearsă: are ");
+        // A class with a book is not refused: a second question says what would go with it, and "Anulează" keeps it
+        WebElement second = wait.until(ExpectedConditions.visibilityOfElementLocated(dialog()));
+        wait.until(ExpectedConditions.textToBePresentInElement(second, "Ștergi clasa „" + className + "” cu tot conținutul?"));
+        assertThat(second.getText()).contains("Clasa are 1 carte (cu capitolele și exercițiile lor)");
+        second.findElement(By.xpath(".//button[normalize-space()='Anulează']")).click();
+        wait.until(ExpectedConditions.invisibilityOfElementLocated(dialog()));
         assertThat(driver.findElements(classCard(className))).isNotEmpty();
 
         open(classCard(className));

@@ -311,10 +311,10 @@ class QuizEditorE2eTest extends E2eBase {
         assertThat(statementsInOrder()).containsExactlyInAnyOrder("Prima", "A doua", "A doua");
         assertThat(byTestId("quiz-total").getText()).contains("3 întrebări · Total: 15 p");
 
+        // Gone at once, no question asked: a toast offers "Anulează" for a few seconds instead
         chooseFromMenu("întrebarea 3", "Șterge întrebarea");
-        wait.until(ExpectedConditions.textToBePresentInElementLocated(DIALOG, "Ștergi întrebarea 3?"));
-        wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("[data-testid='confirm-yes']"))).click();
         waitForQuestions(2);
+        waitForText("Întrebarea 3 a fost ștearsă.");
         assertThat(statementsInOrder()).containsExactly("Prima", "A doua");
     }
 
@@ -384,7 +384,15 @@ class QuizEditorE2eTest extends E2eBase {
         openEditor(quizId);
         assertThat(byTestId("quiz-taken").getText()).contains("nu mai poți adăuga sau șterge întrebări");
         assertThat(button("Adaugă întrebare").isEnabled()).isFalse();
-        assertThat(button("Importă din text").isEnabled()).isFalse();
+        // With questions in, "Importă din text" lives in the test's ⋯ menu, and a taken test does not offer it at all
+        assertThat(driver.findElements(By.xpath("//button[normalize-space()='Importă din text']"))).isEmpty();
+        wait.until(ExpectedConditions.elementToBeClickable(
+                By.cssSelector("button[aria-label='Mai multe acțiuni pentru " + title + "']"))).click();
+        wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//*[@role='menuitem' and normalize-space()='Vezi ca elev']")));
+        assertThat(driver.findElements(By.xpath("//*[@role='menuitem' and normalize-space()='Importă din text']"))).isEmpty();
+        new Actions(driver).sendKeys(Keys.ESCAPE).perform();
+        wait.until(ExpectedConditions.invisibilityOfElementLocated(By.cssSelector("[role='menu']")));
         assertThat(driver.findElements(By.cssSelector("button[aria-label='Mai multe acțiuni pentru întrebarea 1']")))
                 .as("no Duplică / Mută / Șterge on a taken test").isEmpty();
         assertThat(question("1").findElement(By.xpath(".//button[normalize-space()='Editează']")).isEnabled()).isTrue();

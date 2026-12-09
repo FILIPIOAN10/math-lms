@@ -61,6 +61,9 @@ class PasswordResetE2eTest extends E2eBase {
         wait.until(ExpectedConditions.elementToBeClickable(
                 By.xpath("//*[@role='tab' and normalize-space()='Email și parolă']"))).click();
         clickText("Ai uitat parola?");
+        // The login form has an #email too: wait for the (lazily loaded) reset page before looking for it
+        wait.until(ExpectedConditions.urlContains("/forgot-password"));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//button[normalize-space()='Trimite linkul']")));
         WebElement address = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("email")));
         address.sendKeys(email);
         clickText("Trimite linkul");

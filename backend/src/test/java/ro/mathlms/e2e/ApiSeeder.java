@@ -36,6 +36,14 @@ final class ApiSeeder {
         send("GET", "/api/auth/me", null); // any response after login carries the XSRF-TOKEN cookie
     }
 
+    /**
+     * The logged-in account has seen the guided tour (as "Sari peste" records it), so its "1 din 5" bubble does not
+     * cover the page. For accounts a test makes; the seed accounts get it from deploy/e2e-seed.sql.
+     */
+    void finishTour() {
+        send("POST", "/api/me/tour/complete", null);
+    }
+
     long createClass(String name) {
         return send("POST", "/api/admin/classes", Map.of("name", name)).get("id").asLong();
     }

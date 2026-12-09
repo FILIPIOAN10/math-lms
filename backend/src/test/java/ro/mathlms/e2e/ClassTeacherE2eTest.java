@@ -9,7 +9,7 @@ import org.openqa.selenium.support.ui.Select;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Chapter 3, the class's teacher: a new teacher starts at "Primii pași (0 din 4)"; a class the admin hands them with
+ * Chapter 3, the class's teacher: a new teacher starts at "Primii pași", "0 din 4 făcuți"; a class the admin hands them with
  * "Schimbă profesorul" becomes theirs (the first step is ticked) and stays out of another teacher's sight. Needs Mailpit
  * for the new teacher.
  */
@@ -28,11 +28,14 @@ class ClassTeacherE2eTest extends E2eBase {
         new ApiSeeder(API_URL).signUp(admin.teacherInvite(), "Profesor Clasa", email, "TestProf3!");
         new ApiSeeder(API_URL).confirmEmail(Mailbox.linkTo(email, "/verify-email"));
         admin.approve(email, "TEACHER");
+        ApiSeeder teacher = new ApiSeeder(API_URL);
+        teacher.login(email, "TestProf3!");
+        teacher.finishTour();
         String className = "E2E clasa " + System.nanoTime();
         admin.createClass(className);
 
         login(email, "TestProf3!");
-        waitForText("Primii pași (0 din 4)");
+        wait.until(ExpectedConditions.textToBePresentInElementLocated(By.cssSelector("[data-testid='first-run']"), "0 din 4 făcuți"));
         logout();
 
         login(ADMIN, PASSWORD);
@@ -46,7 +49,7 @@ class ClassTeacherE2eTest extends E2eBase {
         logout();
 
         login(email, "TestProf3!");
-        waitForText("Primii pași (1 din 4)");
+        wait.until(ExpectedConditions.textToBePresentInElementLocated(By.cssSelector("[data-testid='first-run']"), "1 din 4 făcuți"));
         open("/admin/content");
         waitForText(className);
         logout();

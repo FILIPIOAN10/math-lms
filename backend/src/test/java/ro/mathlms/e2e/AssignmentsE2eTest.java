@@ -63,6 +63,7 @@ class AssignmentsE2eTest extends E2eBase {
         new ApiSeeder(API_URL).confirmEmail(Mailbox.linkTo(email, "/verify-email"));
         admin.approve(email, "TEACHER");
         admin.giveClassTo(classId, email);
+        as(email, TEACHER_PASSWORD).finishTour();
         return email;
     }
 

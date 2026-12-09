@@ -244,7 +244,7 @@ class StudentTakesTestE2eTest extends E2eBase {
             take().choose("două șesimi");
             WebElement feedback = wait.until(ExpectedConditions.visibilityOfNestedElementsLocatedBy(
                     first, By.cssSelector("[data-testid='item-feedback']"))).get(0);
-            assertThat(feedback.getText()).contains("✗ Greșit — răspunsul corect e a), marcat cu ✓.")
+            assertThat(feedback.getText()).contains("Greșit — răspunsul corect e a), marcat mai sus.")
                     .contains("Rezolvare").contains("Aducem la numitorul 4");
             assertThat(feedback.findElement(By.cssSelector("[data-testid='item-mistake']")).getText())
                     .contains("De ce e greșit").contains("Ai adunat numărătorii și numitorii între ei.");

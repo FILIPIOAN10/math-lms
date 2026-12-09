@@ -40,7 +40,8 @@ class NewGradeAndMistakesE2eTest extends E2eBase {
         login(STUDENT, PASSWORD);
         WebElement notice = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
                 "//*[@data-testid='home-new-result'][contains(normalize-space(.), '" + quizTitle + "')]")));
-        assertThat(notice.getText()).contains("Nou");
+        // A row of "Pentru tine" carries the "Nou" badge; as Acasă's big card it says "Notă nouă" / "Note noi" instead
+        assertThat(notice.getText().toLowerCase()).containsAnyOf("nou", "note noi");
         wait.until(ExpectedConditions.textMatches(By.cssSelector("nav a[href='/quizzes']"), java.util.regex.Pattern.compile("\\d")));
         new StudentQuizzesPage(driver, wait).openResult(quizTitle);
 
