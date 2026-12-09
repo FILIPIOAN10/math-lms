@@ -75,6 +75,29 @@ class PlanProgressTest {
     }
 
     @Test
+    void aChaptersPracticeAndMiniTestWaitForGrileButItsLessonDoesNot() {
+        // No grile for chapter 2 yet (no handed-in test with them, none open for practice): only its lesson can be done.
+        List<Week> weeks = PlanProgress.withPractice(
+                List.of(week(1, step(LESSON, 1L), step(PRACTICE, 1L), step(MINI_TEST, 1L)),
+                        week(2, step(LESSON, 2L), step(PRACTICE, 2L), step(MINI_TEST, 2L), step(REVIEW, null), step(MOCK, null))),
+                Set.of(1L));
+
+        assertThat(weeks.get(0).items()).extracting(Item::available).containsExactly(true, true, true);
+        assertThat(weeks.get(1).items()).extracting(Item::available).containsExactly(true, false, false, true, true);
+    }
+
+    @Test
+    void doneAndAvailableAreKeptApart() {
+        Week chapter = week(1, step(LESSON, 1L), step(PRACTICE, 1L));
+        Week marked = PlanProgress.withPractice(PlanProgress.withDone(List.of(chapter), Map.of(1L, Set.of(PRACTICE))),
+                Set.of()).getFirst();
+
+        assertThat(marked.items()).extracting(Item::done).containsExactly(true, true);
+        assertThat(marked.items()).extracting(Item::available).containsExactly(true, false);
+        assertThat(step(LESSON, 1L).available()).isTrue(); // a plan fresh from the generator has everything available
+    }
+
+    @Test
     void theReviewAndTheMockPaperAreNeverMarked() {
         // Neither is a chapter's step: the review has its own count, a mock paper is never "done for the week".
         List<Week> weeks = PlanProgress.withDone(List.of(week(1, step(REVIEW, null), step(MOCK, null))),

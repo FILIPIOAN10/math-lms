@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 
 /**
@@ -136,27 +137,53 @@ public class ChapterPracticeService {
      * {@code onlyQuizId}: just that test's grile (checking one answer), null = every test.
      */
     private List<QuizItem> pool(User student, EnChapter chapter, List<QuizAttempt> attempts, Long onlyQuizId) {
+        List<QuizItem> pool = new ArrayList<>();
+        forEachGrila(student, attempts, onlyQuizId, (item, linked) -> {
+            if (linked.getId().equals(chapter.getId()) || Objects.equals(linked.getParentId(), chapter.getId())) {
+                pool.add(item);
+            }
+        });
+        return pool;
+    }
+
+    /**
+     * How many grile each chapter has for the student to practise, the same pool as {@link #practice} counted for every
+     * chapter in one pass (a sub-chapter's grile count for its parent too). The study plan leaves out a practice step
+     * there is nothing for; a chapter missing from the map has none.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, Integer> practiceCounts(User student) {
+        Map<Long, Integer> counts = new HashMap<>();
+        forEachGrila(student, attemptRepository.findByStudentIdOrderByStartedAtDesc(student.getId()), null, (item, linked) -> {
+            counts.merge(linked.getId(), 1, Integer::sum);
+            if (linked.getParentId() != null) {
+                counts.merge(linked.getParentId(), 1, Integer::sum);
+            }
+        });
+        return counts;
+    }
+
+    /** Every grilă of the tests the student may practise from that is linked to a chapter, with that chapter. */
+    private void forEachGrila(User student, List<QuizAttempt> attempts, Long onlyQuizId,
+                              BiConsumer<QuizItem, EnChapter> each) {
         Set<Long> quizIds = practicePool.quizIds(student, attempts, onlyQuizId);
         if (quizIds.isEmpty()) {
-            return List.of();
+            return;
         }
         Map<Long, List<QuizItem>> byQuiz = itemRepository.findByQuizIdIn(quizIds).stream()
                 .collect(Collectors.groupingBy(i -> i.getQuiz().getId()));
         EnChapterLinks.Snapshot links = enChapterLinks.snapshot();
-        List<QuizItem> pool = new ArrayList<>();
         for (List<QuizItem> items : byQuiz.values()) {
             List<QuizItem> ordered = items.stream().sorted(Comparator.comparingInt(QuizItem::getPosition)).toList();
             EnChapterLinks.Resolved resolved = links.resolve(ordered); // the numbering needs every question of the quiz
             for (QuizItem item : ordered) {
                 if (item.getType() != QuizItemType.SINGLE_CHOICE) continue; // checked at once only when it is a grilă
                 EnChapter linked = resolved.itemChapter(item);
-                if (linked != null && (linked.getId().equals(chapter.getId())
-                        || Objects.equals(linked.getParentId(), chapter.getId()))) {
-                    pool.add(item);
+                if (linked != null) {
+                    each.accept(item, linked);
                 }
             }
         }
-        return pool;
     }
 
     /** Whether the student's latest answer to each question (test, practice or daily review) was right. */

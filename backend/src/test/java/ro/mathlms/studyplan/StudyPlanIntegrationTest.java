@@ -311,6 +311,49 @@ class StudyPlanIntegrationTest {
                 .containsOnly(false);
     }
 
+    /** type -> available for the plan's steps of one chapter. */
+    private static Map<String, Boolean> availableOf(JsonNode plan, long chapterId) {
+        Map<String, Boolean> steps = new LinkedHashMap<>();
+        for (JsonNode week : plan.get("weeks")) {
+            for (JsonNode item : week.get("items")) {
+                if (!item.get("chapterId").isNull() && item.get("chapterId").asLong() == chapterId) {
+                    steps.put(item.get("type").asString(), item.get("available").asBoolean());
+                }
+            }
+        }
+        return steps;
+    }
+
+    /** A published test of the student's class, open for practice, with one grilă linked to the chapter. */
+    private void openForPractice(long chapterId) throws Exception {
+        long quizId = json(send(post("/api/admin/quizzes"), ADMIN,
+                Map.of("title", "Exersare deschisă " + System.nanoTime(), "schoolClassId", classId))
+                .andExpect(status().isCreated())).get("id").asLong();
+        send(post("/api/admin/quizzes/" + quizId + "/items"), ADMIN, Map.of(
+                "type", "SINGLE_CHOICE", "position", 0, "points", 5, "statement", "Întrebarea de exersat",
+                "options", List.of(Map.of("position", 0, "text", "bun", "correct", true),
+                        Map.of("position", 1, "text", "greșit", "correct", false)),
+                "enChapterId", chapterId)).andExpect(status().isCreated());
+        jdbc.update("update quizzes set practice_allowed = true where id = ?", quizId);
+        send(post("/api/admin/quizzes/" + quizId + "/publish"), ADMIN, Map.of()).andExpect(status().isOk());
+    }
+
+    @Test
+    void aChaptersPracticeWaitsUntilTheStudentHasGrileToPractise() throws Exception {
+        answerTwentyGrile(List.of("A1", "G5"), List.of("A1"));
+        JsonNode plan = json(send(put("/api/quiz/en-goal"), as(student), Map.of("targetGrade", 10))
+                .andExpect(status().isOk()));
+        // A chapter the student never met: no handed-in grile there, so only its lesson can be done for now.
+        long unseen = plannedChapters(plan).stream().filter(id -> !id.equals(chapters.get("G5"))).findFirst().orElseThrow();
+        assertThat(availableOf(plan, unseen)).containsExactly(
+                Map.entry("LESSON", true), Map.entry("PRACTICE", false), Map.entry("MINI_TEST", false));
+
+        openForPractice(unseen);
+
+        assertThat(availableOf(json(mockMvc.perform(get("/api/quiz/study-plan").with(as(student)))), unseen).values())
+                .containsOnly(true);
+    }
+
     @Test
     void onlyAChaptersOwnStepsCanBeMarkedAndOnlyOnAChapterThatExists() throws Exception {
         long chapter = chapters.get("A1");

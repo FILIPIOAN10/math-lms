@@ -71,16 +71,21 @@ public final class StudyPlanGenerator {
 
     /**
      * Something to do. {@code chapterId}, {@code code} and {@code title} are null for a mock paper and the review.
-     * {@code done}: the student did it lately ({@link PlanProgress}); a plan fresh from here has nothing done.
+     * {@code done}: the student did it lately; {@code available} false: a chapter's practice or mini test with no grile
+     * for the student yet ({@link PlanProgress}). A plan fresh from here has nothing done and everything available.
      */
-    public record Item(ItemType type, Long chapterId, String code, String title, boolean done) {
+    public record Item(ItemType type, Long chapterId, String code, String title, boolean done, boolean available) {
 
         public Item(ItemType type, Long chapterId, String code, String title) {
-            this(type, chapterId, code, title, false);
+            this(type, chapterId, code, title, false, true);
         }
 
         Item withDone(boolean isDone) {
-            return new Item(type, chapterId, code, title, isDone);
+            return new Item(type, chapterId, code, title, isDone, available);
+        }
+
+        Item withAvailable(boolean isAvailable) {
+            return new Item(type, chapterId, code, title, done, isAvailable);
         }
     }
 

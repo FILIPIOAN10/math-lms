@@ -13,6 +13,7 @@ import ro.mathlms.mastery.EnMasteryService.EnChapterMasteryDto;
 import ro.mathlms.mastery.EnPrediction;
 import ro.mathlms.mastery.EnPredictionCalculator;
 import ro.mathlms.mastery.EnPredictionService;
+import ro.mathlms.review.ChapterPracticeService;
 import ro.mathlms.studyplan.EnGoalService.Goal;
 import ro.mathlms.studyplan.EnGoalService.Snapshot;
 import ro.mathlms.studyplan.StudyPlanGenerator.ChapterInput;
@@ -74,16 +75,19 @@ public class StudyPlanService {
     private final EnChapterRepository chapterRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final SchoolClassRepository schoolClassRepository;
+    private final ChapterPracticeService chapterPractice;
 
     public StudyPlanService(EnMasteryService masteryService, EnPredictionService predictionService,
                             EnGoalService goalService, EnChapterRepository chapterRepository,
-                            EnrollmentRepository enrollmentRepository, SchoolClassRepository schoolClassRepository) {
+                            EnrollmentRepository enrollmentRepository, SchoolClassRepository schoolClassRepository,
+                            ChapterPracticeService chapterPractice) {
         this.masteryService = masteryService;
         this.predictionService = predictionService;
         this.goalService = goalService;
         this.chapterRepository = chapterRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.schoolClassRepository = schoolClassRepository;
+        this.chapterPractice = chapterPractice;
     }
 
     @Transactional(readOnly = true)
@@ -121,7 +125,9 @@ public class StudyPlanService {
                 : GoalPace.expectedToday(goal.setOn(), goal.baseline(), examDate, goal.target(), today);
         boolean behind = goal != null
                 && GoalPace.behind(goal.setOn(), goal.baseline(), examDate, goal.target(), prediction.grade(), today);
-        List<Week> weeks = PlanProgress.withDone(plan.weeks(), goalService.doneSteps(student.getId()));
+        List<Week> weeks = PlanProgress.withPractice(
+                PlanProgress.withDone(plan.weeks(), goalService.doneSteps(student.getId())),
+                chapterPractice.practiceCounts(student).keySet());
         return new StudyPlanDto(examDate, plan.daysLeft(), target, prediction.grade(), prediction.low(), prediction.high(),
                 prediction.answers(), prediction.answersNeeded(), plan.mode(), behind, expected, weeks,
                 goalService.history(student.getId()), pins, StudyPlanGenerator.PRACTICE_QUESTIONS);

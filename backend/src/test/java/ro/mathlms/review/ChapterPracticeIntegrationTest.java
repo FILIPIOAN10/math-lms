@@ -29,6 +29,7 @@ import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -129,6 +130,25 @@ class ChapterPracticeIntegrationTest {
         assertThat(practice.code()).isEqualTo(fractii.getCode());
         assertThat(practice.available()).isEqualTo(2);
         assertThat(ids(practice)).containsExactly(wrong.getId(), right.getId()).doesNotContain(other.getId());
+    }
+
+    /** The study plan asks which chapters have grile at all: the same pool, counted for every chapter in one pass. */
+    @Test
+    void countsTheGrileOfEveryChapterAndASubChaptersForItsParentToo() {
+        EnChapter parti = new EnChapter("S" + fractii.getCode().substring(1), "Părți din fracție", EnArea.ALGEBRA, 902, null);
+        parti.placeIn(fractii.getId(), null);
+        parti = chapterRepository.save(parti);
+        Quiz quiz = test("Simulare", false);
+        QuizItem right = grila(quiz, 1, fractii);
+        QuizItem wrong = grila(quiz, 2, parti);
+        grila(quiz, 3, radicali);
+        handIn(quiz, right, wrong);
+        grila(test("Tema de mâine", false), 1, radicali); // not written yet: gives nothing away
+
+        Map<Long, Integer> counts = service.practiceCounts(ana);
+
+        assertThat(counts).containsEntry(fractii.getId(), 2).containsEntry(parti.getId(), 1)
+                .containsEntry(radicali.getId(), 1);
     }
 
     @Test
