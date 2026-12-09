@@ -159,6 +159,8 @@ public class CalendarService {
                 long weekDays = Math.max(1, Duration.between(week.start().atStartOfDay(ZONE), week.end().plusDays(1).atStartOfDay(ZONE)).toDays());
                 for (int i = 0; i < week.items().size(); i++) {
                     Item item = week.items().get(i);
+                    // Done already, or a practice still waiting for grile: no task that day (the plan says why).
+                    if (item.done() || !item.available()) continue;
                     LocalDate day = week.start().plusDays(i % weekDays);
                     if (day.isBefore(from) || day.isAfter(to)) continue;
                     String title = childLabel + studyTaskTitle(item);

@@ -354,6 +354,35 @@ class StudyPlanIntegrationTest {
                 .containsOnly(true);
     }
 
+    /** The plan's events in the calendar for one chapter, as step names: the home page's week reads them too. */
+    private List<String> calendarSteps(long chapterId) throws Exception {
+        String code = chapters.entrySet().stream().filter(e -> e.getValue() == chapterId).findFirst().orElseThrow().getKey();
+        LocalDate today = LocalDate.now(ZONE);
+        List<String> steps = new ArrayList<>();
+        for (JsonNode event : json(mockMvc.perform(get("/api/calendar/events").param("from", today.toString())
+                .param("to", today.plusDays(91).toString()).with(as(student))).andExpect(status().isOk()))) {
+            if (event.get("type").asString().equals("STUDY_PLAN") && event.get("description").asString().startsWith(code + " · ")) {
+                steps.add(event.get("title").asString().replaceFirst(" · .*", ""));
+            }
+        }
+        return steps;
+    }
+
+    @Test
+    void theCalendarLeavesOutTheStepsDoneAndThoseWaitingForGrile() throws Exception {
+        answerTwentyGrile(List.of("A1", "G5"), List.of("A1"));
+        JsonNode plan = json(send(put("/api/quiz/en-goal"), as(student), Map.of("targetGrade", 10))
+                .andExpect(status().isOk()));
+        // A chapter never met has no grile to practise yet: only its lesson is a day's task.
+        long unseen = plannedChapters(plan).stream().filter(id -> !id.equals(chapters.get("G5"))).findFirst().orElseThrow();
+        assertThat(calendarSteps(unseen)).containsOnly("Plan EN: Lecție");
+
+        long first = plannedChapters(plan).getFirst();
+        assertThat(calendarSteps(first)).contains("Plan EN: Lecție");
+        markStep(first, "LESSON").andExpect(status().isNoContent());
+        assertThat(calendarSteps(first)).doesNotContain("Plan EN: Lecție");
+    }
+
     @Test
     void onlyAChaptersOwnStepsCanBeMarkedAndOnlyOnAChapterThatExists() throws Exception {
         long chapter = chapters.get("A1");
