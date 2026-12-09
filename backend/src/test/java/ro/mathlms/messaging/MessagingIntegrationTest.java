@@ -205,6 +205,58 @@ class MessagingIntegrationTest {
     }
 
     @Test
+    void withParentMessagesOffNeitherTheParentNorTheTeacherIsOfferedTheOtherInMesajNou() throws Exception {
+        User parent = anasParent();
+        setParentMessages(teacher, false);
+
+        assertThat(contactIds(parent)).doesNotContain(teacher.getId());
+        assertThat(contactIds(teacher)).contains(ana.getId()).doesNotContain(parent.getId());
+
+        setParentMessages(teacher, true);
+        assertThat(contactIds(parent)).contains(teacher.getId());
+        assertThat(contactIds(teacher)).contains(ana.getId(), parent.getId());
+    }
+
+    @Test
+    void aParentIsToldTheTeacherTakesNoParentMessagesNowWhileTheTeacherCanStillAnswer() throws Exception {
+        User parent = anasParent();
+        String body = "{\"teacherId\":" + teacher.getId() + ",\"studentId\":" + ana.getId() + "}";
+        long id = json(mockMvc.perform(post("/api/messages/conversations").with(as(parent)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())).get("id").asLong();
+        send(id, parent, "Are temă de recuperat?").andExpect(status().isCreated());
+
+        setParentMessages(teacher, false);
+        String refused = send(id, parent, "Mulțumesc.").andExpect(status().isConflict())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(refused).isEqualTo("Profesorul nu primește acum mesaje de la părinți.");
+        send(id, teacher, "Da, fișa 3.").andExpect(status().isCreated());
+        mockMvc.perform(get("/api/messages/conversations/" + id + "/messages").with(as(parent))).andExpect(status().isOk());
+    }
+
+    /** A parent linked to Ana, the student of the teacher's class. */
+    private User anasParent() {
+        User parent = userRepository.save(new User("par-ana-" + System.nanoTime() + "@scoala.ro", "Părinte Ana", Role.PARENT));
+        ana.linkParent(parent);
+        ana = userRepository.save(ana);
+        return parent;
+    }
+
+    private void setParentMessages(User who, boolean on) {
+        User fresh = userRepository.findById(who.getId()).orElseThrow();
+        fresh.setMessagingPreferences(on, false, null);
+        userRepository.save(fresh);
+    }
+
+    /** The user ids „Mesaj nou” offers this user. */
+    private List<Long> contactIds(User who) throws Exception {
+        List<Long> ids = new ArrayList<>();
+        json(mockMvc.perform(get("/api/messages/contacts").with(as(who))).andExpect(status().isOk()))
+                .forEach(contact -> ids.add(contact.get("id").asLong()));
+        return ids;
+    }
+
+    @Test
     void aStudentCannotOpenAConversationWithATeacherWhoDoesNotTeachThem() throws Exception {
         String body = "{\"teacherId\":" + teacher.getId() + "}";
         mockMvc.perform(post("/api/messages/conversations").with(as(outsider)).with(csrf())

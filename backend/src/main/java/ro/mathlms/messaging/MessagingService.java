@@ -87,37 +87,41 @@ public class MessagingService {
         Map<String, ContactDto> result = new LinkedHashMap<>();
         if (actor.getRole() == Role.STUDENT) {
             for (Enrollment enrollment : enrollments.findByStudentIdFetchClass(actor.getId())) {
-                addTeacher(result, enrollment.getSchoolClass().getTeacherId(), null);
+                addTeacher(result, enrollment.getSchoolClass().getTeacherId(), null, false);
                 for (Long coTeacher : schoolClasses.findCoTeacherIds(enrollment.getSchoolClass().getId())) {
-                    addTeacher(result, coTeacher, null);
+                    addTeacher(result, coTeacher, null, false);
                 }
             }
         } else if (actor.getRole() == Role.PARENT) {
             for (User child : users.findByParentIdOrderByFullName(actor.getId())) {
                 for (Enrollment enrollment : enrollments.findByStudentIdFetchClass(child.getId())) {
-                    addTeacher(result, enrollment.getSchoolClass().getTeacherId(), child.getId());
+                    addTeacher(result, enrollment.getSchoolClass().getTeacherId(), child.getId(), true);
                     for (Long coTeacher : schoolClasses.findCoTeacherIds(enrollment.getSchoolClass().getId())) {
-                        addTeacher(result, coTeacher, child.getId());
+                        addTeacher(result, coTeacher, child.getId(), true);
                     }
                 }
             }
         } else if (isTeacher(actor.getRole())) {
+            // Parents only while this teacher takes messages from them: a conversation with one is refused otherwise
+            boolean parents = actor.isMessagesFromParents();
             for (SchoolClass schoolClass : schoolClasses.findAllTaughtBy(actor.getId())) {
                 for (Enrollment enrollment : enrollments.findBySchoolClassIdFetchStudent(schoolClass.getId())) {
                     User student = enrollment.getStudent();
                     addContact(result, student, student.getId(), null);
                     User parent = student.getParent();
-                    if (parent != null && parent.isMessagesFromParents()) addContact(result, parent, student.getId(), parent.getOfficeHoursNote());
+                    if (parents && parent != null) addContact(result, parent, student.getId(), null);
                 }
             }
         }
         return result.values().stream().sorted(Comparator.comparing(ContactDto::fullName, String.CASE_INSENSITIVE_ORDER)).toList();
     }
 
-    private void addTeacher(Map<String, ContactDto> result, Long teacherId, Long studentId) {
+    /** A teacher of the actor's (or their child's) class; for a parent, only while the teacher takes messages from parents. */
+    private void addTeacher(Map<String, ContactDto> result, Long teacherId, Long studentId, boolean forParent) {
         if (teacherId == null) return;
         User teacher = users.findById(teacherId).orElse(null);
-        if (teacher != null && !teacher.isErased() && isTeacher(teacher.getRole())) {
+        if (teacher != null && !teacher.isErased() && isTeacher(teacher.getRole())
+                && (!forParent || teacher.isMessagesFromParents())) {
             addContact(result, teacher, studentId, teacher.getOfficeHoursNote());
         }
     }

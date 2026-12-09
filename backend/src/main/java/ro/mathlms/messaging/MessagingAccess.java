@@ -115,7 +115,10 @@ public class MessagingAccess {
         requireCanRead(actor, conversation);
         if (actor.getRole() == Role.PARENT) {
             User teacher = user(conversation.getTeacherId());
-            if (!teacher.isMessagesFromParents()) notFound();
+            // The conversation stays theirs to read; writing waits until the teacher takes parent messages again
+            if (!teacher.isMessagesFromParents()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Profesorul nu primește acum mesaje de la părinți.");
+            }
             if (teacher.isParentsOfficeHoursOnly()) {
                 var local = clock.instant().atZone(BUCHAREST);
                 boolean workday = local.getDayOfWeek() != DayOfWeek.SATURDAY && local.getDayOfWeek() != DayOfWeek.SUNDAY;
