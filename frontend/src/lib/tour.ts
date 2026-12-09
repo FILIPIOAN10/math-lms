@@ -8,6 +8,11 @@ export interface TourStep {
   anchor: string
   title: string
   body: string
+  /**
+   * Where the same thing is on a screen that hides `anchor` (a menu group has no heading on a tablet's rail, a phone
+   * keeps it under "Mai mult"), tried in order, each with the words for that place.
+   */
+  fallbacks?: { anchor: string; body: string }[]
 }
 
 const TOURS: Record<Role, TourStep[]> = {
@@ -15,7 +20,18 @@ const TOURS: Record<Role, TourStep[]> = {
   STUDENT: [
     { anchor: '/quizzes', title: 'Testele mele', body: 'Aici găsești temele de făcut și notele tale.' },
     { anchor: '/review', title: 'Recapitulare', body: 'Câteva întrebări pe zi din ce ai greșit, ca să nu uiți.' },
-    { anchor: 'group:Examen EN', title: 'Examen EN', body: 'Simularea, planul, capitolele și progresul tău. Apasă ca să le deschizi.' },
+    {
+      anchor: 'group:Examen EN',
+      title: 'Examen EN',
+      body: 'Simularea, planul, capitolele și progresul tău. Apasă ca să le deschizi.',
+      fallbacks: [
+        { anchor: '/plan', body: 'Planul tău până la EN. Lângă el: simularea, capitolele EN și progresul tău.' },
+        {
+          anchor: 'more',
+          body: 'Sub „Mai mult” e Examen EN: planul tău, simularea, capitolele și progresul. Tot acolo: calendarul și paginile de exersat.',
+        },
+      ],
+    },
     { anchor: 'bell', title: 'Notificări', body: 'Clopoțelul te anunță când ai o temă nouă sau o notă.' },
   ],
   PARENT: [

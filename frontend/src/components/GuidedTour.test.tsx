@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { GuidedTour } from '@/components/GuidedTour'
-import { tourAllowedOn, type TourStep } from '@/lib/tour'
+import { tourAllowedOn, tourSteps, type TourStep } from '@/lib/tour'
 
 const STEPS: TourStep[] = [
   { anchor: 'a', title: 'Primul', body: 'Despre primul.' },
@@ -50,6 +50,40 @@ describe('GuidedTour', () => {
     expect(screen.queryByText('Primul')).not.toBeInTheDocument()
   })
 
+  it('a stop hidden on this screen uses the first other place that is on it, with the words for that place', async () => {
+    // jsdom lays nothing out, so here "on screen" is "not hidden".
+    const had = Object.getOwnPropertyDescriptor(Element.prototype, 'checkVisibility')
+    Object.defineProperty(Element.prototype, 'checkVisibility', {
+      configurable: true,
+      writable: true,
+      value(this: Element) {
+        return !(this as HTMLElement).hidden
+      },
+    })
+    try {
+      render(
+        <>
+          <button data-tour="group:Examen EN" hidden>Examen EN</button>
+          <button data-tour="more">Mai mult</button>
+          <GuidedTour
+            steps={[{
+              anchor: 'group:Examen EN', title: 'Examen EN', body: 'În meniul din stânga.',
+              fallbacks: [{ anchor: '/plan', body: 'Pe bara cu iconițe.' }, { anchor: 'more', body: 'Sub „Mai mult”.' }],
+            }]}
+            onDone={vi.fn()}
+          />
+        </>,
+      )
+      expect(await screen.findByText('Sub „Mai mult”.')).toBeInTheDocument()
+      expect(screen.getByText('1 din 1')).toBeInTheDocument()
+      expect(screen.queryByText('În meniul din stânga.')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Mai mult' })).toHaveClass('ring-primary')
+    } finally {
+      if (had) Object.defineProperty(Element.prototype, 'checkVisibility', had)
+      else delete (Element.prototype as Partial<Element>).checkVisibility
+    }
+  })
+
   it('with no stop on the page it shows nothing and does not count as seen', () => {
     const onDone = vi.fn()
     render(<GuidedTour steps={STEPS} onDone={onDone} />)
@@ -62,5 +96,13 @@ describe('tourAllowedOn', () => {
   it('waits on a test being taken', () => {
     expect(tourAllowedOn('/quizzes/4/take')).toBe(false)
     expect(tourAllowedOn('/')).toBe(true)
+  })
+})
+
+describe("the student's tour", () => {
+  it('finds Examen EN on every screen: the menu group, the tablet rail\'s plan link, the phone\'s "Mai mult"', () => {
+    const en = tourSteps('STUDENT').find((s) => s.title === 'Examen EN')!
+    expect([en.anchor, ...(en.fallbacks ?? []).map((f) => f.anchor)]).toEqual(['group:Examen EN', '/plan', 'more'])
+    expect(en.fallbacks?.find((f) => f.anchor === 'more')?.body).toMatch(/Mai mult/)
   })
 })

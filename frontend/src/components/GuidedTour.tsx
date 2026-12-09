@@ -14,10 +14,15 @@ function visibleAnchor(anchor: string): HTMLElement | null {
   return all.find((el) => (typeof el.checkVisibility === 'function' ? el.checkVisibility() : true)) ?? null
 }
 
+/** Each step at its anchor, or else at the first of its fallbacks on screen (told with that place's words). */
 function findStops(steps: TourStep[]): Stop[] {
   return steps.flatMap((step) => {
-    const el = visibleAnchor(step.anchor)
-    return el ? [{ step, el }] : []
+    const places = [{ anchor: step.anchor, body: step.body }, ...(step.fallbacks ?? [])]
+    for (const place of places) {
+      const el = visibleAnchor(place.anchor)
+      if (el) return [{ step: { ...step, body: place.body }, el }]
+    }
+    return []
   })
 }
 
@@ -25,9 +30,9 @@ const HIGHLIGHT = ['ring-2', 'ring-primary', 'ring-offset-2']
 
 /**
  * A4: the first-visit tour — a bubble next to each stop of the menu ("1 din 4", Înapoi / Următorul / Sari peste).
- * The stops are looked up once the page is drawn; one missing on this screen (a link hidden under "Mai mult") is
- * skipped, and with none at all nothing shows and nothing counts as seen. Escape skips it too. `onDone` runs once,
- * when it is finished or skipped.
+ * The stops are looked up once the page is drawn; a stop not on this screen goes to its fallback that is (the phone's
+ * "Mai mult" for a menu group), one with none is skipped, and with no stop at all nothing shows and nothing counts as
+ * seen. Escape skips it too. `onDone` runs once, when it is finished or skipped.
  */
 export function GuidedTour({ steps, onDone }: { steps: TourStep[]; onDone: () => void }) {
   const [stops, setStops] = useState<Stop[] | null>(null)

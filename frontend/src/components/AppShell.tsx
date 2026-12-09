@@ -182,6 +182,7 @@ function TabBar({ role, counts, pathname }: { role: Role; counts: Counts; pathna
               type="button"
               aria-expanded={open}
               aria-controls={menuId}
+              data-tour="more"
               data-current={currentInMore ? 'true' : undefined}
               onClick={() => setOpen((o) => !o)}
               className={cn(TAB_CLASS, currentInMore || open ? 'text-primary' : 'text-muted-foreground')}
