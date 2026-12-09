@@ -45,6 +45,10 @@ describe('digits, J / K and Enter', () => {
     expect(gradingKey(press('Enter'), false)).toBe('finish')
     expect(gradingKey(press('Enter', {}, document.createElement('button')), false)).toBeNull()
   })
+
+  it('Enter held down finishes once: its repeats would finalise the next paper unseen', () => {
+    expect(gradingKey(press('Enter', { repeat: true }), false)).toBeNull()
+  })
 })
 
 /** Two questions worth 2 p and 3 p, as PointsPicker draws them; `picked` = the first one's points. */

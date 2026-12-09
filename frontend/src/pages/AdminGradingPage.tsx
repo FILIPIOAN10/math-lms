@@ -299,14 +299,26 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
     else setError('Unele punctaje sau comentarii nu s-au salvat. Verifică întrebările marcate, apoi ieși.')
   }
 
-  /** "Finalizează": first whatever is still being typed, then the grade itself. */
+  /**
+   * "Finalizează": first whatever is still being typed, then the grade itself. Taken at once, before the flush: a second
+   * click or Enter while the last comment is saved would finalise the paper twice (the grade announced twice).
+   */
+  const finishing = useRef(false)
   async function finish(then: 'list' | 'next') {
+    if (finishing.current) return
+    finishing.current = true
+    setFinalizing(true)
     setError(null)
-    if (!(await flushAll())) {
-      setError('Unele punctaje sau comentarii nu s-au salvat. Verifică întrebările marcate, apoi finalizează.')
-      return
+    try {
+      if (!(await flushAll())) {
+        setError('Unele punctaje sau comentarii nu s-au salvat. Verifică întrebările marcate, apoi finalizează.')
+        return
+      }
+      await finalize(then)
+    } finally {
+      finishing.current = false
+      setFinalizing(false)
     }
-    await finalize(then)
   }
 
   /** A grade the server accepted: shown on the page without fetching the paper again. */

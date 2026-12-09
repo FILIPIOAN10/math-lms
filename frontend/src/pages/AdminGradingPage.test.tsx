@@ -213,6 +213,24 @@ describe('AdminGradingPage', () => {
     expect(api.gradeOpenItem.mock.invocationCallOrder[0]).toBeLessThan(api.finalizeGrading.mock.invocationCallOrder[0])
   })
 
+  it('finalises once when Finalizează is pressed again while the last comment is being saved', async () => {
+    const d = detail()
+    d.items[0] = { ...d.items[0], awardedPoints: 3 }
+    const saving: Array<(value: undefined) => void> = []
+    api.gradeOpenItem.mockImplementation(() => new Promise<undefined>((resolve) => saving.push(resolve)))
+    api.finalizeGrading.mockResolvedValue(undefined)
+    await openAttempt(d)
+
+    await userEvent.type(screen.getByLabelText('Comentariu pentru elev (opțional)'), 'Bine')
+    await userEvent.click(screen.getByTestId('grade-finalize'))
+    await userEvent.click(screen.getByTestId('grade-finalize')) // nothing seems to happen while the comment is saved
+    await act(async () => saving.forEach((done) => done(undefined)))
+
+    await waitFor(() => expect(api.finalizeGrading).toHaveBeenCalledWith(50))
+    await act(async () => undefined)
+    expect(api.finalizeGrading).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps a failed save on screen and retries it', async () => {
     api.gradeOpenItem.mockRejectedValueOnce(Object.assign(new Error('x'), { status: 500, body: 'Serverul nu răspunde.' }))
     await openAttempt()

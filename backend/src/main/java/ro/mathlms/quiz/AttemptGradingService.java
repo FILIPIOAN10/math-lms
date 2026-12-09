@@ -176,10 +176,14 @@ public class AttemptGradingService {
         }
     }
 
-    /** Profesorul închide corectura, validând că toate subiectele OPEN au fost notate. */
+    /**
+     * Profesorul închide corectura, validând că toate subiectele OPEN au fost notate. The paper's row is locked first:
+     * a second "Finalizează" for the same paper (double click, Enter again) waits for this one and is then refused as
+     * already graded, instead of announcing the grade twice (audit 2026-12-09 M2).
+     */
     @Transactional
     public void finalizeGrading(Long attemptId) {
-        QuizAttempt attempt = attemptRepository.findById(attemptId)
+        QuizAttempt attempt = attemptRepository.findByIdForUpdate(attemptId)
                 .orElseThrow(() -> new QuizNotFoundException("QuizAttempt", attemptId));
 
         if (attempt.getStatus() != QuizAttemptStatus.SUBMITTED) {

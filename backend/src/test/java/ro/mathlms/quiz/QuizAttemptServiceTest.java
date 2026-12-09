@@ -641,6 +641,7 @@ class QuizAttemptServiceTest {
         ItemResponse response = new ItemResponse(attempt, item);
         response.addPhoto("poza.jpg", java.time.Instant.EPOCH);
         when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
+        when(attemptRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(attempt)); // finalising locks the paper
         when(itemRepository.findById(item.getId())).thenReturn(Optional.of(item));
         when(itemRepository.findByQuizIdOrderByPosition(10L)).thenReturn(List.of(singleChoice(100L, 5), item));
         when(responseRepository.findByAttemptIdAndItemId(50L, item.getId())).thenReturn(Optional.of(response));
@@ -948,7 +949,7 @@ class QuizAttemptServiceTest {
         when(attempt.getStatus()).thenReturn(QuizAttemptStatus.SUBMITTED);
         when(attempt.getQuiz()).thenReturn(quiz);
         when(attempt.getStudent()).thenReturn(student);
-        when(attemptRepository.findById(1L)).thenReturn(Optional.of(attempt));
+        when(attemptRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(attempt));
 
         QuizItem item = mock(QuizItem.class);
         when(item.getId()).thenReturn(2L);
@@ -981,7 +982,7 @@ class QuizAttemptServiceTest {
         QuizAttempt attempt = mock(QuizAttempt.class);
         when(attempt.getStatus()).thenReturn(QuizAttemptStatus.SUBMITTED);
         when(attempt.getQuiz()).thenReturn(quiz);
-        when(attemptRepository.findById(1L)).thenReturn(Optional.of(attempt));
+        when(attemptRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(attempt));
 
         QuizItem item = mock(QuizItem.class);
         when(item.getId()).thenReturn(2L);

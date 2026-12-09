@@ -31,12 +31,13 @@ function pressable(target: EventTarget | null): boolean {
 }
 
 export function gradingKey(
-  e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'target'> & { defaultPrevented?: boolean },
+  e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'target'> & { defaultPrevented?: boolean; repeat?: boolean },
   dialogOpen: boolean,
 ): GradingKey | null {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || dialogOpen || isTypingTarget(e.target)) return null
   if (/^[0-9]$/.test(e.key)) return { kind: 'points', value: Number(e.key) }
-  if (e.key === 'Enter') return pressable(e.target) ? null : 'finish'
+  // Held down, Enter repeats: each repeat would finalise the next paper before anyone looked at it.
+  if (e.key === 'Enter') return pressable(e.target) || e.repeat ? null : 'finish'
   return KEYS[e.key.toLowerCase()] ?? null
 }
 
