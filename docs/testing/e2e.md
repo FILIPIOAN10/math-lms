@@ -65,6 +65,10 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
 - `QuizFlowE2eTest`: quiz creat prin REST (`ApiSeeder`) → elevul îl dă (grilă + poză) → profesorul
   corectează → elevul vede 13 / 15. Fiecare rulare creează un quiz nou „E2E flow <timp>" (nu se șterg;
   un quiz cu încercări nu poate fi șters).
+- `TeacherStudentParentJourneyE2eTest`: traseul cap-coadă al ghidului, cu conturi noi (Mailpit): clasă + link → elevul se
+  înscrie (turul de început) → Invită părintele → profesorul face testul (grilă, numeric, cu rezolvare) și îl dă ca temă →
+  elevul îl dă cu poză → corectură cu comentariu → clopoțelul și rezultatul elevului → clopoțelul, „Ultima notă” și lucrarea
+  la părinte → „Întreabă profesorul” → răspuns în Mesaje → „Văzut” de ambele părți. Testele se numesc „E2E traseu …”.
 - `LoginE2eTest`: login admin/elev + logout real prin UI.
 - `QuizVisibilityE2eTest`: quiz asignat unei clase → invizibil elevului neînscris, apare după înscriere.
 - `QuizFlowE2eTest` verifică și statisticile profesorului (media `13.0 / 15 p (87%)`) și `/progress` al elevului (`13 / 15 (87%)`).
