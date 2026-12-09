@@ -233,12 +233,43 @@ abstract class E2eBase {
      * the sign-up and the link from the confirmation email. Returns the class id.
      */
     protected long newStudent(String fullName, String email, String password) {
-        ApiSeeder admin = new ApiSeeder(API_URL);
-        admin.login(ADMIN, PASSWORD);
-        long classId = admin.createClass("E2E invitatie " + System.nanoTime());
-        new ApiSeeder(API_URL).signUp(admin.classInvite(classId, 1), fullName, email, password);
-        new ApiSeeder(API_URL).confirmEmail(Mailbox.linkTo(email, "/verify-email"));
+        long classId = signedIn(ADMIN, PASSWORD).createClass("E2E invitatie " + System.nanoTime());
+        newClassmate(classId, fullName, email, password);
         return classId;
+    }
+
+    /** Another student of the class, signed up through its invite link and confirmed from the email. */
+    protected void newClassmate(long classId, String fullName, String email, String password) {
+        new ApiSeeder(API_URL).signUp(signedIn(ADMIN, PASSWORD).classInvite(classId, 1), fullName, email, password);
+        new ApiSeeder(API_URL).confirmEmail(Mailbox.linkTo(email, "/verify-email"));
+    }
+
+    /**
+     * A new teacher (invite, sign-up, confirmation, approval) who is given the class and is past the welcome tour.
+     * Returns their email.
+     */
+    protected String newTeacher(long classId, String fullName, String password) {
+        ApiSeeder admin = signedIn(ADMIN, PASSWORD);
+        String email = freshEmail("prof");
+        new ApiSeeder(API_URL).signUp(admin.teacherInvite(), fullName, email, password);
+        new ApiSeeder(API_URL).confirmEmail(Mailbox.linkTo(email, "/verify-email"));
+        admin.approve(email, "TEACHER");
+        admin.giveClassTo(classId, email);
+        signedIn(email, password).finishTour();
+        return email;
+    }
+
+    /** The child's parent, signed up through „Invită părintele” and confirmed from the email: linked to the child. */
+    protected void newParent(String childEmail, String fullName, String email, String password) {
+        new ApiSeeder(API_URL).signUp(signedIn(ADMIN, PASSWORD).parentInvite(childEmail), fullName, email, password);
+        new ApiSeeder(API_URL).confirmEmail(Mailbox.linkTo(email, "/verify-email"));
+    }
+
+    /** An API client signed in as this user. */
+    protected static ApiSeeder signedIn(String email, String password) {
+        ApiSeeder client = new ApiSeeder(API_URL);
+        client.login(email, password);
+        return client;
     }
 
     /** A small generated PNG (a photographed solution, a figure) - no binary file in the repo. */

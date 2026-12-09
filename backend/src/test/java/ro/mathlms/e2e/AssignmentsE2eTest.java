@@ -64,25 +64,12 @@ class AssignmentsE2eTest extends E2eBase {
 
     /** One more student in the class, signed up with its own invite link. */
     private void anotherStudent(long classId, String fullName, String email) {
-        new ApiSeeder(API_URL).signUp(admin.classInvite(classId, 1), fullName, email, STUDENT_PASSWORD);
-        new ApiSeeder(API_URL).confirmEmail(Mailbox.linkTo(email, "/verify-email"));
+        newClassmate(classId, fullName, email, STUDENT_PASSWORD);
     }
 
-    /** A new teacher (invite, sign-up, confirmation, approval) who is given this class. */
+    /** A new teacher who is given this class. */
     private String teacherOf(long classId) {
-        String email = freshEmail("prof");
-        new ApiSeeder(API_URL).signUp(admin.teacherInvite(), "Profesor Teme", email, TEACHER_PASSWORD);
-        new ApiSeeder(API_URL).confirmEmail(Mailbox.linkTo(email, "/verify-email"));
-        admin.approve(email, "TEACHER");
-        admin.giveClassTo(classId, email);
-        as(email, TEACHER_PASSWORD).finishTour();
-        return email;
-    }
-
-    private ApiSeeder as(String email, String password) {
-        ApiSeeder client = new ApiSeeder(API_URL);
-        client.login(email, password);
-        return client;
+        return newTeacher(classId, "Profesor Teme", TEACHER_PASSWORD);
     }
 
     /** A deadline a few seconds away, to wait out with {@link #waitPast}. */
@@ -162,7 +149,7 @@ class AssignmentsE2eTest extends E2eBase {
         admin.addChoice(quizId, 0, "Cât face $2+2$?", "patru", "cinci", null);
         admin.addOpen(quizId, 1, "Rezolvă ecuația $2x = 6$.", 5);
         admin.publish(quizId);
-        ApiSeeder student = as(email, STUDENT_PASSWORD);
+        ApiSeeder student = signedIn(email, STUDENT_PASSWORD);
         student.takeAndSubmit(quizId, "patru"); // handed in before the homework: waits for the teacher
 
         login(email, STUDENT_PASSWORD);
@@ -194,7 +181,7 @@ class AssignmentsE2eTest extends E2eBase {
         String title = quizTitle();
         long quizId = grilaQuiz(title, classId, null);
         long homework = admin.assign(quizId, classId, Instant.now().plus(1, ChronoUnit.DAYS));
-        as(email, STUDENT_PASSWORD).takeAndSubmit(quizId, "patru");
+        signedIn(email, STUDENT_PASSWORD).takeAndSubmit(quizId, "patru");
 
         login(teacher, TEACHER_PASSWORD);
         WebElement deadline = wait.until(ExpectedConditions.visibilityOfElementLocated(deadlineOf(title)));
@@ -223,7 +210,7 @@ class AssignmentsE2eTest extends E2eBase {
         assertThatThrownBy(() -> admin.reschedule(homework, Instant.now().minus(1, ChronoUnit.DAYS)))
                 .hasMessageContaining("Termenul trebuie să fie în viitor");
         waitPast(due);
-        as(email, STUDENT_PASSWORD).takeAndSubmit(quizId, "patru");
+        signedIn(email, STUDENT_PASSWORD).takeAndSubmit(quizId, "patru");
 
         login(ADMIN, PASSWORD);
         open("/admin/assignments?open=" + homework);
@@ -315,7 +302,7 @@ class AssignmentsE2eTest extends E2eBase {
         logout();
 
         // The excused student still finds the test, but no longer as homework
-        assertThat(as(excusedEmail, STUDENT_PASSWORD).myHomeworkQuizIds()).doesNotContain(quizId);
+        assertThat(signedIn(excusedEmail, STUDENT_PASSWORD).myHomeworkQuizIds()).doesNotContain(quizId);
         login(excusedEmail, STUDENT_PASSWORD);
         open("/quizzes/" + quizId + "/take");
         byTestId("quiz-facts");
@@ -343,8 +330,8 @@ class AssignmentsE2eTest extends E2eBase {
         admin.addChoice(quizId, 0, "Cât face $2+2$?", "patru", "cinci", null);
         admin.publish(quizId);
         long homework = admin.assign(quizId, classId, Instant.now().plus(2, ChronoUnit.DAYS));
-        as(chosenEmail, STUDENT_PASSWORD).takeAndSubmit(quizId, "cinci"); // both used their only attempt
-        as(restEmail, STUDENT_PASSWORD).takeAndSubmit(quizId, "cinci");
+        signedIn(chosenEmail, STUDENT_PASSWORD).takeAndSubmit(quizId, "cinci"); // both used their only attempt
+        signedIn(restEmail, STUDENT_PASSWORD).takeAndSubmit(quizId, "cinci");
 
         login(ADMIN, PASSWORD);
         open("/admin/assignments?open=" + homework);
@@ -393,7 +380,7 @@ class AssignmentsE2eTest extends E2eBase {
         long quizId = grilaQuiz(title, classId, null);
         // Due in a few hours: Acasă offers "Trimite reminder" on the deadlines of today and tomorrow
         long homework = admin.assign(quizId, classId, Instant.now().plus(3, ChronoUnit.HOURS));
-        as(doneEmail, STUDENT_PASSWORD).takeAndSubmit(quizId, "patru");
+        signedIn(doneEmail, STUDENT_PASSWORD).takeAndSubmit(quizId, "patru");
         admin.excuse(homework, excusedEmail);
 
         // Acasă counts and names only who still has it to do: not the one who handed in, not the excused one
@@ -417,8 +404,8 @@ class AssignmentsE2eTest extends E2eBase {
         Mailbox.linkTo(PARENT, "/parent/children/" + admin.getUserIdForTest("STUDENT", pendingEmail));
         assertThat(Mailbox.count(doneEmail, "/quizzes/" + quizId + "/take")).isZero();
         assertThat(Mailbox.count(excusedEmail, "/quizzes/" + quizId + "/take")).isZero();
-        assertThat(as(doneEmail, STUDENT_PASSWORD).notificationTitles()).doesNotContain("Termen aproape: " + title);
-        assertThat(as(excusedEmail, STUDENT_PASSWORD).notificationTitles()).doesNotContain("Termen aproape: " + title);
+        assertThat(signedIn(doneEmail, STUDENT_PASSWORD).notificationTitles()).doesNotContain("Termen aproape: " + title);
+        assertThat(signedIn(excusedEmail, STUDENT_PASSWORD).notificationTitles()).doesNotContain("Termen aproape: " + title);
 
         login(pendingEmail, STUDENT_PASSWORD);
         openBell();
@@ -453,7 +440,7 @@ class AssignmentsE2eTest extends E2eBase {
         logout();
 
         // Before its time the student has the test, not the homework
-        ApiSeeder student = as(email, STUDENT_PASSWORD);
+        ApiSeeder student = signedIn(email, STUDENT_PASSWORD);
         assertThat(student.myHomeworkQuizIds()).doesNotContain(quizId);
         login(email, STUDENT_PASSWORD);
         open("/quizzes/" + quizId + "/take");

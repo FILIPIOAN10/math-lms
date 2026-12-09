@@ -67,6 +67,17 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   că tema întârziată primește un termen peste câteva secunde și testul așteaptă să treacă. Tema programată apare la minut
   fix și jobul care o anunță rulează o dată pe minut, deci testul ei durează ~2 min și are tagul `slow`. Testele se numesc
   „E2E teme …”.
+- Lotul 2, Comunicare: `CommunicationE2eTest` (5 teste, conturi noi prin Mailpit). Profesorul scrie din „Mesaj nou” elevului
+  și părintelui, fiecare mesaj cu o poză, iar elevul și părintele o văd încărcată. „Primește mesaje de la părinți” e pornit
+  la un profesor nou, deci părintele îi scrie; debifat, „Mesaj nou” nu-i mai arată profesorului părintele, nici părintelui
+  profesorul („Nu ai încă persoane disponibile pentru mesaje.”), iar în conversația veche părintele citește „Profesorul nu
+  primește acum mesaje de la părinți.”; bifat la loc, mesajul pleacă. Anunț cu „Data evenimentului” azi la 12:00: la
+  profesor „în calendar: …” și „citit de 0 din 2”; elevul și părintele îl văd pe Acasă cu data, „Am citit” îl scoate de pe
+  Acasă și în Anunțuri e „Citit ✓”, iar în Calendar apare „Anunț: …” (la părinte „<copil> · Anunț: …”); apoi profesorul
+  vede „citit de 2 din 2”. „De ce am greșit?” pe rezultat → la profesor pe Acasă „Elevii întreabă „De ce am greșit?””
+  → Statistici, tabul „Pe întrebări” → „1 elev a întrebat …” → „Ce greșeală ascunde?” → elevul vede explicația sub „De ce
+  e greșit”. Un părinte cu doi copii îi vede pe amândoi pe Acasă, iar `/parent/children/<id-ul altui copil>` arată eroarea,
+  nu datele lui. Testul se numește „E2E comunicare …”. Rămân de mână termenele temelor și pașii planului în Calendar.
 - Rămân de mână din capitolele 1–2: serverul oprit (1.5–1.6) și Google (2.20).
 
 - `QuizFlowE2eTest`: quiz creat prin REST (`ApiSeeder`) → elevul îl dă (grilă + poză) → profesorul
