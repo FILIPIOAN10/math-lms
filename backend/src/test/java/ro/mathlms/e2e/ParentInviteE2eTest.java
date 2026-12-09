@@ -46,6 +46,8 @@ class ParentInviteE2eTest extends E2eBase {
         waitForText("Emailul tău a fost confirmat și contul e activ. Te poți conecta.");
 
         login(parent, "TestParinte1!");
+        // Acasă loads the children's cards after it opens: wait for them rather than read the page at once
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[data-testid='child-card']")));
         assertThat(driver.findElements(By.cssSelector("[data-testid='child-card']")))
                 .singleElement().satisfies(card -> assertThat(card.getText()).contains("Copil Invitat"));
         logout();
