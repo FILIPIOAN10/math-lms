@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Award, CalendarDays, ChevronRight, NotebookPen, type LucideIcon } from 'lucide-react'
+import { Award, CalendarDays, ChevronRight, NotebookPen, Route, type LucideIcon } from 'lucide-react'
 import { AnnouncementsStrip } from '@/components/Announcements'
 import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
@@ -14,6 +14,7 @@ import {
   getMyEnGoal,
   getMyLatestDigest,
   getMyProgress,
+  getMyStudyPlan,
   getReviewToday,
   hideChecklist,
   type DailyGoal,
@@ -23,7 +24,9 @@ import {
   type ProgressPointDto,
   type ReviewToday,
   type StudentAssignment,
+  type StudyPlanItem,
 } from '@/lib/api'
+import { itemLink, nextStep, stepLabel } from '@/lib/studyPlan'
 import { errorMessage } from '@/lib/errors'
 import { formatDate, roCount } from '@/lib/format'
 import { scoreLine } from '@/lib/grades'
@@ -96,10 +99,12 @@ function ForYouRow({ icon: Icon, title, line, to, action, testId, badge }: {
 
 /**
  * "Pentru tine": the news and the extras in one card, one row each, instead of a card per item that pushes the homework
- * down. New grades (when they are not already the big card), last week's summary, open mistakes, the EN simulation.
+ * down. New grades (when they are not already the big card), the EN plan's next step (when it is not the big card
+ * either), open mistakes, last week's summary.
  */
-function ForYouCard({ newResults, digest, mistakesLine }: {
+function ForYouCard({ newResults, planStep, digest, mistakesLine }: {
   newResults: MyAttemptDto[]
+  planStep: StudyPlanItem | null
   digest: WeeklyDigest | null
   mistakesLine: string | null
 }) {
@@ -112,6 +117,10 @@ function ForYouCard({ newResults, digest, mistakesLine }: {
         line={only ? only.score !== null && scoreLine(only.score, only.maxScore) : newResults.map((a) => a.quizTitle).join(' · ')}
         to={only ? `/quizzes/attempts/${only.attemptId}/result` : '/quizzes'}
         action={only ? 'Vezi rezultatul' : 'Vezi notele'} />
+    ),
+    planStep && (
+      <ForYouRow key="plan" testId="home-plan-step" icon={Route} title="Planul până la EN"
+        line={'Pasul următor: ' + stepLabel(planStep)} to={itemLink(planStep)} action="Continuă" />
     ),
     mistakesLine && (
       <ForYouRow key="mistakes" testId="home-mistakes" icon={NotebookPen} title="Caietul de greșeli"
@@ -210,10 +219,11 @@ function NewGradesHero({ results }: { results: MyAttemptDto[] }) {
 }
 
 /**
- * Nothing waits: say so plainly, keep the streak in sight, and leave one way to keep going. Without the review
- * (`review` null: it could not be loaded) only the homework is known to be done, so the card says no more than that.
+ * Nothing waits: say so plainly, keep the streak in sight, and leave one way to keep going - the EN plan's next step
+ * when there is a plan, else the tests. Without the review (`review` null: it could not be loaded) only the homework is
+ * known to be done, so the card says no more than that.
  */
-function AllClearHero({ review }: { review: ReviewToday | null }) {
+function AllClearHero({ review, planStep }: { review: ReviewToday | null; planStep: StudyPlanItem | null }) {
   const reviewDone = review !== null && review.totalCards > 0 && review.remainingToday === 0
   return (
     <HeroCard
@@ -224,7 +234,10 @@ function AllClearHero({ review }: { review: ReviewToday | null }) {
         {reviewDone && <span>Și recapitularea de azi e gata.</span>}
         {review && review.streak > 0 && <StreakPill>seria {roCount(review.streak, 'zi', 'zile')}</StreakPill>}
       </>}
-      action={<Link to="/quizzes" className={HERO_BUTTON}>Vezi toate testele</Link>}
+      note={planStep ? 'Pasul următor din planul EN: ' + stepLabel(planStep) : undefined}
+      action={planStep
+        ? <Link to={itemLink(planStep)} className={HERO_BUTTON}>Continuă planul</Link>
+        : <Link to="/quizzes" className={HERO_BUTTON}>Vezi toate testele</Link>}
     />
   )
 }
@@ -271,13 +284,24 @@ export function StudentHome() {
   // works without them.
   const [game, setGame] = useState<Gamification | null>(null)
   const [enGoalSet, setEnGoalSet] = useState<boolean | null>(null)
+  // The EN plan's next step (null: no plan, nothing left for now, or it could not be read).
+  const [planStep, setPlanStep] = useState<StudyPlanItem | null>(null)
   const [digest, setDigest] = useState<WeeklyDigest | null>(null)
   const [mistakesLine, setMistakesLine] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
     getGamification().then((g) => !cancelled && setGame(g)).catch(() => undefined)
-    getMyEnGoal().then((g) => !cancelled && setEnGoalSet(g.target !== null)).catch(() => undefined)
+    getMyEnGoal()
+      .then((g) => {
+        if (cancelled) return
+        setEnGoalSet(g.target !== null)
+        // A plan needs a target and an exam date still ahead; only then is it worth working out.
+        if (g.target !== null && g.daysLeft !== null && g.daysLeft >= 0) {
+          getMyStudyPlan().then((p) => !cancelled && setPlanStep(nextStep(p))).catch(() => undefined)
+        }
+      })
+      .catch(() => undefined)
     getMistakeNotebook('open').then((n) => !cancelled && setMistakesLine(homeMistakesLine(n))).catch(() => undefined)
     if (showDigestCard()) getMyLatestDigest().then((d) => !cancelled && setDigest(d)).catch(() => undefined)
     return () => {
@@ -338,6 +362,10 @@ export function StudentHome() {
   const hero: NextStep | null = !nothingToDo || !reviewSettled ? null
     : review && review.remainingToday > 0 ? 'review'
       : newResults.length > 0 ? 'grade' : 'clear'
+  // The plan's next step comes after the urgent work: the big card when nothing else waits, else a row of "Pentru
+  // tine". While the big card is still being chosen it waits, so it does not show in one place and jump to the other.
+  const planInHero = hero === 'clear'
+  const waitingForHero = nothingToDo && !reviewSettled
   // A1: "Primii pași", ticked off by the student's own data; shown once everything it needs has answered (a review
   // that did not load cannot say whether the first one is done).
   const firstRun = game && enGoalSet !== null && reviewSettled && !reviewFailed ? studentFirstRunSteps({
@@ -387,7 +415,7 @@ export function StudentHome() {
       })}
       {hero === 'review' && review && <ReviewHero review={review} />}
       {hero === 'grade' && <NewGradesHero results={newResults} />}
-      {hero === 'clear' && <AllClearHero review={review} />}
+      {hero === 'clear' && <AllClearHero review={review} planStep={planStep} />}
       {todo.length > 0 ? (
         <AssignmentsSection assignments={todo} title="De făcut" hero={runningElsewhere.length === 0} clocks={clocks} />
       ) : !nothingToDo && (
@@ -429,7 +457,8 @@ export function StudentHome() {
         </HomeSection>
       )}
       {reviewFailed && <ReviewUnavailable busy={reviewRetrying} onRetry={() => void retryReview()} />}
-      <ForYouCard newResults={hero === 'grade' ? [] : newResults} digest={digest} mistakesLine={mistakesLine} />
+      <ForYouCard newResults={hero === 'grade' ? [] : newResults} digest={digest} mistakesLine={mistakesLine}
+                  planStep={planInHero || waitingForHero ? null : planStep} />
       {game && <NewBadges badges={game.badges} />}
       {firstRun && (
         <FirstRunChecklist

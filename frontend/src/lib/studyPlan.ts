@@ -1,8 +1,57 @@
-import { type StudyPlan, type StudyPlanItem, type StudyPlanWeek } from '@/lib/api'
+import {
+  markStudyPlanStep,
+  type ReviewToday,
+  type StudyPlan,
+  type StudyPlanItem,
+  type StudyPlanStep,
+  type StudyPlanWeek,
+} from '@/lib/api'
+import { withReturn } from '@/lib/enChapters'
 import { formatGrade } from '@/lib/enPrediction'
 import { roCount } from '@/lib/format'
 
 /** „Planul până la EN": how the plan is written - the target, the steps, their links, the weeks. */
+
+/** The plan's page: a step opened from it (or from the home page's plan step) brings the student back here. */
+export const PLAN_PATH = '/plan'
+
+/** The chapter's practice page as the mini test: `/capitole/3/exersare?pas=mini-test`. */
+export const STEP_PARAM = 'pas'
+export const MINI_TEST_STEP = 'mini-test'
+
+export function isMiniTest(search: URLSearchParams): boolean {
+  return search.get(STEP_PARAM) === MINI_TEST_STEP
+}
+
+/** Grile in one round of the practice page (ChapterPracticeService.SIZE on the server). */
+export const PRACTICE_ROUND_SIZE = 5
+
+/** The plan's practice step is two rounds of the practice page (10 questions, five a round). */
+const PRACTICE_ROUNDS = 2
+
+/**
+ * Rounds the plan's practice step asks of a chapter with `available` grile: two, or one when they all fit in a round -
+ * a second round would only bring the same questions again.
+ */
+export function practiceRounds(available: number): number {
+  return available > PRACTICE_ROUND_SIZE ? PRACTICE_ROUNDS : 1
+}
+
+/** A mini test is passed with at least 4 in 5 right: 4 of 5, 3 of 3, 2 of 2. */
+export function miniTestPass(questions: number): number {
+  return Math.ceil((questions * 4) / 5)
+}
+
+/**
+ * Ticks a step before leaving for a page that shows it (the plan), waiting at most `ms` for the server: going on never
+ * hangs on it, nor fails with it - an untold tick only means the plan shows the step once more.
+ */
+export function markStepBeforeLeaving(chapterId: number, step: StudyPlanStep, ms = 2000): Promise<void> {
+  return Promise.race([
+    markStudyPlanStep(chapterId, step).catch(() => undefined),
+    new Promise<void>((resolve) => setTimeout(resolve, ms)),
+  ])
+}
 
 /** The targets offered as buttons; any other grade from 1 to 10 can be typed. */
 export const TARGET_CHOICES = [8, 8.5, 9, 9.5, 10]
@@ -39,19 +88,53 @@ export function itemText(item: StudyPlanItem, practiceQuestions: number): string
   }
 }
 
-/** The page that does the step: the chapter's lesson or practice, the tests, the daily review. */
+/**
+ * The page that does the step: the chapter's lesson, practice or mini test - each with the way back to the plan, so
+ * "Înapoi la plan" is there however far the student goes - the tests, the daily review.
+ */
 export function itemLink(item: StudyPlanItem): string {
   switch (item.type) {
     case 'LESSON':
-      return '/capitole/' + item.chapterId
+      return withReturn('/capitole/' + item.chapterId, PLAN_PATH)
     case 'PRACTICE':
+      return withReturn('/capitole/' + item.chapterId + '/exersare', PLAN_PATH)
     case 'MINI_TEST':
-      return '/capitole/' + item.chapterId + '/exersare'
+      return withReturn(`/capitole/${item.chapterId}/exersare?${STEP_PARAM}=${MINI_TEST_STEP}`, PLAN_PATH)
     case 'MOCK':
       return '/quizzes'
     case 'REVIEW':
       return '/review'
   }
+}
+
+/** The step with its chapter, said on its own (today's block, the home page): "Exersează A3 · Procente". */
+export function stepLabel(item: StudyPlanItem): string {
+  const chapter = `${item.code} · ${item.title}`
+  switch (item.type) {
+    case 'LESSON':
+      return 'Citește lecția ' + chapter
+    case 'PRACTICE':
+      return 'Exersează ' + chapter
+    case 'MINI_TEST':
+      return 'Mini-test ' + chapter
+    case 'MOCK':
+      return 'Rezolvă un test complet de EN'
+    case 'REVIEW':
+      return 'Recapitularea zilnică'
+  }
+}
+
+/**
+ * What to do next in the plan: the first chapter step not done yet that can be done (a practice with no grile waits),
+ * week after week - a student ahead of the plan goes on to next week's chapter. With every chapter step done, a mock
+ * paper of this week (the last weeks); else null: nothing left for now. The review has its own place in "Azi".
+ */
+export function nextStep(plan: StudyPlan): StudyPlanItem | null {
+  for (const week of plan.weeks) {
+    const step = week.items.find((i) => i.chapterId !== null && !i.done && i.available !== false)
+    if (step) return step
+  }
+  return plan.weeks[0]?.items.find((i) => i.type === 'MOCK') ?? null
 }
 
 /** Week 1 starts today, so it is "the next seven days" rather than a calendar week. */
@@ -91,18 +174,39 @@ export function chapterGroups(week: StudyPlanWeek): ChapterGroup[] {
   return groups
 }
 
-/** „Azi": the daily review, then this week's first chapter (or a mock paper in the last weeks). */
-export function todayActions(plan: StudyPlan): { label: string; to: string }[] {
-  const actions = [{ label: 'Recapitularea zilnică', to: '/review' }]
-  const first = plan.weeks[0]
-  if (!first) return actions
-  const chapter = first.items.find((i) => i.chapterId !== null)
-  if (chapter) {
-    actions.push({ label: `Exersează ${chapter.code} · ${chapter.title}`, to: '/capitole/' + chapter.chapterId + '/exersare' })
-  } else if (first.items.some((i) => i.type === 'MOCK')) {
-    actions.push({ label: 'Rezolvă un test complet de EN', to: '/quizzes' })
+/** What "Azi" knows of today's review: null = not known (it could not be loaded), undefined = still loading. */
+export type ReviewStatus = Pick<ReviewToday, 'remainingToday' | 'doneToday'> | null | undefined
+
+export interface TodayAction {
+  label: string
+  to: string
+  /** The one to do first: the main button. */
+  primary: boolean
+}
+
+/**
+ * „Azi", chosen by what is done: the plan's next step, then the daily review while it has questions left today. A
+ * review done for today is not offered again; one that could not be read is offered as before. The step comes first
+ * and stays there, so the buttons do not swap places when the review answers.
+ */
+export function todayActions(plan: StudyPlan, review: ReviewStatus): TodayAction[] {
+  const actions: { label: string; to: string }[] = []
+  const step = nextStep(plan)
+  if (step) actions.push({ label: stepLabel(step), to: itemLink(step) })
+  if (review === null) {
+    actions.push({ label: 'Recapitularea zilnică', to: '/review' })
+  } else if (review !== undefined && review.remainingToday > 0) {
+    actions.push({
+      label: 'Recapitularea zilnică · ' + roCount(review.remainingToday, 'întrebare', 'întrebări'),
+      to: '/review',
+    })
   }
-  return actions
+  return actions.map((a, i) => ({ ...a, primary: i === 0 }))
+}
+
+/** Today's review is done: answered today with nothing left. */
+export function reviewDoneToday(review: ReviewStatus): boolean {
+  return review != null && review.remainingToday === 0 && review.doneToday > 0
 }
 
 /** What kind of plan this is, said to the student ({@code own}) or about them (parent, teacher). */

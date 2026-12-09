@@ -21,6 +21,7 @@ import {
   listEnChapters,
   showEnChapterLesson,
   markEnLessonPageReviewed,
+  markStudyPlanStep,
   type EnChapterPage as EnChapterPageDto,
   type EnLesson,
   type EnChapterSummary,
@@ -39,6 +40,7 @@ import {
   withoutRepeatedTitle,
 } from '@/lib/enChapters'
 import { errorMessage } from '@/lib/errors'
+import { markStepBeforeLeaving, PLAN_PATH } from '@/lib/studyPlan'
 import { cn } from '@/lib/utils'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { readingTextClass } from '@/lib/formClasses'
@@ -157,6 +159,9 @@ export function EnChapterPage() {
   // After the theory a student practises it (Khan's "practice this unit"); staff and parents only read the page.
   const role = useAuth().user?.role
   const student = role === 'STUDENT'
+  // Opened from the plan: at the end of the lesson, going on (to the practice or back to the plan) ticks "Citește lecția".
+  const fromPlan = student && back !== null && back.startsWith(PLAN_PATH)
+  const [leaving, setLeaving] = useState(false)
   const teacher = role === 'ADMIN'
   // The book's pages written out with the app's drawings; a student gets them once the teacher has shown them.
   const [lesson, setLesson] = useState<EnLesson | null>(null)
@@ -503,7 +508,15 @@ export function EnChapterPage() {
       {/* Not a dead end: back to where the student came from, on to the next chapter, or to all of them. */}
       {page && (
         <nav aria-label="Mai departe" className="flex flex-wrap items-center gap-2 border-t pt-5">
-          {back ? (
+          {back && fromPlan ? (
+            // The plan reads the tick as soon as it opens, so the step is saved first.
+            <Button variant="outline" size="sm" disabled={leaving} data-testid="lesson-read-back-to-plan" onClick={() => {
+              setLeaving(true)
+              void markStepBeforeLeaving(page.id, 'LESSON').then(() => backToTest(back, navigate))
+            }}>
+              ← Am citit, înapoi la plan
+            </Button>
+          ) : back ? (
             <Button variant="outline" size="sm" onClick={() => backToTest(back, navigate)}>
               ← {returnLabel(back)}
             </Button>
@@ -519,6 +532,8 @@ export function EnChapterPage() {
               to={withReturn(`/capitole/${page.id}/exersare`, back)}
               data-testid="chapter-practice"
               className={buttonVariants({ size: 'sm' })}
+              // Going on to the practice after the theory: the lesson counts as read for the plan.
+              onClick={() => void markStudyPlanStep(page.id, 'LESSON').catch(() => undefined)}
             >
               Exersează capitolul
             </Link>

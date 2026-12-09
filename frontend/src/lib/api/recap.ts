@@ -140,12 +140,17 @@ export type StudyPlanMode = 'NO_EXAM_DATE' | 'EXAM_OVER' | 'NO_TARGET' | 'NEEDS_
 
 export type StudyPlanItemType = 'LESSON' | 'PRACTICE' | 'MINI_TEST' | 'MOCK' | 'REVIEW'
 
-/** One step; the chapter fields are null for a mock paper and the review. */
+/**
+ * One step; the chapter fields are null for a mock paper and the review. `done`: the student did it in the last 7 days
+ * (or a later step of the chapter); `available` false: a chapter's practice or mini test with no grile to practise yet.
+ */
 export interface StudyPlanItem {
   type: StudyPlanItemType
   chapterId: number | null
   code: string | null
   title: string | null
+  done: boolean
+  available: boolean
 }
 
 /** Seven days of the plan (the last ends on the exam day); `finalWeek` = mock papers and review. */
@@ -204,6 +209,14 @@ export interface EnGoalSummary {
 export async function getMyStudyPlan(): Promise<StudyPlan> {
   const response = await apiFetch('/quiz/study-plan')
   return response.json()
+}
+
+/** The steps of a chapter a student ticks by doing them. */
+export type StudyPlanStep = 'LESSON' | 'PRACTICE' | 'MINI_TEST'
+
+/** The student did a step of a chapter (read the lesson, practised, passed the mini test): the plan ticks it. */
+export async function markStudyPlanStep(chapterId: number, step: StudyPlanStep): Promise<void> {
+  await apiFetch(`/quiz/study-plan/steps/${chapterId}/${step}`, { method: 'PUT' })
 }
 
 /** Picks (or changes) the student's target; the answer is the new plan. */

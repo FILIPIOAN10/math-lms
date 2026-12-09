@@ -170,8 +170,9 @@ export interface ChapterPracticeResult {
   mistake?: string | null
 }
 
-export async function getChapterPractice(chapterId: number): Promise<ChapterPractice> {
-  const response = await apiFetch(`/quiz/en-chapters/${chapterId}/practice`)
+/** One round of a chapter's practice; `round` (0 = the first of a visit) goes on to the next five grile. */
+export async function getChapterPractice(chapterId: number, round = 0): Promise<ChapterPractice> {
+  const response = await apiFetch(`/quiz/en-chapters/${chapterId}/practice${round > 0 ? `?round=${round}` : ''}`)
   return response.json()
 }
 

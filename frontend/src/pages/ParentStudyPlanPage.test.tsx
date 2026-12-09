@@ -12,8 +12,8 @@ const plan: StudyPlan = {
   mode: 'CATCH_UP', behind: true, expectedToday: 8.1,
   weeks: [{
     number: 1, start: '2026-11-28', end: '2026-12-04', finalWeek: false, items: [
-      { type: 'LESSON', chapterId: 3, code: 'G5', title: 'Arii' },
-      { type: 'PRACTICE', chapterId: 3, code: 'G5', title: 'Arii' },
+      { type: 'LESSON', chapterId: 3, code: 'G5', title: 'Arii', done: false, available: true },
+      { type: 'PRACTICE', chapterId: 3, code: 'G5', title: 'Arii', done: false, available: true },
     ],
   }],
   history: [{ day: '2026-11-28', grade: 7.4, low: 7.1, high: 7.7 }],

@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   showEnChapterLesson: vi.fn(),
   markEnLessonPageReviewed: vi.fn(),
   getWrittenLesson: vi.fn(),
+  markStudyPlanStep: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -38,6 +39,8 @@ function renderAt(url: string) {
         <Route path="/capitole" element={<EnChaptersPage />} />
         <Route path="/capitole/:id" element={<EnChapterPage />} />
         <Route path="/quizzes/:id/take" element={<p>Pagina testului</p>} />
+        <Route path="/plan" element={<p>Pagina planului</p>} />
+        <Route path="/capitole/:id/exersare" element={<p>Pagina de exersare</p>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -142,6 +145,7 @@ describe('EnChapterPage', () => {
     api.listEnChapters.mockResolvedValue([])
     api.getEnChapterLesson.mockResolvedValue({ published: false, photoCount: 0, needsReview: 0, pages: [] })
     api.getWrittenLesson.mockResolvedValue({ exists: false })
+    api.markStudyPlanStep.mockResolvedValue(undefined)
     auth.value.user.role = 'STUDENT'
   })
 
@@ -352,6 +356,66 @@ describe('EnChapterPage', () => {
       await screen.findByRole('navigation', { name: 'Mai departe' })
       expect(screen.queryByTestId('back-to-test')).not.toBeInTheDocument()
     })
+  })
+
+  describe('opened from the plan', () => {
+    const fromPlan = '/capitole/1?test=%2Fplan'
+
+    beforeEach(() => {
+      sessionStorage.clear()
+      vi.restoreAllMocks()
+      api.getEnChapter.mockResolvedValue(page({ examples: [{ id: 3, statement: '2 + 3', solution: '5', image: null }] }))
+      api.listEnChapters.mockResolvedValue([chapter(1, { exampleCount: 1 })])
+    })
+
+    it('leads back to the plan, ticking the lesson read on the way from its end', async () => {
+      renderAt(fromPlan)
+
+      // At the top it is only a way back: nothing is ticked before the lesson is read.
+      expect(await screen.findByTestId('back-to-test')).toHaveTextContent('← Înapoi la plan')
+      const nav = await screen.findByRole('navigation', { name: 'Mai departe' })
+      expect(within(nav).getByRole('link', { name: 'Exersează capitolul' })).toHaveAttribute('href', '/capitole/1/exersare?test=%2Fplan')
+
+      fireEvent.click(within(nav).getByRole('button', { name: '← Am citit, înapoi la plan' }))
+
+      expect(await screen.findByText('Pagina planului')).toBeInTheDocument()
+      expect(api.markStudyPlanStep).toHaveBeenCalledWith(1, 'LESSON')
+    })
+
+    it('goes back to the plan even when the tick cannot be saved', async () => {
+      api.markStudyPlanStep.mockRejectedValue(new Error('offline'))
+      renderAt(fromPlan)
+
+      const nav = await screen.findByRole('navigation', { name: 'Mai departe' })
+      fireEvent.click(within(nav).getByRole('button', { name: '← Am citit, înapoi la plan' }))
+
+      expect(await screen.findByText('Pagina planului')).toBeInTheDocument()
+    })
+
+    it('does not close a tab that was once opened for a lesson from a test', async () => {
+      const close = vi.spyOn(window, 'close').mockImplementation(() => undefined)
+      sessionStorage.setItem('mathlms.lessonTab', '/quizzes/7/take')
+      renderAt(fromPlan)
+
+      fireEvent.click(await screen.findByTestId('back-to-test'))
+
+      expect(await screen.findByText('Pagina planului')).toBeInTheDocument()
+      expect(close).not.toHaveBeenCalled()
+      expect(api.markStudyPlanStep).not.toHaveBeenCalled()
+    })
+  })
+
+  it('counts the lesson as read when the student goes on to practise it', async () => {
+    api.getEnChapter.mockResolvedValue(page({ examples: [{ id: 3, statement: '2 + 3', solution: '5', image: null }] }))
+    api.listEnChapters.mockResolvedValue([chapter(1, { exampleCount: 1 })])
+    api.markStudyPlanStep.mockResolvedValue(undefined)
+    renderAt('/capitole/1')
+
+    const nav = await screen.findByRole('navigation', { name: 'Mai departe' })
+    fireEvent.click(within(nav).getByRole('link', { name: 'Exersează capitolul' }))
+
+    expect(await screen.findByText('Pagina de exersare')).toBeInTheDocument()
+    expect(api.markStudyPlanStep).toHaveBeenCalledWith(1, 'LESSON')
   })
 
   it('offers a student to practise the chapter, as the main step after the theory', async () => {

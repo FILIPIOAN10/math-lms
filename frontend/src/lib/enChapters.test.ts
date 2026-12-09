@@ -164,6 +164,7 @@ describe('the way back to a test', () => {
 
   it('names the review page by its name', () => {
     expect(returnLabel('/review')).toBe('Înapoi la recapitulare')
+    expect(returnLabel('/plan')).toBe('Înapoi la plan')
     expect(returnLabel('/quizzes/attempts/3/result')).toBe('Înapoi la test')
   })
 })

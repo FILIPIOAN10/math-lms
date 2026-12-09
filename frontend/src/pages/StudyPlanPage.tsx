@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useCached } from '@/lib/useCached'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -10,15 +10,15 @@ import { LoadingCards } from '@/components/LoadingCards'
 import { PageHeader } from '@/components/PageHeader'
 import { HomeSection } from '@/components/home/HomeBits'
 import { StudyPlanView } from '@/components/StudyPlanView'
-import { getMyStudyPlan, setMyEnGoal, type StudyPlan } from '@/lib/api'
+import { getMyStudyPlan, getReviewToday, setMyEnGoal, type StudyPlan } from '@/lib/api'
 import { formatGrade } from '@/lib/enPrediction'
 import { errorMessage } from '@/lib/errors'
-import { parseTarget, TARGET_CHOICES } from '@/lib/studyPlan'
+import { parseTarget, TARGET_CHOICES, type ReviewStatus } from '@/lib/studyPlan'
 
 /**
  * „Planul până la EN", the student's own: they pick the grade they aim for (a tap on 8,00 - 10, or any other typed),
  * and the page shows where they stand, what to do today, the estimate day by day against the target and the weeks up
- * to the exam - all worked out by the server from their answers, so it moves as they practise.
+ * to the exam - all worked out by the server from their answers and the steps they did, so it moves as they practise.
  */
 export function StudyPlanPage() {
   // shown at once on the way back, then refreshed (lib/useCached); a plan saved here wins until the page is left
@@ -26,6 +26,15 @@ export function StudyPlanPage() {
   const [saved, setPlan] = useState<StudyPlan | null>(null)
   const plan = saved ?? cached.data
   const loadError = cached.error && !plan ? errorMessage(cached.error) : null
+  // "Azi" offers the review only while it has questions left today (null = could not be read: offered anyway).
+  const [review, setReview] = useState<ReviewStatus>(undefined)
+  useEffect(() => {
+    let cancelled = false
+    getReviewToday().then((r) => !cancelled && setReview(r)).catch(() => !cancelled && setReview(null))
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   return (
     <Page width="read">
@@ -35,7 +44,7 @@ export function StudyPlanPage() {
       {plan && (
         <>
           <TargetPicker target={plan.target} onSaved={setPlan} />
-          <StudyPlanView plan={plan} own />
+          <StudyPlanView plan={plan} own review={review} />
         </>
       )}
     </Page>

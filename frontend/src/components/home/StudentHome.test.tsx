@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { StudentHome } from '@/components/home/StudentHome'
-import type { ReviewToday, StudentAssignment, User } from '@/lib/api'
+import type { ReviewToday, StudentAssignment, StudyPlan, StudyPlanItem, User } from '@/lib/api'
 
 const auth = vi.hoisted(() => ({ value: { user: null as User | null, loading: false } }))
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth.value }))
@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
   getMyAnnouncements: vi.fn(),
   getCalendarEvents: vi.fn(),
   hideChecklist: vi.fn(),
+  getMyStudyPlan: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -32,6 +33,19 @@ const homework = (id: number, title: string): StudentAssignment => ({
   dueAt: new Date(Date.now() + DAY).toISOString(), state: 'NOT_STARTED', late: false, overdue: false, attemptId: null,
   timeLimitMinutes: null, excused: false,
 })
+
+const step = (type: StudyPlanItem['type'], chapterId: number, code: string, title: string, done = false): StudyPlanItem => ({
+  type, chapterId, code, title, done, available: true,
+})
+/** G5's lesson is done, so the next step is its practice. */
+const studyPlan: StudyPlan = {
+  examDate: '2027-06-20', daysLeft: 190, target: 9, grade: 7.4, low: 7.1, high: 7.7, answers: 60, answersNeeded: 20,
+  mode: 'CATCH_UP', behind: false, expectedToday: null, history: [], pins: [], practiceQuestions: 10,
+  weeks: [{
+    number: 1, start: '2026-12-09', end: '2026-12-15', finalWeek: false,
+    items: [step('LESSON', 3, 'G5', 'Arii', true), step('PRACTICE', 3, 'G5', 'Arii'), step('MINI_TEST', 3, 'G5', 'Arii')],
+  }],
+}
 
 function renderHome() {
   return render(
@@ -107,5 +121,44 @@ describe('StudentHome when the daily review cannot be loaded', () => {
     expect(card).toHaveTextContent('Totul e la zi')
     expect(card).toHaveTextContent('Și recapitularea de azi e gata.')
     expect(screen.queryByTestId('home-review-failed')).not.toBeInTheDocument()
+  })
+})
+
+describe('StudentHome and the EN plan', () => {
+  beforeEach(() => {
+    api.getMyEnGoal.mockResolvedValue({ target: 9, examDate: '2027-06-20', daysLeft: 190 })
+    api.getMyStudyPlan.mockResolvedValue(studyPlan)
+  })
+
+  it('makes the next step of the plan the way on when nothing else waits', async () => {
+    api.getReviewToday.mockResolvedValue(review({ doneToday: 4, totalCards: 6 }))
+    renderHome()
+
+    const card = await screen.findByTestId('home-all-clear')
+    await waitFor(() => expect(card).toHaveTextContent('Pasul următor din planul EN: Exersează G5 · Arii'))
+    expect(within(card).getByRole('link', { name: 'Continuă planul' })).toHaveAttribute('href', '/capitole/3/exersare?test=%2Fplan')
+    expect(screen.queryByTestId('home-plan-step')).not.toBeInTheDocument() // said once, not twice
+  })
+
+  it('puts the plan after the homework, as a row of "Pentru tine"', async () => {
+    api.getMyAssignments.mockResolvedValue([homework(1, 'Fracții')])
+    renderHome()
+
+    const todo = await screen.findByRole('region', { name: 'De făcut' })
+    const row = await screen.findByTestId('home-plan-step')
+    expect(row).toHaveTextContent('Planul până la EN')
+    expect(row).toHaveTextContent('Pasul următor: Exersează G5 · Arii')
+    expect(within(row).getByRole('link', { name: 'Continuă' })).toHaveAttribute('href', '/capitole/3/exersare?test=%2Fplan')
+    expect(todo.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByTestId('home-all-clear')).not.toBeInTheDocument()
+  })
+
+  it('does not work out a plan the student does not have', async () => {
+    api.getMyEnGoal.mockResolvedValue({ target: null, examDate: '2027-06-20', daysLeft: 190 })
+    renderHome()
+
+    const card = await screen.findByTestId('home-all-clear')
+    expect(within(card).getByRole('link', { name: 'Vezi toate testele' })).toHaveAttribute('href', '/quizzes')
+    expect(api.getMyStudyPlan).not.toHaveBeenCalled()
   })
 })

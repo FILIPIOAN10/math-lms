@@ -82,12 +82,15 @@ const LESSON_TAB_KEY = 'mathlms.lessonTab'
 
 /**
  * Called when a lesson page opens: a lesson opened in a tab of its own (from a practice, so the test stays as it was)
- * says so in its address and starts that tab's history. The mark is per tab (sessionStorage), so it survives going on
- * to other chapters, whose links no longer carry it.
+ * says so in its address and starts that tab's history. The tab keeps (sessionStorage) the page it was opened for, so
+ * the mark survives going on to other chapters, whose links no longer carry it.
  */
 export function rememberLessonTab(search: URLSearchParams): void {
   try {
-    if (search.get(NEW_TAB_PARAM) === 'noua' && window.history.length === 1) sessionStorage.setItem(LESSON_TAB_KEY, '1')
+    const opener = returnPathOf(search)
+    if (opener && search.get(NEW_TAB_PARAM) === 'noua' && window.history.length === 1) {
+      sessionStorage.setItem(LESSON_TAB_KEY, opener)
+    }
   } catch {
     // Storage blocked: "Înapoi la test" then opens the test in this tab instead of closing it.
   }
@@ -95,12 +98,13 @@ export function rememberLessonTab(search: URLSearchParams): void {
 
 /**
  * Back to the test: a tab opened only for the lesson closes, and the student is again on the test they left, answers
- * and all; otherwise (or when the browser does not let the tab close) the test opens here.
+ * and all; otherwise (another way back - the plan, say, later in that tab -, or when the browser does not let the tab
+ * close) the page opens here.
  */
 export function backToTest(back: string, navigate: (to: string) => void): void {
   let ownTab = false
   try {
-    ownTab = sessionStorage.getItem(LESSON_TAB_KEY) === '1'
+    ownTab = sessionStorage.getItem(LESSON_TAB_KEY) === back
   } catch {
     ownTab = false
   }
@@ -108,9 +112,11 @@ export function backToTest(back: string, navigate: (to: string) => void): void {
   navigate(back)
 }
 
-/** What the way-back button says: the review page is not a test. */
+/** What the way-back button says: the review page and the plan are not a test. */
 export function returnLabel(back: string): string {
-  return back.startsWith('/review') ? 'Înapoi la recapitulare' : 'Înapoi la test'
+  if (back.startsWith('/review')) return 'Înapoi la recapitulare'
+  if (back.startsWith('/plan')) return 'Înapoi la plan'
+  return 'Înapoi la test'
 }
 
 const comparable = (text: string) => text.toLocaleLowerCase('ro').replace(/\s+/g, ' ').trim().replace(/[.:]$/, '')

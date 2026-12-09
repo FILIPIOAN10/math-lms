@@ -22,8 +22,8 @@ const plan = (over: Partial<StudyPlan> = {}): StudyPlan => ({
   mode: 'CATCH_UP', behind: false, expectedToday: 7.6,
   weeks: [{
     number: 1, start: '2026-11-28', end: '2026-12-04', finalWeek: false, items: [
-      { type: 'PRACTICE', chapterId: 5, code: 'A3', title: 'Procente' },
-      { type: 'PRACTICE', chapterId: 3, code: 'G5', title: 'Arii' },
+      { type: 'PRACTICE', chapterId: 5, code: 'A3', title: 'Procente', done: false, available: true },
+      { type: 'PRACTICE', chapterId: 3, code: 'G5', title: 'Arii', done: false, available: true },
     ],
   }],
   history: [], pins: [{ chapterId: 5, code: 'A3', title: 'Procente' }], practiceQuestions: 10,

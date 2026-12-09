@@ -1,27 +1,45 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Check } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { HomeSection } from '@/components/home/HomeBits'
 import { EnGoalChart } from '@/components/EnGoalChart'
-import { type StudyPlan, type StudyPlanWeek } from '@/lib/api'
+import { type StudyPlan, type StudyPlanItem, type StudyPlanWeek } from '@/lib/api'
 import { formatGrade } from '@/lib/enPrediction'
-import { chapterGroups, goalLine, itemLink, itemText, modeText, todayActions, weekDates, weekTitle } from '@/lib/studyPlan'
+import {
+  chapterGroups,
+  goalLine,
+  itemLink,
+  itemText,
+  modeText,
+  nextStep,
+  reviewDoneToday,
+  todayActions,
+  weekDates,
+  weekTitle,
+  type ReviewStatus,
+} from '@/lib/studyPlan'
+import { cn } from '@/lib/utils'
 
 /** Beyond this many weeks the rest wait behind a button: a June exam seen from December is 28 weeks. */
 const WEEKS_SHOWN = 4
 
 /**
  * „Planul până la EN" as everyone sees it: where the student stands (and whether they are behind), what kind of plan
- * it is, the estimate day by day against the target, and the weeks up to the exam. The student's own view
- * ({@code own}) adds today's block and makes every step a link; the parent's and the teacher's only read it.
+ * it is, the estimate day by day against the target, and the weeks up to the exam, the steps done lately ticked. The
+ * student's own view ({@code own}) adds today's block - the next step, then the review while it has questions left
+ * ({@code review}) - and makes every step a link; the parent's and the teacher's only read it.
  */
-export function StudyPlanView({ plan, own }: { plan: StudyPlan; own: boolean }) {
+export function StudyPlanView({ plan, own, review }: { plan: StudyPlan; own: boolean; review?: ReviewStatus }) {
   const [allWeeks, setAllWeeks] = useState(false)
   const line = goalLine(plan.grade, plan.target, plan.daysLeft)
   const pinned = new Set(plan.pins.map((p) => p.chapterId))
   const weeks = allWeeks ? plan.weeks : plan.weeks.slice(0, WEEKS_SHOWN)
+  const next = own ? nextStep(plan) : null
+  const today = todayActions(plan, review)
+  const hasChapterSteps = plan.weeks.some((w) => w.items.some((i) => i.chapterId !== null))
 
   return (
     <div className="space-y-4">
@@ -42,12 +60,27 @@ export function StudyPlanView({ plan, own }: { plan: StudyPlan; own: boolean }) 
       {own && plan.weeks.length > 0 && (
         <HomeSection title="Azi">
           <Card data-testid="study-plan-today">
-            <CardContent className="flex flex-wrap gap-2 py-4">
-              {todayActions(plan).map((a, i) => (
-                <Link key={a.to + a.label} to={a.to} className={buttonVariants({ variant: i === 0 ? 'default' : 'outline' })}>
-                  {a.label}
-                </Link>
-              ))}
+            <CardContent className="space-y-3 py-4">
+              {today.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {today.map((a) => (
+                    <Link key={a.to + a.label} to={a.to} className={buttonVariants({ variant: a.primary ? 'default' : 'outline' })}>
+                      {a.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
+              {reviewDoneToday(review) && (
+                <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <Check aria-hidden="true" className="size-4 text-success" /> Recapitularea de azi e gata.
+                </p>
+              )}
+              {next === null && hasChapterSteps && (
+                <p data-testid="study-plan-all-done" className="text-sm text-muted-foreground">
+                  Ai făcut toți pașii planului pentru acum. Bravo! Capitolele revin în plan peste o săptămână, dacă mai e
+                  ceva de câștigat la ele.
+                </p>
+              )}
             </CardContent>
           </Card>
         </HomeSection>
@@ -68,7 +101,7 @@ export function StudyPlanView({ plan, own }: { plan: StudyPlan; own: boolean }) 
           <div className="space-y-3">
             {weeks.map((week) => (
               <WeekCard key={week.number} week={week} own={own} practiceQuestions={plan.practiceQuestions}
-                        pinned={pinned} />
+                        pinned={pinned} next={next} />
             ))}
             {plan.weeks.length > WEEKS_SHOWN && (
               <Button variant="ghost" size="sm" onClick={() => setAllWeeks((v) => !v)}>
@@ -82,11 +115,12 @@ export function StudyPlanView({ plan, own }: { plan: StudyPlan; own: boolean }) 
   )
 }
 
-function WeekCard({ week, own, practiceQuestions, pinned }: {
+function WeekCard({ week, own, practiceQuestions, pinned, next }: {
   week: StudyPlanWeek
   own: boolean
   practiceQuestions: number
   pinned: Set<number>
+  next: StudyPlanItem | null
 }) {
   const onlyReview = !week.finalWeek && week.items.every((i) => i.type === 'REVIEW')
   return (
@@ -114,13 +148,8 @@ function WeekCard({ week, own, practiceQuestions, pinned }: {
             <ul className="flex flex-wrap gap-2">
               {group.items.map((item, i) => (
                 <li key={item.type + i}>
-                  {own ? (
-                    <Link to={itemLink(item)} className="inline-flex rounded-full border px-3 py-1 text-sm hover:bg-muted">
-                      {itemText(item, practiceQuestions)}
-                    </Link>
-                  ) : (
-                    <span className="inline-flex rounded-full border px-3 py-1 text-sm">{itemText(item, practiceQuestions)}</span>
-                  )}
+                  <StepChip item={item} text={itemText(item, practiceQuestions)} link={own && item.available !== false}
+                            isNext={item === next} />
                 </li>
               ))}
             </ul>
@@ -128,5 +157,35 @@ function WeekCard({ week, own, practiceQuestions, pinned }: {
         ))}
       </CardContent>
     </Card>
+  )
+}
+
+/**
+ * One step of a week: ticked when done lately, outlined when it is the next one, a link in the student's own view. A
+ * practice with no grile yet is not a link: it says why, instead of opening an empty page.
+ */
+function StepChip({ item, text, link, isNext }: { item: StudyPlanItem; text: string; link: boolean; isNext: boolean }) {
+  const waiting = item.available === false && !item.done
+  const content = (
+    <>
+      {item.done && <Check aria-hidden="true" className="size-3.5 shrink-0 text-success" />}
+      {text}
+      {/* The space sits outside the hidden word, so a screen reader says "Citește lecția (făcut)". */}
+      {item.done && <>{' '}<span className="sr-only">(făcut)</span></>}
+      {waiting && <span className="text-xs">· fără grile încă</span>}
+    </>
+  )
+  const style = cn(
+    'inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm',
+    item.done && 'border-success/40 bg-success/10',
+    isNext && 'border-primary ring-1 ring-primary/40',
+    waiting && 'border-dashed text-muted-foreground',
+  )
+  return link ? (
+    <Link to={itemLink(item)} aria-current={isNext ? 'step' : undefined} className={cn(style, 'hover:bg-muted')}>
+      {content}
+    </Link>
+  ) : (
+    <span className={style}>{content}</span>
   )
 }
