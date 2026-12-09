@@ -92,7 +92,7 @@ export function SimilarPractice({ itemId }: { itemId: number }) {
   }
 
   return (
-    <div className="space-y-2" data-testid="similar-practice">
+    <div className="basis-full space-y-2" data-testid="similar-practice">
       <p className="text-xs font-medium text-muted-foreground">Asemănătoare, din banca de întrebări și din exemple</p>
       {entry.kind === 'QUESTION' && entry.question ? (
         <PracticeQuestionCard

@@ -176,14 +176,31 @@ function PracticeMistakes({ result }: { result: AttemptResultViewDto }) {
             {result.answerKeyHidden ? ' după ultima ta încercare.' : ', începând de mâine.'}
           </p>
         )}
-        {result.practiceAllowed && (
-          <Link
-            to={practiceMistakesHref(result.quizId, mistakes.itemIds)}
-            className={buttonVariants({ size: 'sm' })}
-            data-testid="practice-mistakes-link"
-          >
-            Exersează doar ce ai greșit
-          </Link>
+        {/* What to do now, not only what to read: the test's own practice when the teacher opened it, and always (the
+            student starts it) a practice of each missed chapter - wrong-last questions first. Not while a retake is
+            left: a practice shows the answers, and the same questions may be on it. */}
+        {(result.practiceAllowed || (!result.answerKeyHidden && chapters.length > 0)) && (
+          <div className="flex flex-wrap gap-2 pt-1">
+            {result.practiceAllowed && (
+              <Link
+                to={practiceMistakesHref(result.quizId, mistakes.itemIds)}
+                className={buttonVariants({ size: 'sm' })}
+                data-testid="practice-mistakes-link"
+              >
+                Exersează doar ce ai greșit
+              </Link>
+            )}
+            {!result.answerKeyHidden && chapters.map((chapter, i) => (
+              <Link
+                key={chapter.id}
+                to={`/capitole/${chapter.id}/exersare`}
+                className={buttonVariants({ size: 'sm', variant: i === 0 && !result.practiceAllowed ? 'default' : 'outline' })}
+                data-testid="practice-chapter-link"
+              >
+                Exersează: {chapter.title}
+              </Link>
+            ))}
+          </div>
         )}
       </CardContent>
     </Card>
@@ -320,6 +337,9 @@ function ItemResult({
           && !item.mistake && (
           <WhyWrongButton attemptId={attemptId} itemId={item.itemId} requested={item.explanationRequested ?? false} />
         )}
+        {/* The question's own actions side by side, not stacked (a found exercise opens below them, full width). */}
+        {((own && missed(item)) || canAsk) && (
+          <div className="flex flex-wrap items-start gap-2">
         {own && missed(item) && <SimilarPractice itemId={item.itemId} />}
 
         {canAsk && (
@@ -335,6 +355,8 @@ function ItemResult({
               <MessageCircle aria-hidden="true" className="mr-1 size-4" />Întreabă profesorul despre această întrebare
             </Button>
             {askError && <p role="alert" className="text-xs text-destructive">{askError}</p>}
+          </div>
+        )}
           </div>
         )}
 

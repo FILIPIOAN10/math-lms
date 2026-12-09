@@ -338,6 +338,43 @@ describe('AttemptResultView', () => {
     expect(screen.queryByTestId('practice-mistakes-link')).not.toBeInTheDocument()
   })
 
+  describe("practising the chapters of the mistakes (always the student's to start)", () => {
+    const chapter = (id: number, title: string) => ({ id, code: `A${id}`, title, ready: true, revisionTopic: null })
+    const missedTwo: AttemptResultViewDto = {
+      ...withMistakes,
+      practiceAllowed: false,
+      items: [
+        { ...withMistakes.items[0], enChapter: chapter(3, 'Procente') },
+        { ...withMistakes.items[1], enChapter: chapter(6, 'Radicali') },
+      ],
+    }
+
+    it('gives one practice button per missed chapter, the first one primary', () => {
+      render(<AttemptResultView result={missedTwo} />, { wrapper: MemoryRouter })
+
+      const links = within(screen.getByTestId('practice-mistakes')).getAllByTestId('practice-chapter-link')
+      expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+        ['Exersează: Procente', '/capitole/3/exersare'],
+        ['Exersează: Radicali', '/capitole/6/exersare'],
+      ])
+      expect(links[0].className).toContain('bg-primary')
+      expect(links[1].className).toContain('bg-background')
+    })
+
+    it("keeps the test's own practice first when the teacher opened it", () => {
+      render(<AttemptResultView result={{ ...missedTwo, practiceAllowed: true }} />, { wrapper: MemoryRouter })
+
+      expect(screen.getByTestId('practice-mistakes-link')).toBeInTheDocument()
+      expect(screen.getAllByTestId('practice-chapter-link')[0].className).toContain('bg-background')
+    })
+
+    it('offers none while a retake is left: practice would show the answers before it', () => {
+      render(<AttemptResultView result={{ ...missedTwo, answerKeyHidden: true }} />, { wrapper: MemoryRouter })
+
+      expect(screen.queryByTestId('practice-chapter-link')).not.toBeInTheDocument()
+    })
+  })
+
   it('has nothing to say on a perfect paper, to a parent, or while the teacher is still grading', () => {
     const perfect = { ...graded, items: [graded.items[0], { ...graded.items[1], awardedPoints: 10 }] }
     const { rerender } = render(<AttemptResultView result={perfect} />, { wrapper: MemoryRouter })
