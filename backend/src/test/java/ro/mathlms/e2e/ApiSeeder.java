@@ -326,9 +326,39 @@ final class ApiSeeder {
                 Map.of("quizId", quizId, "schoolClassId", classId, "dueAt", dueAt.toString())).get("id").asLong();
     }
 
+    /** Admin: the same, hidden from its students until {@code availableFrom} ("Programează"). Returns the homework's id. */
+    long assign(long quizId, long classId, java.time.Instant dueAt, java.time.Instant availableFrom) {
+        return send("POST", "/api/admin/assignments", Map.of("quizId", quizId, "schoolClassId", classId,
+                "dueAt", dueAt.toString(), "availableFrom", availableFrom.toString())).get("id").asLong();
+    }
+
     /** Admin: moves a homework's deadline (the server takes only a future one; a refusal throws with its message). */
     void reschedule(long assignmentId, java.time.Instant dueAt) {
         send("PUT", "/api/admin/assignments/" + assignmentId, Map.of("dueAt", dueAt.toString()));
+    }
+
+    /** Teacher: "Scutește de temă" for one student of the homework. */
+    void excuse(long assignmentId, String studentEmail) {
+        send("PUT", "/api/admin/assignments/" + assignmentId + "/students/" + userId("STUDENT", studentEmail) + "/override",
+                Map.of("excused", true));
+    }
+
+    /** Student side: the quizzes they have as homework, as the server lists them (excused ones left out). */
+    List<Long> myHomeworkQuizIds() {
+        List<Long> ids = new java.util.ArrayList<>();
+        for (JsonNode assignment : send("GET", "/api/quiz/assignments", null)) {
+            ids.add(assignment.get("quizId").asLong());
+        }
+        return ids;
+    }
+
+    /** The signed-in user's notifications by title, as the bell lists them. */
+    List<String> notificationTitles() {
+        List<String> titles = new java.util.ArrayList<>();
+        for (JsonNode notification : send("GET", "/api/notifications", null)) {
+            titles.add(notification.get("title").asString());
+        }
+        return titles;
     }
 
     /** Admin: gives a class to a teacher, who then sees it, its students and its homework. */

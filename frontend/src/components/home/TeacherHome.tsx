@@ -117,8 +117,9 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
         getAssignmentStatus(a.id)
           .then((list) => {
             if (!alive.current) return
+            // An excused student has nothing to hand in, and the count beside the names leaves them out too
             const names = list
-              .filter((st) => st.state === 'NOT_STARTED' || st.state === 'IN_PROGRESS')
+              .filter((st) => !st.excused && (st.state === 'NOT_STARTED' || st.state === 'IN_PROGRESS'))
               .map((st) => st.fullName)
             setMissing((m) => ({ ...m, [a.id]: names }))
           })

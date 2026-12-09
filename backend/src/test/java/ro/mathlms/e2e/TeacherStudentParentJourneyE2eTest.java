@@ -306,22 +306,6 @@ class TeacherStudentParentJourneyE2eTest extends E2eBase {
         return By.xpath("//*[@data-testid='child-card'][contains(normalize-space(.), '" + NEW_STUDENT + "')]");
     }
 
-    /** The bell of the visible menu (the phone's top bar has its own), once it counts something unread. */
-    private void openBell() {
-        WebElement bell = wait.until(d -> d.findElements(By.cssSelector("[data-testid='notification-bell']")).stream()
-                .filter(WebElement::isDisplayed)
-                .filter(b -> String.valueOf(b.getDomAttribute("aria-label")).startsWith("Notificări, "))
-                .findFirst()
-                .orElse(null));
-        bell.click();
-    }
-
-    /** A notice in the open bell, by its title. */
-    private WebElement notice(String title) {
-        return wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
-                "//*[@role='menuitem'][contains(normalize-space(.), '" + title + "')]")));
-    }
-
     /** Writes in the open conversation and waits for the message to show in it. */
     private void send(String text) {
         wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("textarea[aria-label='Scrie un mesaj']"))).sendKeys(text);

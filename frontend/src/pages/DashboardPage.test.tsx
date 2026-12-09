@@ -690,6 +690,23 @@ describe('DashboardPage — teacher', () => {
     expect(rows[1]).toHaveTextContent('Lipsește: Ioana')
   })
 
+  it('does not count an excused student as missing: the homework is not theirs to hand in', async () => {
+    api.listAssignments.mockResolvedValue([
+      summary(1, 'Fracții', 3, { enrolled: 2, done: 1, inProgress: 0, notStarted: 1, excused: 1 }),
+    ])
+    api.getAssignmentStatus.mockResolvedValue([
+      { studentId: 1, fullName: 'Ana', state: 'GRADED', submittedAt: null, late: false, score: 9, attemptId: 7, ownDueAt: null, excused: false },
+      { studentId: 2, fullName: 'Radu Marin', state: 'NOT_STARTED', submittedAt: null, late: false, score: null, attemptId: null, ownDueAt: null, excused: false },
+      { studentId: 3, fullName: 'Mihai Stan', state: 'NOT_STARTED', submittedAt: null, late: false, score: null, attemptId: null, ownDueAt: null, excused: true },
+    ] satisfies AssignmentStudentStatus[])
+    renderHome()
+
+    const row = await screen.findByTestId('deadline-row')
+    await waitFor(() => expect(row).toHaveTextContent('Lipsește: Radu Marin'))
+    expect(row).toHaveTextContent('1 / 2 predate')
+    expect(row).not.toHaveTextContent('Mihai Stan')
+  })
+
   it('does not look up the names when many students are still missing', async () => {
     renderHome() // 12 / 20 handed in on both deadlines
     await screen.findAllByTestId('deadline-row')

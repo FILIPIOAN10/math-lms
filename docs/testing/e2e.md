@@ -6,7 +6,7 @@ Cer stack-ul pornit și datele de test din `setup.md`.
 
 Rulează într-un browser real împotriva stack-ului **deja pornit** (secțiunea A: Postgres + Redis,
 backend `:8080`, Vite `:5173`) și a conturilor seed din secțiunea B. Sunt excluse din `./mvnw test`
-(și din CI); se rulează explicit, din `backend/`:
+și din CI-ul de la fiecare push (au workflow-ul lor, vezi mai jos); local se rulează explicit, din `backend/`:
 
 ```bash
 ./mvnw test "-Dgroups=e2e" "-DexcludedGroups="                    # toate
@@ -54,12 +54,19 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   în tab nou și sub barem după poză; cronometrul de 1 minut: „mai ai 1 minut” la reluare și predare automată; „Urmează” pe
   Acasă). Testul cu cronometrul durează ~1,5 min și are tagul `slow` (îl sari cu `-DexcludedGroups=slow`). Testele se numesc
   „E2E elev …”, lecția EN „E2E<cifre>”; le șterge `dev-cleanup-e2e.sql`.
-- Capitolul 6: `AssignmentsE2eTest` (4 teste, elevi și profesori noi prin Mailpit: tema pornește încercările de la zero chiar cu
+- Capitolul 6: `AssignmentsE2eTest` (9 teste, elevi și profesori noi prin Mailpit: tema pornește încercările de la zero chiar cu
   o lucrare veche în corectare; Acasă la profesor „1 / 2 predate” și „Lipsește: …”, click → lista temei deschisă; predată după
   termen → „cu întârziere 1” la profesor și „Predată cu întârziere” la părinte; filtrele „Deschise” / „Cu termen depășit” și
-  „Șterge tema” din ⋯). Serverul nu primește un termen în trecut (nici la mutare: „Termenul trebuie să fie în viitor”), așa
-  că tema întârziată primește un termen peste câteva secunde și testul așteaptă să treacă. Testele se numesc „E2E teme …”.
-  Emailul de reamintire rămâne de mână.
+  „Șterge tema” din ⋯; „Scutește de temă” → „Scutit”, „scutiți 1”, elevul scutit nu mai are tema, colegul o are; „+1 încercare”
+  și „+50 %” doar pentru elevul ales: el vede „Încercarea 2 din 2” și 15 minute, colegul „Ai folosit toate încercările…” și
+  10 minute; „Trimite reminder” de pe Acasă → „Reminder trimis: 1 elev și 1 părinte.”, email + clopoțel „Termen aproape: …”
+  doar celui care n-a predat (nu celui care a predat, nici celui scutit) și email părintelui lui; tema programată din
+  „Dă o temă” → „Programată · apare …”, elevul n-o are înainte, o are după, iar clopoțelul sună „Temă nouă: …”; din ⋯
+  „Schimbă termenul”, „Mută data apariției” (după termen e refuzată: „Tema trebuie să apară înainte de termen.”) și
+  „Dă-o acum”). Serverul nu primește un termen în trecut (nici la mutare: „Termenul trebuie să fie în viitor”), așa
+  că tema întârziată primește un termen peste câteva secunde și testul așteaptă să treacă. Tema programată apare la minut
+  fix și jobul care o anunță rulează o dată pe minut, deci testul ei durează ~2 min și are tagul `slow`. Testele se numesc
+  „E2E teme …”.
 - Rămân de mână din capitolele 1–2: serverul oprit (1.5–1.6) și Google (2.20).
 
 - `QuizFlowE2eTest`: quiz creat prin REST (`ApiSeeder`) → elevul îl dă (grilă + poză) → profesorul
@@ -88,13 +95,17 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
 - Selectorii sunt atributele `data-testid` din frontend; Page Objects în `backend/src/test/java/ro/mathlms/e2e/`.
 - Confirmările sunt dialogul aplicației (`ConfirmDialog`), nu `window.confirm`: `Page.acceptConfirm()` apasă `[data-testid=confirm-yes]`.
   Fluxul așteaptă și textul „Poză încărcată” după upload — nu-l scoate din UI fără să schimbi `TakeQuizPage.java`.
-- În CI suita rulează **manual** (Actions → „E2E (Selenium)” → Run workflow), pe stack-ul de producție (`docker-compose.prod.yml`).
+- În CI suita are workflow-ul ei, `.github/workflows/e2e.yml` („E2E (Selenium)”), pe stack-ul de producție
+  (`docker-compose.prod.yml`) cu Mailpit: **în fiecare noapte** pe `main` (02:00 UTC), la fiecare tag `v*` și de mână
+  (Actions → „E2E (Selenium)” → Run workflow). Rulează toate testele, și pe cele `slow`.
 - Logout-ul se face prin butonul din UI, nu `deleteAllCookies()`: cookie-ul de refresh e limitat la
   o cale sub `/api/auth`, iar SPA-ul ar reloga silențios utilizatorul.
 - **Datele lăsate de E2E** (quiz-uri „E2E flow/clasa/parinte/publica si tema/nota noua/pe subiect <număr>”, clase „E2E
   clasa/invitatie/tema <număr>” în care e înscrisă Ana, rândurile lor din Jurnal)
   încurcă testarea manuală — ex. Ana pare să vadă „toate” quiz-urile de clasă. Curățare (doar baza de **dev**, într-o
   singură tranzacție, păstrează conturile și restul datelor), din `math-lms/`:
-  PowerShell `Get-Content -Raw deploy\dev-cleanup-e2e.sql | docker exec -i mathlms-postgres psql -U mathlms -d mathlms`
-  (Git Bash: `... psql -U mathlms -d mathlms < deploy/dev-cleanup-e2e.sql`). Pozele încercărilor șterse rămân în
-  `backend/uploads/quiz-photos/` (orfane, inofensive).
+  PowerShell `cmd /c "docker exec -i mathlms-postgres psql -U mathlms -d mathlms < deploy\dev-cleanup-e2e.sql"`
+  (Git Bash: `docker exec -i mathlms-postgres psql -U mathlms -d mathlms < deploy/dev-cleanup-e2e.sql`). Nu folosi
+  `Get-Content … | docker …`: pipe-ul din PowerShell strică ț/ș din fișier, iar rândurile cu ele (comentariile „E2E atenție
+  la pașii …” din banca de comentarii) nu se mai șterg.
+  Pozele încercărilor șterse rămân în `backend/uploads/quiz-photos/` (orfane, inofensive).

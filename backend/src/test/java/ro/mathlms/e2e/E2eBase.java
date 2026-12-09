@@ -163,6 +163,22 @@ abstract class E2eBase {
                 By.xpath("//*[@role='menuitem' and normalize-space()='" + item + "']"))).click();
     }
 
+    /** The bell of the visible menu (the phone's top bar has its own), once it counts something unread. */
+    protected void openBell() {
+        WebElement bell = wait.until(d -> d.findElements(By.cssSelector("[data-testid='notification-bell']")).stream()
+                .filter(WebElement::isDisplayed)
+                .filter(b -> String.valueOf(b.getDomAttribute("aria-label")).startsWith("Notificări, "))
+                .findFirst()
+                .orElse(null));
+        bell.click();
+    }
+
+    /** A notice in the open bell, by its title. */
+    protected WebElement notice(String title) {
+        return wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//*[@role='menuitem'][contains(normalize-space(.), '" + title + "')]")));
+    }
+
     // --- accounts and emails (the flows that need Mailpit) ---
 
     /** A fresh address for one run, never seen by the app or the inbox before. */
