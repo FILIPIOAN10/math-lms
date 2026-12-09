@@ -35,8 +35,12 @@ class ClassesAndContentE2eTest extends E2eBase {
     }
 
     private void open(By rowOrCard) {
-        wait.until(ExpectedConditions.visibilityOfElementLocated(rowOrCard))
-                .findElement(By.xpath(".//button[normalize-space()='Deschide']")).click();
+        WebElement button = wait.until(ExpectedConditions.visibilityOfElementLocated(rowOrCard))
+                .findElement(By.xpath(".//button[normalize-space()='Deschide']"));
+        // On a phone the tab bar is fixed over the bottom of the screen: bring the button to the middle first, as a
+        // thumb would scroll it, or the click lands on the tab bar
+        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'})", button);
+        button.click();
     }
 
     private By dialog() {

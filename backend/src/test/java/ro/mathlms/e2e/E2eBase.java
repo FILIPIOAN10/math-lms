@@ -154,8 +154,11 @@ abstract class E2eBase {
 
     /** The ⋯ menu labelled "Mai multe acțiuni pentru {@code of}", then its item {@code item}. */
     protected void chooseFromMenu(String of, String item) {
-        wait.until(ExpectedConditions.elementToBeClickable(
-                By.cssSelector("button[aria-label='Mai multe acțiuni pentru " + of + "']"))).click();
+        WebElement menu = wait.until(ExpectedConditions.elementToBeClickable(
+                By.cssSelector("button[aria-label='Mai multe acțiuni pentru " + of + "']")));
+        // Centred first: on a phone the fixed tab bar covers the bottom of the screen
+        ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'})", menu);
+        menu.click();
         wait.until(ExpectedConditions.elementToBeClickable(
                 By.xpath("//*[@role='menuitem' and normalize-space()='" + item + "']"))).click();
     }
