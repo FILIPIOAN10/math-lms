@@ -44,26 +44,95 @@ describe('MathAnswerInput', () => {
 })
 
 describe('NumberAnswer with the math keyboard', () => {
-  function Harness() {
-    const [value, setValue] = useState('')
+  function Harness({ start = '', loadMath = load }: { start?: string; loadMath?: () => Promise<() => MathFieldLike> }) {
+    const [value, setValue] = useState(start)
     return (
       <>
-        <NumberAnswer id="n" label="Răspunsul la întrebarea 1" value={value} onChange={setValue} loadMath={load} />
+        <NumberAnswer id="n" label="Răspunsul la întrebarea 1" value={value} onChange={setValue} loadMath={loadMath} />
         <output data-testid="value">{value}</output>
       </>
     )
   }
+  const toMath = () => userEvent.click(screen.getByRole('button', { name: /Tastatura matematică/ }))
+  const toPlain = () => userEvent.click(screen.getByRole('button', { name: 'Înapoi la căsuța simplă' }))
 
   it('"fx" swaps the plain box for the formula box; a fraction from it is a number', async () => {
     render(<Harness />)
-    await userEvent.click(screen.getByRole('button', { name: /Tastatura matematică/ }))
+    await toMath()
     expect(screen.queryByTestId('item-number')).not.toBeInTheDocument()
 
     typeLatex(await screen.findByTestId('math-answer'), '\\frac{6}{8}')
     await waitFor(() => expect(screen.getByTestId('value')).toHaveTextContent('\\frac{6}{8}'))
     expect(screen.queryByText(/Nu pare un număr/)).not.toBeInTheDocument()
+  })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Înapoi la căsuța simplă' }))
+  it('switching back and forth keeps a fraction: written plainly in the box, drawn again with the keyboard', async () => {
+    render(<Harness />)
+    await toMath()
+    typeLatex(await screen.findByTestId('math-answer'), '\\frac{6}{8}')
+
+    await toPlain()
+    expect(screen.getByTestId('item-number')).toHaveValue('6/8')
+    expect(screen.getByTestId('value')).toHaveTextContent('\\frac{6}{8}') // nothing rewritten until the student types
+
+    await toMath()
+    expect(await screen.findByTestId('math-answer')).toHaveProperty('value', '\\frac{6}{8}')
+    expect(screen.getByTestId('value')).toHaveTextContent('\\frac{6}{8}')
+  })
+
+  it('typing in the plain box after switching makes the plain text the answer', async () => {
+    render(<Harness start={'\\frac{3}{4}'} />)
+    await screen.findByTestId('math-answer')
+    await toPlain()
+    await userEvent.type(screen.getByTestId('item-number'), '5')
+    expect(screen.getByTestId('value')).toHaveTextContent(/^3\/45$/)
+  })
+
+  it('a formula the plain box cannot show is cleared only after a yes, and "fx" brings it back', async () => {
+    render(<Harness />)
+    await toMath()
+    typeLatex(await screen.findByTestId('math-answer'), '\\sqrt{2}')
+
+    await toPlain()
+    expect(screen.getByRole('group', { name: 'Treci la căsuța simplă?' })).toHaveTextContent('radical')
+    await userEvent.click(screen.getByRole('button', { name: 'Rămân la formulă' }))
+    expect(screen.queryByRole('group', { name: 'Treci la căsuța simplă?' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('math-answer')).toHaveProperty('value', '\\sqrt{2}')
+    expect(screen.getByTestId('value')).toHaveTextContent('\\sqrt{2}')
+
+    await toPlain()
+    await userEvent.click(screen.getByRole('button', { name: 'Șterg formula' }))
     expect(screen.getByTestId('item-number')).toHaveValue('')
+    expect(screen.getByTestId('value')).toBeEmptyDOMElement()
+    expect(screen.getByText(/apasă fx ca s-o readuci/)).toBeInTheDocument()
+
+    await toMath()
+    expect(await screen.findByTestId('math-answer')).toHaveProperty('value', '\\sqrt{2}')
+    expect(screen.getByTestId('value')).toHaveTextContent('\\sqrt{2}')
+  })
+
+  it('when the math keyboard cannot load, the plain box takes over with the answer kept', async () => {
+    render(<Harness start={'\\frac{3}{4}'} loadMath={() => Promise.reject(new Error('offline'))} />)
+    expect(await screen.findByTestId('item-number')).toHaveValue('3/4')
+    expect(screen.getByText(/Tastatura matematică nu s-a putut încărca/)).toHaveAttribute('role', 'status')
+    expect(screen.getByTestId('value')).toHaveTextContent('\\frac{3}{4}')
+    await userEvent.type(screen.getByTestId('item-number'), '0')
+    expect(screen.getByTestId('value')).toHaveTextContent(/^3\/40$/)
+  })
+
+  it('without the keyboard, a formula the plain box cannot write is still shown to be edited, not lost', async () => {
+    render(<Harness start={'\\sqrt{2}'} loadMath={() => Promise.reject(new Error('offline'))} />)
+    expect(await screen.findByTestId('item-number')).toHaveValue('\\sqrt{2}')
+    expect(screen.getByTestId('value')).toHaveTextContent('\\sqrt{2}')
+  })
+
+  it('"fx" tries the keyboard again after it failed to load', async () => {
+    let attempts = 0
+    const flaky = () => (++attempts === 1 ? Promise.reject(new Error('offline')) : load())
+    render(<Harness start={'\\frac{3}{4}'} loadMath={flaky} />)
+    await screen.findByTestId('item-number')
+    await toMath()
+    expect(await screen.findByTestId('math-answer')).toHaveProperty('value', '\\frac{3}{4}')
+    expect(screen.queryByText(/nu s-a putut încărca/)).not.toBeInTheDocument()
   })
 })

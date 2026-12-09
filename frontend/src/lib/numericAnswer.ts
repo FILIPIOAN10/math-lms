@@ -37,6 +37,16 @@ export function isLatex(text: string): boolean {
 }
 
 /**
+ * The answer as the plain box can show it: what the math keyboard drew, the way a student types it (\frac{3}{4} = 3/4,
+ * 0{,}5 = 0,5); null when it cannot be written plainly without losing something (a root, a power, π).
+ */
+export function plainAnswer(text: string): string | null {
+  if (!isLatex(text)) return text
+  const plain = latexToPlain(text)
+  return isLatex(plain) ? null : plain
+}
+
+/**
  * Whether the text reads as a number the server can mark: only to warn while typing, the server decides. Same forms as
  * NumericAnswer: 12, 0,5, 1/2, 1 1/2 and the periodic 0,(3) - also as the math keyboard writes them.
  */

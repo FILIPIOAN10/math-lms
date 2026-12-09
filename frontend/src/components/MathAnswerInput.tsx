@@ -22,18 +22,24 @@ let loaded: Promise<MathFieldFactory> | null = null
 
 /**
  * MathLive, fetched the first time a student opens the math keyboard (it is big, and most answers are plain numbers).
- * Its fonts come from our own /mathlive/fonts (the CSP allows no other), no sounds, and only our keys.
+ * Its fonts come from our own /mathlive/fonts (the CSP allows no other), no sounds, and only our keys. A failed fetch
+ * (the network dropped) is not kept: the next "fx" tries again.
  */
 export function loadMathLive(): Promise<MathFieldFactory> {
-  loaded ??= import('mathlive').then(({ MathfieldElement }) => {
-    MathfieldElement.fontsDirectory = '/mathlive/fonts'
-    MathfieldElement.soundsDirectory = null
-    const keyboard = window.mathVirtualKeyboard
-    if (keyboard) {
-      keyboard.layouts = [{ label: 'Mate', rows: KEYBOARD_ROWS }]
-    }
-    return () => new MathfieldElement() as unknown as MathFieldLike
-  })
+  loaded ??= import('mathlive')
+    .then(({ MathfieldElement }) => {
+      MathfieldElement.fontsDirectory = '/mathlive/fonts'
+      MathfieldElement.soundsDirectory = null
+      const keyboard = window.mathVirtualKeyboard
+      if (keyboard) {
+        keyboard.layouts = [{ label: 'Mate', rows: KEYBOARD_ROWS }]
+      }
+      return () => new MathfieldElement() as unknown as MathFieldLike
+    })
+    .catch((e: unknown) => {
+      loaded = null
+      throw e
+    })
   return loaded
 }
 
@@ -41,20 +47,22 @@ export function loadMathLive(): Promise<MathFieldFactory> {
  * 3.2: a formula box. The student sees the fraction, the root, the power drawn, not code; on a phone the keyboard above
  * has those keys. `value` and `onChange` are LaTeX (the server reads \frac{3}{4} as 3/4).
  */
-export function MathAnswerInput({ id, label, value, disabled, onChange, onCommit, load = loadMathLive }: {
+export function MathAnswerInput({ id, label, value, disabled, onChange, onCommit, onUnavailable, load = loadMathLive }: {
   id: string
   label: string
   value: string
   disabled?: boolean
   onChange: (latex: string) => void
   onCommit?: () => void
+  /** MathLive could not be loaded: the caller shows another box instead (without it, this one says so). */
+  onUnavailable?: () => void
   /** Injected in tests. */
   load?: () => Promise<MathFieldFactory>
 }) {
   const host = useRef<HTMLDivElement>(null)
   const field = useRef<MathFieldLike | null>(null)
-  const handlers = useRef({ onChange, onCommit })
-  handlers.current = { onChange, onCommit }
+  const handlers = useRef({ onChange, onCommit, onUnavailable })
+  handlers.current = { onChange, onCommit, onUnavailable }
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -76,7 +84,11 @@ export function MathAnswerInput({ id, label, value, disabled, onChange, onCommit
         host.current.replaceChildren(element)
         field.current = element
       })
-      .catch(() => !cancelled && setFailed(true))
+      .catch(() => {
+        if (cancelled) return
+        if (handlers.current.onUnavailable) handlers.current.onUnavailable()
+        else setFailed(true)
+      })
     return () => {
       cancelled = true
       field.current?.remove()
