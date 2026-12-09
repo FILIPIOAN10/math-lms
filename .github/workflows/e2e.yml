@@ -49,6 +49,8 @@ jobs:
           ADMIN_EMAILS=admin@mathlms.local
           RATE_LIMIT_ENABLED=false
           TWO_FACTOR_REQUIRED_FOR_ADMIN=false
+          # docker-compose.prod.yml defaults this one to true on its own (it would otherwise follow the admin setting)
+          TWO_FACTOR_REQUIRED_FOR_TEACHER=false
           SMTP_HOST=mailpit
           SMTP_PORT=1025
           SMTP_USER=e2e@mathlms.test
