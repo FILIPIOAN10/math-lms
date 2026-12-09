@@ -51,6 +51,7 @@ function eventTime(event: CalendarEvent): string {
 
 function eventTone(type: string): string {
   if (type === 'ASSIGNMENT_DUE') return 'border-l-rose-500'
+  if (type === 'ASSIGNMENT_DONE') return 'border-l-success'
   if (type === 'ASSIGNMENT_OPEN') return 'border-l-sky-500'
   if (type === 'EN_EXAM') return 'border-l-violet-500'
   if (type === 'ANNOUNCEMENT') return 'border-l-amber-500'

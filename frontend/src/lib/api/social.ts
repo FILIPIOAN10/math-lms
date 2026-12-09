@@ -416,7 +416,7 @@ export interface CalendarEvent {
   id: string
   title: string
   description: string
-  type: 'ASSIGNMENT_OPEN' | 'ASSIGNMENT_DUE' | 'ANNOUNCEMENT' | 'EN_EXAM' | 'STUDY_PLAN' | string
+  type: 'ASSIGNMENT_OPEN' | 'ASSIGNMENT_DUE' | 'ASSIGNMENT_DONE' | 'ANNOUNCEMENT' | 'EN_EXAM' | 'STUDY_PLAN' | string
   startsAt: string | null
   allDayDate: string | null
   url: string | null

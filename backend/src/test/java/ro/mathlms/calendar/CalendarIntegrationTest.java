@@ -99,6 +99,36 @@ class CalendarIntegrationTest {
     }
 
     @Test
+    void handedInHomeworkIsDoneForThatStudentAndTheParentSeesOnlyTheChildWhoStillOwesIt() throws Exception {
+        User sibling = new User("sibling-" + stamp + "@school.test", "Sibling", Role.STUDENT);
+        sibling.linkParent(parent);
+        sibling = users.save(sibling);
+        enrollments.save(new Enrollment(sibling, klass));
+        User excused = users.save(new User("excused-" + stamp + "@school.test", "Excused", Role.STUDENT));
+        enrollments.save(new Enrollment(excused, klass));
+        Instant due = LocalDate.now(ZONE).plusDays(5).atTime(12, 0).atZone(ZONE).toInstant();
+        Quiz quiz = new Quiz("Fracții " + stamp, null);
+        quiz.assignToClass(klass);
+        quiz.publish();
+        quiz = quizzes.save(quiz);
+        Assignment homework = assignments.save(new Assignment(quiz, klass, due, Instant.now().minus(1, ChronoUnit.HOURS)));
+        jdbc.update("INSERT INTO quiz_attempts (quiz_id, student_id, status, started_at, submitted_at, mode) VALUES (?, ?, 'SUBMITTED', now(), now(), 'TEST')",
+                quiz.getId(), student.getId());
+        jdbc.update("INSERT INTO assignment_overrides (assignment_id, student_id, excused, created_at) VALUES (?, ?, TRUE, now())",
+                homework.getId(), excused.getId());
+        String range = "/api/calendar/events?from=" + due.atZone(ZONE).toLocalDate() + "&to=" + due.atZone(ZONE).toLocalDate();
+
+        String own = events(range, student).toString();
+        assertThat(own).contains("ASSIGNMENT_DONE", "Predat: Fracții " + stamp).doesNotContain("Predare: Fracții");
+        assertThat(events(range, sibling).toString()).contains("ASSIGNMENT_DUE", "Predare: Fracții " + stamp);
+        assertThat(events(range, excused).toString()).doesNotContain("Fracții " + stamp);
+        String parentView = events(range, parent).toString();
+        assertThat(parentView).contains("Sibling · Predare: Fracții " + stamp, "Student a predat")
+                .doesNotContain("Student, Sibling · Predare");
+        assertThat(events(range, teacher).toString()).contains("1/3 au predat");
+    }
+
+    @Test
     void parentCannotSelectAnotherParentsChildAndRangeIsLimitedToNinetyTwoDays() throws Exception {
         User otherParent = users.save(new User("other-parent-" + stamp + "@school.test", "Other", Role.PARENT));
         User otherStudent = new User("other-student-" + stamp + "@school.test", "Other Child", Role.STUDENT);

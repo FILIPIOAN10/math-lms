@@ -23,8 +23,10 @@ export function UpcomingCalendarCard({ studentId }: { studentId?: number }) {
   const from = key(today)
   const to = key(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 6))
   // Shown at once on the way back to a home, then refreshed; the dates are in the key, so tomorrow loads its own week.
-  const events = useCached<CalendarEvent[]>(`calendar-week:${studentId ?? 'mine'}:${from}`,
+  const loaded = useCached<CalendarEvent[]>(`calendar-week:${studentId ?? 'mine'}:${from}`,
     () => getCalendarEvents(from, to, studentId)).data
+  // Homework already handed in stays in the full calendar (ticked) but is not something to do this week.
+  const events = loaded?.filter((event) => event.type !== 'ASSIGNMENT_DONE')
 
   if (!events || events.length === 0) return null
   return (

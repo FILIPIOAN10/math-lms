@@ -146,7 +146,10 @@ public class CalendarService {
         Map<Long, List<String>> childrenByClass = new java.util.HashMap<>();
         if (parentView) contexts.forEach(context -> context.classIds().forEach(classId ->
                 childrenByClass.computeIfAbsent(classId, ignored -> new ArrayList<>()).add(context.student().getFullName())));
-        addClassEvents(events, classIds, studentIds, studentNames, childrenByClass, from, to, true);
+        Map<Long, List<Long>> studentsByClass = new java.util.HashMap<>();
+        contexts.forEach(context -> context.classIds().forEach(classId ->
+                studentsByClass.computeIfAbsent(classId, ignored -> new ArrayList<>()).add(context.student().getId())));
+        addClassEvents(events, classIds, studentIds, studentNames, studentsByClass, from, to, true);
         addAnnouncementEvents(events, classIds, parentView, childrenByClass.entrySet().stream().collect(
                 java.util.stream.Collectors.toMap(Map.Entry::getKey, entry -> String.join(", ", entry.getValue()))), from, to);
         for (StudentContext context : contexts) {
@@ -168,7 +171,7 @@ public class CalendarService {
     }
 
     private void addClassEvents(List<CalendarEventDto> events, List<Long> classIds, List<Long> studentIds,
-                                Map<Long, String> studentNames, Map<Long, List<String>> childrenByClass,
+                                Map<Long, String> studentNames, Map<Long, List<Long>> studentsByClass,
                                 LocalDate from, LocalDate to, boolean filterStudents) {
         if (classIds.isEmpty()) return;
         Instant fromInstant = from.atStartOfDay(ZONE).toInstant();
@@ -178,7 +181,13 @@ public class CalendarService {
                 + " WHERE target.assignment_id = a.id AND target.student_id IN (:studentIds)))" : "";
         String sql = """
                 SELECT a.id, a.school_class_id, q.title, c.name AS class_name, a.due_at, a.available_from, a.created_at,
-                       array_remove(array_agg(ast.student_id), NULL) AS target_ids,
+                       array_remove(array_agg(ast.student_id), NULL) AS target_ids,""" + (filterStudents ? """
+                       ARRAY(SELECT DISTINCT qt.student_id FROM quiz_attempts qt
+                              WHERE qt.quiz_id = a.quiz_id AND qt.mode = 'TEST' AND qt.status <> 'IN_PROGRESS'
+                                AND qt.started_at >= COALESCE(a.available_from, a.created_at)
+                                AND qt.student_id IN (:studentIds)) AS handed_in_ids,
+                       ARRAY(SELECT o.student_id FROM assignment_overrides o
+                              WHERE o.assignment_id = a.id AND o.excused AND o.student_id IN (:studentIds)) AS excused_ids,""" : "") + """
                        (SELECT count(DISTINCT qt.student_id) FROM quiz_attempts qt
                          WHERE qt.quiz_id = a.quiz_id AND qt.mode = 'TEST' AND qt.status <> 'IN_PROGRESS'
                            AND qt.started_at >= COALESCE(a.available_from, a.created_at)
@@ -206,21 +215,43 @@ public class CalendarService {
             java.sql.Timestamp due = rs.getTimestamp("due_at");
             java.sql.Timestamp open = rs.getTimestamp("available_from");
             Long[] targets = (Long[]) rs.getArray("target_ids").getArray();
-            List<String> childNames = filterStudents ? targets.length > 0 ? Arrays.stream(targets)
-                    .filter(studentIds::contains).map(studentNames::get).filter(Objects::nonNull).distinct().toList()
-                    : childrenByClass.getOrDefault(classId, List.of()) : List.of();
-            String personPrefix = childNames.isEmpty() ? "" : String.join(", ", childNames) + " · ";
+            // Student and parent views: the students of this calendar the homework is for, minus the excused ones,
+            // split into who still owes it and who already handed it in.
+            List<Long> pending = List.of();
+            List<Long> handedIn = List.of();
+            if (filterStudents) {
+                List<Long> excused = Arrays.asList((Long[]) rs.getArray("excused_ids").getArray());
+                List<Long> done = Arrays.asList((Long[]) rs.getArray("handed_in_ids").getArray());
+                List<Long> audience = (targets.length > 0 ? Arrays.stream(targets).filter(studentIds::contains).toList()
+                        : studentsByClass.getOrDefault(classId, List.of())).stream()
+                        .distinct().filter(studentId -> !excused.contains(studentId)).toList();
+                if (audience.isEmpty()) return;
+                pending = audience.stream().filter(studentId -> !done.contains(studentId)).toList();
+                handedIn = audience.stream().filter(done::contains).toList();
+            }
+            String who = names(pending.isEmpty() ? handedIn : pending, studentNames);
+            String personPrefix = who.isEmpty() ? "" : who + " · ";
             String details = personPrefix + "Clasa " + className;
             if (!filterStudents) details += " · " + rs.getInt("submitted_count") + "/" + rs.getInt("audience_count") + " au predat";
+            else if (!pending.isEmpty() && !handedIn.isEmpty() && !studentNames.isEmpty()) {
+                details += " · " + names(handedIn, studentNames) + (handedIn.size() == 1 ? " a predat" : " au predat");
+            }
             if (open != null) {
                 Instant at = open.toInstant();
                 if (inside(at, from, to)) events.add(new CalendarEventDto("assignment-" + id + "-open",
                         personPrefix + "Se deschide: " + title, details, "ASSIGNMENT_OPEN", at, null, "/quizzes", className));
             }
             Instant dueAt = due.toInstant();
+            boolean allHandedIn = filterStudents && pending.isEmpty();
             if (inside(dueAt, from, to)) events.add(new CalendarEventDto("assignment-" + id + "-due",
-                    personPrefix + "Predare: " + title, details, "ASSIGNMENT_DUE", dueAt, null, "/quizzes", className));
+                    personPrefix + (allHandedIn ? "Predat: " : "Predare: ") + title, details, allHandedIn ? "ASSIGNMENT_DONE" : "ASSIGNMENT_DUE",
+                    dueAt, null, "/quizzes", className));
         });
+    }
+
+    /** "Ana, Ion" for a parent's children; empty for a student's own calendar (no names map). */
+    private static String names(List<Long> studentIds, Map<Long, String> studentNames) {
+        return String.join(", ", studentIds.stream().map(studentNames::get).filter(Objects::nonNull).toList());
     }
 
     private void addAnnouncementEvents(List<CalendarEventDto> events, List<Long> classIds, boolean readersOnly,
