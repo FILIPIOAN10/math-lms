@@ -325,7 +325,11 @@ class ExceptionMappingCharacterizationTest {
                 mapping("InvalidRecap", () -> new InvalidRecapException("Lipsește enunțul."), 400, "Lipsește enunțul."),
                 mapping("Simulation", () -> new SimulationException("Simularea e închisă."), 409, "Simularea e închisă."),
                 mapping("FormulaSheet (its own status)",
-                        () -> new FormulaSheetException(HttpStatus.NOT_FOUND, "Nu există fișa."), 404, "Nu există fișa."));
+                        () -> new FormulaSheetException(HttpStatus.NOT_FOUND, "Nu există fișa."), 404, "Nu există fișa."),
+                // a ResponseStatusException's reason is a sentence for the screen, like every refusal above
+                mapping("ResponseStatus with a reason",
+                        () -> new ResponseStatusException(HttpStatus.CONFLICT, "Mesajul nu mai poate fi șters."),
+                        409, "Mesajul nu mai poate fi șters."));
     }
 
     private static Arguments mapping(String name, Supplier<? extends RuntimeException> exception, int status,
@@ -367,7 +371,8 @@ class ExceptionMappingCharacterizationTest {
     }
 
     @Test
-    void aResponseStatusExceptionIsAnsweredBySpringItself() throws Exception {
+    void aResponseStatusExceptionWithoutAReasonKeepsItsStatusWithAnEmptyBody() throws Exception {
+        // Not Spring's JSON error page (the screens cannot read it): an empty 404 reads „Nu am găsit ce cauți”
         MvcResult result = perform(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         assertThat(result.getResponse().getStatus()).isEqualTo(404);

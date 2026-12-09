@@ -1,11 +1,14 @@
 package ro.mathlms.common;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 import ro.mathlms.assignment.AssignmentConflictException;
 import ro.mathlms.assignment.AssignmentNotFoundException;
 import ro.mathlms.assignment.InvalidAssignmentException;
@@ -50,6 +53,8 @@ import ro.mathlms.simulation.SimulationException;
  */
 @RestControllerAdvice
 public class DomainExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(DomainExceptionHandler.class);
 
     @ExceptionHandler({QuizNotFoundException.class, ContentNotFoundException.class, AssignmentNotFoundException.class,
             RecapNotFoundException.class, InviteNotFoundException.class})
@@ -144,6 +149,20 @@ public class DomainExceptionHandler {
     public ResponseEntity<String> integrity(DataIntegrityViolationException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body("Elementul e încă folosit sau intră în conflict cu unul existent.");
+    }
+
+    /**
+     * A ResponseStatusException the app throws: its reason is a sentence for the screen („Mesajul nu mai poate fi
+     * șters.”), sent as text like every refusal above. Left to Spring it became Spring's JSON error page, which the
+     * screens cannot read: they said „Operația a eșuat.” instead. Without a reason the body stays empty (a 404 then reads
+     * „Nu am găsit ce cauți”); a 5xx is logged with its cause.
+     */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<String> responseStatus(ResponseStatusException ex) {
+        if (ex.getStatusCode().is5xxServerError()) log.error("Request failed: {}", ex.getReason(), ex);
+        ResponseEntity.BodyBuilder response = ResponseEntity.status(ex.getStatusCode()).headers(ex.getHeaders());
+        String reason = ex.getReason();
+        return reason == null || reason.isBlank() ? response.build() : response.body(reason);
     }
 
     private static ResponseEntity<String> text(HttpStatus status, RuntimeException ex) {
