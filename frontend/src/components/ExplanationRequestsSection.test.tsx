@@ -15,7 +15,7 @@ describe('ExplanationRequestsSection', () => {
     api.listExplanationRequests.mockReset()
   })
 
-  it('lists the tests where students asked „De ce am greșit?”, each linked to its Statistici', async () => {
+  it('lists the tests where students asked „De ce am greșit?”, each linked to Statistici → Pe întrebări', async () => {
     api.listExplanationRequests.mockResolvedValue([
       { quizId: 4, quizTitle: 'Fracții', options: 2, students: 5, oldest: '2026-11-12T08:00:00Z' },
     ])
@@ -23,7 +23,8 @@ describe('ExplanationRequestsSection', () => {
     renderSection()
 
     const link = await screen.findByRole('link', { name: /Fracții/ })
-    expect(link).toHaveAttribute('href', '/admin/quizzes/4/stats')
+    // the options and the box for the explanation are on „Pe întrebări”; Statistici opens on „Pe elevi”
+    expect(link).toHaveAttribute('href', '/admin/quizzes/4/stats?vezi=intrebari')
     expect(link).toHaveTextContent('5 elevi')
     expect(link).toHaveTextContent('2 variante')
   })

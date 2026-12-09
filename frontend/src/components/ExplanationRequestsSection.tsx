@@ -37,7 +37,8 @@ export function ExplanationRequestsSection() {
           <ul className="divide-y text-sm">
             {rows.map((row) => (
               <li key={row.quizId}>
-                <Link to={`/admin/quizzes/${row.quizId}/stats`} className="flex flex-wrap items-baseline justify-between gap-x-4 px-3 py-2 hover:bg-muted">
+                {/* Statistici opens on „Pe elevi”; the options and the box for the explanation are on „Pe întrebări” */}
+                <Link to={`/admin/quizzes/${row.quizId}/stats?vezi=intrebari`} className="flex flex-wrap items-baseline justify-between gap-x-4 px-3 py-2 hover:bg-muted">
                   <span className="font-medium">{row.quizTitle}</span>
                   <span className="text-xs text-muted-foreground">
                     {roCount(row.students, 'elev', 'elevi')}, {roCount(row.options, 'variantă', 'variante')}
