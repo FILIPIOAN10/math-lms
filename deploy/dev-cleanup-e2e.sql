@@ -1,7 +1,7 @@
 -- Removes the data the Selenium E2E suite leaves in the DEV database (never run it on production).
 --
 -- What counts as E2E data (matched by exact name pattern, nothing else is touched):
---   * quizzes titled  "E2E flow|clasa|parinte|publica si tema|nota noua|pe subiect|pe întrebare|profesor|offline|IDOR|dublu submit|reload|editor|elev|teme|traseu|comunicare|urmarire|examen <digits>"
+--   * quizzes titled  "E2E flow|clasa|parinte|publica si tema|nota noua|pe subiect|pe întrebare|profesor|offline|IDOR|dublu submit|reload|editor|elev|teme|traseu|comunicare|urmarire|examen|exersez <digits>"
 --     (and their copies, "... (copie)"; a differentiated homework's own tests, "... · <student>";
 --     the "Simulare EN · <date>" papers of the E2E classes)
 --     + their items, options, hints, attempts, answers and homework
@@ -24,7 +24,7 @@ CREATE TEMP TABLE e2e_class ON COMMIT DROP AS
   SELECT id FROM school_classes WHERE name ~ '^E2E (clasa|invitatie|tema|profesor|clasa offline|clasa IDOR|clasa dublu submit|clasa reload) [0-9]+$';
 -- + the papers a Simulare EN makes for a student of an E2E class ("Simulare EN · <date>", never in a real class)
 CREATE TEMP TABLE e2e_quiz  ON COMMIT DROP AS
-  SELECT id FROM quizzes WHERE title ~ '^E2E (flow|clasa|parinte|publica si tema|nota noua|pe subiect|pe .ntrebare|profesor|offline|IDOR|dublu submit|reload|editor|elev|teme|traseu|comunicare|urmarire|examen) [0-9]+( \(copie\))*( · .+)?$'
+  SELECT id FROM quizzes WHERE title ~ '^E2E (flow|clasa|parinte|publica si tema|nota noua|pe subiect|pe .ntrebare|profesor|offline|IDOR|dublu submit|reload|editor|elev|teme|traseu|comunicare|urmarire|examen|exersez) [0-9]+( \(copie\))*( · .+)?$'
      OR (title ~ '^Simulare EN · ' AND school_class_id IN (SELECT id FROM e2e_class));
 
 -- Safety net: an E2E class that holds a real quiz or real content would lose it; stop instead.
@@ -60,7 +60,7 @@ DELETE FROM chapters WHERE book_id IN (SELECT id FROM books WHERE school_class_i
 DELETE FROM books WHERE school_class_id IN (SELECT id FROM e2e_class);
 DELETE FROM school_classes WHERE id IN (SELECT id FROM e2e_class); -- invite links go with it (ON DELETE CASCADE)
 -- The teachers' journal is append-only in the app; on a dev database its E2E rows are just noise.
-DELETE FROM admin_audit_log WHERE label ~ 'E2E (flow|clasa|parinte|publica si tema|nota noua|pe subiect|pe .ntrebare|invitatie|tema|profesor|offline|IDOR|dublu submit|reload|editor|elev|teme|traseu|comunicare|urmarire|examen) [0-9]+';
+DELETE FROM admin_audit_log WHERE label ~ 'E2E (flow|clasa|parinte|publica si tema|nota noua|pe subiect|pe .ntrebare|invitatie|tema|profesor|offline|IDOR|dublu submit|reload|editor|elev|teme|traseu|comunicare|urmarire|examen|exersez) [0-9]+';
 -- EN lessons the student tests make (code E2E<digits>), when a test failed before removing its own
 DELETE FROM en_chapter_examples WHERE chapter_id IN (SELECT id FROM en_chapters WHERE code ~ '^E2E[0-9]+$');
 DELETE FROM en_chapters WHERE code ~ '^E2E[0-9]+$';
@@ -75,6 +75,7 @@ UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NU
 CREATE TEMP TABLE e2e_user ON COMMIT DROP AS
   SELECT id FROM users WHERE email ~ '^e2e\.[a-z0-9]+\.[0-9]+@mathlms\.test$';
 DELETE FROM enrollments WHERE student_id IN (SELECT id FROM e2e_user);
+DELETE FROM review_answers WHERE student_id IN (SELECT id FROM e2e_user); -- „Încă 5 întrebări” answers
 UPDATE users SET parent_id = NULL WHERE parent_id IN (SELECT id FROM e2e_user);
 DELETE FROM users WHERE id IN (SELECT id FROM e2e_user);
 

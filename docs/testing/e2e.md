@@ -101,6 +101,17 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   la loc la final, oricum se termină testul. Testele se numesc „E2E examen …”; lucrarea simulării („Simulare EN · …”) e
   în clasa E2E și o șterge tot scriptul de curățenie. Rămâne de mână „Am verificat pagina”: paginile lecției complete le
   scrie doar serviciul tutor (AI), aplicația n-are cum să le creeze pentru un test.
+- Lotul 5, Exersez: `PracticeE2eTest` (3 teste, conturi noi prin Mailpit, ~35 s). Caietul de greșeli (din meniu,
+  „Exersez”): doar întrebarea greșită, cu „răspunsul tău” și „corect” (testul are o singură încercare, deci rezolvarea
+  se vede), „De lucrat (1)”; nota elevului („Nota mea: …”); filtrul „Sursa” (Recapitulare → gol, Teste → greșeala);
+  „Reîncearcă” corect o dată → „Corect! 1 din 2 — mai rezolv-o o dată, altă zi.”. Recapitulare: în ziua testului nu e
+  nimic de recapitulat, dar „Încă 5 întrebări” dă cele două întrebări ale testului → „Ai mai exersat 2 întrebări în
+  plus. Bravo!”. Fișa de formule: două formule scrise de elev („· a mea”), o notă salvată la ieșirea din câmp, ordinea
+  („Mută mai sus”) păstrată după reîncărcare, „Scoate din fișă” + „Anulează” din mesaj, „Repetă (2)” → „Știu” de două
+  ori → „Gata pe azi!”. Testele mele: 5 teste date (4 cu notă, unul care așteaptă nota la o problemă), căutarea după
+  nume („1 din 5”), „Stare” (Așteaptă nota / Cu notă / Doar exersate → „Șterge filtrele”); Progresul meu arată doar
+  cele 4 notate. Testele se numesc „E2E exersez …”; răspunsurile din recapitulare ale conturilor E2E le șterge tot
+  scriptul de curățenie.
 - Rămân de mână din capitolele 1–2: serverul oprit (1.5–1.6) și Google (2.20).
 
 - `QuizFlowE2eTest`: quiz creat prin REST (`ApiSeeder`) → elevul îl dă (grilă + poză) → profesorul
