@@ -31,7 +31,8 @@ class QuizAttemptControllerTest {
 
     private final QuizAttemptService service = mock(QuizAttemptService.class);
     private final QuizAttemptController controller = new QuizAttemptController(service,
-            new ro.mathlms.idempotency.IdempotencyService(org.mockito.Mockito.mock(ro.mathlms.idempotency.IdempotencyKeyRepository.class)));
+            new ro.mathlms.idempotency.IdempotencyService(org.mockito.Mockito.mock(ro.mathlms.idempotency.IdempotencyKeyRepository.class),
+                    java.time.Clock.systemUTC()));
     private final Authentication auth =
             new UsernamePasswordAuthenticationToken("elev@scoala.ro", null);
 

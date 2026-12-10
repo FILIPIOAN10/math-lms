@@ -13,8 +13,8 @@ import tools.jackson.databind.json.JsonMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -48,14 +48,16 @@ public class IdempotencyService {
     private static final Logger log = LoggerFactory.getLogger(IdempotencyService.class);
 
     private final IdempotencyKeyRepository repository;
+    private final Clock clock;
 
     /** Private mapper (not the MVC one): the fingerprint/stored-response format is internal. */
     private final ObjectMapper objectMapper = JsonMapper.builder()
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
             .build();
 
-    public IdempotencyService(IdempotencyKeyRepository repository) {
+    public IdempotencyService(IdempotencyKeyRepository repository, Clock clock) {
         this.repository = repository;
+        this.clock = clock;
     }
 
     public <T> ResponseEntity<T> runIdempotent(String idempotencyKey, String scope, Object request,
@@ -102,7 +104,7 @@ public class IdempotencyService {
         }
 
         if (record.getStatus() == IdempotencyKey.Status.IN_PROGRESS) {
-            if (record.getCreatedAt().isBefore(Instant.now().minus(STALE_CLAIM))) {
+            if (record.getCreatedAt().isBefore(clock.instant().minus(STALE_CLAIM))) {
                 log.warn("Reclaiming stale in-progress idempotency key {} (scope {})",
                         record.getIdempotencyKey(), record.getScope());
                 repository.delete(record);
