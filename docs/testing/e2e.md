@@ -90,6 +90,17 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   întrebare” și comparația „2 → 1”. „Temă diferențiată”: 5 răspunsuri pe capitol dau nivelul (toate corecte = Nivel 3,
   toate greșite = Nivel 1), „Mută la nivelul 2” arată „(mutat)”, fiecare elev primește propriul test. Testele se numesc
   „E2E urmarire …” (cele diferențiate „E2E urmarire … · <elev>”).
+- Lotul 4, Examen EN: `EnExamE2eTest` (2 teste, conturi noi prin Mailpit, ~35 s). Adminul pune „Data EN” (azi + 70 de
+  zile) pe pagina capitolelor EN („Salvat.”); profesorul pune un capitol EN de test în planul elevului, din pagina
+  elevului („Pune în plan”); elevul intră din meniu („Examen EN” → „Planul EN”), alege ținta „8,00”, iar planul arată
+  „Ținta 8,00 · mai ai 70 de zile” și capitolul primul, „pus de profesor”. Lecția e pasul de mâine în Calendar („Plan EN:
+  Lecție · …”); „Citește lecția” → „← Am citit, înapoi la plan” o bifează, iar din Calendar dispare. Părintele deschide
+  planul din cardul copilului („Vezi planul”): același plan, fără niciun link. Simulare EN: banca profesorului (6 grile,
+  6 cu număr, 6 probleme, câte 5 p), „Încep simularea”, predată goală → „Grilele sunt corectate; problemele așteaptă
+  corectura.”, autoevaluare 5 p la prima problemă → „Nota 1,50”, „5 din 90 puncte”, „Îți mai rămân 1.”. „Data EN” e pusă
+  la loc la final, oricum se termină testul. Testele se numesc „E2E examen …”; lucrarea simulării („Simulare EN · …”) e
+  în clasa E2E și o șterge tot scriptul de curățenie. Rămâne de mână „Am verificat pagina”: paginile lecției complete le
+  scrie doar serviciul tutor (AI), aplicația n-are cum să le creeze pentru un test.
 - Rămân de mână din capitolele 1–2: serverul oprit (1.5–1.6) și Google (2.20).
 
 - `QuizFlowE2eTest`: quiz creat prin REST (`ApiSeeder`) → elevul îl dă (grilă + poză) → profesorul

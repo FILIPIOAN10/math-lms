@@ -329,6 +329,19 @@ final class ApiSeeder {
                         Map.of("position", 1, "text", wrong, "correct", false))));
     }
 
+    /** „Data EN”, the one exam date every plan counts down to, or null when none is set. */
+    java.time.LocalDate examDate() {
+        JsonNode date = send("GET", "/api/admin/en-exam-date", null).get("examDate");
+        return date == null || date.isNull() ? null : java.time.LocalDate.parse(date.asString());
+    }
+
+    /** Admin: sets „Data EN” (null takes it away), the way the EN chapters page saves it. */
+    void setExamDate(java.time.LocalDate date) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("examDate", date == null ? null : date.toString());
+        send("PUT", "/api/admin/en-exam-date", body);
+    }
+
     /** Any question, as the editor sends it (type, statement, points, options, hints, numericAnswer...). Returns its id. */
     long addItem(long quizId, Map<String, Object> item) {
         return send("POST", "/api/admin/quizzes/" + quizId + "/items", item).get("id").asLong();
