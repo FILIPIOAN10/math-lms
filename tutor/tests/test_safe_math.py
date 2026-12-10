@@ -47,10 +47,26 @@ def test_an_untamed_power_is_refused_before_it_is_computed(text):
     assert time.monotonic() - started < 2  # refused, not computed
 
 
-def test_a_fraction_written_as_a_division_is_refused_today():
-    # Read unevaluated, "1/2" is Mul(1, Pow(2, -1)): the exponent holds a power, so the rule refuses it - although the
-    # docstring of tame() allows "a fraction of one". Pinned here so a change to that rule is a deliberate one.
-    assert read("4**(1/2)") is None
+@pytest.mark.parametrize("text, value", [
+    ("4**(1/2)", 2),
+    ("8**(2/3)", 4),
+    ("9**(-1/2)", sympy.Rational(1, 3)),
+    ("2**(1/2)", sympy.sqrt(2)),
+])
+def test_a_fraction_written_as_a_division_is_a_tame_exponent(text, value):
+    assert read(text) == value
+
+
+@pytest.mark.parametrize("text", [
+    "2**(1/(9**9**9))",  # a power hidden in the denominator
+    "2**(1/(2**3))",  # any power other than the division itself
+    "2**(1/0)",  # not a number
+    f"2**({MAX_EXPONENT + 1}/1)",  # the limit holds for a written fraction too
+])
+def test_a_division_in_an_exponent_lets_nothing_else_through(text):
+    started = time.monotonic()
+    assert read(text) is None
+    assert time.monotonic() - started < 2
 
 
 def test_a_symbolic_exponent_is_refused():
@@ -108,3 +124,8 @@ def test_nothing_is_not_a_value(reader, text):
 @pytest.mark.parametrize("reader", READERS)
 def test_a_plain_answer_is_still_read(reader):
     assert reader("1/2 + 1/4") == sympy.Rational(3, 4)
+
+
+@pytest.mark.parametrize("reader", READERS)
+def test_a_root_written_as_a_fractional_power_is_read(reader):
+    assert reader("4^(1/2)") == 2
