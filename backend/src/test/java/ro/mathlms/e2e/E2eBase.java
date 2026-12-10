@@ -61,12 +61,40 @@ abstract class E2eBase {
 
     protected WebDriver createBrowser() {
         ChromeOptions options = new ChromeOptions();
+        // Files the app hands over ("Descarcă notele") land in this run's own folder, without a dialog
+        options.setExperimentalOption("prefs", java.util.Map.of(
+                "download.default_directory", downloads().toAbsolutePath().toString(),
+                "download.prompt_for_download", false));
         // -De2e.headless=false opens a visible Chrome so you can watch the test run
         if (!"false".equals(System.getProperty("e2e.headless"))) {
             options.addArguments("--headless=new");
         }
         options.addArguments("--window-size=1280,900");
         return new ChromeDriver(options);
+    }
+
+    private Path downloads;
+
+    /** This test's download folder, made on first use. */
+    protected Path downloads() {
+        if (downloads == null) {
+            try {
+                downloads = Files.createTempDirectory("e2e-downloads");
+            } catch (IOException e) {
+                throw new IllegalStateException("No temp folder for downloads", e);
+            }
+            downloads.toFile().deleteOnExit();
+        }
+        return downloads;
+    }
+
+    /** The file the browser saved under this name, once it is complete. */
+    protected Path downloaded(String fileName) {
+        Path file = downloads().resolve(fileName);
+        new WebDriverWait(driver, Duration.ofSeconds(15)).until(d -> Files.isRegularFile(file)
+                && !Files.exists(downloads().resolve(fileName + ".crdownload")));
+        file.toFile().deleteOnExit();
+        return file;
     }
 
     protected void open(String path) {

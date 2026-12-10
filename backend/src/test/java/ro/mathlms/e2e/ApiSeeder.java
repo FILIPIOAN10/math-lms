@@ -315,6 +315,20 @@ final class ApiSeeder {
         return send("POST", "/api/admin/quizzes", quiz).get("id").asLong();
     }
 
+    /** A DRAFT test of a class whose questions practise one of the class's chapters (the „Pe capitole” map). */
+    long createQuizOnChapter(String title, long schoolClassId, long chapterId) {
+        return send("POST", "/api/admin/quizzes", Map.of("title", title, "schoolClassId", schoolClassId,
+                "chapterId", chapterId)).get("id").asLong();
+    }
+
+    /** A grilă with two options on an EN chapter (its page, the EN maps, „Test asemănător”). Returns the item id. */
+    long addEnChoice(long quizId, int position, String statement, String right, String wrong, long enChapterId) {
+        return addItem(quizId, Map.of("type", "SINGLE_CHOICE", "position", position, "statement", statement, "points", 5,
+                "enChapterId", enChapterId, "options", List.of(
+                        Map.of("position", 0, "text", right, "correct", true),
+                        Map.of("position", 1, "text", wrong, "correct", false))));
+    }
+
     /** Any question, as the editor sends it (type, statement, points, options, hints, numericAnswer...). Returns its id. */
     long addItem(long quizId, Map<String, Object> item) {
         return send("POST", "/api/admin/quizzes/" + quizId + "/items", item).get("id").asLong();

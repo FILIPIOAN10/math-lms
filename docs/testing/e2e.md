@@ -78,6 +78,18 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   → Statistici, tabul „Pe întrebări” → „1 elev a întrebat …” → „Ce greșeală ascunde?” → elevul vede explicația sub „De ce
   e greșit”. Un părinte cu doi copii îi vede pe amândoi pe Acasă, iar `/parent/children/<id-ul altui copil>` arată eroarea,
   nu datele lui. Testul se numește „E2E comunicare …”. Rămân de mână termenele temelor și pașii planului în Calendar.
+- Lotul 3, Urmărire: `TrackingE2eTest` (5 teste, conturi noi prin Mailpit, ~1 min). Statistici pe trei lucrări cu note
+  știute dinainte (10, 5,50 și 1): media „nota 5,50”, „5 / 10 p · 50%”, distribuția, „Pe elevi” de la cel mai slab cu
+  „Greșite: …”, „Pe întrebări” cu 67% / 33% și „cel mai greu”; „Schimbă răspunsul corect” → b) → „S-au schimbat 3 note.” și
+  media devine „nota 7”. Clase → ⋯ → „Pe capitole”: 100% / 50% / 0%, „Temă (1)” bifează doar elevul sub 50% (50% nu e sub),
+  tema ajunge doar la el; „Descarcă notele” → Toate notele → CSV: BOM UTF-8, `;`, „5,50”, „Ștefan Țurcanu” întreg.
+  „Rapoarte pentru ședință”: comentariul se salvează singur („Salvat”), previzualizarea arată nota și comentariul,
+  „Trimite părinților” → rândul spune „Trimis …”, părintele îl deschide din clopoțel („Raport pentru ședința cu
+  părinții”). „Test asemănător” din lucrarea corectată: întrebarea pierdută primește una din alt test al profesorului pe
+  același capitol EN, testul ajunge doar la acel elev, iar după ce îl rezolvă lucrarea veche arată „s-a prins la 1 din 1
+  întrebare” și comparația „2 → 1”. „Temă diferențiată”: 5 răspunsuri pe capitol dau nivelul (toate corecte = Nivel 3,
+  toate greșite = Nivel 1), „Mută la nivelul 2” arată „(mutat)”, fiecare elev primește propriul test. Testele se numesc
+  „E2E urmarire …” (cele diferențiate „E2E urmarire … · <elev>”).
 - Rămân de mână din capitolele 1–2: serverul oprit (1.5–1.6) și Google (2.20).
 
 - `QuizFlowE2eTest`: quiz creat prin REST (`ApiSeeder`) → elevul îl dă (grilă + poză) → profesorul
