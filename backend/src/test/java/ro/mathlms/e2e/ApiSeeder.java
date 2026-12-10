@@ -329,6 +329,16 @@ final class ApiSeeder {
                         Map.of("position", 1, "text", wrong, "correct", false))));
     }
 
+    /** Starts the test and returns its questions' statements in the order this student got them. */
+    List<String> startedOrder(long quizId) {
+        JsonNode started = send("POST", "/api/quiz/quizzes/" + quizId + "/attempts", Map.of());
+        List<String> order = new java.util.ArrayList<>();
+        for (JsonNode item : started.get("quiz").get("items")) {
+            order.add(item.get("statement").asString());
+        }
+        return order;
+    }
+
     /** The secret of a printing that its QR codes carry (/p/<token>/<letter>). */
     String printToken(long printId) {
         return send("GET", "/api/admin/prints/" + printId, null).get("token").asString();

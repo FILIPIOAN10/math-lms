@@ -122,6 +122,22 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   și bifează literele („Trimite lucrarea”), profesorul scanează lucrarea celuilalt („Scanez · B”, prima literă
   greșită) → „2 din 2 lucrări trimise”, iar notele ies 100% și 50%. Testul înlocuiește dialogul de tipărire al
   browserului cu o funcție goală. Testele se numesc „E2E la clasa …”.
+- Lotul 7, lucruri mărunte: `SmallThingsE2eTest` (5 teste, conturi noi prin Mailpit, ~1 min).
+  - „Salvează ca șablon” → „Test nou” → „Din șablon” (un șablon al profesorului își păstrează clasa; doar cele gata
+    făcute din aplicație cer clasa); „Importă din text” cu previzualizarea („2 întrebări: 1 grilă, 1 cu rezolvare ·
+    Total: 7 p”); „Din bancă” după cuvinte; „Șterge” din listă, cu întrebarea de confirmare.
+  - „Amestecă întrebările” + „Numără ieșirile din test” la publicare: doi elevi primesc fiecare o reordonare a
+    întrebărilor (nu amândoi ordinea profesorului); elevul iese de două ori din tab și vede „Ai ieșit din test de 2
+    ori…”, iar profesorul vede la corectare „A ieșit din test de 2 ori cât a lucrat.” (ieșirea e simulată prin
+    `visibilitychange`).
+  - Corectura: 7 puncte și un comentariu, salvate singure; tabul închis și lucrarea deschisă din nou într-un tab nou:
+    ambele sunt acolo, lucrarea nefinalizată.
+  - Elevi (ca admin): căutarea după nume și filtrul „Clasa”, pagina elevului, Ctrl+K → numele unui elev → Enter →
+    pagina lui, „Șterge elevul” (cu „Nu se poate anula.”) → dispare din listă și nu se mai poate conecta. Contul șters
+    rămâne în bază ca tombstone anonim, cum îl lasă aplicația.
+  - Elevul: „Aspect” → Întunecat + Text Mare, păstrate după reîncărcare; „Scrie pe ecran” → o linie trasă cu mouse-ul →
+    „Gata” → o pagină a răspunsului.
+  Testele se numesc „E2E unelte …” (șablonul păstrează titlul testului).
 - Rămân de mână din capitolele 1–2: serverul oprit (1.5–1.6) și Google (2.20).
 
 - `QuizFlowE2eTest`: quiz creat prin REST (`ApiSeeder`) → elevul îl dă (grilă + poză) → profesorul
