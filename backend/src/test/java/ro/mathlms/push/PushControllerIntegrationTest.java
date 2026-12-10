@@ -92,6 +92,59 @@ class PushControllerIntegrationTest {
         assertThat(stillThere).hasSize(1);
     }
 
+    private String device(String name) {
+        return """
+                {"endpoint": "https://fcm.googleapis.com/fcm/send/%s-%s",
+                 "keys": {"p256dh": "BOr7testKeyP256dhValue1234567890", "auth": "authSecret123456"}}
+                """.formatted(name, stamp);
+    }
+
+    private JsonNode devices(User who) throws Exception {
+        return objectMapper.readTree(mockMvc.perform(get("/api/push/subscriptions").with(as(who)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    }
+
+    @Test
+    void thePublicKeyIsServedWhenPushIsOn() throws Exception {
+        mockMvc.perform(get("/api/push/public-key").with(as(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.publicKey").value("test-public-key"));
+    }
+
+    @Test
+    void aDeviceIsRemovedByIdOnceAndTheCurrentOneByItsEndpoint() throws Exception {
+        for (String name : new String[] {"laptop", "telefon"}) {
+            mockMvc.perform(post("/api/push/subscriptions").with(as(ana)).with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON).content(device(name)))
+                    .andExpect(status().isNoContent());
+        }
+        assertThat(devices(ana)).hasSize(2);
+
+        String phone = "https://fcm.googleapis.com/fcm/send/telefon-" + stamp;
+        mockMvc.perform(delete("/api/push/subscriptions/current").param("endpoint", phone).with(as(other)).with(csrf()))
+                .andExpect(status().isNoContent()); // someone else's endpoint: nothing happens
+        assertThat(devices(ana)).hasSize(2);
+        mockMvc.perform(delete("/api/push/subscriptions/current").param("endpoint", phone).with(as(ana)).with(csrf()))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/push/subscriptions/current").param("endpoint", phone).with(as(ana)).with(csrf()))
+                .andExpect(status().isNoContent()); // a second time does nothing more
+        assertThat(devices(ana)).hasSize(1);
+
+        long laptop = devices(ana).get(0).get("id").asLong();
+        mockMvc.perform(delete("/api/push/subscriptions/{id}", laptop).with(as(ana)).with(csrf()))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/push/subscriptions/{id}", laptop).with(as(ana)).with(csrf()))
+                .andExpect(status().isNotFound()); // already gone
+        assertThat(devices(ana)).isEmpty();
+    }
+
+    @Test
+    void preferencesWithoutQuietHoursAreA400() throws Exception {
+        mockMvc.perform(put("/api/me/notification-push").with(as(ana)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"types\": {\"ANNOUNCEMENT\": true}}"))
+                .andExpect(status().isBadRequest());
+    }
+
     @Test
     void unauthenticatedRequestsAre401() throws Exception {
         mockMvc.perform(get("/api/push/subscriptions"))

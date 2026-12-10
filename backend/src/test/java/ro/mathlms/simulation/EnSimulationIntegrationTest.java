@@ -287,6 +287,62 @@ class EnSimulationIntegrationTest {
     }
 
     @Test
+    void afterHandingInTheStudentReadsHistorySheetAndReportAndTheParentAndTeacherSeeTheSameSimulation() throws Exception {
+        bank(6);
+        User parent = active("par", Role.PARENT);
+        ana.linkParent(parent);
+        ana = userRepository.save(ana);
+        long attemptId = start(ana);
+        attemptService.submit(attemptId, ana.getEmail());
+
+        mockMvc.perform(get("/api/student/simulations").with(as(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grading").value("SELF"))
+                .andExpect(jsonPath("$.simulations[0].attemptId").value(attemptId))
+                .andExpect(jsonPath("$.simulations[0].status").value("SUBMITTED"));
+        mockMvc.perform(get("/api/student/simulations/" + attemptId + "/self-grade").with(as(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.attemptId").value(attemptId))
+                .andExpect(jsonPath("$.items.length()").value(6))
+                .andExpect(jsonPath("$.items[0].parts.length()").value(2));
+        mockMvc.perform(get("/api/student/simulations/" + attemptId + "/report").with(as(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.attemptId").value(attemptId))
+                .andExpect(jsonPath("$.items.length()").value(18));
+
+        mockMvc.perform(get("/api/parent/children/{studentId}/simulations", ana.getId()).with(as(parent)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].attemptId").value(attemptId));
+        mockMvc.perform(get("/api/admin/students/{studentId}/simulations", ana.getId()).with(as(prof)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].attemptId").value(attemptId));
+        mockMvc.perform(get("/api/parent/children/{studentId}/simulations", ana.getId()).with(as(ion)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void theClassTeacherReadsAndChangesTheSimulationSettings() throws Exception {
+        mockMvc.perform(get("/api/admin/classes/{classId}/simulation-settings", schoolClass.getId()).with(as(prof)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grading").value("SELF"));
+
+        mockMvc.perform(put("/api/admin/classes/{classId}/simulation-settings", schoolClass.getId())
+                        .with(as(prof)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"grading\":\"TEACHER\",\"perWeek\":3}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grading").value("TEACHER"))
+                .andExpect(jsonPath("$.perWeek").value(3));
+        mockMvc.perform(get("/api/admin/classes/{classId}/simulation-settings", schoolClass.getId()).with(as(prof)))
+                .andExpect(jsonPath("$.grading").value("TEACHER"))
+                .andExpect(jsonPath("$.perWeek").value(3));
+        mockMvc.perform(get("/api/student/simulations").with(as(ana)))
+                .andExpect(jsonPath("$.perWeek").value(3))
+                .andExpect(jsonPath("$.grading").value("TEACHER"));
+    }
+
+    @Test
     void otherClassSettingsOtherChildSimulationsAndOtherClassStudentSimulationsAreRefused() throws Exception {
         User otherProf = active("prof2", Role.TEACHER);
         User otherParent = active("par2", Role.PARENT);

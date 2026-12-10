@@ -43,6 +43,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -232,6 +233,50 @@ class MessagingIntegrationTest {
         assertThat(refused).isEqualTo("Profesorul nu primește acum mesaje de la părinți.");
         send(id, teacher, "Da, fișa 3.").andExpect(status().isCreated());
         mockMvc.perform(get("/api/messages/conversations/" + id + "/messages").with(as(parent))).andExpect(status().isOk());
+    }
+
+    @Test
+    void theTeacherSwitchesParentMessagesOffInTheSettingsAndParentsCanNeitherStartNorWrite() throws Exception {
+        User parent = anasParent();
+        String start = "{\"teacherId\":" + teacher.getId() + ",\"studentId\":" + ana.getId() + "}";
+        long id = json(mockMvc.perform(post("/api/messages/conversations").with(as(parent)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(start))
+                .andExpect(status().isCreated())).get("id").asLong();
+
+        JsonNode before = json(mockMvc.perform(get("/api/me/messaging-settings").with(as(teacher))).andExpect(status().isOk()));
+        assertThat(before.get("messagesFromParents").asBoolean()).isTrue();
+
+        JsonNode saved = json(mockMvc.perform(put("/api/me/messaging-settings").with(as(teacher)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"messagesFromParents\":false,\"parentsOfficeHoursOnly\":true,\"officeHoursNote\":\"  Joi 14-15  \"}"))
+                .andExpect(status().isOk()));
+        assertThat(saved.get("messagesFromParents").asBoolean()).isFalse();
+        assertThat(saved.get("parentsOfficeHoursOnly").asBoolean()).isTrue();
+        assertThat(saved.get("officeHoursNote").asString()).isEqualTo("Joi 14-15");
+        JsonNode after = json(mockMvc.perform(get("/api/me/messaging-settings").with(as(teacher))).andExpect(status().isOk()));
+        assertThat(after.get("messagesFromParents").asBoolean()).isFalse();
+
+        mockMvc.perform(post("/api/messages/conversations").with(as(parent)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(start)).andExpect(status().isNotFound());
+        send(id, parent, "Mai pot scrie?").andExpect(status().isConflict());
+        send(id, ana, "Eu pot.").andExpect(status().isNotFound()); // not Ana's conversation, just checking the parent's
+        send(id, teacher, "Răspund eu.").andExpect(status().isCreated());
+    }
+
+    @Test
+    void theMessagingSettingsBelongToTeachersAndTheNoteIsCapped() throws Exception {
+        mockMvc.perform(get("/api/me/messaging-settings").with(as(ana))).andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/me/messaging-settings").with(as(otherParent)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"messagesFromParents\":false,\"parentsOfficeHoursOnly\":false,\"officeHoursNote\":null}"))
+                .andExpect(status().isForbidden());
+
+        String tooLong = "x".repeat(121);
+        mockMvc.perform(put("/api/me/messaging-settings").with(as(teacher)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"messagesFromParents\":false,\"parentsOfficeHoursOnly\":false,\"officeHoursNote\":\"" + tooLong + "\"}"))
+                .andExpect(status().isBadRequest());
+        assertThat(userRepository.findById(teacher.getId()).orElseThrow().isMessagesFromParents()).isTrue(); // unchanged
     }
 
     /** A parent linked to Ana, the student of the teacher's class. */
