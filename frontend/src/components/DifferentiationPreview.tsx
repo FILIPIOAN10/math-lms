@@ -33,9 +33,10 @@ export function DifferentiationPreview({ preview, onMove, disabled }: {
             <ul className="space-y-1.5">
               {preview.students.filter((s) => s.level === l.level).map((s) => (
                 <li key={s.studentId} className="space-y-0.5 text-sm">
-                  <p className="truncate font-medium" title={s.name}>
-                    {s.name}
-                    {s.overridden && <span className="ml-1 text-xs font-normal text-muted-foreground">(mutat)</span>}
+                  {/* Only the name is cut with "…" in the narrow column: "(mutat)" always stays on screen. */}
+                  <p className="flex min-w-0 items-baseline gap-1 font-medium">
+                    <span className="truncate" title={s.name}>{s.name}</span>
+                    {s.overridden && <span className="shrink-0 text-xs font-normal text-muted-foreground">{' '}(mutat)</span>}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {s.questions < 5 ? `${s.questions} întrebări răspunse` : `${s.percent ?? 0}% din ${s.questions} întrebări`}
