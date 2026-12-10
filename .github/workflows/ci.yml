@@ -74,8 +74,8 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Unit tests (Vitest)
-        run: npm test
+      - name: Unit tests + coverage gate (Vitest)
+        run: npm run test:coverage
 
       - name: Build (tsc + vite)
         run: npm run build

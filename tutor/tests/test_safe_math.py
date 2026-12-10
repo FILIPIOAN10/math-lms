@@ -1,0 +1,110 @@
+"""The shared rule for reading math strings: no power that could take forever, and - in the three readers built on it
+- nothing but numbers, operators and listed names ever reaches SymPy's parser (which evaluates what it reads)."""
+
+import time
+
+import pytest
+import sympy
+
+from tutor import answer_check, figures, verify_lesson
+from tutor.safe_math import MAX_EXPONENT, parse_tame, tame
+
+
+def scope() -> dict:
+    out: dict = {}
+    exec("from sympy import Integer, Float, Rational, Symbol", out)
+    return out
+
+
+def read(text: str):
+    return parse_tame(text, {}, scope())
+
+
+# --- tame / parse_tame ---
+
+
+@pytest.mark.parametrize("text, value", [
+    ("2 + 3 * 4", 14),
+    ("2**10", 1024),
+    ("2**(-3)", sympy.Rational(1, 8)),
+    (f"2**{MAX_EXPONENT}", 2 ** MAX_EXPONENT),
+    ("2**(3 - 1)", 4),
+])
+def test_a_tame_expression_is_read_and_computed(text, value):
+    assert read(text) == value
+
+
+@pytest.mark.parametrize("text", [
+    "9**9**9",  # a power tower: hundreds of millions of digits
+    "2**(2**3)",  # an exponent that is itself a power
+    f"2**{MAX_EXPONENT + 1}",  # a plain exponent above the limit
+    f"10**(-{MAX_EXPONENT + 1})",  # the limit holds both ways
+    "2**0.5",  # not a rational exponent
+])
+def test_an_untamed_power_is_refused_before_it_is_computed(text):
+    started = time.monotonic()
+    assert read(text) is None
+    assert time.monotonic() - started < 2  # refused, not computed
+
+
+def test_a_fraction_written_as_a_division_is_refused_today():
+    # Read unevaluated, "1/2" is Mul(1, Pow(2, -1)): the exponent holds a power, so the rule refuses it - although the
+    # docstring of tame() allows "a fraction of one". Pinned here so a change to that rule is a deliberate one.
+    assert read("4**(1/2)") is None
+
+
+def test_a_symbolic_exponent_is_refused():
+    x = sympy.Symbol("x")
+    assert tame(sympy.Pow(2, x, evaluate=False)) is False
+    assert parse_tame("2**x", {"x": x}, scope()) is None
+
+
+def test_an_expression_without_powers_is_tame():
+    assert tame(sympy.parse_expr("1 + 2*3", evaluate=False)) is True
+
+
+def test_a_parse_error_propagates_to_the_caller():
+    with pytest.raises(Exception):
+        read("2 +* 3")
+
+
+# --- the readers built on it: what reaches the parser ---
+
+READERS = [
+    pytest.param(answer_check.to_expr, id="answer_check.to_expr"),
+    pytest.param(figures.parse, id="figures.parse"),
+    pytest.param(verify_lesson.parse, id="verify_lesson.parse"),
+]
+
+
+@pytest.mark.parametrize("reader", READERS)
+@pytest.mark.parametrize("text", [
+    "__import__('os').system('echo pwned')",
+    "().__class__.__bases__[0].__subclasses__()",
+    "open('/etc/passwd').read()",
+    "exec('1')",
+    "eval('1')",
+    "lambda: 1",
+    "Symbol('x').__class__",
+    "globals()",
+])
+def test_code_never_reaches_the_parser(reader, text):
+    assert reader(text) is None
+
+
+@pytest.mark.parametrize("reader", READERS)
+def test_a_power_tower_is_refused_by_every_reader(reader):
+    started = time.monotonic()
+    assert reader("9^9^9") is None
+    assert time.monotonic() - started < 2
+
+
+@pytest.mark.parametrize("reader", READERS)
+@pytest.mark.parametrize("text", ["", None])
+def test_nothing_is_not_a_value(reader, text):
+    assert reader(text) is None
+
+
+@pytest.mark.parametrize("reader", READERS)
+def test_a_plain_answer_is_still_read(reader):
+    assert reader("1/2 + 1/4") == sympy.Rational(3, 4)
