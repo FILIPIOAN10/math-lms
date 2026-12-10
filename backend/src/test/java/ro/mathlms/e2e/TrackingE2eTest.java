@@ -341,6 +341,22 @@ class TrackingE2eTest extends E2eBase {
             List<Long> weakHomework = signedIn(weakEmail, STUDENT_PASSWORD).myHomeworkQuizIds();
             assertThat(strongHomework).hasSize(1);
             assertThat(weakHomework).hasSize(1).doesNotContainAnyElementsOf(strongHomework);
+
+            // After it was given: the moved student does their level-2 test, all right; the other has not handed in
+            signedIn(weakEmail, STUDENT_PASSWORD).takeAndSubmit(weakHomework.getFirst(), "da 0", "da 1", "da 2", "da 3");
+            driver.navigate().refresh();
+            WebElement row = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
+                    "//*[@data-testid='differentiated-row'][contains(normalize-space(.), '" + title + "')]")));
+            assertThat(row.getText()).contains("Predate 1/2");
+            row.findElement(By.linkText("Rezultate pe niveluri")).click();
+            wait.until(ExpectedConditions.urlMatches(BASE_URL + "/admin/teme-diferentiate/[0-9]+$"));
+            waitForText(className + " · 2 întrebări de elev");
+            WebElement second = byTestId("level-2");
+            assertThat(second.getText()).contains("media 100%", weak, "(mutat de tine)", "100%",
+                    "Data viitoare: nivelul 3");
+            assertThat(byTestId("level-3").getText()).contains(strong, "nepredată", "încă nicio lucrare notată")
+                    .doesNotContain("Data viitoare");
+            assertThat(driver.findElements(By.cssSelector("[data-testid='level-1']"))).isEmpty(); // nobody left on it
         } finally {
             admin.deleteEnLesson(lesson);
         }

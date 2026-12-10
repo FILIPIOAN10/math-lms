@@ -88,7 +88,11 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   părinții”). „Test asemănător” din lucrarea corectată: întrebarea pierdută primește una din alt test al profesorului pe
   același capitol EN, testul ajunge doar la acel elev, iar după ce îl rezolvă lucrarea veche arată „s-a prins la 1 din 1
   întrebare” și comparația „2 → 1”. „Temă diferențiată”: 5 răspunsuri pe capitol dau nivelul (toate corecte = Nivel 3,
-  toate greșite = Nivel 1), „Mută la nivelul 2” arată „(mutat)”, fiecare elev primește propriul test. Testele se numesc
+  toate greșite = Nivel 1), „Mută la nivelul 2” arată „(mutat)”, fiecare elev primește propriul test. După ce tema a fost
+  dată, elevul mutat își rezolvă testul de nivel 2 corect: rândul temei arată „Predate 1/2”, iar „Rezultate pe niveluri”
+  (`/admin/teme-diferentiate/<id>`) îl arată pe Nivel 2 cu „(mutat de tine)”, 100%, „media 100%” și „Data viitoare:
+  nivelul 3”; celălalt e pe Nivel 3, „nepredată”, iar Nivel 1, rămas gol, nu mai apare. Aplicația nu are mutare după ce
+  tema a fost dată (fiecare elev are deja testul nivelului lui), deci asta e tot ce se poate verifica. Testele se numesc
   „E2E urmarire …” (cele diferențiate „E2E urmarire … · <elev>”).
 - Lotul 4, Examen EN: `EnExamE2eTest` (2 teste, conturi noi prin Mailpit, ~35 s). Adminul pune „Data EN” (azi + 70 de
   zile) pe pagina capitolelor EN („Salvat.”); profesorul pune un capitol EN de test în planul elevului, din pagina
@@ -138,6 +142,29 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   - Elevul: „Aspect” → Întunecat + Text Mare, păstrate după reîncărcare; „Scrie pe ecran” → o linie trasă cu mouse-ul →
     „Gata” → o pagină a răspunsului.
   Testele se numesc „E2E unelte …” (șablonul păstrează titlul testului).
+- Școli: `SchoolsE2eTest` (1 test, conturi noi prin Mailpit, ~17 s). Adminul face pe `/admin/scoli` școala „E2E scoala
+  <număr> · Cluj”, apoi la „Oamenii școlii” pune profesorul unei clase („Profesor”) și un al doilea cont de profesor ca
+  „Director” → „1 profesori · 1 directori · 1 clase” (clasa profesorului intră în școală). Directorul vede pe Acasă doar
+  clasa școlii lui (cu numele profesorului, fără numele elevilor, fără clasa altei școli), o deschide
+  (`/director/clase/<id>`): „Elevi 1”, 100% la testul „E2E scoala …”, niciun nume de elev și niciun buton în pagină.
+  Clasa altei școli arată „Clasa nu există.”, iar `/admin/content` și `/admin/scoli` îl trimit pe Acasă.
+- Culegere: `RecapE2eTest` (1 test, conturile din seed, ~10 s). Adminul încarcă pe `/admin/culegere` o arhivă
+  `teme-culegere.zip` făcută de test (`culegere.json` cu 2 exerciții, unul cu cerințele a) și b)) → „Am adăugat 2
+  exerciții noi.”; aprobă unul (lista implicită arată doar „De verificat”, deci testul trece filtrul „Stare” pe Toate);
+  aceeași arhivă încărcată din nou → „Am adăugat 0 exerciții noi. … existau deja” și aprobarea rămâne. Cu un exercițiu
+  neaprobat bifat nu se poate face test („În test intră doar exerciții aprobate, cu desen.”); cel aprobat → „Creează
+  test” → „Creează ciorna” deschide editorul testului „E2E culegere <număr>”, iar în culegere exercițiul arată „în 1
+  test”. La final „Selectează toate” → „Șterge” (cu confirmare) → „Am șters 2 exerciții din culegere.”. Cheile
+  exercițiilor sunt „E2E<număr>-1/2”.
+- Legături automate: `EnChapterLinksE2eTest` (1 test, adminul din seed, ~7 s). Pe `/admin/en-chapters/legaturi`, I.6 și
+  problema III.5 b) sunt legate de un capitol EN nou („E2E<număr>”): butonul spune „Salvează (2)”, „Anulează
+  modificările” pune la loc valorile vechi, „Salvează (2)” → „Salvat. …”, iar după reîncărcare legăturile au rămas
+  (III.5 a) neatinsă). Legăturile se aplică tuturor testelor, așa că testul pune lista originală la loc la final,
+  oricum se termină, și șterge capitolul. Dacă rularea e oprită cu forța, ștergerea capitolului (scriptul de curățenie)
+  ia cu ea și cele două legături (ON DELETE CASCADE): pune-le la loc de mână.
+- Nu are E2E rezumatul săptămânal (`/saptamana`, `/parent/children/<id>/saptamana`, `/dezabonare`): rezumatul îl face
+  doar jobul de luni, ora 8 (`NOTIFY_WEEKLY_DIGEST=true`), iar linkul de dezabonare e doar în emailul lui, deci un test
+  ar avea nevoie de un declanșator pe care aplicația nu-l are. Le acoperă testele de integrare (`WeeklyDigest*Test`).
 - Rămân de mână din capitolele 1–2: serverul oprit (1.5–1.6) și Google (2.20).
 
 - `QuizFlowE2eTest`: quiz creat prin REST (`ApiSeeder`) → elevul îl dă (grilă + poză) → profesorul

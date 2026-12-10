@@ -465,6 +465,16 @@ final class ApiSeeder {
         return id;
     }
 
+    /** Admin: the automatic links from places on the EN paper ("I.1", "III.5.b") to chapters, as stored. */
+    JsonNode enChapterSlots() {
+        return send("GET", "/api/admin/en-chapter-slots", null);
+    }
+
+    /** Admin: replaces the automatic links (to put back what {@link #enChapterSlots} read). */
+    void saveEnChapterSlots(JsonNode slots) {
+        send("PUT", "/api/admin/en-chapter-slots", Map.of("slots", slots));
+    }
+
     /** Admin: removes an EN chapter made by {@link #createEnLesson}: its examples first (a page with content stays). */
     void deleteEnLesson(long id) {
         for (JsonNode example : send("GET", "/api/en-chapters/" + id, null).get("examples")) {

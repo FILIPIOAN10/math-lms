@@ -1,12 +1,14 @@
 -- Removes the data the Selenium E2E suite leaves in the DEV database (never run it on production).
 --
 -- What counts as E2E data (matched by exact name pattern, nothing else is touched):
---   * quizzes titled  "E2E flow|clasa|parinte|publica si tema|nota noua|pe subiect|pe întrebare|profesor|offline|IDOR|dublu submit|reload|editor|elev|teme|traseu|comunicare|urmarire|examen|exersez|la clasa|unelte <digits>"
+--   * quizzes titled  "E2E flow|clasa|parinte|publica si tema|nota noua|pe subiect|pe întrebare|profesor|offline|IDOR|dublu submit|reload|editor|elev|teme|traseu|comunicare|urmarire|examen|exersez|la clasa|unelte|scoala|culegere <digits>"
 --     (and their copies, "... (copie)"; a differentiated homework's own tests, "... · <student>";
 --     the "Simulare EN · <date>" papers of the E2E classes)
 --     + their items, options, hints, attempts, answers and homework
 --   * classes named   "E2E clasa|invitatie|tema|profesor|clasa offline|clasa IDOR|clasa dublu submit|clasa reload <digits>" + their enrollments, homework, invite links
 --     and the books named "E2E carte <digits>" in them, with their chapters and exercises
+--   * the schools named "E2E scoala <digits>" (SchoolsE2eTest; its staff keep their accounts, school_id goes NULL)
+--   * the culegere exercises keyed "E2E<digits>-<n>" (RecapE2eTest), with their requirements
 --   * the journal rows (F1) about any of the above
 --   * accounts made by the email tests (e2e.<what>.<n>@mathlms.test) + their enrollments and parent links
 -- Kept: every other quiz/class, all users, parent links, your own attempts.
@@ -24,7 +26,7 @@ CREATE TEMP TABLE e2e_class ON COMMIT DROP AS
   SELECT id FROM school_classes WHERE name ~ '^E2E (clasa|invitatie|tema|profesor|clasa offline|clasa IDOR|clasa dublu submit|clasa reload) [0-9]+$';
 -- + the papers a Simulare EN makes for a student of an E2E class ("Simulare EN · <date>", never in a real class)
 CREATE TEMP TABLE e2e_quiz  ON COMMIT DROP AS
-  SELECT id FROM quizzes WHERE title ~ '^E2E (flow|clasa|parinte|publica si tema|nota noua|pe subiect|pe .ntrebare|profesor|offline|IDOR|dublu submit|reload|editor|elev|teme|traseu|comunicare|urmarire|examen|exersez|la clasa|unelte) [0-9]+( \(copie\))*( · .+)?$'
+  SELECT id FROM quizzes WHERE title ~ '^E2E (flow|clasa|parinte|publica si tema|nota noua|pe subiect|pe .ntrebare|profesor|offline|IDOR|dublu submit|reload|editor|elev|teme|traseu|comunicare|urmarire|examen|exersez|la clasa|unelte|scoala|culegere) [0-9]+( \(copie\))*( · .+)?$'
      OR (title ~ '^Simulare EN · ' AND school_class_id IN (SELECT id FROM e2e_class));
 
 -- Safety net: an E2E class that holds a real quiz or real content would lose it; stop instead.
@@ -60,10 +62,14 @@ DELETE FROM chapters WHERE book_id IN (SELECT id FROM books WHERE school_class_i
 DELETE FROM books WHERE school_class_id IN (SELECT id FROM e2e_class);
 DELETE FROM school_classes WHERE id IN (SELECT id FROM e2e_class); -- invite links go with it (ON DELETE CASCADE)
 -- The teachers' journal is append-only in the app; on a dev database its E2E rows are just noise.
-DELETE FROM admin_audit_log WHERE label ~ 'E2E (flow|clasa|parinte|publica si tema|nota noua|pe subiect|pe .ntrebare|invitatie|tema|profesor|offline|IDOR|dublu submit|reload|editor|elev|teme|traseu|comunicare|urmarire|examen|exersez|la clasa|unelte) [0-9]+';
+DELETE FROM admin_audit_log WHERE label ~ 'E2E (flow|clasa|parinte|publica si tema|nota noua|pe subiect|pe .ntrebare|invitatie|tema|profesor|offline|IDOR|dublu submit|reload|editor|elev|teme|traseu|comunicare|urmarire|examen|exersez|la clasa|unelte|scoala|culegere) [0-9]+';
 -- EN lessons the student tests make (code E2E<digits>), when a test failed before removing its own
 DELETE FROM en_chapter_examples WHERE chapter_id IN (SELECT id FROM en_chapters WHERE code ~ '^E2E[0-9]+$');
 DELETE FROM en_chapters WHERE code ~ '^E2E[0-9]+$';
+-- Schools (V107) the principal test makes; users, classes and quizzes point at them ON DELETE SET NULL
+DELETE FROM schools WHERE name ~ '^E2E scoala [0-9]+$';
+-- Culegere exercises (V82) RecapE2eTest loads, when it failed before deleting them (parts + quiz links cascade)
+DELETE FROM recap_exercises WHERE source_key ~ '^E2E[0-9]+-[0-9]+$';
 -- Comment bank (V30): GradeByItemAndJournalE2eTest removes its own snippet, unless it failed half-way
 DELETE FROM comment_snippets WHERE text ~ '^E2E atenție la pașii de demonstrație [0-9]+$';
 -- Corectură (V43): coloanele reale pentru 2FA
