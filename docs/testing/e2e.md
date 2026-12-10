@@ -162,6 +162,9 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   (III.5 a) neatinsă). Legăturile se aplică tuturor testelor, așa că testul pune lista originală la loc la final,
   oricum se termină, și șterge capitolul. Dacă rularea e oprită cu forța, ștergerea capitolului (scriptul de curățenie)
   ia cu ea și cele două legături (ON DELETE CASCADE): pune-le la loc de mână.
+- O a doua rulare nu are nevoie de curățenie: `TwoFactorE2eTest` pornește 2FA pe un cont de profesor făcut atunci (nu
+  pe `admin2fa@mathlms.local`, care rămânea cu 2FA pornit după orice rulare), iar testele care aleg un om după nume
+  (`ClassTeacherE2eTest`, `ParentInviteE2eTest`) îi dau un nume unic, ca să nu prindă unul rămas de la rularea trecută.
 - Nu are E2E rezumatul săptămânal (`/saptamana`, `/parent/children/<id>/saptamana`, `/dezabonare`): rezumatul îl face
   doar jobul de luni, ora 8 (`NOTIFY_WEEKLY_DIGEST=true`), iar linkul de dezabonare e doar în emailul lui, deci un test
   ar avea nevoie de un declanșator pe care aplicația nu-l are. Le acoperă testele de integrare (`WeeklyDigest*Test`).

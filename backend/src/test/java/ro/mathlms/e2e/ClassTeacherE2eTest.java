@@ -25,7 +25,8 @@ class ClassTeacherE2eTest extends E2eBase {
         String email = freshEmail("profclasa");
         ApiSeeder admin = new ApiSeeder(API_URL);
         admin.login(ADMIN, PASSWORD);
-        new ApiSeeder(API_URL).signUp(admin.teacherInvite(), "Profesor Clasa", email, "TestProf3!");
+        String teacherName = "Profesor Clasa " + System.nanoTime(); // unique: earlier runs left their own
+        new ApiSeeder(API_URL).signUp(admin.teacherInvite(), teacherName, email, "TestProf3!");
         new ApiSeeder(API_URL).confirmEmail(Mailbox.linkTo(email, "/verify-email"));
         admin.approve(email, "TEACHER");
         ApiSeeder teacher = new ApiSeeder(API_URL);
@@ -41,11 +42,11 @@ class ClassTeacherE2eTest extends E2eBase {
         login(ADMIN, PASSWORD);
         open("/admin/content");
         chooseFromMenu(className, "Schimbă profesorul");
-        new Select(byTestId("class-teacher-select")).selectByVisibleText("Profesor Clasa");
+        new Select(byTestId("class-teacher-select")).selectByVisibleText(teacherName);
         clickText("Salvează");
         wait.until(ExpectedConditions.textToBePresentInElementLocated(
                 By.xpath("//*[@data-testid='class-card'][.//p[normalize-space()='" + className + "']]"),
-                "Profesor: Profesor Clasa"));
+                "Profesor: " + teacherName));
         logout();
 
         login(email, "TestProf3!");

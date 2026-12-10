@@ -22,23 +22,14 @@ class SchoolsE2eTest extends E2eBase {
         assumeMailpit();
     }
 
-    /** A teacher account (invite, sign-up, confirmation, approval), past the welcome tour. Returns its email. */
-    private String staff(String fullName) {
-        ApiSeeder admin = signedIn(ADMIN, PASSWORD);
-        String email = freshEmail("scoala");
-        new ApiSeeder(API_URL).signUp(admin.teacherInvite(), fullName, email, PASS);
-        new ApiSeeder(API_URL).confirmEmail(Mailbox.linkTo(email, "/verify-email"));
-        admin.approve(email, "TEACHER");
-        signedIn(email, PASS).finishTour();
-        return email;
-    }
-
     private void putInSchool(String email, String as) {
         org.openqa.selenium.WebElement input = field("Email (cont de profesor sau director)");
         input.clear();
         input.sendKeys(email);
         new Select(driver.findElement(By.xpath("//label[normalize-space()='Ca']/following-sibling::select")))
                 .selectByVisibleText(as);
+        // the toast of the step before sits over the button for a few seconds
+        wait.until(ExpectedConditions.invisibilityOfElementLocated(By.cssSelector("[data-testid='toast']")));
         clickText("Pune în școală");
         wait.until(ExpectedConditions.textToBePresentInElementLocated(By.cssSelector("[data-testid='schools']"), email));
     }
@@ -52,7 +43,7 @@ class SchoolsE2eTest extends E2eBase {
         long classId = signedIn(ADMIN, PASSWORD).createClass(className);
         newClassmate(classId, "Elev Scolar Anonim", studentEmail, PASS);
         String teacher = newTeacher(classId, "Profesor Scoala", PASS);
-        String principal = staff("Director Scoala");
+        String principal = newTeacherAccount("Director Scoala", PASS);
         long otherClass = signedIn(ADMIN, PASSWORD).createClass("E2E clasa " + System.nanoTime());
 
         ApiSeeder prof = signedIn(teacher, PASS);

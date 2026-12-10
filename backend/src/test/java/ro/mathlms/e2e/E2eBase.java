@@ -277,12 +277,21 @@ abstract class E2eBase {
      * Returns their email.
      */
     protected String newTeacher(long classId, String fullName, String password) {
+        String email = newTeacherAccount(fullName, password);
+        signedIn(ADMIN, PASSWORD).giveClassTo(classId, email);
+        return email;
+    }
+
+    /**
+     * A teacher account of its own (invite, sign-up, confirmation from Mailpit, approval), past the welcome tour and
+     * with no class. For a test that changes the account itself, so no run depends on what an earlier one left.
+     */
+    protected String newTeacherAccount(String fullName, String password) {
         ApiSeeder admin = signedIn(ADMIN, PASSWORD);
         String email = freshEmail("prof");
         new ApiSeeder(API_URL).signUp(admin.teacherInvite(), fullName, email, password);
         new ApiSeeder(API_URL).confirmEmail(Mailbox.linkTo(email, "/verify-email"));
         admin.approve(email, "TEACHER");
-        admin.giveClassTo(classId, email);
         signedIn(email, password).finishTour();
         return email;
     }

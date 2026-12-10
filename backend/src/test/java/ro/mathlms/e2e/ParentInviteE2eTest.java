@@ -25,7 +25,8 @@ class ParentInviteE2eTest extends E2eBase {
     @Test
     void theParentWhoSignsUpWithTheLinkSeesTheirChild() {
         String child = freshEmail("copil");
-        newStudent("Copil Invitat", child, "TestCopil1!");
+        String childName = "Copil Invitat " + System.nanoTime(); // unique: earlier runs left their own
+        newStudent(childName, child, "TestCopil1!");
         String parent = freshEmail("parinte");
 
         ApiSeeder admin = new ApiSeeder(API_URL);
@@ -33,9 +34,9 @@ class ParentInviteE2eTest extends E2eBase {
         long childId = admin.getUserIdForTest("STUDENT", child);
         login(ADMIN, PASSWORD);
         open("/admin/students");
-        openParentControls("Copil Invitat");
+        openParentControls(childName);
         byTestId("parent-invite-" + childId).click();
-        String register = pathOf(field("Link pentru părintele lui Copil Invitat").getDomProperty("value"));
+        String register = pathOf(field("Link pentru părintele lui " + childName).getDomProperty("value"));
         logout();
 
         open(register);
@@ -49,7 +50,7 @@ class ParentInviteE2eTest extends E2eBase {
         // Acasă loads the children's cards after it opens: wait for them rather than read the page at once
         wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[data-testid='child-card']")));
         assertThat(driver.findElements(By.cssSelector("[data-testid='child-card']")))
-                .singleElement().satisfies(card -> assertThat(card.getText()).contains("Copil Invitat"));
+                .singleElement().satisfies(card -> assertThat(card.getText()).contains(childName));
         logout();
 
         open(register);
