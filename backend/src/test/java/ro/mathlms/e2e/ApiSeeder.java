@@ -329,6 +329,39 @@ final class ApiSeeder {
                         Map.of("position", 1, "text", wrong, "correct", false))));
     }
 
+    /** The secret of a printing that its QR codes carry (/p/<token>/<letter>). */
+    String printToken(long printId) {
+        return send("GET", "/api/admin/prints/" + printId, null).get("token").asString();
+    }
+
+    /** A student joins a live session with the code on the projector; the session's id. */
+    long joinLive(String code) {
+        return send("POST", "/api/live/join", Map.of("code", code)).get("sessionId").asLong();
+    }
+
+    /**
+     * A student answers the live question now on the projector: the option with that text for a grilă, else that
+     * number.
+     */
+    void answerLive(long sessionId, String answer) {
+        JsonNode question = send("GET", "/api/live/" + sessionId + "/state", null).get("question");
+        Map<String, Object> body = new HashMap<>();
+        body.put("itemId", question.get("id").asLong());
+        if (question.get("type").asString().equals("SINGLE_CHOICE")) {
+            for (JsonNode option : question.get("options")) {
+                if (option.get("text").asString().equals(answer)) {
+                    body.put("optionId", option.get("id").asLong());
+                }
+            }
+            if (!body.containsKey("optionId")) {
+                throw new IllegalStateException("No option " + answer + " in " + question);
+            }
+        } else {
+            body.put("value", answer);
+        }
+        send("POST", "/api/live/" + sessionId + "/answer", body);
+    }
+
     /** „Data EN”, the one exam date every plan counts down to, or null when none is set. */
     java.time.LocalDate examDate() {
         JsonNode date = send("GET", "/api/admin/en-exam-date", null).get("examDate");

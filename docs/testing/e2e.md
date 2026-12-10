@@ -112,6 +112,16 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   nume („1 din 5”), „Stare” (Așteaptă nota / Cu notă / Doar exersate → „Șterge filtrele”); Progresul meu arată doar
   cele 4 notate. Testele se numesc „E2E exersez …”; răspunsurile din recapitulare ale conturilor E2E le șterge tot
   scriptul de curățenie.
+- Lotul 6, La clasă: `ClassroomE2eTest` (2 teste, conturi noi prin Mailpit, ~42 s). Live: proiectorul profesorului
+  într-un browser, telefonul unui elev în al doilea browser, al doilea elev prin API. „Pornește la clasă” → codul →
+  „Au intrat: 2”; o grilă (unul corect, unul greșit): când au răspuns toți, rezultatele apar singure („1 corecte”,
+  câte 1 pe fiecare variantă), telefonul arată „Corect!”, iar după 5 s vine singură întrebarea următoare; o întrebare
+  cu număr: „Răspunsul corect: 9 (1 din 2)”, „1 au scris 8”; „Încheie” → raportul („1/2 corecte”, 2/2 și 0/2 pe elevi)
+  și „Sesiunea s-a încheiat. Mulțumim!” pe telefon. Pe hârtie: „Tipărește” în 2 variante cu cod QR → foile A și B,
+  baremul cu literele corecte (variantele își amestecă opțiunile); un elev intră pe linkul codului QR al variantei A
+  și bifează literele („Trimite lucrarea”), profesorul scanează lucrarea celuilalt („Scanez · B”, prima literă
+  greșită) → „2 din 2 lucrări trimise”, iar notele ies 100% și 50%. Testul înlocuiește dialogul de tipărire al
+  browserului cu o funcție goală. Testele se numesc „E2E la clasa …”.
 - Rămân de mână din capitolele 1–2: serverul oprit (1.5–1.6) și Google (2.20).
 
 - `QuizFlowE2eTest`: quiz creat prin REST (`ApiSeeder`) → elevul îl dă (grilă + poză) → profesorul

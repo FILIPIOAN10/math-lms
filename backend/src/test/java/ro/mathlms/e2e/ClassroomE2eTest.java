@@ -1,0 +1,292 @@
+package ro.mathlms.e2e;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.openqa.selenium.By;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.chromium.ChromiumDriver;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.Select;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Lot 6 of the chat test guide, La clasă: a live session (the teacher's projector in one browser, a student's phone in
+ * another, a second student through the API) from the code to the report; and a test on paper - two variants printed
+ * with their QR codes and barem, one student handing in their sheet through the QR link, the teacher scanning in the
+ * other's. Every account is new (Mailpit); the classes are "E2E invitatie …", the tests "E2E la clasa …", which
+ * deploy/dev-cleanup-e2e.sql removes.
+ */
+class ClassroomE2eTest extends E2eBase {
+
+    private static final String STUDENT_PASSWORD = "TestLaClasa1!";
+    private static final String TEACHER_PASSWORD = "TestLaClasa2!";
+
+    @BeforeEach
+    void needsMailpit() {
+        assumeMailpit();
+    }
+
+    @Test
+    void aLiveSessionRunsFromTheCodeOnTheProjectorToTheReportWithAStudentsPhoneFollowingIt() {
+        long stamp = System.nanoTime();
+        String phone = "Elev Telefon " + stamp;
+        String api = "Elev Api " + stamp;
+        String phoneEmail = freshEmail("livetel");
+        String apiEmail = freshEmail("liveapi");
+        long classId = signedIn(ADMIN, PASSWORD).createClass("E2E invitatie " + stamp);
+        newClassmate(classId, phone, phoneEmail, STUDENT_PASSWORD);
+        newClassmate(classId, api, apiEmail, STUDENT_PASSWORD);
+        String teacher = newTeacher(classId, "Profesor Live " + stamp, TEACHER_PASSWORD);
+        signedIn(phoneEmail, STUDENT_PASSWORD).finishTour();
+        ApiSeeder other = signedIn(apiEmail, STUDENT_PASSWORD);
+        other.finishTour();
+        String title = "E2E la clasa " + stamp;
+        ApiSeeder author = signedIn(teacher, TEACHER_PASSWORD);
+        long quizId = author.createQuiz(title, classId, null, false, null);
+        author.addChoice(quizId, 0, "Cât face 7 + 8?", "15", "16", null);
+        author.addItem(quizId, numeric(1, "Cât face 3 · 3?", "9"));
+        author.publish(quizId);
+
+        // The teacher: „Pornește la clasă” from the test's menu → the class, no countdown → the projector shows a code
+        login(teacher, TEACHER_PASSWORD);
+        open("/admin/quizzes");
+        chooseFromMenu(title, "Pornește la clasă");
+        new Select(wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("live-class"))))
+                .selectByVisibleText("E2E invitatie " + stamp);
+        clickText("Pornește");
+        wait.until(ExpectedConditions.urlMatches("/admin/live/\\d+$"));
+        String code = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.cssSelector("[data-testid='live-code']"))).getText().replaceAll("[^0-9]", "");
+        assertThat(code).hasSize(6);
+        assertThat(byTestId("live-joined").getText()).isEqualTo("Au intrat: 0");
+
+        WebDriver phoneBrowser = createBrowser();
+        try {
+            // The phone: /live → the code → „Ai intrat”; the other student joins too; the projector names both
+            onPhone(phoneBrowser, () -> {
+                login(phoneEmail, STUDENT_PASSWORD);
+                open("/live");
+                wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("live-code"))).sendKeys(code);
+                clickText("Intră");
+                waitForText("Ai intrat. Așteaptă prima întrebare…");
+            });
+            long sessionId = other.joinLive(code);
+            wait.until(ExpectedConditions.textToBe(By.cssSelector("[data-testid='live-joined']"), "Au intrat: 2"));
+            assertThat(byTestId("live-presenter").getText()).contains(phone, api, title);
+
+            // A grilă: the phone right, the other wrong; the projector counts, then shows how the answers split
+            clickText("Prima întrebare (Space)");
+            waitForText("Întrebarea 1 din 2");
+            onPhone(phoneBrowser, () -> {
+                WebElement right = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                        "//*[@data-testid='live-player']//button[.//*[normalize-space()='15']]")));
+                assertThat(bodyText()).contains("Cât face 7 + 8?");
+                right.click();
+                wait.until(ExpectedConditions.textToBe(By.cssSelector("[data-testid='live-feedback']"), "Răspuns trimis ✓"));
+            });
+            // everyone answered: the results go up by themselves, and the next question comes 5 s later
+            other.answerLive(sessionId, "16");
+            wait.until(ExpectedConditions.textToBePresentInElementLocated(
+                    By.cssSelector("[data-testid='live-answered']"), "1 corecte"));
+            assertThat(driver.findElements(By.cssSelector("[data-testid^='live-count-']")))
+                    .extracting(WebElement::getText).containsExactlyInAnyOrder("1", "1");
+            assertThat(byTestId("live-next").getText()).startsWith("Următoarea întrebare în");
+            onPhone(phoneBrowser, () -> wait.until(ExpectedConditions.textToBe(
+                    By.cssSelector("[data-testid='live-feedback']"), "Corect!")));
+
+            // A number: the phone writes 9, the other 8; the reveal names the right value and the wrong one
+            waitForText("Întrebarea 2 din 2");
+            onPhone(phoneBrowser, () -> {
+                WebElement answer = wait.until(ExpectedConditions.elementToBeClickable(
+                        By.cssSelector("input[aria-label='Răspunsul tău']")));
+                answer.sendKeys("9");
+                clickText("Trimite");
+                wait.until(ExpectedConditions.textToBe(By.cssSelector("[data-testid='live-feedback']"), "Răspuns trimis ✓"));
+            });
+            other.answerLive(sessionId, "8");
+            WebElement reveal = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                    By.cssSelector("[data-testid='live-numeric-reveal']")));
+            assertThat(reveal.getText()).contains("Răspunsul corect: 9 (1 din 2)", "1 au scris 8");
+
+            // „Încheie”: the report per question and per student; the phone is told it is over
+            clickText("Încheie (Esc)");
+            wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("[data-testid='confirm-yes']"))).click();
+            WebElement report = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                    By.cssSelector("[data-testid='live-report']")));
+            wait.until(ExpectedConditions.textToBePresentInElement(report, "Pe elevi"));
+            assertThat(report.getText()).contains("Sesiunea s-a încheiat", "1/2 corecte");
+            assertThat(row(report, phone)).endsWith("2/2");
+            assertThat(row(report, api)).endsWith("0/2");
+            onPhone(phoneBrowser, () -> waitForText("Sesiunea s-a încheiat. Mulțumim!"));
+        } finally {
+            phoneBrowser.quit();
+        }
+    }
+
+    @Test
+    void aTestOnPaperIsPrintedInTwoVariantsHandedInThroughItsQrAndScannedInByTheTeacher() {
+        long stamp = System.nanoTime();
+        String byQr = "Elev Qr " + stamp;
+        String scanned = "Elev Scanat " + stamp;
+        String qrEmail = freshEmail("hartieqr");
+        String scannedEmail = freshEmail("hartiescan");
+        long classId = signedIn(ADMIN, PASSWORD).createClass("E2E invitatie " + stamp);
+        newClassmate(classId, byQr, qrEmail, STUDENT_PASSWORD);
+        newClassmate(classId, scanned, scannedEmail, STUDENT_PASSWORD);
+        String teacher = newTeacher(classId, "Profesor Hartie " + stamp, TEACHER_PASSWORD);
+        signedIn(qrEmail, STUDENT_PASSWORD).finishTour();
+        signedIn(scannedEmail, STUDENT_PASSWORD).finishTour();
+        String title = "E2E la clasa " + stamp + " · hartie";
+        ApiSeeder author = signedIn(teacher, TEACHER_PASSWORD);
+        long quizId = author.createQuiz(title, classId, null, false, null);
+        author.addChoice(quizId, 0, "Cât face 6 + 6?", "12", "13", null);
+        author.addChoice(quizId, 1, "Cât face 2 · 5?", "10", "7", null);
+        author.publish(quizId);
+
+        // „Tipărește” → the class, 2 variants, QR codes → the sheets, the barem and the scanning page
+        login(teacher, TEACHER_PASSWORD);
+        noPrintDialog(driver);
+        open("/admin/quizzes");
+        chooseFromMenu(title, "Tipărește");
+        new Select(wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("print-class"))))
+                .selectByVisibleText("E2E invitatie " + stamp);
+        driver.findElement(By.xpath("//label[normalize-space()='2 (A/B)']/input")).click();
+        clickText("Pregătește foile");
+        String sheets = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//a[normalize-space()='Deschide foile pentru tipar']"))).getAttribute("href");
+        String barem = driver.findElement(By.xpath("//a[normalize-space()='Deschide baremul']")).getAttribute("href");
+        String scanPage = driver.findElement(By.xpath("//a[normalize-space()='Scanez lucrările clasei']")).getAttribute("href");
+        long printId = Long.parseLong(scanPage.replaceAll(".*/admin/tipar/(\\d+)/scanare$", "$1"));
+
+        // The sheets: variant A and B, each with its QR code and both questions
+        driver.get(sheets);
+        for (String letter : List.of("A", "B")) {
+            WebElement variant = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                    By.cssSelector("[data-testid='variant-" + letter + "']")));
+            assertThat(variant.getText()).contains(title, "Varianta " + letter, "Cât face 6 + 6?", "Cât face 2 · 5?");
+            wait.until(d -> !variant.findElements(By.cssSelector("img[alt='Cod QR pentru varianta " + letter + "']")).isEmpty());
+        }
+        // The barem: each variant's right letters (the options are shuffled per variant)
+        driver.get(barem);
+        Map<String, List<String>> right = new HashMap<>();
+        for (String letter : List.of("A", "B")) {
+            WebElement variant = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                    By.cssSelector("[data-testid='variant-" + letter + "']")));
+            List<String> letters = variant.findElements(By.cssSelector("[data-testid='barem-letter'] b")).stream()
+                    .map(b -> b.getText().replace(")", "").trim().toLowerCase()).toList();
+            assertThat(letters).hasSize(2);
+            right.put(letter, letters);
+        }
+
+        // The student, from the QR of variant A: both letters right → „Trimite lucrarea”
+        String qrLink = BASE_URL + "/p/" + author.printToken(printId) + "/A";
+        WebDriver phoneBrowser = createBrowser();
+        try {
+            onPhone(phoneBrowser, () -> {
+                login(qrEmail, STUDENT_PASSWORD);
+                driver.get(qrLink);
+                wait.until(ExpectedConditions.textToBePresentInElementLocated(
+                        By.cssSelector("[data-testid='paper-title']"), title));
+                pickLetters(right.get("A"), true);
+                clickText("Trimite lucrarea");
+                wait.until(ExpectedConditions.textToBe(By.cssSelector("[data-testid='paper-done']"),
+                        "Lucrarea a fost trimisă. Profesorul o corectează."));
+            });
+        } finally {
+            phoneBrowser.quit();
+        }
+
+        // The teacher: one of two back; the other's sheet (variant B, first answer wrong) scanned in by hand
+        driver.get(scanPage);
+        waitForText("1 din 2 lucrări trimise");
+        WebElement done = rosterRow(byQr);
+        assertThat(done.getText()).startsWith("✓ ").contains("Varianta A");
+        assertThat(done.findElement(By.xpath(".//a[normalize-space()='Corectează']")).getAttribute("href"))
+                .matches(".*/admin/grading\\?attempt=\\d+$");
+        rosterRow(scanned).findElement(By.xpath(".//button[normalize-space()='Scanez · B']")).click();
+        waitForText(scanned + " · Varianta B");
+        pickLetters(right.get("B"), false);
+        clickText("Trimite lucrarea");
+        waitForText("Lucrarea a intrat la corectare.");
+        waitForText("2 din 2 lucrări trimise");
+        assertThat(rosterRow(scanned).getText()).startsWith("✓ ").contains("Varianta B");
+
+        // The grades: the QR sheet all right, the scanned one half
+        var viaQr = signedIn(qrEmail, STUDENT_PASSWORD).myAttempts(quizId);
+        var viaScan = signedIn(scannedEmail, STUDENT_PASSWORD).myAttempts(quizId);
+        assertThat(viaQr).hasSize(1);
+        assertThat(viaScan).hasSize(1);
+        int max = viaQr.getFirst().get("maxScore").asInt();
+        assertThat(viaQr.getFirst().get("score").asInt()).isEqualTo(max);
+        assertThat(viaScan.getFirst().get("score").asInt() * 2).isEqualTo(max);
+    }
+
+    // --- data ---
+
+    private static Map<String, Object> numeric(int position, String statement, String answer) {
+        Map<String, Object> item = new HashMap<>();
+        item.put("type", "NUMERIC");
+        item.put("position", position);
+        item.put("statement", statement);
+        item.put("points", 5);
+        item.put("numericAnswer", answer);
+        return item;
+    }
+
+    // --- the pages ---
+
+    /** Runs {@code steps} in the second browser (the student's phone): every helper of the base class then drives it. */
+    private void onPhone(WebDriver phone, Runnable steps) {
+        WebDriver projector = driver;
+        WebDriverWait projectorWait = wait;
+        driver = phone;
+        wait = new WebDriverWait(phone, Duration.ofSeconds(10));
+        try {
+            steps.run();
+        } finally {
+            driver = projector;
+            wait = projectorWait;
+        }
+    }
+
+    /** The print page opens the browser's print dialog by itself: not in a test. */
+    private static void noPrintDialog(WebDriver browser) {
+        ((ChromiumDriver) browser).executeCdpCommand("Page.addScriptToEvaluateOnNewDocument",
+                Map.of("source", "window.print = () => {};"));
+    }
+
+    /** One line of the report's „Pe elevi”. */
+    private static String row(WebElement report, String name) {
+        return report.findElement(By.xpath(".//li[.//span[normalize-space()='" + name + "']]")).getText()
+                .replaceAll("\\s+", " ").trim();
+    }
+
+    /** The scanning page's line for a student. */
+    private WebElement rosterRow(String name) {
+        return wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
+                "//*[@data-testid='scan-roster']/li[contains(normalize-space(.), '" + name + "')]")));
+    }
+
+    /** The grilă letters, as on the sheet: the right ones, or the first one wrong when {@code allRight} is false. */
+    private void pickLetters(List<String> right, boolean allRight) {
+        List<WebElement> groups = wait.until(ExpectedConditions.numberOfElementsToBe(
+                By.cssSelector("[data-testid='paper-choice'] [role='radiogroup']"), right.size()));
+        for (int i = 0; i < groups.size(); i++) {
+            String wanted = right.get(i);
+            boolean wrong = !allRight && i == 0;
+            WebElement button = groups.get(i).findElements(By.cssSelector("[role='radio']")).stream()
+                    .filter(b -> b.getText().trim().equalsIgnoreCase(wanted) != wrong)
+                    .findFirst().orElseThrow();
+            button.click();
+            wait.until(ExpectedConditions.attributeToBe(button, "aria-checked", "true"));
+        }
+    }
+}
