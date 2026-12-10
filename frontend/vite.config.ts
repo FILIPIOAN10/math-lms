@@ -14,14 +14,15 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
-    // A ratchet just under what the tests cover today (2026-12-10: lines 79.7, branches 80.6, functions 72.3):
+    // A ratchet just under what the tests cover today (2026-12-10, after the print pages and lib tests:
+    // lines 80.9, statements 78.7, branches 81.2, functions 73.8):
     // a change that drops coverage fails `npm run test:coverage` in CI. Raise it as tests are added.
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/**/*.d.ts'],
       reporter: ['text-summary', 'html'],
-      thresholds: { lines: 79, statements: 77, branches: 80, functions: 72 },
+      thresholds: { lines: 80, statements: 78, branches: 81, functions: 73 },
     },
   },
   resolve: {
