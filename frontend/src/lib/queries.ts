@@ -12,6 +12,8 @@ import {
   getEnChapter,
   getEnChapterLesson,
   getEnChapterSlots,
+  getFormulaDrill,
+  getFormulaSheet,
   getGamification,
   getMistakeNotebook,
   getMyAssignments,
@@ -26,6 +28,8 @@ import {
   getPushPublicKey,
   getQuiz,
   getReviewToday,
+  getSelfGradeSheet,
+  getSimulationHistory,
   getStudentQuizzes,
   getTutorSettings,
   listActiveUsers,
@@ -131,16 +135,38 @@ export const usePrincipalClass = (classId: number, load = getPrincipalClass) =>
  * student (no refresh on focus, after a save or on reconnect), and dropped when the page closes - the next visit
  * starts a new round, as before.
  */
+/**
+ * A session in progress (a practice round, the daily review, the formula drill): read once when the page opens and
+ * never again under the student, who answers it one question at a time. Dropped when the page closes, so the next
+ * visit starts from the server; a new round is a new key, not a refetch.
+ */
+const SESSION = {
+  staleTime: Infinity,
+  gcTime: 0,
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+  retry: false,
+} as const
+
 export const useChapterPracticeRound = (chapterId: number, round: number) =>
   useQuery({
     queryKey: queryKeys.practice.round(chapterId, round),
     queryFn: () => getChapterPractice(chapterId, round),
-    staleTime: Infinity,
-    gcTime: 0,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    retry: false,
+    ...SESSION,
   }, useAppQueryClient())
+export const useReviewSession = () =>
+  useQuery({ queryKey: queryKeys.student.reviewSession(), queryFn: () => getReviewToday(), ...SESSION }, useAppQueryClient())
+export const useFormulaDrill = () =>
+  useQuery({ queryKey: queryKeys.formulas.drill(), queryFn: () => getFormulaDrill(), ...SESSION }, useAppQueryClient())
+
+// --- Formula sheet and simulations ---
+export const useFormulaSheet = () =>
+  useQuery({ queryKey: queryKeys.formulas.sheet(), queryFn: () => getFormulaSheet() }, useAppQueryClient())
+export const useSimulationHistory = () =>
+  useQuery({ queryKey: queryKeys.student.simulations(), queryFn: () => getSimulationHistory() }, useAppQueryClient())
+export const useSelfGradeSheet = (attemptId: number) =>
+  useQuery({ queryKey: queryKeys.student.selfGrade(attemptId), queryFn: () => getSelfGradeSheet(attemptId) },
+    useAppQueryClient())
 
 // --- What the server has switched on (a button just stays hidden while unknown or on an error) ---
 export const useAiImportOn = () =>

@@ -1,14 +1,15 @@
 # Migrarea pe TanStack Query: ce s-a făcut și ce rămâne
 
 Stare la 11 decembrie 2026. Commit-uri: `c1a0021` (lotul 1), `1acc44e` (lotul 2), `67c8f1a` (lotul 3: Cont, Jurnal,
-Rapoarte, Școli, Culegere, Calendar) și lotul 4 (Lecțiile EN, Exersarea pe capitol, Conținut, Directorul: clasa).
+Rapoarte, Școli, Culegere, Calendar), `b4c2751` (lotul 4: Lecțiile EN, Exersarea pe capitol, Conținut, Directorul:
+clasa) și lotul 5 (Recapitularea zilnică, Simulările, Foile de formule).
 
 ## Ce ai tu de făcut
 
 Nimic de scris în cod. Lista de mai jos e munca rămasă pentru Claude, în loturi de câte 5–6 pagini; fiecare lot
 iese ca un commit separat, cu testele lui. Tu decizi doar:
 
-- când continuăm cu lotul următor (spune „continuă cu lotul 5”);
+- când continuăm cu lotul următor (spune „continuă cu lotul 6”);
 - după fiecare deploy, te uiți în aplicație la paginile din lotul acela (se încarcă, iar la întoarcere apar imediat).
 
 ## Ce e gata
@@ -23,7 +24,9 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
   Banca de întrebări, Capitole EN, Clase; din lotul 3: Cont, Jurnal (cu „Mai vechi” prin `useInfiniteQuery`: toate
   paginile deschise rămân în cache), Rapoarte, Școli, Culegere, Calendar; din lotul 4: lecția EN (elev) și editorul
   ei (profesor), Legături automate (cu ciornă până la „Salvează”), Exersarea pe capitol, Conținut (clasă → carte →
-  capitol, fiecare nivel în cache), Directorul: clasa.
+  capitol, fiecare nivel în cache), Directorul: clasa; din lotul 5: Recapitularea zilnică (coada e o sesiune),
+  Simulare EN și autocorectarea (punctajele pornesc de la zero pe altă lucrare), Fișa de formule (nota salvată intră și
+  în cache) și „Repetă” (sesiune).
 
 ## Reguli pentru paginile care urmează
 
@@ -40,22 +43,24 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
    câmpuri editate înainte de salvare: o ciornă locală (`draft ?? data`), golită după salvare.
 7. O sesiune în desfășurare (o rundă de exersare, o recapitulare pornită) nu se cere din nou sub elev:
    `staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false, retry: false`.
-   O rundă nouă = o cheie nouă (de ex. `practice.round(capitol, runda)`), nu o reîmprospătare.
+   O rundă nouă = o cheie nouă (de ex. `practice.round(capitol, runda)`), nu o reîmprospătare. Opțiunile stau o
+   singură dată în `lib/queries.ts` (`SESSION`); când pagina însăși cere din nou (capătul cozii), `refetch()`.
+   Sesiunea are cheia ei, separată de numărul afișat pe Acasă (`student.reviewSession` față de `student.review`).
 
 ## Ce rămâne
 
-### Pagini care încă încarcă manual (11)
+### Pagini care încă încarcă manual (6)
 
-Lotul 5 propus: Recapitularea zilnică, Simulările (2 pagini), Foile de formule (2 pagini).
-Lotul 6: Scanarea foilor, „Din poze (AI)”, paginile de tipărit.
+Lotul 6 propus: Scanarea foilor, „Din poze (AI)”, paginile de tipărit. După el rămân doar componentele și paginile
+pe `useCached`.
 
 - [x] Lecțiile EN — `EnChapterPage`, `AdminEnChapterPage`, `AdminEnChapterSlotsPage` (lotul 4)
 - [x] Exersarea pe capitol — `ChapterPracticePage` (lotul 4)
 - [x] Conținut — `ContentBrowserPage` (lotul 4)
 - [x] Directorul: clasa — `PrincipalClassPage` (lotul 4)
-- [ ] Recapitularea zilnică — `ReviewPage` (sesiune în desfășurare: doar lista de pornire)
-- [ ] Simulările — `SimulationIntroPage`, `SimulationSelfGradePage`
-- [ ] Foile de formule — `FormulaSheetPage`, `FormulaDrillPage`
+- [x] Recapitularea zilnică — `ReviewPage` (lotul 5)
+- [x] Simulările — `SimulationIntroPage`, `SimulationSelfGradePage` (lotul 5)
+- [x] Foile de formule — `FormulaSheetPage`, `FormulaDrillPage` (lotul 5)
 - [ ] Scanarea foilor — `AdminPaperScanPage`
 - [ ] „Din poze (AI)” — `AdminAiImportPage` (are citiri care se urmăresc până se termină)
 - [ ] Paginile de tipărit — `PrintTestPage`, `PrintReportsPage`, `FormulaSheetPrintPage`, `MistakeNotebookPrintPage`

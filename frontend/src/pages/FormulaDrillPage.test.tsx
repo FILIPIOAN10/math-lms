@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,7 +15,7 @@ const card = (id: number, name: string, over: Partial<FormulaEntry> = {}): Formu
 })
 
 function renderPage() {
-  render(<MemoryRouter><FormulaDrillPage /></MemoryRouter>)
+  renderWithQuery(<MemoryRouter><FormulaDrillPage /></MemoryRouter>)
 }
 
 describe('FormulaDrillPage', () => {

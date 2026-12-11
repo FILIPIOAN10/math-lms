@@ -1,4 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
+import { focusManager } from '@tanstack/react-query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -21,7 +23,7 @@ const today = (over: Partial<ReviewToday> = {}): ReviewToday => ({
 })
 
 function renderPage() {
-  return render(
+  return renderWithQuery(
     <MemoryRouter>
       <ReviewPage />
     </MemoryRouter>,
@@ -50,6 +52,28 @@ describe('ReviewPage', () => {
     await userEvent.click(await screen.findByLabelText('a) corect'))
     await userEvent.click(screen.getByRole('button', { name: 'Verifică' }))
     await waitFor(() => expect(screen.getByTestId('goal-bar')).toHaveTextContent('5 din 10 întrebări azi'))
+  })
+
+  it('keeps the queue on screen after an answer and a return to the tab: the question is not swapped under the student', async () => {
+    api.answerReview.mockResolvedValue({
+      correct: true, correctOptionId: 10, solution: null, boxBefore: 1, boxAfter: 2, nextDueOn: '2026-10-14',
+    })
+    const { client } = renderPage()
+    await userEvent.click(await screen.findByLabelText('a) corect'))
+    await userEvent.click(screen.getByRole('button', { name: 'Verifică' }))
+    expect(await screen.findByTestId('review-feedback')).toHaveTextContent('Revine pe 14 oct.')
+
+    // what a save does to the cache, then the student comes back to the tab
+    await act(async () => {
+      await client.invalidateQueries({ refetchType: 'none' })
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    })
+    focusManager.setFocused(undefined)
+
+    expect(api.getReviewToday).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('review-feedback')).toBeInTheDocument()
+    expect(screen.getByText('Cât face 1+1?')).toBeInTheDocument()
   })
 
   it('shows today, the streak and the first question with where it is in the boxes', async () => {

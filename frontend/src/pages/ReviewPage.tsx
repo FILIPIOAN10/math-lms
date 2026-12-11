@@ -1,6 +1,6 @@
 import { Page } from '@/components/Page'
 import { GoalProgressBar } from '@/components/Gamification'
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Flame } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { EmptyArt } from '@/components/EmptyArt'
@@ -14,13 +14,9 @@ import {
   answerReview,
   answerReviewExtra,
   getReviewExtra,
-  getReviewToday,
-  getGamification,
-  type DailyGoal,
   type Confidence,
   type ReviewQuestion,
   type ReviewResult,
-  type ReviewToday,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
@@ -29,6 +25,7 @@ import { LoadingCards } from '@/components/LoadingCards'
 import { ErrorState } from '@/components/ErrorState'
 import { StaleNote } from '@/components/StaleNote'
 import { PageRetryContext } from '@/lib/pageRetry'
+import { useGamification, useReviewSession } from '@/lib/queries'
 
 /** "12 oct." from the server's "2026-10-12" (a calendar day, not an instant: no time-zone shift). */
 function shortDay(isoDay: string): string {
@@ -51,7 +48,12 @@ function whereNext(result: ReviewResult): string {
  * later refresh that fails keeps what is shown, with a note and "Încearcă din nou".
  */
 export function ReviewPage() {
-  const [today, setToday] = useState<ReviewToday | null>(null)
+  // today's queue: a session, read when the page opens and again only when it asks (the end of the queue, an answer
+  // the server refused); never under the student between two questions
+  const session = useReviewSession()
+  const today = session.data ?? null
+  // shown once the try is over: "Reîncearcă" brings back the loading cards meanwhile
+  const loadError = session.error && !session.isFetching ? errorMessage(session.error) : null
   // "Încă 5": the extra batch being answered (null = today's queue), the ids already shown, none left to show.
   const [extra, setExtra] = useState<ReviewQuestion[] | null>(null)
   const [seen, setSeen] = useState<number[]>([])
@@ -65,42 +67,22 @@ export function ReviewPage() {
   const [result, setResult] = useState<ReviewResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
   // B4: the daily goal's bar, re-read after each stored answer; absent while none is picked (or it cannot load).
-  const [goal, setGoal] = useState<DailyGoal | null>(null)
-  const refreshGoal = useCallback(() => {
-    getGamification().then((g) => setGoal(g.dailyGoal)).catch(() => undefined)
-  }, [])
-  useEffect(() => refreshGoal(), [refreshGoal])
+  const gamification = useGamification()
+  const goal = gamification.data?.dailyGoal ?? null
+  const refreshGoal = () => void gamification.refetch()
 
-  const load = useCallback(async () => {
-    try {
-      const fresh = await getReviewToday()
-      setToday(fresh)
-      setExtra(null)
-      setIndex(0)
-      setSelected(null)
-      setConfidence(null)
-      setResult(null)
-      setLoadError(null)
-    } catch (e) {
-      setLoadError(errorMessage(e))
-    }
-  }, [])
-  const retry = useCallback(() => {
-    setLoadError(null)
-    void load()
-  }, [load])
-
-  useEffect(() => {
-    let cancelled = false
-    getReviewToday()
-      .then((t) => !cancelled && setToday(t))
-      .catch((e) => !cancelled && setLoadError(errorMessage(e)))
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  /** The server's view again; the queue on screen starts over only once it has arrived (a failure keeps it). */
+  async function load() {
+    const fresh = await session.refetch()
+    if (!fresh.isSuccess) return
+    setExtra(null)
+    setIndex(0)
+    setSelected(null)
+    setConfidence(null)
+    setResult(null)
+  }
+  const retry = () => void load()
 
   const questions = extra ?? today?.questions ?? []
   const question = questions[index] ?? null

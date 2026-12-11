@@ -1,6 +1,6 @@
 import { Page } from '@/components/Page'
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
@@ -11,11 +11,14 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import {
-  addFormula, copyClassFormulas, getFormulaSheet, orderFormulas, removeFormula, saveFormulaNote,
+  addFormula, copyClassFormulas, orderFormulas, removeFormula, saveFormulaNote,
   type FormulaEntry, type FormulaSheet,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { groupByChapter, moveEntry } from '@/lib/formulaSheet'
+import { useFormulaSheet, useRefresh } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { toast } from '@/lib/toast'
 import { usePageTitle } from '@/lib/usePageTitle'
 
@@ -25,8 +28,11 @@ import { usePageTitle } from '@/lib/usePageTitle'
  */
 export function FormulaSheetPage() {
   usePageTitle('Fișa mea de formule')
-  const [sheet, setSheet] = useState<FormulaSheet | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const client = useAppQueryClient()
+  const refresh = useRefresh()
+  const sheetQuery = useFormulaSheet()
+  const sheet = sheetQuery.data
+  const error = sheetQuery.error && !sheet ? errorMessage(sheetQuery.error) : null
   const [adding, setAdding] = useState(false)
   // one change to the sheet at a time: a double click must not move, remove or copy twice
   const [busy, setBusy] = useState(false)
@@ -40,10 +46,8 @@ export function FormulaSheetPage() {
     }
   }
 
-  const load = useCallback(() => {
-    getFormulaSheet().then(setSheet).catch((e) => setError(errorMessage(e)))
-  }, [])
-  useEffect(load, [load])
+  const load = () => void refresh(queryKeys.formulas.sheet())
+  const setSheet = (next: FormulaSheet) => client.setQueryData(queryKeys.formulas.sheet(), next)
 
   if (error) return <Page width="read"><ErrorState message={error} /></Page>
   if (!sheet) return <Page width="read"><LoadingCards /></Page>
@@ -146,11 +150,17 @@ export function FormulaSheetPage() {
 }
 
 function NoteField({ entry }: { entry: FormulaEntry }) {
+  const client = useAppQueryClient()
   const [note, setNote] = useState(entry.note ?? '')
   async function save() {
     if (note === (entry.note ?? '')) return
     try {
       await saveFormulaNote(entry.id, note)
+      // the field starts from the loaded sheet: keep the saved note there too, or coming back shows the old one
+      client.setQueryData<FormulaSheet>(queryKeys.formulas.sheet(), (sheet) => sheet && {
+        ...sheet,
+        entries: sheet.entries.map((e) => (e.id === entry.id ? { ...e, note } : e)),
+      })
       toast({ message: 'Nota e salvată.', tone: 'success' })
     } catch (e) {
       toast({ message: errorMessage(e), tone: 'danger' })

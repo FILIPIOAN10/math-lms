@@ -38,6 +38,11 @@ export const queryKeys = {
     all: ['practice'] as const,
     round: (chapterId: number, round: number) => ['practice', chapterId, round] as const,
   },
+  formulas: {
+    all: ['formulas'] as const,
+    sheet: () => ['formulas', 'sheet'] as const,
+    drill: () => ['formulas', 'drill'] as const,
+  },
   principal: {
     all: ['principal'] as const,
     class: (classId: number) => ['principal', 'class', classId] as const,
@@ -69,6 +74,10 @@ export const queryKeys = {
     home: () => ['student', 'home'] as const,
     quizList: () => ['student', 'quizList'] as const,
     review: () => ['student', 'review'] as const,
+    /** The review page's queue: a session, apart from the home's count so it always starts from the server. */
+    reviewSession: () => ['student', 'reviewSession'] as const,
+    simulations: () => ['student', 'simulations'] as const,
+    selfGrade: (attemptId: number) => ['student', 'selfGrade', attemptId] as const,
     gamification: () => ['student', 'gamification'] as const,
     enGoal: () => ['student', 'enGoal'] as const,
     studyPlan: () => ['student', 'studyPlan'] as const,

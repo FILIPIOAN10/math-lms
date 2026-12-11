@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,7 +32,7 @@ describe('Fișa de formule', () => {
   it('a lesson formula gets ☆ for a student and saves it', async () => {
     api.getFormulaSheet.mockResolvedValue({ entries: [], dueToday: 0, classSheet: 0 })
     api.addFormula.mockResolvedValue(entry())
-    render(
+    renderWithQuery(
       <FormulaStarProvider chapterId={3}>
         <MarkdownText>{'Text.\n:::formula id=pitagora name="Teorema lui Pitagora"\n$a^2+b^2=c^2$\n:::'}</MarkdownText>
       </FormulaStarProvider>,
@@ -43,7 +44,7 @@ describe('Fișa de formule', () => {
 
   it('without a sheet (a parent) the formula shows without ☆', async () => {
     api.getFormulaSheet.mockRejectedValue(new Error('403'))
-    render(
+    renderWithQuery(
       <FormulaStarProvider chapterId={3}>
         <MarkdownText>{':::formula id=pitagora name="Teorema lui Pitagora"\n$a^2+b^2=c^2$\n:::'}</MarkdownText>
       </FormulaStarProvider>,
@@ -58,7 +59,7 @@ describe('Fișa de formule', () => {
       dueToday: 2, classSheet: 0,
     })
     api.addFormula.mockResolvedValue(entry({ id: 3 }))
-    render(<MemoryRouter><FormulaSheetPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><FormulaSheetPage /></MemoryRouter>)
     expect(await screen.findByText('G3 · Triunghiul')).toBeInTheDocument()
     expect(screen.getByText('Altele')).toBeInTheDocument()
     expect(screen.getByTestId('formula-drill-link')).toHaveTextContent('Repetă (2)')
@@ -72,7 +73,7 @@ describe('Fișa de formule', () => {
   it('„Repetă” shows the name, then the formula, and moves on after „Știu”', async () => {
     api.getFormulaDrill.mockResolvedValue([entry(), entry({ id: 2, name: 'Aria trapezului' })])
     api.answerFormulaDrill.mockResolvedValue(entry())
-    render(<MemoryRouter><FormulaDrillPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><FormulaDrillPage /></MemoryRouter>)
     expect(await screen.findByText('Teorema lui Pitagora')).toBeInTheDocument()
     expect(screen.getByText('2 rămase azi')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Arată formula' }))

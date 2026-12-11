@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,7 +18,7 @@ const history = (over: Partial<SimulationHistory> = {}): SimulationHistory => ({
 })
 
 function renderPage() {
-  render(
+  renderWithQuery(
     <MemoryRouter initialEntries={['/simulare']}>
       <Routes>
         <Route path="/simulare" element={<SimulationIntroPage />} />

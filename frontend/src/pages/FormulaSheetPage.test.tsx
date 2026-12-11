@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -25,7 +26,7 @@ const sheet = (over: Partial<FormulaSheet> = {}): FormulaSheet => ({
 })
 
 function renderPage() {
-  render(<MemoryRouter><FormulaSheetPage /></MemoryRouter>)
+  renderWithQuery(<MemoryRouter><FormulaSheetPage /></MemoryRouter>)
 }
 
 describe('FormulaSheetPage', () => {
@@ -52,6 +53,19 @@ describe('FormulaSheetPage', () => {
 
     expect(api.removeFormula).toHaveBeenCalledWith(1)
     expect(await screen.findByText(/Fișa e goală/)).toBeInTheDocument()
+  })
+
+  it('a saved note is still there when the student comes back to the sheet', async () => {
+    api.getFormulaSheet.mockResolvedValue(sheet()) // the server's answer from before the note
+    api.saveFormulaNote.mockResolvedValue(undefined)
+    const { client, unmount } = renderWithQuery(<MemoryRouter><FormulaSheetPage /></MemoryRouter>)
+    await userEvent.type(await screen.findByLabelText('Nota la Aria pătratului'), 'la arii')
+    await userEvent.tab()
+    await waitFor(() => expect(api.saveFormulaNote).toHaveBeenCalledWith(1, 'la arii'))
+    unmount()
+
+    renderWithQuery(<MemoryRouter><FormulaSheetPage /></MemoryRouter>, { client })
+    expect(await screen.findByLabelText('Nota la Aria pătratului')).toHaveValue('la arii')
   })
 
   it('shows the error when the sheet does not load', async () => {

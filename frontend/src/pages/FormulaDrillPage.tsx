@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
@@ -7,22 +7,24 @@ import { MathContent } from '@/components/MathContent'
 import { PageHeader } from '@/components/PageHeader'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { answerFormulaDrill, getFormulaDrill, type FormulaEntry } from '@/lib/api'
+import { answerFormulaDrill, type FormulaEntry } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useFormulaDrill } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { toast } from '@/lib/toast'
 import { usePageTitle } from '@/lib/usePageTitle'
 
 /** „Repetă” (6.5): the name on the front, the formula on the back; „Nu știu” brings it back tomorrow. */
 export function FormulaDrillPage() {
   usePageTitle('Repetă formulele')
-  const [cards, setCards] = useState<FormulaEntry[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const client = useAppQueryClient()
+  // today's cards, read once: each answer takes the first one off (the server would not give it again today)
+  const drill = useFormulaDrill()
+  const cards = drill.data
+  const error = drill.error ? errorMessage(drill.error) : null
   const [turned, setTurned] = useState(false)
   const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    getFormulaDrill().then(setCards).catch((e) => setError(errorMessage(e)))
-  }, [])
 
   if (error) return <Page width="read"><ErrorState message={error} /></Page>
   if (!cards) return <Page width="read"><LoadingCards /></Page>
@@ -34,7 +36,7 @@ export function FormulaDrillPage() {
     setBusy(true)
     try {
       await answerFormulaDrill(card.id, known)
-      setCards((list) => (list ?? []).slice(1))
+      client.setQueryData<FormulaEntry[]>(queryKeys.formulas.drill(), (list) => (list ?? []).slice(1))
       setTurned(false)
     } catch (e) {
       toast({ message: errorMessage(e), tone: 'danger' })

@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -23,7 +24,7 @@ const sheet = (): SelfGradeSheet => ({
 })
 
 function renderPage() {
-  render(
+  renderWithQuery(
     <MemoryRouter initialEntries={['/simulare/7/autoevaluare']}>
       <Routes>
         <Route path="/simulare/:attemptId/autoevaluare" element={<SimulationSelfGradePage />} />

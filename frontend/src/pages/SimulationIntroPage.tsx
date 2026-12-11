@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
@@ -7,8 +7,9 @@ import { PageHeader } from '@/components/PageHeader'
 import { SimulationList } from '@/components/SimulationsSection'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { getSimulationHistory, startSimulation, type SimulationHistory } from '@/lib/api'
+import { startSimulation } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useSimulationHistory } from '@/lib/queries'
 import { SIMULATION_MINUTES } from '@/lib/simulation'
 import { usePageTitle } from '@/lib/usePageTitle'
 
@@ -19,14 +20,11 @@ import { usePageTitle } from '@/lib/usePageTitle'
 export function SimulationIntroPage() {
   usePageTitle('Simulare EN')
   const navigate = useNavigate()
-  const [history, setHistory] = useState<SimulationHistory | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const historyQuery = useSimulationHistory()
+  const history = historyQuery.data
+  const error = historyQuery.error && !history ? errorMessage(historyQuery.error) : null
   const [startError, setStartError] = useState<string | null>(null)
   const [starting, setStarting] = useState(false)
-
-  useEffect(() => {
-    getSimulationHistory().then(setHistory).catch((e) => setError(errorMessage(e)))
-  }, [])
 
   async function begin() {
     setStarting(true)

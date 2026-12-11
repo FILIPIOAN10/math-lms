@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
@@ -8,8 +8,9 @@ import { PageHeader } from '@/components/PageHeader'
 import { PhotoViewer } from '@/components/PhotoViewer'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { getSelfGradeSheet, ownPhotoUrl, submitSelfGrade, type SelfGradeSheet } from '@/lib/api'
+import { ownPhotoUrl, submitSelfGrade } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useSelfGradeSheet } from '@/lib/queries'
 import { toast } from '@/lib/toast'
 import { usePageTitle } from '@/lib/usePageTitle'
 
@@ -17,26 +18,19 @@ import { usePageTitle } from '@/lib/usePageTitle'
 export function SimulationSelfGradePage() {
   usePageTitle('Corectează-ți problemele')
   const attemptId = Number(useParams().attemptId)
+  // another paper: the points given so far belong to the old one, so the sheet starts over
+  return <SelfGradeSheetView key={attemptId} attemptId={attemptId} />
+}
+
+function SelfGradeSheetView({ attemptId }: { attemptId: number }) {
   const navigate = useNavigate()
-  const [sheet, setSheet] = useState<SelfGradeSheet | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const sheetQuery = useSelfGradeSheet(attemptId)
+  const sheet = sheetQuery.data
+  const error = sheetQuery.error && !sheet ? errorMessage(sheetQuery.error) : null
   const [itemPoints, setItemPoints] = useState<Record<number, number>>({})
   const [partPoints, setPartPoints] = useState<Record<number, number>>({})
   const [saving, setSaving] = useState(false)
   const [viewer, setViewer] = useState<{ itemId: number; photoIds: number[]; index: number } | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    // another id: drop the old data at once and ignore its late answer
-    setSheet(null)
-    setError(null)
-    setItemPoints({})
-    setPartPoints({})
-    getSelfGradeSheet(attemptId).then((d) => !cancelled && setSheet(d)).catch((e) => !cancelled && setError(errorMessage(e)))
-    return () => {
-      cancelled = true
-    }
-  }, [attemptId])
 
   if (error) return <Page width="read"><ErrorState message={error} /></Page>
   if (!sheet) return <Page width="read"><LoadingCards /></Page>
