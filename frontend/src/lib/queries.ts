@@ -10,6 +10,8 @@ import {
   getCalendarEvents,
   getCalendarSubscription,
   getChapterPractice,
+  getChildMistakeSummary,
+  getClassLeaderboard,
   getEnChapter,
   getEnChapterLesson,
   getEnChapterSlots,
@@ -19,6 +21,7 @@ import {
   getMistakeNotebook,
   getUnreadNotificationCount,
   getMessageUnreadCount,
+  getStudentMistakes,
   getMyAssignments,
   getMyAttempts,
   getMyEnGoal,
@@ -37,6 +40,7 @@ import {
   getStudentQuizzes,
   getTutorSettings,
   listActiveUsers,
+  listAdminInvites,
   listNotifications,
   listAiImports,
   listAssignments,
@@ -109,6 +113,8 @@ export const useChapterOptions = () =>
   useQuery({ queryKey: queryKeys.chapters.options(), queryFn: () => listChapterOptions() }, useAppQueryClient())
 export const useEnChapters = (enabled = true) =>
   useQuery({ queryKey: queryKeys.chapters.en(), queryFn: () => listEnChapters(), enabled }, useAppQueryClient())
+export const useClassLeaderboard = (classId: number) =>
+  useQuery({ queryKey: queryKeys.classes.leaderboard(classId), queryFn: () => getClassLeaderboard(classId) }, useAppQueryClient())
 export const useMyClasses = (enabled = true) =>
   useQuery({ queryKey: queryKeys.classes.mine(), queryFn: () => listMyClasses(), enabled }, useAppQueryClient())
 /** One EN chapter page with its sections, photos and examples. */
@@ -232,6 +238,9 @@ export const usePendingUsers = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.users.pending(), queryFn: () => listPendingUsers(), enabled }, useAppQueryClient())
 export const useActiveUsers = (role: Role, enabled = true) =>
   useQuery({ queryKey: queryKeys.users.active(role), queryFn: () => listActiveUsers(role), enabled }, useAppQueryClient())
+/** The admin's single-use teacher links, newest first. */
+export const useAdminInvites = () =>
+  useQuery({ queryKey: queryKeys.users.invites(), queryFn: () => listAdminInvites() }, useAppQueryClient())
 /** Classes and latest result per student, for the student list. */
 export const useStudentRows = () =>
   useQuery({ queryKey: queryKeys.users.rows(), queryFn: () => listStudentRows() }, useAppQueryClient())
@@ -324,6 +333,12 @@ export function useCountsFollowPages(pathname: string, keys: readonly QueryKey[]
     return () => window.removeEventListener(NAV_COUNTS_CHANGED, changed)
   }, [client, keys])
 }
+
+// --- Caietul de greșeli văzut de alții ---
+export const useStudentMistakes = (studentId: number) =>
+  useQuery({ queryKey: queryKeys.mistakes.student(studentId), queryFn: () => getStudentMistakes(studentId) }, useAppQueryClient())
+export const useChildMistakeSummary = (childId: number) =>
+  useQuery({ queryKey: queryKeys.mistakes.child(childId), queryFn: () => getChildMistakeSummary(childId) }, useAppQueryClient())
 
 // --- Părintele ---
 export const useMyChildren = (enabled = true) =>

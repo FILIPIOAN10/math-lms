@@ -206,8 +206,10 @@ describe('AdminStudentsPage', () => {
     const card = await screen.findByTestId('pending-accounts')
     expect(card).toHaveTextContent('Conturi de aprobat (1)')
     expect(card).toHaveTextContent('Elev') // the requested role in Romanian, not STUDENT
+    // once approved, the server lists them as a student and no longer as waiting
     api.listActiveUsers.mockImplementation((role: string) =>
       Promise.resolve(role === 'STUDENT' ? [student(1, 'Ana Pop'), student(9, 'Elev Nou')] : []))
+    api.listPendingUsers.mockResolvedValue([])
     await user.click(screen.getByRole('button', { name: 'Aprobă' }))
 
     expect(api.approveUser).toHaveBeenCalledWith(9, 'STUDENT')

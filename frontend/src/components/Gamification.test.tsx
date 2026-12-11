@@ -1,10 +1,13 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { BadgeGrid, DailyGoalCard, LeaderboardCard, NewBadges } from '@/components/Gamification'
+import { BadgeGrid, DailyGoalCard, LeaderboardCard, LeaderboardSwitch, NewBadges } from '@/components/Gamification'
+import { renderWithQuery } from '@/test/query'
 import type { Badge } from '@/lib/api'
 
-const api = vi.hoisted(() => ({ setDailyGoal: vi.fn(), markBadgesSeen: vi.fn() }))
+const api = vi.hoisted(() => ({
+  setDailyGoal: vi.fn(), markBadgesSeen: vi.fn(), getClassLeaderboard: vi.fn(), setClassLeaderboard: vi.fn(),
+}))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
 const badge = (code: Badge['code'], seen: boolean, detail: string | null = null): Badge => ({
@@ -69,6 +72,32 @@ describe('BadgeGrid', () => {
     unmount()
     render(<BadgeGrid badges={[badge('PERFECT_TEST', true)]} earnedOnly />)
     expect(screen.queryByTestId('badge-count')).not.toBeInTheDocument()
+  })
+})
+
+describe('LeaderboardSwitch', () => {
+  it('is still as the teacher set it on the way back to the class, before the server answers again', async () => {
+    api.getClassLeaderboard.mockResolvedValue(false) // the server's answer from before the change
+    api.setClassLeaderboard.mockResolvedValue(true)
+    const { client, unmount } = renderWithQuery(<LeaderboardSwitch classId={4} />)
+    await userEvent.click(await screen.findByTestId('leaderboard-switch'))
+    expect(api.setClassLeaderboard).toHaveBeenCalledWith(4, true)
+    await vi.waitFor(() => expect(screen.getByTestId('leaderboard-switch')).not.toBeDisabled())
+    unmount()
+
+    renderWithQuery(<LeaderboardSwitch classId={4} />, { client })
+    expect(screen.getByTestId('leaderboard-switch')).toBeChecked()
+    expect(api.getClassLeaderboard).toHaveBeenCalledTimes(1)
+  })
+
+  it('goes back when the server refuses the change, and says why', async () => {
+    api.getClassLeaderboard.mockResolvedValue(false)
+    api.setClassLeaderboard.mockRejectedValue(new Error('Nu e clasa ta.'))
+    renderWithQuery(<LeaderboardSwitch classId={4} />)
+    await userEvent.click(await screen.findByTestId('leaderboard-switch'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nu e clasa ta.')
+    expect(screen.getByTestId('leaderboard-switch')).not.toBeChecked()
   })
 })
 

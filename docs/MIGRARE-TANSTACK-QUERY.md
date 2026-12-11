@@ -3,8 +3,9 @@
 Stare la 11 decembrie 2026. Commit-uri: `c1a0021` (lotul 1), `1acc44e` (lotul 2), `67c8f1a` (lotul 3: Cont, Jurnal,
 Rapoarte, Școli, Culegere, Calendar), `b4c2751` (lotul 4: Lecțiile EN, Exersarea pe capitol, Conținut, Directorul:
 clasa), `8b11b51` (lotul 5: Recapitularea zilnică, Simulările, Foile de formule), `bf74dc3` (lotul 6: Scanarea
-foilor, „Din poze (AI)”, paginile de tipărit, editorul de clase, Planul EN) și lotul 7 (meniul: contoarele de lângă
-linkuri, clopoțelul, căutarea Ctrl+K). Toate paginile au trecut; rămân celelalte componente și fișierele pe
+foilor, „Din poze (AI)”, paginile de tipărit, editorul de clase, Planul EN), `f95c987` (lotul 7: meniul: contoarele
+de lângă linkuri, clopoțelul, căutarea Ctrl+K) și lotul 8 (cardurile de pe Elevi, clasamentul clasei, caietul de
+greșeli văzut de profesor și de părinte). Toate paginile au trecut; rămân celelalte componente și fișierele pe
 `useCached`.
 
 ## Ce ai tu de făcut
@@ -12,7 +13,7 @@ linkuri, clopoțelul, căutarea Ctrl+K). Toate paginile au trecut; rămân celel
 Nimic de scris în cod. Lista de mai jos e munca rămasă pentru Claude, în loturi de câte 5–6 pagini; fiecare lot
 iese ca un commit separat, cu testele lui. Tu decizi doar:
 
-- când continuăm cu lotul următor (spune „continuă cu lotul 8”: cardurile de pe Acasă și Elevi);
+- când continuăm cu lotul următor (spune „continuă cu lotul 9”: secțiunile de pe Acasă profesor și de pe pagina elevului);
 - după fiecare deploy, te uiți în aplicație la paginile din lotul acela (se încarcă, iar la întoarcere apar imediat).
 
 ## Ce e gata
@@ -37,7 +38,10 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
   schimbă un număr (Corectură, rezultatul deschis, o conversație citită) trimite `NAV_COUNTS_CHANGED` și numărul se
   cere imediat. Contorul de corectură și conturile de aprobat au aceleași chei ca pe Acasă (o singură cerere).
   Căutarea Ctrl+K ia testele, elevii și capitolele din cache-ul paginilor și le cere din nou cât e deschisă, dacă
-  sunt vechi (un test făcut între timp se găsește).
+  sunt vechi (un test făcut între timp se găsește); din lotul 8: conturile de aprobat de pe Elevi (aceeași listă ca
+  meniul și Acasă: un cont aprobat dispare din toate trei deodată; rolul ales pe rând e o ciornă peste listă),
+  invitațiile pentru profesori, comutatorul de clasament al clasei (valoarea salvată intră în cache), caietul de
+  greșeli al elevului văzut de profesor și rezumatul lui pentru părinte.
 
 ## Reguli pentru paginile care urmează
 
@@ -86,12 +90,16 @@ pagină.
 - [x] Clase, editorul profesorului — `AdminContentPage`: cărțile, capitolele, exercițiile (lotul 6; lista claselor din lotul 2)
 - [x] Planul EN — `StudyPlanPage` (lotul 6)
 
-### Componente care încă încarcă manual (~27)
+### Componente care încă încarcă manual (24)
 
-Meniul e gata (lotul 7: `AppShell`, `NotificationBell`, `CommandPalette`). Lotul 8 propus: cardurile de pe Acasă și
-Elevi, care se încarcă la fiecare deschidere a paginii (`PendingAccountsCard` cere conturile de aprobat separat de
-Acasă, `AdminInviteCard`, `Gamification`, `MistakeSummaries`). Apoi `QuizStudentsPanel`, `QuestionBankBrowser`,
-`StudentStudyPlanSection`, `SimulationsSection`, restul dialogurilor.
+Gata: meniul (lotul 7) și cardurile lotului 8 (`PendingAccountsCard`, `AdminInviteCard`, `LeaderboardSwitch`,
+`ChildMistakesSummary`, `StudentMistakesSection`). Lotul 9 propus: secțiunile de pe Acasă profesor și de pe pagina
+elevului (`ExplanationRequestsSection`, `TutorQuestionsSection`, `Announcements`, `StudentFocusCard`,
+`StudentStudyPlanSection`, `AiUsageCard`, `EnExamDateCard`). Apoi comutatoarele și dialogurile (`ShuffleSwitches`,
+`AiAutoProposalsSwitch`, `ClassInviteDialog`, `DifferentiatedHomeworkDialog`, `FollowUpTestDialog`,
+`TemplatePickerDialog`, `BaremDialog`, `QuestionBaremReader`, `GradeByItem`), apoi `QuizStudentsPanel`,
+`QuestionBankBrowser`, `WrittenLessonSection`, `FormulaCard`, `PushOptInCard`, `TwoFactorSection`,
+`StudentTutorBox`. `IdleSessionGuard` rămâne așa (nu încarcă date, urmărește sesiunea).
 
 ### Pagini pe `useCached` de trecut pe cheile pe domenii (25 de fișiere)
 

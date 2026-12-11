@@ -1,9 +1,12 @@
 import { DataTable, Td, Th, Tr } from '@/components/DataTable'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { approveUser, listPendingUsers, rejectUser, type PendingUser, type Role } from '@/lib/api'
+import { approveUser, rejectUser, type PendingUser, type Role } from '@/lib/api'
+import { usePendingUsers } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { roleLabel } from '@/lib/roles'
 import { selectClass } from '@/lib/formClasses'
 
@@ -15,21 +18,17 @@ const ROLE_OPTIONS: Role[] = ['STUDENT', 'PARENT', 'TEACHER', 'ADMIN']
  * list, since an approved student or parent belongs there next.
  */
 export function PendingAccountsCard({ onApproved }: { onApproved?: () => void }) {
-  const [pending, setPending] = useState<PendingUser[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const client = useAppQueryClient()
+  // the same list as the menu's count and the home page: one answer for all three
+  const pendingQuery = usePendingUsers(true)
+  const pending = pendingQuery.data ?? null
+  const error = pendingQuery.isError && pending === null ? 'Nu am putut încărca conturile în așteptare.' : null
   const [actionError, setActionError] = useState<string | null>(null)
-  // Role the teacher picks per row (defaults to the requested role, else STUDENT).
+  // Role the teacher picks per row, over the loaded list (defaults to the requested role, else STUDENT).
   const [roleById, setRoleById] = useState<Record<number, Role>>({})
+  const roleOf = (id: number): Role =>
+    roleById[id] ?? pending?.find((u) => u.id === id)?.requestedRole ?? 'STUDENT'
   const [busyIds, setBusyIds] = useState<Set<number>>(new Set())
-
-  useEffect(() => {
-    listPendingUsers()
-      .then((users) => {
-        setPending(users)
-        setRoleById(Object.fromEntries(users.map((u) => [u.id, u.requestedRole ?? 'STUDENT'])))
-      })
-      .catch(() => setError('Nu am putut încărca conturile în așteptare.'))
-  }, [])
 
   function setBusy(id: number, busy: boolean) {
     setBusyIds((prev) => {
@@ -44,9 +43,10 @@ export function PendingAccountsCard({ onApproved }: { onApproved?: () => void })
     setActionError(null)
     setBusy(id, true)
     try {
-      if (approve) await approveUser(id, roleById[id] ?? 'STUDENT')
+      if (approve) await approveUser(id, roleOf(id))
       else await rejectUser(id)
-      setPending((prev) => (prev ?? []).filter((u) => u.id !== id))
+      // gone from the card, the menu's count and the home page at once
+      client.setQueryData<PendingUser[]>(queryKeys.users.pending(), (prev) => prev?.filter((u) => u.id !== id))
       if (approve) onApproved?.()
     } catch {
       setActionError(approve ? 'Aprobarea a eșuat. Reîncearcă.' : 'Respingerea a eșuat. Reîncearcă.')
@@ -90,7 +90,7 @@ export function PendingAccountsCard({ onApproved }: { onApproved?: () => void })
                       <select
                         className={selectClass}
                         aria-label={`Rolul lui ${u.fullName}`}
-                        value={roleById[u.id] ?? 'STUDENT'}
+                        value={roleOf(u.id)}
                         disabled={busy}
                         onChange={(e) => setRoleById((prev) => ({ ...prev, [u.id]: e.target.value as Role }))}
                       >

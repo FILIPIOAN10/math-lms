@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminInviteCard } from '@/components/AdminInviteCard'
@@ -23,7 +24,7 @@ describe('AdminInviteCard', () => {
   })
 
   it('labels each link field so a screen reader can name it', async () => {
-    render(<AdminInviteCard />)
+    renderWithQuery(<AdminInviteCard />)
 
     expect(await screen.findByLabelText(/Link pentru profesor/)).toHaveValue(link.url)
   })
@@ -31,7 +32,7 @@ describe('AdminInviteCard', () => {
   it('revokes only after the admin confirms', async () => {
     const user = userEvent.setup()
     api.revokeInviteLink.mockResolvedValue(undefined)
-    render(<AdminInviteCard />)
+    renderWithQuery(<AdminInviteCard />)
 
     await user.click(await screen.findByRole('button', { name: 'Revocă' }))
     const dialog = await screen.findByRole('dialog')
@@ -46,7 +47,7 @@ describe('AdminInviteCard', () => {
   it("shows the server's reason when a link cannot be made", async () => {
     const user = userEvent.setup()
     api.createAdminInvite.mockRejectedValue(new ApiError(429, 'Prea multe cereri. Încearcă peste un minut.'))
-    render(<AdminInviteCard />)
+    renderWithQuery(<AdminInviteCard />)
 
     await user.click(await screen.findByRole('button', { name: 'Generează link sigur' }))
 

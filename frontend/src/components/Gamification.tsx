@@ -5,10 +5,13 @@ import { Confetti } from '@/components/Confetti'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
-import { getClassLeaderboard, markBadgesSeen, setClassLeaderboard, setDailyGoal, type Badge, type BadgeCode, type DailyGoal, type DailyGoalKind, type Leaderboard } from '@/lib/api'
+import { markBadgesSeen, setClassLeaderboard, setDailyGoal, type Badge, type BadgeCode, type DailyGoal, type DailyGoalKind, type Leaderboard } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
 import { badgeShelf, goalLine, goalPercent, goalReachedFirstTimeToday } from '@/lib/gamification'
+import { useClassLeaderboard } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { cn } from '@/lib/utils'
 
 const ICONS: Record<BadgeCode, LucideIcon> = {
@@ -287,24 +290,15 @@ export function NewBadges({ badges }: { badges: Badge[] }) {
  * the class by questions answered this week, the others without names.
  */
 export function LeaderboardSwitch({ classId }: { classId: number }) {
-  const [enabled, setEnabled] = useState<boolean | null>(null)
+  const client = useAppQueryClient()
+  const switchQuery = useClassLeaderboard(classId)
+  const enabled = switchQuery.data ?? null
+  const setEnabled = (on: boolean) => client.setQueryData(queryKeys.classes.leaderboard(classId), on)
   const [error, setError] = useState<string | null>(null)
-
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
+  const failed = switchQuery.isError && !switchQuery.isFetching
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    let cancelled = false
-    setEnabled(null)
-    setFailed(false)
-    getClassLeaderboard(classId).then((on) => !cancelled && setEnabled(on)).catch(() => !cancelled && setFailed(true))
-    return () => {
-      cancelled = true
-    }
-  }, [classId, attempt])
-
-  if (failed) return <LoadFailed message="Setarea clasamentului nu s-a încărcat." onRetry={() => setAttempt((n) => n + 1)} />
+  if (failed) return <LoadFailed message="Setarea clasamentului nu s-a încărcat." onRetry={() => void switchQuery.refetch()} />
   if (enabled === null) return null
   return (
     <label className="flex items-start gap-2 text-sm">

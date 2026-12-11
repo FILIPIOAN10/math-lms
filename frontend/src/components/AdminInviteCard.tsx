@@ -1,33 +1,26 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { CopyLinkField } from '@/components/CopyLinkField'
 import { useConfirm } from '@/components/useConfirm'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { HelpTip } from '@/components/HelpTip'
-import { listAdminInvites, createAdminInvite, revokeInviteLink, type InviteLink } from '@/lib/api'
+import { createAdminInvite, revokeInviteLink, type InviteLink } from '@/lib/api'
+import { useAdminInvites, useRefresh } from '@/lib/queries'
+import { queryKeys } from '@/lib/queryKeys'
 import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
 
 /** ADMIN only: single-use teacher links (24 h, approval still needed), with copy and a confirmed revoke. */
 export function AdminInviteCard() {
   const { confirm, dialog } = useConfirm()
-  const [links, setLinks] = useState<InviteLink[]>([])
+  const linksQuery = useAdminInvites()
+  const links = linksQuery.data ?? []
+  const refresh = useRefresh()
+  const fetchLinks = () => refresh(queryKeys.users.invites())
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const fetchLinks = async () => {
-    try {
-      const data = await listAdminInvites()
-      setLinks(data)
-    } catch (e) {
-      setError(errorMessage(e))
-    }
-  }
-
-  useEffect(() => {
-    void fetchLinks()
-  }, [])
+  const [actionError, setError] = useState<string | null>(null)
+  const error = actionError ?? (linksQuery.error && !linksQuery.isFetching ? errorMessage(linksQuery.error) : null)
 
   async function handleGenerate() {
     setError(null)

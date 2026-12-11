@@ -1,29 +1,18 @@
-import { useEffect, useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { HomeSection } from '@/components/home/HomeBits'
 import { MistakeCard } from '@/components/mistakes/MistakeCard'
 import { Card, CardContent } from '@/components/ui/card'
-import { getChildMistakeSummary, getStudentMistakes, type MistakeNotebook, type MistakeSummary } from '@/lib/api'
+import { useChildMistakeSummary, useStudentMistakes } from '@/lib/queries'
 import { chapterHeading } from '@/lib/mistakeNotebook'
 
 /** The parent's view of the notebook: how many mistakes to work on and learned, per chapter - never the answers. */
 export function ChildMistakesSummary({ childId }: { childId: number }) {
-  const [summary, setSummary] = useState<MistakeSummary | null>(null)
+  const summaryQuery = useChildMistakeSummary(childId)
+  const summary = summaryQuery.data ?? null
 
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    setSummary(null)
-    setFailed(false)
-    getChildMistakeSummary(childId).then((s) => !cancelled && setSummary(s)).catch(() => !cancelled && setFailed(true))
-    return () => {
-      cancelled = true
-    }
-  }, [childId, attempt])
-
-  if (failed) return <LoadFailed message="Caietul de greșeli nu s-a încărcat." onRetry={() => setAttempt((n) => n + 1)} />
+  if (summaryQuery.isError && !summaryQuery.isFetching) {
+    return <LoadFailed message="Caietul de greșeli nu s-a încărcat." onRetry={() => void summaryQuery.refetch()} />
+  }
   if (!summary || summary.open + summary.learned === 0) return null
   return (
     <HomeSection title="Caietul de greșeli">
@@ -43,22 +32,12 @@ export function ChildMistakesSummary({ childId }: { childId: number }) {
 
 /** The teacher's view of one student's notebook, on the student's page: folded, every entry with the key. */
 export function StudentMistakesSection({ studentId }: { studentId: number }) {
-  const [notebook, setNotebook] = useState<MistakeNotebook | null>(null)
+  const notebookQuery = useStudentMistakes(studentId)
+  const notebook = notebookQuery.data ?? null
 
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    setNotebook(null)
-    setFailed(false)
-    getStudentMistakes(studentId).then((n) => !cancelled && setNotebook(n)).catch(() => !cancelled && setFailed(true))
-    return () => {
-      cancelled = true
-    }
-  }, [studentId, attempt])
-
-  if (failed) return <LoadFailed message="Caietul de greșeli nu s-a încărcat." onRetry={() => setAttempt((n) => n + 1)} />
+  if (notebookQuery.isError && !notebookQuery.isFetching) {
+    return <LoadFailed message="Caietul de greșeli nu s-a încărcat." onRetry={() => void notebookQuery.refetch()} />
+  }
   if (!notebook) return null
   return (
     <details data-testid="student-mistakes" className="space-y-3">

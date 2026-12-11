@@ -18,6 +18,8 @@ export const queryKeys = {
     summaries: () => ['classes', 'summaries'] as const,
     /** A student's own classes (a parent's and staff's come from `list`, filtered by the server). */
     mine: () => ['classes', 'mine'] as const,
+    /** Whether the class's weekly leaderboard is on (the teacher's switch). */
+    leaderboard: (classId: number) => ['classes', 'leaderboard', classId] as const,
   },
   content: {
     all: ['content'] as const,
@@ -95,6 +97,14 @@ export const queryKeys = {
     pending: () => ['users', 'pending'] as const,
     active: (role: Role) => ['users', 'active', role] as const,
     rows: () => ['users', 'rows'] as const,
+    /** The admin's single-use teacher links. */
+    invites: () => ['users', 'invites'] as const,
+  },
+  /** One student's mistake notebook as others see it: the teacher (every entry) and the parent (counts only). */
+  mistakes: {
+    all: ['mistakes'] as const,
+    student: (studentId: number) => ['mistakes', 'student', studentId] as const,
+    child: (childId: number) => ['mistakes', 'child', childId] as const,
   },
   student: {
     all: ['student'] as const,
