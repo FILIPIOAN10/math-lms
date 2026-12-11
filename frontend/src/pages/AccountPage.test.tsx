@@ -1,4 +1,5 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -38,7 +39,7 @@ const session = (id: string, current: boolean, device = 'Chrome pe Windows'): De
 })
 
 function renderPage() {
-  return render(
+  return renderWithQuery(
     <MemoryRouter>
       <AccountPage />
     </MemoryRouter>,
@@ -110,6 +111,18 @@ describe('AccountPage', () => {
     await userEvent.click(toggle)
     expect(api.setWeeklyDigest).toHaveBeenCalledWith(false)
     expect(toggle).not.toBeChecked()
+  })
+
+  it('coming back to the page shows the summary switch as saved, not as the account was first read', async () => {
+    api.getAccount.mockResolvedValue(account({ weeklyDigestEnabled: true }))
+    api.setWeeklyDigest.mockResolvedValue(undefined)
+    const first = renderPage()
+    await userEvent.click(within(await section('Ghid și rezumat')).getByTestId('digest-email-toggle'))
+    await waitFor(() => expect(api.setWeeklyDigest).toHaveBeenCalledWith(false))
+    first.unmount()
+
+    renderWithQuery(<MemoryRouter><AccountPage /></MemoryRouter>, { client: first.client })
+    expect(within(await section('Ghid și rezumat')).getByTestId('digest-email-toggle')).not.toBeChecked()
   })
 
   it('names the page and shows who is signed in, with the role in Romanian', async () => {

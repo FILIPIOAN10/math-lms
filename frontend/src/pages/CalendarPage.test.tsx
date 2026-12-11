@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -21,7 +22,7 @@ const event = {
 }
 
 function renderPage() {
-  return render(<MemoryRouter><CalendarPage /></MemoryRouter>)
+  return renderWithQuery(<MemoryRouter><CalendarPage /></MemoryRouter>)
 }
 
 beforeEach(() => {

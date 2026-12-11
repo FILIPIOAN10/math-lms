@@ -1,9 +1,13 @@
-import { queryOptions, useMutation, useQueries, useQuery, type QueryKey } from '@tanstack/react-query'
+import { queryOptions, useInfiniteQuery, useMutation, useQueries, useQuery, type QueryKey } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import {
+  getAccount,
   getAiGradingSettings,
   getAiImportSettings,
   getAssignmentStatus,
+  getAuditLog,
+  getCalendarEvents,
+  getCalendarSubscription,
   getGamification,
   getMistakeNotebook,
   getMyAssignments,
@@ -12,6 +16,9 @@ import {
   getMyLatestDigest,
   getMyProgress,
   getMyStudyPlan,
+  getMessagingSettings,
+  getNotificationPreferences,
+  getPushPublicKey,
   getQuiz,
   getReviewToday,
   getStudentQuizzes,
@@ -20,18 +27,28 @@ import {
   listAssignments,
   listAttemptsForGrading,
   listChapterOptions,
+  listClassReports,
   listClassSummaries,
   listClasses,
   listDifferentiated,
   listEnChapters,
+  listMyChildren,
   listPendingUsers,
+  listPushDevices,
   listQuizSummaries,
   listQuizzes,
+  listRecapExercises,
+  listSchoolMembers,
+  listSchools,
+  listSessions,
   listSharedQuizIds,
   listStudentRows,
+  type AuditQuery,
   type MyAttemptDto,
   type OfferedQuiz,
   type ProgressPointDto,
+  type PushDevice,
+  type PushPreferences,
   type QuizAttemptStatus,
   type Role,
   type StudentAssignment,
@@ -63,8 +80,8 @@ export const useQuiz = (id: number | null) =>
 export const useSharedQuizIds = () => useQuery(sharedQuizIdsQuery(), useAppQueryClient())
 
 // --- Clase și capitole ---
-export const useClasses = () =>
-  useQuery({ queryKey: queryKeys.classes.list(), queryFn: () => listClasses() }, useAppQueryClient())
+export const useClasses = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.classes.list(), queryFn: () => listClasses(), enabled }, useAppQueryClient())
 export const useClassSummaries = () =>
   useQuery({ queryKey: queryKeys.classes.summaries(), queryFn: () => listClassSummaries() }, useAppQueryClient())
 export const useChapterOptions = () =>
@@ -152,6 +169,72 @@ export const useStudentQuizList = () =>
       return { quizzes, attempts, assignments, receivedAt: elapsedClock() }
     },
   }, useAppQueryClient())
+
+// --- Părintele ---
+export const useMyChildren = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.parent.children(), queryFn: () => listMyChildren(), enabled }, useAppQueryClient())
+
+// --- Contul meu ---
+export const useAccount = () =>
+  useQuery({ queryKey: queryKeys.account.me(), queryFn: () => getAccount() }, useAppQueryClient())
+export const useSessions = () =>
+  useQuery({ queryKey: queryKeys.account.sessions(), queryFn: () => listSessions() }, useAppQueryClient())
+/** The push settings and the devices subscribed, read together like the section shows them. */
+export interface PushSettingsData {
+  preferences: PushPreferences
+  devices: PushDevice[]
+}
+export const usePushSettings = () =>
+  useQuery({
+    queryKey: queryKeys.account.push(),
+    queryFn: async (): Promise<PushSettingsData> => {
+      const [preferences, devices] = await Promise.all([getNotificationPreferences(), listPushDevices()])
+      return { preferences, devices }
+    },
+  }, useAppQueryClient())
+/** Whether this installation sends push at all: it has a public key only then (no retry, a refusal is the answer). */
+export const usePushAvailable = () =>
+  useQuery({
+    queryKey: queryKeys.account.pushAvailable(),
+    queryFn: () => getPushPublicKey().then(() => true, () => false),
+  }, useAppQueryClient()).data ?? false
+export const useMessagingSettings = (enabled: boolean) =>
+  useQuery({ queryKey: queryKeys.account.messaging(), queryFn: () => getMessagingSettings(), enabled }, useAppQueryClient())
+
+// --- Jurnal ---
+/**
+ * The journal for these filters, a page of `limit` rows at a time, newest first: `fetchNextPage` asks for the rows
+ * before the last one shown. A refresh reads again every page already open.
+ */
+export const useAuditLog = (query: AuditQuery, limit: number) =>
+  useInfiniteQuery({
+    queryKey: queryKeys.audit.log(query),
+    queryFn: ({ pageParam }) => getAuditLog({ ...query, before: pageParam, limit }),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (last) => last.nextBefore ?? undefined,
+  }, useAppQueryClient())
+
+// --- Rapoarte, școli, culegere, calendar ---
+export const useClassReports = (classId: number, from: string, to: string) =>
+  useQuery({
+    queryKey: queryKeys.reports.class(classId, from, to),
+    queryFn: () => listClassReports(classId, from, to),
+  }, useAppQueryClient())
+export const useSchools = () =>
+  useQuery({ queryKey: queryKeys.schools.list(), queryFn: () => listSchools() }, useAppQueryClient())
+export const useSchoolMembers = (schoolId: number) =>
+  useQuery({ queryKey: queryKeys.schools.members(schoolId), queryFn: () => listSchoolMembers(schoolId) }, useAppQueryClient())
+export const useRecapExercises = () =>
+  useQuery({ queryKey: queryKeys.recap.exercises(), queryFn: () => listRecapExercises() }, useAppQueryClient())
+/** The events from `from` to `to` (a parent's: of one child); nothing is asked for while `enabled` is false. */
+export const useCalendarEvents = (from: string, to: string, studentId: number | undefined, enabled = true) =>
+  useQuery({
+    queryKey: queryKeys.calendar.events(from, to, studentId),
+    queryFn: () => getCalendarEvents(from, to, studentId),
+    enabled,
+  }, useAppQueryClient())
+export const useCalendarSubscription = () =>
+  useQuery({ queryKey: queryKeys.calendar.subscription(), queryFn: () => getCalendarSubscription() }, useAppQueryClient())
 
 // --- After a save ---
 

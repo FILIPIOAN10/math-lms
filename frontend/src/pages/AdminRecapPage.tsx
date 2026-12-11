@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { useNavigate } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
@@ -17,11 +17,14 @@ import { ZoomableImage } from '@/components/QuestionImage'
 import { TestsTabs } from '@/components/TestsTabs'
 import { useAuth } from '@/context/AuthContext'
 import {
-  attachRecapImage, createRecapQuiz, deleteRecapExercises, importRecap, listClasses, listEnChapters, listRecapExercises, recapImageUrl,
+  attachRecapImage, createRecapQuiz, deleteRecapExercises, importRecap, recapImageUrl,
   reviewRecapExercise, updateRecapExercise, waiveRecapFigure,
   type EnChapterSummary, type RecapEdit, type RecapExercise, type RecapReview, type SchoolClass,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useClasses, useEnChapters, useRecapExercises, useRefresh } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { shrinkImage } from '@/lib/image'
 import { roCount } from '@/lib/format'
 import { selectClass } from '@/lib/formClasses'
@@ -41,10 +44,18 @@ export function AdminRecapPage() {
   const navigate = useNavigate()
   const isAdmin = user?.role === 'ADMIN'
   const { confirm, dialog: confirmDialog } = useConfirm()
-  const [all, setAll] = useState<RecapExercise[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [chapters, setChapters] = useState<EnChapterSummary[]>([])
-  const [classes, setClasses] = useState<SchoolClass[]>([])
+  const recap = useRecapExercises()
+  const all = recap.data ?? null
+  const error = recap.isError && !all ? errorMessage(recap.error) : null
+  const client = useAppQueryClient()
+  const refresh = useRefresh()
+  /** A change made here, written into the cached list (the server already has it). */
+  const setAll = (change: (prev: RecapExercise[]) => RecapExercise[]) =>
+    client.setQueryData<RecapExercise[]>(queryKeys.recap.exercises(), (prev) => (prev ? change(prev) : prev))
+  const chaptersQuery = useEnChapters()
+  const classesQuery = useClasses()
+  const chapters: EnChapterSummary[] = chaptersQuery.data ?? []
+  const classes: SchoolClass[] = classesQuery.data ?? []
   const [filter, setFilter] = useState<RecapListFilter>({ review: 'DRAFT', chapter: '', ai: '', search: '' })
   const [shown, setShown] = useState(PAGE)
   const [selected, setSelected] = useState<number[]>([])
@@ -54,34 +65,13 @@ export function AdminRecapPage() {
   const [imageVersion, setImageVersion] = useState<Record<number, number>>({})
 
   // chapters and classes only feed the filters and the assign dialog: their failure is said, not fatal
-  const [extrasFailed, setExtrasFailed] = useState(false)
-  function fetchExtras() {
-    listEnChapters().then(setChapters).catch(() => setExtrasFailed(true))
-    listClasses().then(setClasses).catch(() => setExtrasFailed(true))
-  }
-  function loadExtras() {
-    setExtrasFailed(false)
-    fetchExtras()
-  }
-
-  async function load() {
-    setError(null)
-    try {
-      setAll(await listRecapExercises())
-    } catch (e) {
-      setError(errorMessage(e))
-    }
-  }
-
+  const extrasFailed = chaptersQuery.isError || classesQuery.isError
+  const loadExtras = () => void refresh(queryKeys.chapters.en(), queryKeys.classes.list())
+  const load = () => refresh(queryKeys.recap.exercises())
   async function retry() {
     loadExtras()
     await load()
   }
-
-  useEffect(() => {
-    listRecapExercises().then(setAll).catch((e) => setError(errorMessage(e)))
-    fetchExtras()
-  }, [])
 
   const matching = useMemo(() => (all ?? []).filter((e) => recapMatches(e, filter)), [all, filter])
   const counts = useMemo(() => ({
@@ -90,7 +80,7 @@ export function AdminRecapPage() {
   }), [all])
 
   function replace(updated: RecapExercise) {
-    setAll((prev) => (prev ?? []).map((e) => (e.id === updated.id ? updated : e)))
+    setAll((prev) => prev.map((e) => (e.id === updated.id ? updated : e)))
     if (updated.review !== 'APPROVED') setSelected((prev) => prev.filter((id) => id !== updated.id))
   }
 
@@ -117,7 +107,7 @@ export function AdminRecapPage() {
     const ids = chosen.map((e) => e.id)
     try {
       await deleteRecapExercises(ids)
-      setAll((prev) => (prev ?? []).filter((e) => !ids.includes(e.id)))
+      setAll((prev) => prev.filter((e) => !ids.includes(e.id)))
       setSelected([])
       setNotice(`Am șters ${roCount(ids.length, 'exercițiu', 'exerciții')} din culegere.`)
     } catch (e) {

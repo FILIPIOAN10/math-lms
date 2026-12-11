@@ -1,13 +1,14 @@
 # Migrarea pe TanStack Query: ce s-a făcut și ce rămâne
 
-Stare la 11 decembrie 2026. Commit-uri: `c1a0021` (lotul 1) și `1acc44e` (lotul 2).
+Stare la 11 decembrie 2026. Commit-uri: `c1a0021` (lotul 1), `1acc44e` (lotul 2) și lotul 3 (Cont, Jurnal, Rapoarte,
+Școli, Culegere, Calendar).
 
 ## Ce ai tu de făcut
 
 Nimic de scris în cod. Lista de mai jos e munca rămasă pentru Claude, în loturi de câte 5–6 pagini; fiecare lot
 iese ca un commit separat, cu testele lui. Tu decizi doar:
 
-- când continuăm cu lotul următor (spune „continuă cu lotul 3”);
+- când continuăm cu lotul următor (spune „continuă cu lotul 4”);
 - după fiecare deploy, te uiți în aplicație la paginile din lotul acela (se încarcă, iar la întoarcere apar imediat).
 
 ## Ce e gata
@@ -19,7 +20,8 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
 - `useCached` merge peste TanStack Query, deci toate paginile care îl foloseau sunt deja pe același cache.
 - Cheile pe domenii: `frontend/src/lib/queryKeys.ts`. Hook-urile: `frontend/src/lib/queries.ts`.
 - Pagini mutate pe hook-uri: Acasă (profesor și elev), Teste (cu editorul de test), Teme, Testele elevului, Elevi,
-  Banca de întrebări, Capitole EN, Clase.
+  Banca de întrebări, Capitole EN, Clase; din lotul 3: Cont, Jurnal (cu „Mai vechi” prin `useInfiniteQuery`: toate
+  paginile deschise rămân în cache), Rapoarte, Școli, Culegere, Calendar.
 
 ## Reguli pentru paginile care urmează
 
@@ -31,17 +33,16 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
    `useSave` (useMutation) doar unde se potrivește; altfel rămân handler-ele cu mesajele lor de eroare.
 5. Testul paginii randează cu `renderWithQuery` (`frontend/src/test/query.tsx`): un client nou la fiecare randare.
    Un test care randează de două ori și așteaptă date noi de la server pică altfel.
+6. Un formular care pornește din datele încărcate (`useState(data.x)`) nu se actualizează când vin date noi: după
+   salvare, scrie valoarea salvată și în cache (`setQueryData`), altfel la întoarcere apare valoarea veche. Pentru
+   câmpuri editate înainte de salvare: o ciornă locală (`draft ?? data`), golită după salvare.
 
 ## Ce rămâne
 
-### Pagini care încă încarcă manual (~23)
+### Pagini care încă încarcă manual (~17)
 
-- [ ] Cont — `AccountPage`
-- [ ] Jurnal — `AdminAuditPage` (lista are „Încarcă mai multe”: doar prima pagină intră în cache)
-- [ ] Rapoarte — `AdminReportsPage`
-- [ ] Școli — `AdminSchoolsPage`
-- [ ] Recapitulare (Culegere) — `AdminRecapPage`
-- [ ] Calendar — `CalendarPage`
+Lotul 4 propus: Lecțiile EN (3 pagini), Exersarea pe capitol, Conținut, Directorul: clasa.
+
 - [ ] Lecțiile EN — `EnChapterPage`, `AdminEnChapterPage`, `AdminEnChapterSlotsPage`
 - [ ] Exersarea pe capitol — `ChapterPracticePage`
 - [ ] Recapitularea zilnică — `ReviewPage` (sesiune în desfășurare: doar lista de pornire)

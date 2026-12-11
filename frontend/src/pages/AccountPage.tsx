@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -16,12 +16,6 @@ import {
   ApiError,
   changePassword,
   deletePushDevice,
-  getAccount,
-  getNotificationPreferences,
-  getMessagingSettings,
-  getPushPublicKey,
-  listPushDevices,
-  listSessions,
   logoutAll,
   requestAccountErasure,
   requestMyData,
@@ -33,11 +27,13 @@ import {
   type Account,
   type DeviceSession,
   type ExportOutcome,
-  type PushDevice,
   type PushPreferences,
   type MessagingSettings,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useAccount, useMessagingSettings, usePushAvailable, usePushSettings, useSessions, type PushSettingsData } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { formatDate } from '@/lib/format'
 import { roleLabel } from '@/lib/roles'
 import { chooseTheme, readThemeChoice, type ThemeChoice } from '@/lib/theme'
@@ -83,28 +79,25 @@ const PUSH_LABELS: Record<string, string> = {
 }
 
 function PushSettingsSection() {
-  const [preferences, setPreferences] = useState<PushPreferences | null>(null)
-  const [devices, setDevices] = useState<PushDevice[]>([])
+  const settings = usePushSettings()
+  const client = useAppQueryClient()
+  // the quiet hours being typed, until saved; otherwise what the server has
+  const [draft, setPreferences] = useState<PushPreferences | null>(null)
+  const preferences = draft ?? settings.data?.preferences ?? null
+  const devices = settings.data?.devices ?? []
+  const saved = (change: Partial<PushSettingsData>) =>
+    client.setQueryData<PushSettingsData>(queryKeys.account.push(), (old) => (old ? { ...old, ...change } : old))
   const [supported] = useState(() => pushSupported())
-  const [available, setAvailable] = useState(false)
+  const available = usePushAvailable()
   const [permission, setPermission] = useState(() => currentPermission())
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  const reload = useCallback(
-    () =>
-      Promise.all([getNotificationPreferences(), listPushDevices()]).then(([prefs, devicesNow]) => {
-        setPreferences(prefs)
-        setDevices(devicesNow)
-      }),
-    [],
-  )
-
-  useEffect(() => {
-    void reload().catch(() => setError('Nu am putut încărca setările de notificare.'))
-    getPushPublicKey().then(() => setAvailable(true)).catch(() => setAvailable(false))
-  }, [reload])
+  const [actionError, setError] = useState<string | null>(null)
+  const error = actionError ?? (settings.isError && !settings.data ? 'Nu am putut încărca setările de notificare.' : null)
+  const reload = async () => {
+    const { error: failed } = await settings.refetch()
+    if (failed) throw failed
+  }
 
   async function activate() {
     setBusy(true)
@@ -128,7 +121,8 @@ function PushSettingsSection() {
     setError(null)
     try {
       const updated = await saveNotificationPreferences({ ...preferences, types: { ...preferences.types, [type]: value } })
-      setPreferences(updated)
+      saved({ preferences: updated })
+      setPreferences(null)
     } catch {
       setError('Nu am putut salva preferința.')
     } finally {
@@ -142,7 +136,8 @@ function PushSettingsSection() {
     setBusy(true)
     setError(null)
     try {
-      setPreferences(await saveNotificationPreferences(preferences))
+      saved({ preferences: await saveNotificationPreferences(preferences) })
+      setPreferences(null)
       setMessage('Orele de liniște au fost salvate.')
     } catch {
       setError('Nu am putut salva orele de liniște.')
@@ -156,7 +151,7 @@ function PushSettingsSection() {
     setError(null)
     try {
       await deletePushDevice(id)
-      setDevices((old) => old.filter((device) => device.id !== id))
+      saved({ devices: devices.filter((device) => device.id !== id) })
     } catch {
       setError('Nu am putut elimina dispozitivul.')
     } finally {
@@ -216,18 +211,26 @@ function PushSettingsSection() {
 }
 
 function MessagingSettingsSection() {
-  const [settings, setSettings] = useState<MessagingSettings | null>(null)
+  const stored = useMessagingSettings(true)
+  const client = useAppQueryClient()
+  // the boxes being changed, until saved; otherwise what the server has
+  const [draft, setSettings] = useState<MessagingSettings | null>(null)
+  const settings = draft ?? stored.data ?? null
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => { getMessagingSettings().then(setSettings).catch(() => setError('Nu am putut încărca setările mesajelor.')) }, [])
+  const [actionError, setError] = useState<string | null>(null)
+  const error = actionError ?? (stored.isError && !stored.data ? 'Nu am putut încărca setările mesajelor.' : null)
 
   async function save(event: FormEvent) {
     event.preventDefault()
     if (!settings) return
     setBusy(true)
     setError(null)
-    try { setSettings(await saveMessagingSettings(settings)); setMessage('Setările mesajelor au fost salvate.') }
+    try {
+      client.setQueryData(queryKeys.account.messaging(), await saveMessagingSettings(settings))
+      setSettings(null)
+      setMessage('Setările mesajelor au fost salvate.')
+    }
     catch { setError('Nu am putut salva setările mesajelor.') }
     finally { setBusy(false) }
   }
@@ -328,6 +331,7 @@ function AppearanceSection() {
 function GuideSection({ account }: { account: Account }) {
   const { refreshUser } = useAuth()
   const navigate = useNavigate()
+  const client = useAppQueryClient()
   const [digest, setDigest] = useState(account.weeklyDigestEnabled !== false)
   const [error, setError] = useState<string | null>(null)
   const withDigest = account.role === 'STUDENT' || account.role === 'PARENT'
@@ -337,6 +341,8 @@ function GuideSection({ account }: { account: Account }) {
     setDigest(on)
     try {
       await setWeeklyDigest(on)
+      // coming back to this page shows the switch as saved, not as the account was first read
+      client.setQueryData<Account>(queryKeys.account.me(), (old) => (old ? { ...old, weeklyDigestEnabled: on } : old))
     } catch (e) {
       setDigest(!on)
       setError(errorMessage(e))
@@ -672,28 +678,16 @@ function EraseSection({ account, confirm }: {
 export function AccountPage() {
   const { logout } = useAuth()
   const { confirm, dialog } = useConfirm()
-  const [account, setAccount] = useState<Account | null>(null)
-  const [sessions, setSessions] = useState<DeviceSession[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  const [sessionsFailed, setSessionsFailed] = useState(false)
-  const reloadSessions = useCallback(
-    () => listSessions().then((s) => { setSessions(s); setSessionsFailed(false) }).catch(() => setSessionsFailed(true)),
-    [],
-  )
-
-  useEffect(() => {
-    let cancelled = false
-    getAccount()
-      .then((a) => !cancelled && setAccount(a))
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-    listSessions()
-      .then((s) => !cancelled && setSessions(s))
-      .catch(() => !cancelled && setSessionsFailed(true))
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  const accountQuery = useAccount()
+  const account = accountQuery.data ?? null
+  const sessionsQuery = useSessions()
+  const sessions = sessionsQuery.data ?? null
+  const sessionsFailed = sessionsQuery.isError && !sessions
+  const reloadSessions = async () => {
+    await sessionsQuery.refetch()
+  }
+  const [actionError, setError] = useState<string | null>(null)
+  const error = actionError ?? (accountQuery.isError && !account ? errorMessage(accountQuery.error) : null)
 
   const [signingOut, setSigningOut] = useState(false)
   async function signOutEverywhere() {

@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -49,7 +50,7 @@ describe('7.4 Rapoarte pentru ședință', () => {
     api.saveReportComment.mockResolvedValue(undefined)
     api.shareReports.mockResolvedValue({ sent: 1 })
     api.previewReport.mockResolvedValue(report())
-    render(
+    renderWithQuery(
       <MemoryRouter initialEntries={['/admin/classes/2/rapoarte']}>
         <Routes><Route path="/admin/classes/:classId/rapoarte" element={<AdminReportsPage />} /></Routes>
       </MemoryRouter>,
@@ -68,6 +69,25 @@ describe('7.4 Rapoarte pentru ședință', () => {
     const buttons = await screen.findAllByRole('button', { name: 'Trimite părinților' })
     await userEvent.click(buttons[buttons.length - 1])
     await waitFor(() => expect(api.shareReports).toHaveBeenCalledWith(2, expect.any(String), expect.any(String)))
+  })
+
+  it('a saved comment is still there when the teacher comes back to the class', async () => {
+    api.listClassReports.mockResolvedValue([{ studentId: 4, name: 'Ana Pop', reportId: null, comment: null, sharedAt: null }])
+    api.saveReportComment.mockResolvedValue(undefined)
+    const page = (
+      <MemoryRouter initialEntries={['/admin/classes/2/rapoarte']}>
+        <Routes><Route path="/admin/classes/:classId/rapoarte" element={<AdminReportsPage />} /></Routes>
+      </MemoryRouter>
+    )
+    const first = renderWithQuery(page)
+    const box = await screen.findByLabelText('Comentariul profesorului')
+    await userEvent.type(box, 'Atent')
+    await act(async () => box.blur())
+    expect(await screen.findByText('Salvat')).toBeInTheDocument()
+    first.unmount()
+
+    renderWithQuery(page, { client: first.client })
+    expect(await screen.findByLabelText('Comentariul profesorului')).toHaveValue('Atent')
   })
 
   it('the parent sees a link per sent report, nothing when none', async () => {

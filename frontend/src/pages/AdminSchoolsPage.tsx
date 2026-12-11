@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { useConfirm } from '@/components/useConfirm'
 import { ErrorState } from '@/components/ErrorState'
@@ -9,14 +9,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   createSchool,
-  listSchoolMembers,
-  listSchools,
   removeSchoolMember,
   setSchoolMember,
   type School,
   type SchoolMember,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useRefresh, useSchoolMembers, useSchools } from '@/lib/queries'
+import { queryKeys } from '@/lib/queryKeys'
 import { selectClass } from '@/lib/formClasses'
 import { roleLabel } from '@/lib/roles'
 import { toast } from '@/lib/toast'
@@ -28,17 +28,18 @@ import { usePageTitle } from '@/lib/usePageTitle'
  */
 export function AdminSchoolsPage() {
   usePageTitle('Școli')
-  const [schools, setSchools] = useState<School[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const schoolsQuery = useSchools()
+  const schools = schoolsQuery.data ?? null
+  const [actionError, setError] = useState<string | null>(null)
+  const error = actionError ?? (schoolsQuery.isError && !schools ? errorMessage(schoolsQuery.error) : null)
   const [name, setName] = useState('')
   const [city, setCity] = useState('')
   const [open, setOpen] = useState<number | null>(null)
   const [creating, setCreating] = useState(false)
 
-  const reload = useCallback(() => {
-    listSchools().then(setSchools).catch((e) => setError(errorMessage(e)))
-  }, [])
-  useEffect(reload, [reload])
+  const refresh = useRefresh()
+  // the counts on each card and every member list open come from the server again
+  const reload = () => void refresh(queryKeys.schools.all)
 
   async function create(e: FormEvent) {
     e.preventDefault()
@@ -104,17 +105,14 @@ export function AdminSchoolsPage() {
 }
 
 function SchoolMembers({ school, onChanged }: { school: School; onChanged: () => void }) {
-  const [members, setMembers] = useState<SchoolMember[] | null>(null)
+  const membersQuery = useSchoolMembers(school.id)
+  const members = membersQuery.data ?? null
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<'TEACHER' | 'PRINCIPAL'>('TEACHER')
-  const [error, setError] = useState<string | null>(null)
+  const [actionError, setError] = useState<string | null>(null)
+  const error = actionError ?? (membersQuery.isError && !members ? errorMessage(membersQuery.error) : null)
   const [busy, setBusy] = useState(false)
   const { confirm, dialog } = useConfirm()
-
-  const reload = useCallback(() => {
-    listSchoolMembers(school.id).then(setMembers).catch((e) => setError(errorMessage(e)))
-  }, [school.id])
-  useEffect(reload, [reload])
 
   async function run(action: () => Promise<unknown>) {
     if (busy) return
@@ -122,8 +120,7 @@ function SchoolMembers({ school, onChanged }: { school: School; onChanged: () =>
     setError(null)
     try {
       await action()
-      reload()
-      onChanged()
+      onChanged() // the school's counts and this list
     } catch (err) {
       setError(errorMessage(err))
     } finally {

@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,7 +18,7 @@ const school = { id: 3, name: 'Școala 1', city: 'Iași', teachers: 2, principal
 const ana = { id: 21, name: 'Ana Prof', email: 'ana@scoala.ro', role: 'TEACHER' as const }
 
 function renderPage() {
-  return render(<MemoryRouter><AdminSchoolsPage /></MemoryRouter>)
+  return renderWithQuery(<MemoryRouter><AdminSchoolsPage /></MemoryRouter>)
 }
 
 describe('AdminSchoolsPage', () => {

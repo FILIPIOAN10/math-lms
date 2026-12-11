@@ -8,7 +8,6 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
-  listClassReports,
   previewReport,
   saveReportComment,
   shareReports,
@@ -16,6 +15,9 @@ import {
   type ReportRow,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useClassReports } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { formatDate } from '@/lib/format'
 import { currentSemester } from '@/lib/reportPeriod'
 import { toast } from '@/lib/toast'
@@ -28,32 +30,20 @@ import { usePageTitle } from '@/lib/usePageTitle'
 export function AdminReportsPage() {
   const classId = Number(useParams().classId)
   const [period, setPeriod] = useState(() => currentSemester(new Date()))
-  const [rows, setRows] = useState<ReportRow[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [open, setOpen] = useState<{ studentId: number; report: ProgressReport } | null>(null)
+  // one cache entry per class and period: another period never shows the previous rows while its own load
+  const reports = useClassReports(classId, period.from, period.to)
+  const rows = reports.data ?? null
+  const client = useAppQueryClient()
+  const rowsKey = queryKeys.reports.class(classId, period.from, period.to)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const error = actionError ?? (reports.isError && !rows ? errorMessage(reports.error) : null)
+  // the preview open belongs to the class and period it was read for
+  const periodKey = `${classId}|${period.from}|${period.to}`
+  const [opened, setOpen] = useState<{ key: string; studentId: number; report: ProgressReport } | null>(null)
+  const open = opened?.key === periodKey ? opened : null
   const [sending, setSending] = useState(false)
   const { confirm, dialog } = useConfirm()
   usePageTitle('Rapoarte pentru ședință')
-
-  // only the answer for the class and period now chosen counts
-  const latest = useRef(0)
-  const reload = useCallback(() => {
-    const mine = ++latest.current
-    listClassReports(classId, period.from, period.to)
-      .then((list) => {
-        if (latest.current !== mine) return
-        setRows(list)
-        setError(null)
-      })
-      .catch((e) => latest.current === mine && setError(errorMessage(e)))
-  }, [classId, period])
-
-  useEffect(() => {
-    // another class or period: never show the previous rows while these load
-    setRows(null)
-    setOpen(null)
-    reload()
-  }, [reload])
 
   async function preview(studentId: number) {
     if (open?.studentId === studentId) {
@@ -61,11 +51,15 @@ export function AdminReportsPage() {
       return
     }
     try {
-      setOpen({ studentId, report: await previewReport(classId, studentId, period.from, period.to) })
+      setOpen({ key: periodKey, studentId, report: await previewReport(classId, studentId, period.from, period.to) })
     } catch (e) {
-      setError(errorMessage(e))
+      setActionError(errorMessage(e))
     }
   }
+
+  // a saved comment goes into the cached rows too: coming back to this period shows it, not the one read before
+  const commentSaved = (studentId: number, comment: string) =>
+    client.setQueryData<ReportRow[]>(rowsKey, (old) => old?.map((r) => (r.studentId === studentId ? { ...r, comment } : r)))
 
   async function sendAll() {
     if (!(await confirm({
@@ -77,9 +71,9 @@ export function AdminReportsPage() {
     try {
       const { sent } = await shareReports(classId, period.from, period.to)
       toast({ message: sent === 1 ? 'Un raport trimis.' : `${sent} rapoarte trimise.`, tone: 'success' })
-      reload()
+      void client.invalidateQueries({ queryKey: queryKeys.reports.all })
     } catch (e) {
-      setError(errorMessage(e))
+      setActionError(errorMessage(e))
     } finally {
       setSending(false)
     }
@@ -117,7 +111,8 @@ export function AdminReportsPage() {
                   </Button>
                 </span>
               </div>
-              <CommentBox classId={classId} row={row} from={period.from} to={period.to} />
+              <CommentBox classId={classId} row={row} from={period.from} to={period.to}
+                          onSaved={(comment) => commentSaved(row.studentId, comment)} />
               {open?.studentId === row.studentId && <ProgressReportView report={open.report} className="rounded border p-4" />}
             </li>
           ))}
@@ -129,7 +124,13 @@ export function AdminReportsPage() {
 }
 
 /** The teacher's comment for one student: saved by itself a moment after typing stops (and when leaving the box). */
-function CommentBox({ classId, row, from, to }: { classId: number; row: ReportRow; from: string; to: string }) {
+function CommentBox({ classId, row, from, to, onSaved }: {
+  classId: number
+  row: ReportRow
+  from: string
+  to: string
+  onSaved: (comment: string) => void
+}) {
   const [text, setText] = useState(row.comment ?? '')
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const saved = useRef(row.comment ?? '')
@@ -142,10 +143,11 @@ function CommentBox({ classId, row, from, to }: { classId: number; row: ReportRo
       await saveReportComment(classId, row.studentId, from, to, value)
       saved.current = value
       setState('saved')
+      onSaved(value)
     } catch {
       setState('error')
     }
-  }, [classId, row.studentId, from, to])
+  }, [classId, row.studentId, from, to, onSaved])
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
 

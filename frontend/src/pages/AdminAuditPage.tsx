@@ -1,5 +1,4 @@
 import { Page } from '@/components/Page'
-import { useEffect, useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -9,29 +8,15 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PageHeader } from '@/components/PageHeader'
 import { AiUsageCard } from '@/components/AiUsageCard'
-import {
-  getAuditLog,
-  listActiveUsers,
-  type AdminUserSummary,
-  type AuditCategory,
-  type AuditEntry,
-  type AuditQuery,
-} from '@/lib/api'
+import { type AuditCategory, type AuditEntry, type AuditQuery } from '@/lib/api'
 import { AUDIT_CATEGORIES, auditActionLabel, auditActor, auditSubject, linksToStudent } from '@/lib/audit'
 import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
 import { LoadingCards } from '@/components/LoadingCards'
 import { selectClass } from '@/lib/formClasses'
+import { useActiveUsers, useAuditLog } from '@/lib/queries'
 
 const PAGE_SIZE = 50
-
-/** One read of the journal, tagged with the filters (`key`) it answers. */
-interface Loaded {
-  key: string
-  entries: AuditEntry[]
-  nextBefore: number | null
-  error: string | null
-}
 
 /** The filters live in the address, so "Istoric" on a student's page opens this page already filtered. */
 function queryOf(params: URLSearchParams): AuditQuery {
@@ -92,31 +77,14 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
 export function AdminAuditPage() {
   const [params, setParams] = useSearchParams()
   const query = queryOf(params)
-  const queryKey = JSON.stringify(query)
-  // The list remembers which filters it was read for: after a filter change the old list is not shown as the new one.
-  const [result, setResult] = useState<Loaded | null>(null)
-  const [loadingMore, setLoadingMore] = useState(false)
-  const [students, setStudents] = useState<AdminUserSummary[] | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    getAuditLog({ ...(JSON.parse(queryKey) as AuditQuery), limit: PAGE_SIZE })
-      .then((page) => !cancelled && setResult({ key: queryKey, ...page, error: null }))
-      .catch((e) => !cancelled && setResult({ key: queryKey, entries: [], nextBefore: null, error: errorMessage(e) }))
-    return () => {
-      cancelled = true
-    }
-  }, [queryKey])
-
-  const current = result?.key === queryKey ? result : null
-  const entries = current && !current.error ? current.entries : null
-  const nextBefore = current?.nextBefore ?? null
-  const error = current?.error ?? null
-
-  useEffect(() => {
-    // Only the filter's list: without it the page still works, just without the student picker.
-    listActiveUsers('STUDENT').then(setStudents).catch(() => setStudents(null))
-  }, [])
+  // One cache entry per set of filters: after a filter change the old list is never shown as the new one.
+  const log = useAuditLog(query, PAGE_SIZE)
+  // A failed first read is the page's error; a failed „Mai vechi” keeps the rows already shown and says so below them.
+  const error = log.isError && !log.data ? errorMessage(log.error) : null
+  const entries = log.data ? log.data.pages.flatMap((page) => page.entries) : null
+  const moreError = log.isFetchNextPageError ? errorMessage(log.error) : null
+  // Only the filter's list: without it the page still works, just without the student picker.
+  const students = useActiveUsers('STUDENT').data ?? null
 
   const setFilter = (key: string, value: string) => {
     const next = new URLSearchParams(params)
@@ -125,18 +93,7 @@ export function AdminAuditPage() {
     setParams(next, { replace: true })
   }
 
-  // „Mai vechi” failing keeps the rows already shown; its error is its own
-  const [moreError, setMoreError] = useState<{ key: string; message: string } | null>(null)
-  const loadMore = () => {
-    if (nextBefore === null) return
-    setLoadingMore(true)
-    setMoreError(null)
-    getAuditLog({ ...query, before: nextBefore, limit: PAGE_SIZE })
-      .then((page) => setResult((r) => r && r.key === queryKey
-        ? { ...r, entries: [...r.entries, ...page.entries], nextBefore: page.nextBefore } : r))
-      .catch((e) => setMoreError({ key: queryKey, message: errorMessage(e) }))
-      .finally(() => setLoadingMore(false))
-  }
+  const loadMore = () => void log.fetchNextPage()
 
   const filtered = query.category || query.studentId || query.from || query.to
   const studentKnown = !query.studentId || students?.some((s) => s.id === query.studentId)
@@ -225,11 +182,11 @@ export function AdminAuditPage() {
         </Card>
       )}
 
-      {moreError?.key === queryKey && entries && <LoadFailed message={moreError.message} onRetry={loadMore} />}
-      {nextBefore !== null && entries && (
+      {moreError && entries && <LoadFailed message={moreError} onRetry={loadMore} />}
+      {log.hasNextPage && entries && (
         <div className="flex justify-center">
-          <Button variant="outline" onClick={loadMore} disabled={loadingMore}>
-            {loadingMore ? 'Se încarcă...' : 'Mai vechi'}
+          <Button variant="outline" onClick={loadMore} disabled={log.isFetchingNextPage}>
+            {log.isFetchingNextPage ? 'Se încarcă...' : 'Mai vechi'}
           </Button>
         </div>
       )}

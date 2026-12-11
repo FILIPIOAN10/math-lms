@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useConfirm } from '@/components/useConfirm'
 import { LoadFailed } from '@/components/LoadFailed'
 import { CalendarDays, ChevronLeft, ChevronRight, Clipboard, ExternalLink, RotateCw, X } from 'lucide-react'
@@ -10,17 +10,15 @@ import { ErrorState } from '@/components/ErrorState'
 import { useAuth } from '@/context/AuthContext'
 import {
   createCalendarSubscription,
-  getCalendarEvents,
-  getCalendarSubscription,
-  listClasses,
-  listMyChildren,
   revokeCalendarSubscription,
   type CalendarEvent,
-  type ChildDto,
-  type SchoolClass,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useCalendarEvents, useCalendarSubscription, useClasses, useMyChildren } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { cn } from '@/lib/utils'
+import { usePageTitle } from '@/lib/usePageTitle'
 import { LoadingRows } from '@/components/LoadingCards'
 
 type View = 'month' | 'week'
@@ -60,22 +58,29 @@ function eventTone(type: string): string {
 
 /** Monthly/week calendar with dated class events, study tasks and a revocable Google/Apple subscription link. */
 export function CalendarPage() {
+  usePageTitle('Calendar')
   const { user } = useAuth()
   const parent = user?.role === 'PARENT'
   const staff = user?.role === 'ADMIN' || user?.role === 'TEACHER'
   const [view, setView] = useState<View>('month')
   const [visibleDate, setVisibleDate] = useState(() => new Date())
   const [selectedDate, setSelectedDate] = useState(() => dateKey(new Date()))
-  const [children, setChildren] = useState<ChildDto[]>([])
-  const [childId, setChildId] = useState<number | undefined>()
-  const [classes, setClasses] = useState<SchoolClass[]>([])
+  const childrenQuery = useMyChildren(parent)
+  const children = useMemo(() => childrenQuery.data ?? [], [childrenQuery.data])
+  // the child picked, else the first one (a child no longer linked falls back to the first too)
+  const [pickedChild, setChildId] = useState<number | undefined>()
+  const childId = pickedChild !== undefined && children.some((child) => child.id === pickedChild) ? pickedChild : children[0]?.id
+  const classesQuery = useClasses(staff)
+  const classes = useMemo(() => classesQuery.data ?? [], [classesQuery.data])
   const [classId, setClassId] = useState<number | undefined>()
-  const [events, setEvents] = useState<CalendarEvent[] | null>(null)
-  const [subscriptionActive, setSubscriptionActive] = useState(false)
   const [feedUrl, setFeedUrl] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [actionError, setError] = useState<string | null>(null)
+  const client = useAppQueryClient()
+  // The calendar itself remains usable if the subscription status cannot be read.
+  const subscriptionActive = useCalendarSubscription().data?.active ?? false
+  const setSubscriptionActive = (active: boolean) => client.setQueryData(queryKeys.calendar.subscription(), { active })
 
   const range = useMemo(() => {
     if (view === 'week') {
@@ -86,48 +91,14 @@ export function CalendarPage() {
     return { from: dateKey(start), to: dateKey(addDays(start, 41)) }
   }, [view, visibleDate])
 
-  useEffect(() => {
-    if (!parent) return
-    let cancelled = false
-    listMyChildren().then((list) => {
-      if (cancelled) return
-      setChildren(list)
-      setChildId((current) => current && list.some((child) => child.id === current) ? current : list[0]?.id)
-    }).catch((e) => !cancelled && setError(errorMessage(e)))
-    return () => { cancelled = true }
-  }, [parent])
-
-  useEffect(() => {
-    if (!staff) return
-    let cancelled = false
-    listClasses().then((items) => !cancelled && setClasses(items))
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-    return () => { cancelled = true }
-  }, [staff])
-
-  const [eventsFailed, setEventsFailed] = useState(false)
+  // a parent's events are one child's: they wait for the list of children
+  const eventsQuery = useCalendarEvents(range.from, range.to, parent ? childId : undefined, !parent || childrenQuery.isSuccess)
+  const events = eventsQuery.data ?? null
+  const eventsFailed = eventsQuery.isError && !events
+  const loadEvents = () => void eventsQuery.refetch()
   const { confirm, dialog: confirmDialog } = useConfirm()
-  const loadEvents = useCallback(() => {
-    let cancelled = false
-    setEventsFailed(false)
-    getCalendarEvents(range.from, range.to, parent ? childId : undefined)
-      .then((list) => !cancelled && setEvents(list))
-      .catch((e) => {
-        if (cancelled) return
-        setError(errorMessage(e))
-        setEventsFailed(true)
-      })
-    return () => { cancelled = true }
-  }, [childId, parent, range.from, range.to])
-
-  useEffect(() => loadEvents(), [loadEvents])
-
-  useEffect(() => {
-    let cancelled = false
-    getCalendarSubscription().then((status) => !cancelled && setSubscriptionActive(status.active))
-      .catch(() => { /* The calendar itself remains usable if subscription status cannot be read. */ })
-    return () => { cancelled = true }
-  }, [])
+  const loadFailure = [childrenQuery, classesQuery, eventsQuery].find((q) => q.isError && !q.data)?.error
+  const error = actionError ?? (loadFailure ? errorMessage(loadFailure) : null)
 
   const filteredEvents = useMemo(() => (events ?? []).filter((event) => classId === undefined || event.className === classes.find((klass) => klass.id === classId)?.name), [classId, classes, events])
 
@@ -236,7 +207,7 @@ export function CalendarPage() {
       </header>
 
       {error && <ErrorState message={error} />}
-      {parent && children.length === 0 && !error ? (
+      {parent && childrenQuery.data?.length === 0 && !error ? (
         <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">Nu este încă legat niciun copil de contul tău.</CardContent></Card>
       ) : (
         <>

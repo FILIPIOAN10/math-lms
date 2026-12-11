@@ -1,4 +1,4 @@
-import type { QuizAttemptStatus, Role } from '@/lib/api'
+import type { AuditQuery, QuizAttemptStatus, Role } from '@/lib/api'
 
 /**
  * The keys of the query cache (lib/queryClient), one group per domain. A key holds everything its answer depends on;
@@ -54,5 +54,40 @@ export const queryKeys = {
     studyPlan: () => ['student', 'studyPlan'] as const,
     openMistakes: () => ['student', 'mistakes', 'open'] as const,
     digest: () => ['student', 'digest'] as const,
+  },
+  parent: {
+    all: ['parent'] as const,
+    children: () => ['parent', 'children'] as const,
+  },
+  account: {
+    all: ['account'] as const,
+    me: () => ['account', 'me'] as const,
+    sessions: () => ['account', 'sessions'] as const,
+    push: () => ['account', 'push'] as const,
+    pushAvailable: () => ['account', 'pushAvailable'] as const,
+    messaging: () => ['account', 'messaging'] as const,
+  },
+  audit: {
+    all: ['audit'] as const,
+    log: (query: AuditQuery) => ['audit', 'log', query] as const,
+  },
+  reports: {
+    all: ['reports'] as const,
+    class: (classId: number, from: string, to: string) => ['reports', 'class', classId, from, to] as const,
+  },
+  schools: {
+    all: ['schools'] as const,
+    list: () => ['schools', 'list'] as const,
+    members: (schoolId: number) => ['schools', 'members', schoolId] as const,
+  },
+  recap: {
+    all: ['recap'] as const,
+    exercises: () => ['recap', 'exercises'] as const,
+  },
+  calendar: {
+    all: ['calendar'] as const,
+    events: (from: string, to: string, studentId: number | undefined) =>
+      ['calendar', 'events', from, to, studentId ?? null] as const,
+    subscription: () => ['calendar', 'subscription'] as const,
   },
 }

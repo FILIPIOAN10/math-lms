@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminAuditPage } from '@/pages/AdminAuditPage'
@@ -22,7 +23,7 @@ function Where() {
 }
 
 function renderPage(url = '/admin/journal') {
-  return render(
+  return renderWithQuery(
     <MemoryRouter initialEntries={[url]}>
       <Routes>
         <Route path="/admin/journal" element={<><AdminAuditPage /><Where /></>} />
