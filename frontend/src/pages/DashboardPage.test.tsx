@@ -1,4 +1,5 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { clearToasts, readToasts } from '@/lib/toast'
 import { MemoryRouter } from 'react-router-dom'
@@ -85,7 +86,7 @@ async function homeLoaded() {
 }
 
 function renderHome() {
-  return render(
+  return renderWithQuery( // each visit its own query cache: a second render asks the server again
     <MemoryRouter>
       <DashboardPage />
     </MemoryRouter>,
@@ -549,7 +550,6 @@ describe('DashboardPage — teacher', () => {
 
     renderHome()
     await screen.findByTestId('tile-grading')
-    await waitFor(() => expect(api.listQuizzes).toHaveBeenCalledTimes(2))
     expect(screen.queryByTestId('first-run')).not.toBeInTheDocument()
   })
 
@@ -561,7 +561,6 @@ describe('DashboardPage — teacher', () => {
 
     renderHome()
     await screen.findByTestId('tile-grading')
-    await waitFor(() => expect(api.listQuizzes).toHaveBeenCalledTimes(2))
     expect(screen.queryByTestId('first-run-done')).not.toBeInTheDocument()
   })
 

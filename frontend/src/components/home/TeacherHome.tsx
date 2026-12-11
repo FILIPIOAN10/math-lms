@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Bell, BookOpen, ClipboardList, History, PenLine, TriangleAlert, UserCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -10,14 +10,6 @@ import { Card, CardContent } from '@/components/ui/card'
 import { FirstRunChecklist } from '@/components/home/FirstRunChecklist'
 import { HomeColumns, HomeEmpty, HomeSection, HomeShortcut, StatTile } from '@/components/home/HomeBits'
 import {
-  getAssignmentStatus,
-  listActiveUsers,
-  listAssignments,
-  listAttemptsForGrading,
-  listClasses,
-  listPendingUsers,
-  listQuizSummaries,
-  listQuizzes,
   sendAssignmentReminder,
   type AdminAttemptSummary,
   type AssignmentSummary,
@@ -28,7 +20,16 @@ import { errorMessage } from '@/lib/errors'
 import { formatDate, roCount } from '@/lib/format'
 import { firstRunSteps, upcomingDeadlines, type FirstRunStep } from '@/lib/home'
 import { LoadingCards } from '@/components/LoadingCards'
-import { useCached } from '@/lib/useCached'
+import {
+  useActiveUsers,
+  useAssignmentStatuses,
+  useAssignments,
+  useClasses,
+  useGradingQueue,
+  usePendingUsers,
+  useQuizSummaries,
+  useQuizzes,
+} from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
 import { cn } from '@/lib/utils'
 import { ExplanationRequestsSection } from '@/components/ExplanationRequestsSection'
@@ -59,16 +60,11 @@ interface TeacherData {
  * answer looks wrong comes first: it marks every paper wrong until the teacher fixes it on Statistici.
  */
 export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
-  const [firstRun, setFirstRun] = useState<FirstRunStep[] | null>(null)
   const [loadedAt] = useState(() => Date.now())
-  /** Assignment id -> who has not handed in yet, only for deadlines with a few students left. */
-  const [missing, setMissing] = useState<Record<number, string[]>>({})
-  const [keysToCheck, setKeysToCheck] = useState<KeyToCheck[]>([])
   // "Trimite reminder": the homework whose reminder is on its way (its button waits), and the yes/no before emailing.
   const [reminding, setReminding] = useState<number | null>(null)
   /** Assignment id -> when its reminder went out in this visit (the cached list may still have the older value). */
   const [remindedAt, setRemindedAt] = useState<Record<number, string>>({})
-  const alive = useRef(true)
   const { confirm, dialog: confirmDialog } = useConfirm()
 
   /** Emails now the students who have not handed in, after a yes: it cannot be taken back, so it is asked first. */
@@ -99,54 +95,55 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
     }
   }
 
-  // Shown at once on the way back to the home page (lib/useCached), then refreshed. The hints under it - the names
-  // still missing, the first-run checklist (T7), the answer keys to check - load after each refresh and are not cached:
-  // if one of their lists fails it is simply not shown.
-  const cached = useCached(`home:teacher:${canApprove}`, async (): Promise<TeacherData> => {
-    const pendingUsers = canApprove ? listPendingUsers().then((list) => list.length) : Promise.resolve(null)
-    const [toGrade, pending, assignments] = await Promise.all([listAttemptsForGrading('SUBMITTED'), pendingUsers, listAssignments()])
-    loadHints(assignments)
-    return { toGrade, pending, assignments }
-  })
-  useMountedFlag(alive)
+  // From the query cache (lib/queries): at once on the way back to the home page, then refreshed. The hints under it -
+  // the names still missing, the first-run checklist (T7), the answer keys to check - are queries of their own: if one
+  // of their lists fails it is simply not shown.
+  const toGradeQuery = useGradingQueue('SUBMITTED')
+  const pendingQuery = usePendingUsers(canApprove)
+  const assignmentsQuery = useAssignments()
+  const toGrade = toGradeQuery.data
+  const pendingUsers = pendingQuery.data
+  const assignments = assignmentsQuery.data
+  const main = canApprove ? [toGradeQuery, pendingQuery, assignmentsQuery] : [toGradeQuery, assignmentsQuery]
+  const failed = main.find((q) => q.error !== null)
+  const retry = () => main.forEach((q) => void q.refetch())
 
-  function loadHints(assignments: AssignmentSummary[]) {
-    upcomingDeadlines(assignments, loadedAt)
-      .filter((a) => a.enrolled > a.done && a.enrolled - a.done <= MISSING_NAMES_MAX)
-      .forEach((a) =>
-        getAssignmentStatus(a.id)
-          .then((list) => {
-            if (!alive.current) return
-            // An excused student has nothing to hand in, and the count beside the names leaves them out too
-            const names = list
-              .filter((st) => !st.excused && (st.state === 'NOT_STARTED' || st.state === 'IN_PROGRESS'))
-              .map((st) => st.fullName)
-            setMissing((m) => ({ ...m, [a.id]: names }))
-          })
-          .catch(() => undefined),
-      )
-    const quizzes = listQuizzes()
-    Promise.all([listClasses(), listActiveUsers('STUDENT'), quizzes])
-      .then(([classes, students, list]) => alive.current && setFirstRun(firstRunSteps({
-        classes: classes.length, students: students.length, quizzes: list.length, assignments: assignments.length,
-      })))
-      .catch(() => undefined)
-    Promise.all([quizzes, listQuizSummaries()])
-      .then(([list, summaries]) => {
-        if (!alive.current) return
-        const titles = new Map(list.map((q) => [q.id, q.title]))
-        setKeysToCheck(summaries
-          .filter((s) => s.toCheck > 0 && titles.has(s.quizId))
-          .map((s) => ({ quizId: s.quizId, title: titles.get(s.quizId) ?? '', count: s.toCheck })))
-      })
-      .catch(() => undefined)
-  }
+  const namesFor = (assignments ? upcomingDeadlines(assignments, loadedAt) : [])
+    .filter((a) => a.enrolled > a.done && a.enrolled - a.done <= MISSING_NAMES_MAX)
+    .map((a) => a.id)
+  const statuses = useAssignmentStatuses(namesFor)
+  /** Assignment id -> who has not handed in yet, only for deadlines with a few students left. */
+  const missing: Record<number, string[]> = Object.fromEntries(namesFor.flatMap((id, i) => {
+    const list = statuses[i]?.data
+    // An excused student has nothing to hand in, and the count beside the names leaves them out too
+    return list
+      ? [[id, list.filter((st) => !st.excused && (st.state === 'NOT_STARTED' || st.state === 'IN_PROGRESS')).map((st) => st.fullName)]]
+      : []
+  }))
 
-  const data: TeacherData | null = cached.data && {
-    ...cached.data,
-    assignments: cached.data.assignments.map((x) => (remindedAt[x.id] ? { ...x, manualReminderAt: remindedAt[x.id] } : x)),
-  }
-  const error = cached.error ? errorMessage(cached.error) : null
+  const quizzes = useQuizzes().data
+  const classes = useClasses().data
+  const students = useActiveUsers('STUDENT').data
+  const summaries = useQuizSummaries().data
+  const firstRun: FirstRunStep[] | null = quizzes && classes && students && assignments
+    ? firstRunSteps({ classes: classes.length, students: students.length, quizzes: quizzes.length, assignments: assignments.length })
+    : null
+  const titles = new Map((quizzes ?? []).map((q) => [q.id, q.title]))
+  const keysToCheck: KeyToCheck[] = quizzes && summaries
+    ? summaries
+      .filter((s) => s.toCheck > 0 && titles.has(s.quizId))
+      .map((s) => ({ quizId: s.quizId, title: titles.get(s.quizId) ?? '', count: s.toCheck }))
+    : []
+
+  const data: TeacherData | null = toGrade && assignments && (!canApprove || pendingUsers)
+    ? {
+      toGrade,
+      pending: canApprove && pendingUsers ? pendingUsers.length : null,
+      assignments: assignments.map((x) => (remindedAt[x.id] ? { ...x, manualReminderAt: remindedAt[x.id] } : x)),
+    }
+    : null
+  const error = failed && !data ? errorMessage(failed.error) : null
+  const stale = failed !== undefined && data !== null
 
   if (!data) return error ? <ErrorState message={error} /> : <LoadingCards />
 
@@ -156,7 +153,7 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
   return (
     <div className="space-y-6">
       {confirmDialog}
-      {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
+      {stale && <StaleNote onRetry={retry} />}
       {firstRun && <FirstRunChecklist steps={firstRun} />}
       <HomeColumns
         // On a computer the counts head the side column, so it is never empty; on a phone they come first.
@@ -368,14 +365,4 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
       />
     </div>
   )
-}
-
-/** Keeps `alive` true while the component is mounted, so late answers are dropped after it leaves. */
-function useMountedFlag(alive: { current: boolean }) {
-  useEffect(() => {
-    alive.current = true
-    return () => {
-      alive.current = false
-    }
-  }, [alive])
 }

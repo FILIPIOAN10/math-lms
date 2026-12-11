@@ -1,3 +1,5 @@
+import { markAllStale } from '@/lib/queryClient'
+
 export type Role = 'ADMIN' | 'TEACHER' | 'STUDENT' | 'PARENT' | 'PRINCIPAL'
 
 export type AccountStatus =
@@ -107,8 +109,14 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
     const body = await response.text().catch(() => '')
     throw new ApiError(response.status, body, response.headers)
   }
+  // A save changes what other pages show: they ask the server again next time (lib/queryClient).
+  if (WRITES.has((options.method ?? 'GET').toUpperCase()) && !NOT_A_CHANGE.includes(path)) markAllStale()
   return response
 }
+
+const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+/** Writes that change no data a page shows: the keep-alive ping runs every few minutes. */
+const NOT_A_CHANGE = ['/auth/activity', '/auth/refresh']
 
 export async function postJson(path: string, payload: unknown): Promise<Response> {
   return apiFetch(path, {

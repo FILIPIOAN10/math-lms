@@ -1,4 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import type { QueryClient } from '@tanstack/react-query'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -27,13 +29,14 @@ const status = (studentId: number, fullName: string, state: AssignmentStudentSta
   studentId, fullName, state, submittedAt: null, late: false, score: null, attemptId: null, ownDueAt: null, excused: false,
 })
 
-function renderPage(path: string) {
-  return render(
+function renderPage(path: string, client?: QueryClient) {
+  return renderWithQuery(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/admin/assignments" element={<AdminAssignmentsPage />} />
       </Routes>
     </MemoryRouter>,
+    { client },
   )
 }
 
@@ -275,7 +278,7 @@ describe('AdminAssignmentsPage', () => {
     first.unmount()
 
     api.listAssignments.mockImplementationOnce(() => new Promise(() => undefined))
-    renderPage('/admin/assignments')
+    renderPage('/admin/assignments', first.client) // the same tab, so the same cache
     expect(screen.getByText('Fracții')).toBeInTheDocument()
     expect(screen.queryByTestId('skeleton-card')).not.toBeInTheDocument()
   })

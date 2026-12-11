@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AttemptResultPage } from '@/pages/AttemptResultPage'
 import { type AttemptResultViewDto, type ItemResultDto } from '@/lib/api'
 import { NAV_COUNTS_CHANGED } from '@/lib/roles'
+import { clearCached } from '@/lib/useCached'
 
 const api = vi.hoisted(() => ({
   getAttemptResult: vi.fn(),
@@ -89,6 +90,7 @@ describe('AttemptResultPage', () => {
     const { unmount } = renderPage()
     await screen.findByText(/așteaptă corectura profesorului/)
     unmount()
+    clearCached() // another result, not the one just stored
 
     api.getAttemptResult.mockResolvedValueOnce(result({ mode: 'PRACTICE', finalScore: null }))
     renderPage()

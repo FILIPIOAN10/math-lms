@@ -1,15 +1,29 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
+import { markAllStale } from '@/lib/queryClient'
 import { cacheGeneration, clearCached, readCached, useCached, writeCached } from '@/lib/useCached'
 
 afterEach(() => clearCached())
 
 describe('useCached', () => {
-  it('shows what the first visit loaded at once on the second, then refreshes it', async () => {
+  it('shows what the first visit loaded at once on the second, and does not ask again while it is fresh', async () => {
+    const first = renderHook(() => useCached('quizzes:1', () => Promise.resolve(['a'])))
+    await waitFor(() => expect(first.result.current.data).toEqual(['a']))
+    first.unmount()
+
+    const load = vi.fn(() => Promise.resolve(['a', 'b']))
+    const second = renderHook(() => useCached('quizzes:1', load))
+    expect(second.result.current.data).toEqual(['a'])
+    await act(async () => undefined)
+    expect(load).not.toHaveBeenCalled() // loaded under 30 s ago (lib/queryClient)
+  })
+
+  it('after a save anywhere, shows the old copy at once and refreshes it', async () => {
     const first = renderHook(() => useCached('quizzes:1', () => Promise.resolve(['a'])))
     expect(first.result.current.data).toBeNull()
     await waitFor(() => expect(first.result.current.data).toEqual(['a']))
     first.unmount()
+    markAllStale() // what apiFetch does after a POST, PUT or DELETE
 
     let resolve!: (v: string[]) => void
     const second = renderHook(() => useCached('quizzes:1', () => new Promise<string[]>((r) => { resolve = r })))
@@ -29,6 +43,7 @@ describe('useCached', () => {
     const done = renderHook(() => useCached('home', () => Promise.resolve('mine')))
     await waitFor(() => expect(done.result.current.data).toBe('mine'))
     done.unmount()
+    markAllStale()
 
     let late!: (v: string) => void
     const pending = renderHook(() => useCached('home', () => new Promise<string>((r) => { late = r })))
@@ -72,7 +87,7 @@ describe('useCached', () => {
   it('update() changes the stored copy too, so the next visit shows the change before the server answers', async () => {
     const first = renderHook(() => useCached('list', () => Promise.resolve([1])))
     await waitFor(() => expect(first.result.current.data).toEqual([1]))
-    act(() => first.result.current.update((l) => [...l, 2]))
+    await act(async () => first.result.current.update((l) => [...l, 2]))
     expect(first.result.current.data).toEqual([1, 2])
     first.unmount()
 

@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
@@ -15,10 +15,6 @@ import {
   deleteAssignment,
   getAssignmentStatus,
   grantExtraAttempt,
-  listAssignments,
-  listClasses,
-  listDifferentiated,
-  listQuizzes,
   rescheduleAssignment,
   setAssignmentOverride,
   setAssignmentRelease,
@@ -26,7 +22,6 @@ import {
   type AssignmentState,
   type AssignmentStudentStatus,
   type AssignmentSummary,
-  type DifferentiatedHomework,
   type QuizSummary,
   type SchoolClass,
 } from '@/lib/api'
@@ -44,14 +39,9 @@ import { TestsTabs } from '@/components/TestsTabs'
 import { LoadingCards } from '@/components/LoadingCards'
 import { selectClass } from '@/lib/formClasses'
 import { ReleaseField } from '@/components/ReleaseField'
-import { useCached } from '@/lib/useCached'
+import { useAssignments, useClasses, useDifferentiated, useQuizzes, useRefresh } from '@/lib/queries'
+import { queryKeys } from '@/lib/queryKeys'
 import { StaleNote } from '@/components/StaleNote'
-
-/** The homework list as last loaded, and when: the „in 3 days” labels count from that moment. */
-interface TeacherAssignmentsData {
-  assignments: AssignmentSummary[]
-  loadedAt: number
-}
 
 const STATE_LABEL: Record<AssignmentState, string> = {
   NOT_STARTED: 'Neînceput',
@@ -255,34 +245,32 @@ function ReleaseDialog({ assignment, onClose, onSaved }: {
 /** The teacher's homework page: assign a quiz to a class with a deadline, see who handed in, move or remove it. */
 export function AdminAssignmentsPage() {
   const { confirm, dialog: confirmDialog } = useConfirm()
-  // Only the homework list is kept between visits (it is what shows empty otherwise). The rest loads on its own, so
-  // one failed request (tests, classes, differentiated) never hides the list.
-  const cached = useCached<TeacherAssignmentsData>('teacher-assignments', async () => ({
-    assignments: await listAssignments(),
-    loadedAt: Date.now(),
-  }))
-  const data = cached.data
-  const list = data?.assignments
+  // From the query cache (lib/queries), each list on its own, so one failed request (tests, classes, differentiated)
+  // never hides the homework list.
+  const refresh = useRefresh()
+  const assignmentsQuery = useAssignments()
+  const list = assignmentsQuery.data
   const assignments = list ?? []
   const [mountedAt] = useState(() => Date.now())
-  const now = data?.loadedAt ?? mountedAt
-  const loading = !data && !cached.error
-  const loadError = cached.error && !data ? errorMessage(cached.error) : null
+  // the „in 3 days” labels count from the moment the list was loaded
+  const now = assignmentsQuery.dataUpdatedAt || mountedAt
+  const loading = assignmentsQuery.isPending
+  const loadError = assignmentsQuery.error && !list ? errorMessage(assignmentsQuery.error) : null
+  const stale = assignmentsQuery.error !== null && list !== undefined
 
-  const [differentiated, setDifferentiated] = useState<DifferentiatedHomework[]>([]) // 7.2
-  const [quizzes, setQuizzes] = useState<QuizSummary[]>([])
-  const [classes, setClasses] = useState<SchoolClass[]>([])
-  const [extrasError, setExtrasError] = useState<string | null>(null)
-  const loadDifferentiated = useCallback(
-    () => listDifferentiated().then(setDifferentiated).catch((e) => setExtrasError(errorMessage(e))),
-    [],
-  )
-  const loadExtras = useCallback(() => {
-    void loadDifferentiated()
-    listQuizzes().then(setQuizzes).catch((e) => setExtrasError(errorMessage(e)))
-    listClasses().then(setClasses).catch((e) => setExtrasError(errorMessage(e)))
-  }, [loadDifferentiated])
-  useEffect(loadExtras, [loadExtras])
+  const differentiatedQuery = useDifferentiated() // 7.2
+  const differentiated = differentiatedQuery.data ?? []
+  const quizzesQuery = useQuizzes()
+  const quizzes = quizzesQuery.data ?? []
+  const classesQuery = useClasses()
+  const classes = classesQuery.data ?? []
+  const extrasFailed = [differentiatedQuery, quizzesQuery, classesQuery].find((q) => q.error !== null)
+  const extrasError = extrasFailed ? errorMessage(extrasFailed.error) : null
+  const reloadExtras = () => {
+    void differentiatedQuery.refetch()
+    void quizzesQuery.refetch()
+    void classesQuery.refetch()
+  }
 
   const [differentiating, setDifferentiating] = useState(false)
   const [query, setQuery] = useState('')
@@ -320,7 +308,7 @@ export function AdminAssignmentsPage() {
       .catch((e) => setError(errorMessage(e)))
   }, [linkedId, list])
 
-  const reload = () => Promise.all([cached.reload(), loadDifferentiated()])
+  const reload = () => refresh(queryKeys.assignments.list(), queryKeys.assignments.differentiated())
 
   async function toggleStatus(a: AssignmentSummary) {
     if (openId === a.id) {
@@ -496,8 +484,8 @@ export function AdminAssignmentsPage() {
           </p>
         )}
         {loadError && <ErrorState message={loadError} />}
-        {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
-        {extrasError && <LoadFailed message={extrasError} onRetry={() => { setExtrasError(null); loadExtras() }} />}
+        {stale && <StaleNote onRetry={() => void assignmentsQuery.refetch()} />}
+        {extrasError && <LoadFailed message={extrasError} onRetry={reloadExtras} />}
         {error && <p className="text-sm text-destructive">{error}</p>}
         {loading && <LoadingCards />}
         {!loading && !loadError && assignments.length === 0 && (

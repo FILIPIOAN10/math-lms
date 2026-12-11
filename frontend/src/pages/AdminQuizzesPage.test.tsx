@@ -1,4 +1,5 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { clearToasts, readToasts } from '@/lib/toast'
@@ -54,7 +55,7 @@ async function newBlankTest() {
 }
 
 function renderAt(path: string, state?: unknown) {
-  return render(
+  return renderWithQuery( // its own query cache: a second render asks the server again
     <MemoryRouter initialEntries={[state === undefined ? path : { pathname: path, state }]}>
       <Routes>
         <Route path="/admin/quizzes" element={<><AdminQuizzesPage /><Where /></>} />

@@ -31,16 +31,8 @@ import {
   deleteQuizItem,
   restoreQuizItem,
   duplicateQuizItem,
-  getAiImportSettings,
-  getAiGradingSettings,
-  getTutorSettings,
-  getQuiz,
   getQuizActivity,
   handedInAttempts,
-  listChapterOptions,
-  listClasses,
-  listQuizSummaries,
-  listQuizzes,
   moveQuizItem,
   figureSourceUrl,
   recutQuestionFigure,
@@ -50,14 +42,9 @@ import {
   updateQuizItem,
   uploadQuestionImage,
   type QuizDetail,
-  type ChapterOption,
   type QuizItemDto,
   type QuizListSummary,
   type QuizSummary,
-  type SchoolClass,
-  listEnChapters,
-  type EnChapterSummary,
-  listSharedQuizIds,
   setQuizSharing,
 } from '@/lib/api'
 import { SchoolQuizzesDialog } from '@/components/SchoolQuizzesDialog'
@@ -75,7 +62,23 @@ import { FILTER_FROM, matchesQuery } from '@/lib/search'
 import { shrinkImage } from '@/lib/image'
 import { cn } from '@/lib/utils'
 import { LoadingCards } from '@/components/LoadingCards'
-import { useCached } from '@/lib/useCached'
+import {
+  quizQuery,
+  useAiGradingOn,
+  useAiImportOn,
+  useChapterOptions,
+  useClasses,
+  useEnChapters,
+  useQuiz,
+  useQuizSummaries,
+  useQuizzes,
+  useRefresh,
+  useSave,
+  useSharedQuizIds,
+  useTutorOn,
+} from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { ATTEMPT_CHOICES, QuizDialog } from '@/components/quiz/QuizDialog'
 import { ItemDialog } from '@/components/quiz/ItemDialog'
 import { ItemCard } from '@/components/quiz/ItemCard'
@@ -128,32 +131,39 @@ export function AdminQuizzesPage() {
   const navigate = useNavigate()
   const { confirm, dialog: confirmDialog } = useConfirm()
 
-  // The list shows at once on the way back to it, then refreshes (lib/useCached).
-  const quizList = useCached('teacher:quizzes', listQuizzes)
+  // Everything below comes from the query cache (lib/queries): at once on the way back, then refreshed.
+  const client = useAppQueryClient()
+  const refresh = useRefresh()
+  const quizList = useQuizzes()
   const quizzes = quizList.data ?? []
+  const summaries: Record<number, QuizListSummary> = Object.fromEntries(
+    (useQuizSummaries().data ?? []).map((row) => [row.quizId, row]),
+  )
+  const classesQuery = useClasses()
+  const classes = classesQuery.data ?? []
+  const sharedIds = new Set(useSharedQuizIds().data ?? [])
+  const chapters = useChapterOptions().data ?? [] // only the chapter choice is missing without it
+  const enChapters = useEnChapters().data ?? [] // only the EN chapter choice is missing without it
+  // The builder follows the address: each test has its own key, so an earlier one never flashes up.
+  const quizResult = useQuiz(quizId)
+  const quiz = quizResult.data ?? null
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [classFilter, setClassFilter] = useState('')
   // The numbers on each row; a row simply shows none if they could not be loaded.
-  const [summaries, setSummaries] = useState<Record<number, QuizListSummary>>({})
-  const [classes, setClasses] = useState<SchoolClass[]>([])
   const [printing, setPrinting] = useState<{ id: number; title: string; schoolClassId: number | null } | null>(null)
   // 7.5: which of the tests are shared with the school, and the colleagues' shared tests
-  const [sharedIds, setSharedIds] = useState<Set<number>>(new Set())
   const [schoolOpen, setSchoolOpen] = useState(false)
   // "Test nou": one button, then how to start it.
   const [choosingStart, setChoosingStart] = useState(false)
   // Tests ticked on the left of the list, for one delete of several.
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [goingLive, setGoingLive] = useState<{ id: number; title: string; schoolClassId: number | null } | null>(null)
-  const [chapters, setChapters] = useState<ChapterOption[]>([])
-  const [enChapters, setEnChapters] = useState<EnChapterSummary[]>([])
-  const [loadedQuiz, setQuiz] = useState<QuizDetail | null>(null)
-  const [loadError, setLoadError] = useState<{ id: number; message: string } | null>(null)
-  const loading = quizList.data === null && quizList.error === null
+  const loading = quizList.isPending
   const [error, setError] = useState<string | null>(null)
-  const [classesError, setListError] = useState<string | null>(null)
-  const listError = classesError ?? (quizList.data === null && quizList.error !== null ? errorMessage(quizList.error) : null)
+  const listError = classesQuery.error
+    ? errorMessage(classesQuery.error)
+    : quizList.data === undefined && quizList.error ? errorMessage(quizList.error) : null
   // One dialog at a time: the test's details, or a question (none = a new one).
   const [dialog, setDialog] = useState<Open>(null)
   const [importing, setImporting] = useState(false)
@@ -174,53 +184,13 @@ export function AdminQuizzesPage() {
     if ((location.state as { notice?: Notice } | null)?.notice) navigate(location.pathname, { replace: true, state: null })
   }, [location.state, location.pathname, navigate])
   // Faza 3: the "Din poze (AI)" button only where the server has the reader switched on.
-  const [aiImportOn, setAiImportOn] = useState(false)
+  const aiImportOn = useAiImportOn()
   // "Barem din poze (AI)": only where the server has the barem reader (and the AI grading) switched on.
-  const [aiGradingOn, setAiGradingOn] = useState(false)
+  const aiGradingOn = useAiGradingOn()
   const [readingBarem, setReadingBarem] = useState(false)
   // "Sugerează indicii (AI)" in the question editor: only where the server has the tutor switched on.
-  const [tutorOn, setTutorOn] = useState(false)
+  const tutorOn = useTutorOn()
 
-  const loadSummaries = () =>
-    listQuizSummaries()
-      .then((list) => setSummaries(Object.fromEntries(list.map((row) => [row.quizId, row]))))
-      .catch(() => undefined)
-
-  useEffect(() => {
-    void loadSummaries()
-    listClasses()
-      .then(setClasses)
-      .catch((e) => setListError(errorMessage(e)))
-    listChapterOptions()
-      .then(setChapters)
-      .catch(() => undefined) // only the chapter choice is missing without it
-    listEnChapters()
-      .then(setEnChapters)
-      .catch(() => undefined) // only the EN chapter choice is missing without it
-    getAiImportSettings()
-      .then((s) => setAiImportOn(s.enabled))
-      .catch(() => undefined) // the button just stays hidden
-    getAiGradingSettings()
-      .then((s) => setAiGradingOn(s.enabled))
-      .catch(() => undefined) // the button just stays hidden
-    getTutorSettings()
-      .then((s) => setTutorOn(s.enabled))
-      .catch(() => undefined) // the button just stays hidden
-  }, [])
-
-  // The builder follows the address. What is shown is derived from it, so a quiz loaded for an earlier address never
-  // flashes up while the next one loads.
-  useEffect(() => {
-    if (quizId === null) return
-    let cancelled = false
-    getQuiz(quizId)
-      .then((q) => !cancelled && setQuiz(q))
-      .catch((e) => !cancelled && setLoadError({ id: quizId, message: errorMessage(e) }))
-    return () => {
-      cancelled = true
-    }
-  }, [quizId])
-  const quiz = loadedQuiz !== null && loadedQuiz.id === quizId ? loadedQuiz : null
   // Grile still waiting for their right answer (read from photos, the barem not applied yet), by their number.
   const unanswered = quiz
     ? numberItems(quiz.items)
@@ -248,32 +218,24 @@ export function AdminQuizzesPage() {
     setStatusFilter('')
     setClassFilter('')
   }
-  const quizError = loadError !== null && loadError.id === quizId && quiz === null ? loadError.message : null
+  const quizError = quizId !== null && quiz === null && quizResult.error ? errorMessage(quizResult.error) : null
   // The editor's AI helpers, each only where the server has it on; they need questions to work on.
   const aiTools: RowMenuItem[] = quiz && quiz.items.length > 0 ? [
     ...(aiImportOn && enChapters.length > 0 ? [{ label: 'Sugerează capitolele (AI)', onClick: () => setSuggesting(true) }] : []),
     ...(aiGradingOn ? [{ label: 'Barem din poze (AI)', onClick: () => setReadingBarem(true) }] : []),
   ] : []
 
-  const reloadList = () => Promise.all([quizList.reload(), loadSummaries()])
-
-  useEffect(() => {
-    // (through a resolved promise: a missing answer - an older server - just means nothing is shared)
-    Promise.resolve().then(() => listSharedQuizIds()).then((ids) => setSharedIds(new Set(ids ?? []))).catch(() => setSharedIds(new Set()))
-  }, [])
+  const reloadList = () => refresh(queryKeys.quizzes.list(), queryKeys.quizzes.summaries())
+  const sharing = useSave(({ id, shared }: { id: number; shared: boolean }) => setQuizSharing(id, shared))
 
   /** 7.5: only the author can share; anyone else gets the server's 404, shown as a plain sentence. */
   async function toggleSharing(q: { id: number; title: string }) {
     const shared = !sharedIds.has(q.id)
     setError(null)
     try {
-      await setQuizSharing(q.id, shared)
-      setSharedIds((prev) => {
-        const next = new Set(prev)
-        if (shared) next.add(q.id)
-        else next.delete(q.id)
-        return next
-      })
+      await sharing.mutateAsync({ id: q.id, shared })
+      client.setQueryData<number[]>(queryKeys.quizzes.shared(), (ids = []) =>
+        shared ? [...ids, q.id] : ids.filter((id) => id !== q.id))
       toast({ message: shared ? `„${q.title}” e partajat cu școala.` : `„${q.title}” nu mai e partajat.`, tone: 'success' })
     } catch (e) {
       const message = errorMessage(e)
@@ -289,7 +251,8 @@ export function AdminQuizzesPage() {
   // A question of a class quiz may only use that class's chapters.
   const quizClassId = quiz ? quizzes.find((q) => q.id === quiz.id)?.schoolClassId ?? null : null
   const chaptersForQuiz = quizClassId === null ? chapters : chapters.filter((c) => c.schoolClassId === quizClassId)
-  const reloadQuiz = (id: number) => getQuiz(id).then(setQuiz)
+  /** Asks the server for the test again; throws its refusal, like any save. */
+  const reloadQuiz = (id: number) => client.fetchQuery({ ...quizQuery(id), staleTime: 0 }).then(() => undefined)
   const openBuilder = (id: number) => navigate(`/admin/quizzes/${id}`)
 
   /** Asks first, with what it interrupts counted now; without the count the question is still asked. */
@@ -407,7 +370,8 @@ export function AdminQuizzesPage() {
     if (!quiz) return
     const quizId = quiz.id
     setError(null)
-    setQuiz((q) => (q && q.id === quizId ? { ...q, items: q.items.filter((i) => i.id !== item.id) } : q))
+    client.setQueryData<QuizDetail>(queryKeys.quizzes.detail(quizId), (q) =>
+      q && { ...q, items: q.items.filter((i) => i.id !== item.id) })
     try {
       await deleteQuizItem(item.id)
     } catch (e) {

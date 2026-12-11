@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { Award, CalendarDays, ChevronRight, NotebookPen, Route, type LucideIcon } from 'lucide-react'
 import { AnnouncementsStrip } from '@/components/Announcements'
 import { Link } from 'react-router-dom'
@@ -8,22 +8,11 @@ import { Card, CardContent } from '@/components/ui/card'
 import { AssignmentsSection } from '@/components/AssignmentsSection'
 import { HomeColumns, HomeEmpty, HomeSection } from '@/components/home/HomeBits'
 import {
-  getGamification,
-  getMyAssignments,
-  getMyAttempts,
-  getMyEnGoal,
-  getMyLatestDigest,
-  getMyProgress,
-  getMyStudyPlan,
-  getReviewToday,
   hideChecklist,
   type DailyGoal,
-  type Gamification,
   type MyAttemptDto,
   type WeeklyDigest,
-  type ProgressPointDto,
   type ReviewToday,
-  type StudentAssignment,
   type StudyPlanItem,
 } from '@/lib/api'
 import { itemLink, nextStep, stepLabel } from '@/lib/studyPlan'
@@ -39,24 +28,23 @@ import { DailyGoalRing, NewBadges } from '@/components/Gamification'
 import { digestWeekLabel, goalLine, showDigestCard } from '@/lib/gamification'
 import { useAuth } from '@/context/AuthContext'
 import { LoadingCards } from '@/components/LoadingCards'
-import { useCached } from '@/lib/useCached'
+import {
+  useGamification,
+  useMyEnGoal,
+  useMyLatestDigest,
+  useMyStudyPlan,
+  useOpenMistakes,
+  useReviewToday,
+  useStudentHome,
+} from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
 import { HeroCard } from '@/components/HeroCard'
-import { getMistakeNotebook } from '@/lib/api'
 import { homeMistakesLine } from '@/lib/mistakeNotebook'
 import { ClockLine, ClockPill } from '@/components/TestClock'
 import { clockNote, elapsedClock, runningClock } from '@/lib/countdown'
 import { useNow } from '@/lib/useNow'
 import { cn } from '@/lib/utils'
 import { UpcomingCalendarCard } from '@/components/calendar/UpcomingCalendarCard'
-
-interface StudentData {
-  assignments: StudentAssignment[]
-  attempts: MyAttemptDto[]
-  progress: ProgressPointDto[]
-  /** When the lists arrived: the clocks of open timed tests count down from there (see runningClock). */
-  receivedAt: number
-}
 
 /** How often the clocks on the page move: minutes are all they show. */
 const CLOCK_TICK_MS = 15_000
@@ -264,73 +252,35 @@ function ReviewUnavailable({ busy, onRetry }: { busy: boolean; onRetry: () => vo
  * daily goal, the review, weak spots and the last grade.
  */
 export function StudentHome() {
-  // Shown at once on the way back to the home page, then refreshed (lib/useCached). `receivedAt` travels with the
-  // data, so an open timed test's clock still counts from the server's time of that answer.
-  const cached = useCached('home:student', async (): Promise<StudentData> => {
-    const [assignments, attempts, progress] = await Promise.all([getMyAssignments(), getMyAttempts(), getMyProgress()])
-    return { assignments, attempts, progress, receivedAt: elapsedClock() }
-  })
-  const data = cached.data
-  const error = cached.error ? errorMessage(cached.error) : null
-  const [review, setReview] = useState<ReviewToday | null>(null)
+  // From the query cache (lib/queries): at once on the way back to the home page, then refreshed. `receivedAt`
+  // travels with the data, so an open timed test's clock still counts from the server's time of that answer.
+  const home = useStudentHome()
+  const data = home.data ?? null
+  const error = home.error ? errorMessage(home.error) : null
+  const stale = home.error !== null && data !== null
+  const reviewQuery = useReviewToday()
+  const review = reviewQuery.data ?? null
   // Until the review has answered, the big card waits: "Totul e la zi" must not flash before "6 întrebări azi".
-  const [reviewSettled, setReviewSettled] = useState(false)
+  const reviewSettled = !reviewQuery.isPending
   // The review could not be loaded: the page never reads that as "nothing to review" (ReviewUnavailable).
-  const [reviewFailed, setReviewFailed] = useState(false)
-  const [reviewRetrying, setReviewRetrying] = useState(false)
+  const reviewFailed = reviewQuery.error !== null && review === null
+  const reviewRetrying = reviewFailed && reviewQuery.isFetching
   useNow(CLOCK_TICK_MS) // re-render once a tick: the clocks read elapsedClock()
   const { user } = useAuth()
   // B and C: the badges and daily goal, the EN target (for "Primii pași"), last week's summary. All extras: the page
   // works without them.
-  const [game, setGame] = useState<Gamification | null>(null)
-  const [enGoalSet, setEnGoalSet] = useState<boolean | null>(null)
+  const game = useGamification().data ?? null
+  const enGoal = useMyEnGoal().data
+  const enGoalSet = enGoal ? enGoal.target !== null : null
+  // A plan needs a target and an exam date still ahead; only then is it worth working out.
+  const plan = useMyStudyPlan(!!enGoal && enGoal.target !== null && enGoal.daysLeft !== null && enGoal.daysLeft >= 0).data
   // The EN plan's next step (null: no plan, nothing left for now, or it could not be read).
-  const [planStep, setPlanStep] = useState<StudyPlanItem | null>(null)
-  const [digest, setDigest] = useState<WeeklyDigest | null>(null)
-  const [mistakesLine, setMistakesLine] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    getGamification().then((g) => !cancelled && setGame(g)).catch(() => undefined)
-    getMyEnGoal()
-      .then((g) => {
-        if (cancelled) return
-        setEnGoalSet(g.target !== null)
-        // A plan needs a target and an exam date still ahead; only then is it worth working out.
-        if (g.target !== null && g.daysLeft !== null && g.daysLeft >= 0) {
-          getMyStudyPlan().then((p) => !cancelled && setPlanStep(nextStep(p))).catch(() => undefined)
-        }
-      })
-      .catch(() => undefined)
-    getMistakeNotebook('open').then((n) => !cancelled && setMistakesLine(homeMistakesLine(n))).catch(() => undefined)
-    if (showDigestCard()) getMyLatestDigest().then((d) => !cancelled && setDigest(d)).catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  useEffect(() => {
-    let cancelled = false
-    getReviewToday()
-      .then((r) => !cancelled && setReview(r))
-      .catch(() => !cancelled && setReviewFailed(true)) // the home still works without it, and says it is missing
-      .finally(() => !cancelled && setReviewSettled(true))
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  async function retryReview() {
-    setReviewRetrying(true)
-    try {
-      setReview(await getReviewToday())
-      setReviewFailed(false)
-    } catch {
-      // still not there: the note stays, ready for another try
-    } finally {
-      setReviewRetrying(false)
-    }
-  }
+  const planStep = plan ? nextStep(plan) : null
+  const openMistakes = useOpenMistakes().data
+  const mistakesLine = openMistakes ? homeMistakesLine(openMistakes) : null
+  const digestOn = showDigestCard()
+  const latestDigest = useMyLatestDigest(digestOn).data
+  const digest = digestOn ? latestDigest ?? null : null
 
   if (!data) return error ? <ErrorState message={error} /> : <LoadingCards />
 
@@ -379,7 +329,7 @@ export function StudentHome() {
     <HomeColumns
       main={
         <>
-      {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
+      {stale && <StaleNote onRetry={() => void home.refetch()} />}
       <AnnouncementsStrip role="STUDENT" />
       {runningElsewhere.map((a, i) => {
         const left = clocks.get(a.attemptId)!
@@ -456,7 +406,7 @@ export function StudentHome() {
           })}
         </HomeSection>
       )}
-      {reviewFailed && <ReviewUnavailable busy={reviewRetrying} onRetry={() => void retryReview()} />}
+      {reviewFailed && <ReviewUnavailable busy={reviewRetrying} onRetry={() => void reviewQuery.refetch()} />}
       <ForYouCard newResults={hero === 'grade' ? [] : newResults} digest={digest} mistakesLine={mistakesLine}
                   planStep={planInHero || waitingForHero ? null : planStep} />
       {game && <NewBadges badges={game.badges} />}
