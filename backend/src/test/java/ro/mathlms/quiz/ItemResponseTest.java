@@ -73,6 +73,26 @@ class ItemResponseTest {
     }
 
     @Test
+    void aChoiceKeepsHowSureTheStudentWasAndTheNextChoiceReplacesIt() {
+        QuizItem item = singleChoice();
+        QuizOption b = new QuizOption(item, 1, "B", false);
+        QuizOption c = new QuizOption(item, 2, "C", true);
+        ItemResponse response = new ItemResponse(attempt, item);
+        java.util.UUID browser = java.util.UUID.randomUUID();
+
+        assertThat(response.answerSingleChoice(c, browser, 1L, Confidence.SURE)).isTrue();
+        assertThat(response.getConfidence()).isEqualTo(Confidence.SURE);
+
+        assertThat(response.answerSingleChoice(b, browser, 1L, Confidence.GUESS)).isFalse(); // a late retry
+        assertThat(response.getConfidence()).isEqualTo(Confidence.SURE);
+
+        assertThat(response.answerSingleChoice(b, browser, 2L, null)).isTrue(); // not said this time
+        assertThat(response.getConfidence()).isNull();
+        response.answerSingleChoice(c); // an answer typed in by the teacher, or a live session
+        assertThat(response.getConfidence()).isNull();
+    }
+
+    @Test
     void anotherBrowserOrAnOlderClientAlwaysApplies() {
         QuizItem item = singleChoice();
         QuizOption b = new QuizOption(item, 1, "B", false);

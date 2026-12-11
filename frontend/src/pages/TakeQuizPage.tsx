@@ -70,8 +70,9 @@ export function TakeQuizPage() {
 
   const [attempt, setAttempt] = useState<StartedAttemptDto | null>(null)
   const {
-    selected, numbers, partResults, feedback, setFeedback, hints, hintBusy, saving, itemErrors, setItemBusy, setItemError,
-    sync, restore, askHint, choose, typeNumber, commitNumber, checkNumber, typePartResult, commitPartResults, commitTypedNumbers,
+    selected, confidence, numbers, partResults, feedback, setFeedback, hints, hintBusy, saving, itemErrors, setItemBusy,
+    setItemError, sync, restore, askHint, choose, rate, typeNumber, commitNumber, checkNumber, typePartResult,
+    commitPartResults, commitTypedNumbers,
   } = useQuizAnswers({
     attempt,
     practice,
@@ -346,6 +347,10 @@ export function TakeQuizPage() {
             onToggleFlag={() => toggleFlag(item.id)}
             selected={selected[item.id]}
             onChoose={(optionId) => choose(item.id, optionId)}
+            // A test with no timer (most homework): a practice shows the verdict at the tap, a timer presses enough.
+            askConfidence={!practice && !attempt.deadlineAt}
+            confidence={confidence[item.id] ?? null}
+            onRate={(value) => rate(item.id, value)}
             number={numbers[item.id] ?? ''}
             onTypeNumber={(value) => typeNumber(item.id, value)}
             onCommitNumber={() => commitNumber(item.id, numbers[item.id] ?? '')}

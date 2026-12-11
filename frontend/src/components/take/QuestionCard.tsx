@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Flag } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { ConfidenceTap } from '@/components/ConfidenceTap'
 import { MathContent } from '@/components/MathContent'
 import { MistakeNote } from '@/components/MistakeNote'
 import { NumberAnswer } from '@/components/NumberAnswer'
@@ -9,7 +10,7 @@ import { OptionLetter } from '@/components/OptionLetter'
 import { PartsView } from '@/components/PartsView'
 import { QuestionImage } from '@/components/QuestionImage'
 import { RevisionNote } from '@/components/RevisionNote'
-import type { AnswerFeedback, StudentItemDto } from '@/lib/api'
+import type { AnswerFeedback, Confidence, StudentItemDto } from '@/lib/api'
 import { optionLetter } from '@/lib/format'
 import { optionRadioClass, optionRowClass, optionStateClass, readingTextClass } from '@/lib/formClasses'
 import { OptionVerdict, VerdictPanel } from '@/components/VerdictPanel'
@@ -32,6 +33,9 @@ export function QuestionCard({
   onToggleFlag,
   selected,
   onChoose,
+  askConfidence,
+  confidence,
+  onRate,
   number,
   onTypeNumber,
   onCommitNumber,
@@ -59,6 +63,10 @@ export function QuestionCard({
   onToggleFlag: () => void
   selected: number | undefined
   onChoose: (optionId: number) => void
+  /** "Cât de bine o știi?" under a chosen grilă: a test with no timer only (V117). */
+  askConfidence?: boolean
+  confidence?: Confidence | null
+  onRate?: (value: Confidence | null) => void
   number: string
   onTypeNumber: (value: string) => void
   onCommitNumber: () => void
@@ -153,6 +161,10 @@ export function QuestionCard({
               </label>
               )
             })}
+            {askConfidence && selected !== undefined && (
+              <ConfidenceTap value={confidence ?? null} onChange={(value) => onRate?.(value)} disabled={timeUp}
+                note="Nu contează la notă." />
+            )}
             {feedback && (
               <VerdictPanel
                 testId="item-feedback"

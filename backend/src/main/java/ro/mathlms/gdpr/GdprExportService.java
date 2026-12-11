@@ -247,7 +247,8 @@ public class GdprExportService {
                 response.getAwardedPoints(),
                 response.getCorrect(),
                 response.getTeacherComment(),
-                typedResults(response));
+                typedResults(response),
+                response.getConfidence() == null ? null : response.getConfidence().name());
     }
 
     /** The final results the student typed for a problem's requirements, labelled as on the paper: "a) 25". */

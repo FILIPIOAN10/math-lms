@@ -115,6 +115,33 @@ describe('AdminQuizStatsPage', () => {
     expect(screen.queryByTestId('stats-suspect')).not.toBeInTheDocument()
   })
 
+  it('says how sure the students who chose each option were, and when the right answers were mostly guesses', async () => {
+    const item = grila()
+    api.getQuizStats.mockResolvedValue(stats({ items: [{
+      ...item,
+      options: [
+        { ...item.options[0], rated: 4, sure: 1, guessed: 3 },
+        { ...item.options[1], rated: 2, sure: 2, guessed: 0 },
+      ],
+      guessedRight: { guessed: 3, rated: 4 },
+    }] }))
+    renderPage()
+
+    const notes = await screen.findAllByTestId('stats-option-confidence')
+    expect(notes[0]).toHaveTextContent('3 din 4 au zis „Am ghicit”.')
+    expect(notes[1]).toHaveTextContent('2 din 2 au zis „Știu sigur”: o confuzie de lămurit, nu o ghicire.')
+    expect(screen.getByTestId('stats-guessed-right')).toHaveTextContent('Procentul spune prea mult: 3 din 4 elevi')
+  })
+
+  it('says nothing about how sure when nobody said', async () => {
+    api.getQuizStats.mockResolvedValue(stats({ items: [grila()] })) // a timed test, or statistics from before V117
+    renderPage()
+
+    await screen.findAllByTestId('stats-option')
+    expect(screen.queryByTestId('stats-option-confidence')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('stats-guessed-right')).not.toBeInTheDocument()
+  })
+
   it('warns about a marked answer the strongest students disagree with', async () => {
     api.getQuizStats.mockResolvedValue(stats({ items: [grila({ letter: 'b', chosen: 3, strong: 3 })] }))
     renderPage()

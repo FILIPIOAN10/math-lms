@@ -4,6 +4,8 @@ import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -99,6 +101,14 @@ public class ItemResponse {
     private Long clientSeq;
 
     /**
+     * How sure the student said they were of the option chosen (V117); null = not said. It belongs to that choice:
+     * the next choice replaces it. Never part of a grade, and never kept on a timed test (the service drops it).
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private Confidence confidence;
+
+    /**
      * The teacher's points per requirement (EN "(2p) a)", "(3p) b)") of a problem that has them, by part id (V32).
      * {@link #awardedPoints} is their sum once every requirement has points, null before.
      */
@@ -135,6 +145,11 @@ public class ItemResponse {
      * stored answer. Returns whether it was applied.
      */
     public boolean answerSingleChoice(QuizOption option, UUID fromClient, Long seq) {
+        return answerSingleChoice(option, fromClient, seq, null);
+    }
+
+    /** ...and how sure the student said they were of it ({@code confidence} null = not said), with the same late-retry rule. */
+    public boolean answerSingleChoice(QuizOption option, UUID fromClient, Long seq, Confidence confidence) {
         requireType(QuizItemType.SINGLE_CHOICE);
         Objects.requireNonNull(option, "option");
         if (!Objects.equals(option.getItem().getId(), item.getId())) {
@@ -144,6 +159,7 @@ public class ItemResponse {
             return false;
         }
         this.selectedOption = option;
+        this.confidence = confidence;
         this.clientId = fromClient;
         this.clientSeq = fromClient == null ? null : seq;
         return true;

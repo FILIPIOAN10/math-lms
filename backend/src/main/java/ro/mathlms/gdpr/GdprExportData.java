@@ -33,7 +33,8 @@ public final class GdprExportData {
             Integer awardedPoints,
             Boolean correct,
             String teacherComment,
-            List<String> typedResults // V72: the final result typed per requirement, "a) 25"; empty = none
+            List<String> typedResults, // V72: the final result typed per requirement, "a) 25"; empty = none
+            String confidence // V117: GUESS / THINK / SURE; null = not said
     ) {}
 
     public record Attempt(

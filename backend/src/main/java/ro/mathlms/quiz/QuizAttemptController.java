@@ -95,7 +95,7 @@ public class QuizAttemptController {
                     request.clientSeq(), auth.getName()));
         }
         return feedbackOrNoContent(service.saveResponse(attemptId, itemId, request.optionId(), request.clientId(),
-                request.clientSeq(), auth.getName()));
+                request.clientSeq(), request.confidence(), auth.getName()));
     }
 
     /** S2: adds one page (up to 5) to an OPEN answer; returns the answer's photo ids (+ the barem in a practice). */

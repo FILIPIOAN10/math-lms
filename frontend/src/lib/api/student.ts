@@ -321,6 +321,8 @@ export interface SavedAnswerDto {
   numericAnswer?: string | null
   /** The final results typed for an open problem's requirements, by part id; empty/absent = none. */
   partAnswers?: Record<number, string>
+  /** How sure the student said they were of the option chosen (V117); null/absent = not said. */
+  confidence?: Confidence | null
 }
 
 /** One revealed hint: its 1-based number, its text and how many hints the item has in all. */

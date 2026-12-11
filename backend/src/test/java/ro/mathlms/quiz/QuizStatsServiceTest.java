@@ -149,9 +149,34 @@ class QuizStatsServiceTest {
         ItemStatDto stat = service.getStats(10L).items().get(0);
 
         assertThat(stat.options()).containsExactly(
-                new QuizStatsDtos.OptionStatDto(200L, "a", "4", true, 1, null, null, 0),
-                new QuizStatsDtos.OptionStatDto(201L, "b", "5", false, 1, "A adunat numărătorii.", null, 0));
+                new QuizStatsDtos.OptionStatDto(200L, "a", "4", true, 1, null, null, 0, 0, 0, 0),
+                new QuizStatsDtos.OptionStatDto(201L, "b", "5", false, 1, "A adunat numărătorii.", null, 0, 0, 0, 0));
         assertThat(stat.suspect()).isNull(); // three students prove nothing
+        assertThat(stat.guessedRight()).isNull();
         assertThat(service.getStats(10L).items().get(1).options()).isEmpty();
+    }
+
+    @Test
+    void everyOptionSaysHowSureTheStudentsWhoChoseItWere() {
+        givenGradedScores(15, 10, 5, 5, 5, 5, 0);
+        QuizOption right = withId(new QuizOption(grila, 0, "4", true), 200L);
+        QuizOption wrong = withId(new QuizOption(grila, 1, "5", false), 201L);
+        when(optionRepository.findByItemIdInOrderByItemIdAscPositionAsc(List.of(100L, 101L))).thenReturn(List.of(right, wrong));
+        when(responseRepository.findChoicesByAttemptIds(List.of(1L, 2L, 3L, 4L, 5L, 6L, 7L))).thenReturn(List.of(
+                new OptionChoice(1L, 100L, 200L, true, Confidence.GUESS),
+                new OptionChoice(2L, 100L, 200L, true, Confidence.GUESS),
+                new OptionChoice(3L, 100L, 200L, true, Confidence.GUESS),
+                new OptionChoice(4L, 100L, 200L, true, Confidence.THINK),
+                new OptionChoice(5L, 100L, 201L, false, Confidence.SURE),
+                new OptionChoice(6L, 100L, 201L, false, Confidence.SURE),
+                new OptionChoice(7L, 100L, 201L, false, null))); // a timed test, or not tapped
+
+        ItemStatDto stat = service.getStats(10L).items().get(0);
+
+        // chosen, then: said how sure, "Știu sigur", "Am ghicit"
+        assertThat(stat.options()).containsExactly(
+                new QuizStatsDtos.OptionStatDto(200L, "a", "4", true, 4, null, null, 0, 4, 0, 3),
+                new QuizStatsDtos.OptionStatDto(201L, "b", "5", false, 3, null, null, 0, 2, 2, 0));
+        assertThat(stat.guessedRight()).isEqualTo(new QuizStatsDtos.GuessedRightDto(3, 4));
     }
 }

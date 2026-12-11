@@ -166,7 +166,8 @@ public final class StudentQuizDtos {
                                  AnswerFeedbackDto feedback, // PRACTICE only; always null in a graded TEST
                                  List<Long> photoIds,        // S2: the pages sent, oldest first
                                  String numericAnswer,       // the number typed; null = none
-                                 java.util.Map<Long, String> partAnswers // V72: the final result typed per requirement, by part id
+                                 java.util.Map<Long, String> partAnswers, // V72: the final result typed per requirement, by part id
+                                 Confidence confidence       // V117: how sure the student said they were; null = not said
     ) {
         public static SavedAnswerDto from(ItemResponse response) {
             return from(response, null);
@@ -180,7 +181,8 @@ public final class StudentQuizDtos {
                     feedback,
                     response.photoIds(),
                     response.getNumericAnswer(),
-                    java.util.Map.copyOf(response.getPartAnswers()));
+                    java.util.Map.copyOf(response.getPartAnswers()),
+                    response.getConfidence());
         }
     }
 

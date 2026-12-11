@@ -389,6 +389,16 @@ public class QuizAttemptService {
     @Transactional
     public Optional<AnswerFeedbackDto> saveResponse(Long attemptId, Long itemId, Long optionId, java.util.UUID clientId,
                                                     Long clientSeq, String studentEmail) {
+        return saveResponse(attemptId, itemId, optionId, clientId, clientSeq, null, studentEmail);
+    }
+
+    /**
+     * ...with how sure the student said they were of it (V117). Kept only on an attempt with no clock: a timed test
+     * never asks, so whatever arrives there is dropped. It is never part of the grade.
+     */
+    @Transactional
+    public Optional<AnswerFeedbackDto> saveResponse(Long attemptId, Long itemId, Long optionId, java.util.UUID clientId,
+                                                    Long clientSeq, Confidence confidence, String studentEmail) {
         QuizAttempt attempt = requireOwnedInProgress(attemptId, studentEmail);
         requireTimeLeft(attempt);
         QuizItem item = itemRepository.findById(itemId)
@@ -406,7 +416,8 @@ public class QuizAttemptService {
         }
         ItemResponse response = responseRepository.findByAttemptIdAndItemId(attemptId, itemId)
                 .orElseGet(() -> new ItemResponse(attempt, item));
-        boolean applied = response.answerSingleChoice(option, clientId, clientSeq);
+        boolean applied = response.answerSingleChoice(option, clientId, clientSeq,
+                attempt.getDeadlineAt() == null ? confidence : null);
         if (applied && attempt.getMode() == AttemptMode.PRACTICE) {
             response.gradeAuto(option.isCorrect(), option.isCorrect() ? item.getPoints() : 0);
         }

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { revealQuizHint, saveQuizAnswer, type AnswerFeedback, type StartedAttemptDto } from '@/lib/api'
+import { revealQuizHint, saveQuizAnswer, type AnswerFeedback, type Confidence, type StartedAttemptDto } from '@/lib/api'
 import { storedPending } from '@/lib/answerQueue'
 import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
@@ -37,6 +37,8 @@ export function useQuizAnswers({
   onRejected: (e: unknown) => void
 }) {
   const [selected, setSelected] = useState<Record<number, number>>({})
+  // itemId -> how sure the student said they were of the grilă answer (V117, a test with no timer); travels with it
+  const [confidence, setConfidence] = useState<Record<number, Confidence | null>>({})
   const [numbers, setNumbers] = useState<Record<number, string>>({}) // itemId -> the number typed
   // itemId -> part id -> the final result typed for that requirement of an open problem (V72)
   const [partResults, setPartResults] = useState<Record<number, Record<number, string>>>({})
@@ -59,8 +61,10 @@ export function useQuizAnswers({
     attemptId: attempt?.attemptId ?? null,
     send: async (answer, clientId) => {
       try {
-        return await saveQuizAnswer(attempt!.attemptId, answer.itemId, answer.partValues ?? answer.value ?? answer.optionId!,
-          { clientId, clientSeq: answer.seq })
+        const client = { clientId, clientSeq: answer.seq }
+        return await (answer.optionId !== null && answer.confidence
+          ? saveQuizAnswer(attempt!.attemptId, answer.itemId, answer.optionId, client, answer.confidence)
+          : saveQuizAnswer(attempt!.attemptId, answer.itemId, answer.partValues ?? answer.value ?? answer.optionId!, client))
       } catch (e) {
         onSendFailed(e)
         throw e
@@ -107,11 +111,13 @@ export function useQuizAnswers({
   /** After a start or a resume: the server's answers, then the ones waiting on this device - and a word that they are back. */
   function restore(data: StartedAttemptDto) {
     const restoredChoices: Record<number, number> = {}
+    const restoredConfidence: Record<number, Confidence | null> = {}
     const restoredNumbers: Record<number, string> = {}
     const restoredPartResults: Record<number, Record<number, string>> = {}
     const restoredFeedback: Record<number, AnswerFeedback | undefined> = {}
     for (const answer of data.answers) {
       if (answer.selectedOptionId !== null) restoredChoices[answer.itemId] = answer.selectedOptionId
+      if (answer.confidence) restoredConfidence[answer.itemId] = answer.confidence
       if (answer.numericAnswer) restoredNumbers[answer.itemId] = answer.numericAnswer
       if (answer.partAnswers && Object.keys(answer.partAnswers).length > 0) {
         restoredPartResults[answer.itemId] = { ...answer.partAnswers }
@@ -126,10 +132,13 @@ export function useQuizAnswers({
     const waitingHere = storedPending(data.attemptId)
     for (const waiting of waitingHere) {
       if (waiting.partValues) restoredPartResults[waiting.itemId] = { ...waiting.partValues }
-      else if (waiting.optionId !== null) restoredChoices[waiting.itemId] = waiting.optionId
-      else restoredNumbers[waiting.itemId] = waiting.value ?? ''
+      else if (waiting.optionId !== null) {
+        restoredChoices[waiting.itemId] = waiting.optionId
+        restoredConfidence[waiting.itemId] = waiting.confidence ?? null // it belongs to that choice
+      } else restoredNumbers[waiting.itemId] = waiting.value ?? ''
     }
     setSelected(restoredChoices)
+    setConfidence(restoredConfidence)
     setNumbers(restoredNumbers)
     setPartResults(restoredPartResults)
     setFeedback(restoredFeedback)
@@ -178,7 +187,20 @@ export function useQuizAnswers({
     setSelected((s) => ({ ...s, [itemId]: optionId }))
     setFeedback((s) => ({ ...s, [itemId]: undefined })) // a practice verdict was about the previous choice
     setItemError(itemId, undefined)
-    sync.enqueue(itemId, optionId)
+    sync.enqueue(itemId, optionId, false, confidence[itemId] ?? null) // what the student said still shows, so it goes too
+  }
+
+  /**
+   * "Cât de bine o știi?" next to a chosen grilă (V117): the choice goes again with it, through the same queue, so the
+   * two never arrive out of order. Tapping the chosen one again takes it back (null). Never graded.
+   */
+  function rate(itemId: number, value: Confidence | null) {
+    if (!attempt) return
+    setConfidence((s) => ({ ...s, [itemId]: value }))
+    const optionId = selected[itemId]
+    if (optionId === undefined) return // sent with the choice, once there is one
+    setItemError(itemId, undefined)
+    sync.enqueue(itemId, optionId, false, value)
   }
 
   /** Sends the number in the box, unless it is what the server already has or has on its way. */
@@ -244,7 +266,8 @@ export function useQuizAnswers({
   }
 
   return {
-    selected, numbers, partResults, feedback, setFeedback, hints, hintBusy, saving, itemErrors, setItemBusy, setItemError,
-    sync, restore, askHint, choose, typeNumber, commitNumber, checkNumber, typePartResult, commitPartResults, commitTypedNumbers,
+    selected, confidence, numbers, partResults, feedback, setFeedback, hints, hintBusy, saving, itemErrors, setItemBusy,
+    setItemError, sync, restore, askHint, choose, rate, typeNumber, commitNumber, checkNumber, typePartResult,
+    commitPartResults, commitTypedNumbers,
   }
 }

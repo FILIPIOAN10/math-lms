@@ -21,3 +21,39 @@ export function calibrationLine(calibration: Calibration | null | undefined): st
   if (!calibration || calibration.sure < CALIBRATION_MIN) return null
   return `Când ai zis „Știu sigur”, ai avut dreptate la ${calibration.sureCorrect} din ${calibration.sure}.`
 }
+
+/** What the statistics know of an option: whether it is right, and how sure those who chose it said they were (V117). */
+export interface OptionConfidence {
+  correct: boolean
+  rated?: number
+  sure?: number
+  guessed?: number
+}
+
+/** "Most were sure" takes at least this many saying „Știu sigur”: one sure student is not a pattern. */
+const MISCONCEPTION_MIN_SURE = 2
+
+/**
+ * The line under an option of the statistics, counted only among those who said how sure they were: on a wrong
+ * option how many were sure (most of them: a misconception to clear up, not a guess); on the right one how many
+ * guessed. Null when there is nothing to say.
+ */
+export function optionConfidenceLine(option: OptionConfidence): string | null {
+  const rated = option.rated ?? 0
+  if (rated === 0) return null
+  if (option.correct) {
+    const guessed = option.guessed ?? 0
+    return guessed > 0 ? `${guessed} din ${rated} au zis „Am ghicit”.` : null
+  }
+  const sure = option.sure ?? 0
+  if (sure === 0) return null
+  return sure >= MISCONCEPTION_MIN_SURE && sure * 2 > rated
+    ? `${sure} din ${rated} au zis „Știu sigur”: o confuzie de lămurit, nu o ghicire.`
+    : `${sure} din ${rated} au zis „Știu sigur”.`
+}
+
+/** The warning on a grilă whose right answers were mostly guesses (the server decides when). */
+export function guessedRightLine(guessedRight: { guessed: number; rated: number }): string {
+  return `Procentul spune prea mult: ${guessedRight.guessed} din ${guessedRight.rated} elevi care au răspuns corect `
+    + 'și au spus cât de siguri sunt au zis „Am ghicit”.'
+}

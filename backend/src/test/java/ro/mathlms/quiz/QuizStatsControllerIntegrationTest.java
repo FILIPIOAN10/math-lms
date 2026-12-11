@@ -77,6 +77,36 @@ class QuizStatsControllerIntegrationTest {
         attemptService.submit(attempt.attemptId(), student.getEmail());
     }
 
+    /** A paper with only the grilă answered, with how sure the student said they were (V117). */
+    private void handInSaying(String name, QuizOption choice, Confidence confidence) {
+        User student = userRepository.save(new User(name + System.nanoTime() + "@scoala.ro", name, Role.STUDENT));
+        StartedAttemptDto attempt = attemptService.startAttempt(quiz.getId(), student.getEmail());
+        attemptService.saveResponse(attempt.attemptId(), grila.getId(), choice.getId(), java.util.UUID.randomUUID(), 1L,
+                confidence, student.getEmail());
+        attemptService.submit(attempt.attemptId(), student.getEmail());
+    }
+
+    @Test
+    void theStatisticsSayHowSureTheStudentsWereOfEachOption() throws Exception {
+        handInSaying("Ana", markedRight, Confidence.GUESS);
+        handInSaying("Ion", markedRight, Confidence.GUESS);
+        handInSaying("Eva", markedRight, Confidence.GUESS);
+        handInSaying("Dan", markedRight, Confidence.SURE);
+        handInSaying("Ilie", reallyRight, Confidence.SURE);
+        handInSaying("Rus", reallyRight, null);
+
+        mockMvc.perform(get("/api/admin/quizzes/" + quiz.getId() + "/stats").with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].options[0].chosen").value(4))
+                .andExpect(jsonPath("$.items[0].options[0].rated").value(4))
+                .andExpect(jsonPath("$.items[0].options[0].guessed").value(3))
+                .andExpect(jsonPath("$.items[0].options[1].chosen").value(2))
+                .andExpect(jsonPath("$.items[0].options[1].rated").value(1))
+                .andExpect(jsonPath("$.items[0].options[1].sure").value(1))
+                .andExpect(jsonPath("$.items[0].guessedRight.guessed").value(3))
+                .andExpect(jsonPath("$.items[0].guessedRight.rated").value(4));
+    }
+
     @Test
     void thePerStudentListShowsEveryPaper() throws Exception {
         handIn("Ana", reallyRight, "3");

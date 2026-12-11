@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import ro.mathlms.quiz.Confidence;
 import ro.mathlms.quiz.QuizItem;
 import ro.mathlms.quiz.QuizOption;
 import ro.mathlms.user.User;

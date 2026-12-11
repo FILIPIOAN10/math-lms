@@ -107,7 +107,8 @@ public class QuizStatsService {
             itemStats.add(new ItemStatDto(item.getId(), item.getPosition(), item.getType(), item.getStatement(),
                     item.getPoints(), correctRate, averagePoints, item.getSection(), optionStats(itemOptions, itemChoices, requests),
                     SuspectAnswer.find(itemOptions, itemChoices, counted, item.getPoints()).orElse(null),
-                    item.getNumericAnswer(), numberStats(numbers.getOrDefault(item.getId(), List.of()))));
+                    item.getNumericAnswer(), numberStats(numbers.getOrDefault(item.getId(), List.of())),
+                    GuessedRight.find(itemOptions, itemChoices).orElse(null)));
         }
         return new QuizStatsDto(quiz.getId(), quiz.getTitle(), graded, maxScore, averageScore, averagePercent,
                 distribution(scores, maxScore), itemStats);
@@ -127,13 +128,24 @@ public class QuizStatsService {
 
     private List<OptionStatDto> optionStats(List<QuizOption> options, List<OptionChoice> choices,
                                             Map<Long, Integer> requests) {
-        Map<Long, Long> chosen = choices.stream().collect(Collectors.groupingBy(OptionChoice::optionId, Collectors.counting()));
+        Map<Long, List<OptionChoice>> byOption = choices.stream().collect(Collectors.groupingBy(OptionChoice::optionId));
         return options.stream()
-                .map(o -> new OptionStatDto(o.getId(), QuizAttemptService.letterOf(options, o), o.getText(), o.isCorrect(),
-                        chosen.getOrDefault(o.getId(), 0L).intValue(), o.getMistake(),
-                        lessonLinks == null ? null : lessonLinks.ofId(o.getMistakeLessonId(), o.getMistakeLessonPage()).orElse(null),
-                        requests.getOrDefault(o.getId(), 0)))
+                .map(o -> {
+                    List<OptionChoice> chose = byOption.getOrDefault(o.getId(), List.of());
+                    return new OptionStatDto(o.getId(), QuizAttemptService.letterOf(options, o), o.getText(), o.isCorrect(),
+                            chose.size(), o.getMistake(),
+                            lessonLinks == null ? null : lessonLinks.ofId(o.getMistakeLessonId(), o.getMistakeLessonPage()).orElse(null),
+                            requests.getOrDefault(o.getId(), 0),
+                            said(chose, null), said(chose, Confidence.SURE), said(chose, Confidence.GUESS));
+                })
                 .toList();
+    }
+
+    /** How many of these choices came with {@code confidence}; with null, how many said how sure they were at all. */
+    private static int said(List<OptionChoice> choices, Confidence confidence) {
+        return (int) choices.stream()
+                .filter(c -> confidence == null ? c.confidence() != null : c.confidence() == confidence)
+                .count();
     }
 
     /** The 1–10 grade as the app shows it, to two decimals: a 6,996 reads 7 on screen and belongs with the 7s. */

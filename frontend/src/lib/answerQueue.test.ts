@@ -18,6 +18,18 @@ describe('AnswerQueue', () => {
     ])
   })
 
+  it('keeps how sure the student said they were with the choice, also after a reload (V117)', () => {
+    const q = new AnswerQueue(50)
+    q.enqueue(100, 1000, 'SURE')
+    q.enqueue(101, 2000, null) // not said: nothing stored for it
+
+    expect(q.pending()).toEqual([
+      { itemId: 100, optionId: 1000, seq: 1, confidence: 'SURE' },
+      { itemId: 101, optionId: 2000, seq: 2 },
+    ])
+    expect(storedPending(50)[0].confidence).toBe('SURE')
+  })
+
   it('holds a typed number like a choice, the newest replacing the older one', () => {
     const q = new AnswerQueue(50)
     q.enqueue(100, '1/2')

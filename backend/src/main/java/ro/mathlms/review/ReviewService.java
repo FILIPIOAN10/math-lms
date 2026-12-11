@@ -11,6 +11,7 @@ import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.enchapter.EnChapterLinkDto;
 import ro.mathlms.quiz.AnswerKeys;
 import ro.mathlms.quiz.AttemptMode;
+import ro.mathlms.quiz.Confidence;
 import ro.mathlms.quiz.EnChapterLinks;
 import ro.mathlms.quiz.ItemResponse;
 import ro.mathlms.quiz.ItemResponseRepository;

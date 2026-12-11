@@ -20,6 +20,7 @@ import { LoadingCards } from '@/components/LoadingCards'
 import { MistakeEditor } from '@/components/MistakeEditor'
 import { useConfirm } from '@/components/useConfirm'
 import { commonMistakes } from '@/lib/quizStats'
+import { guessedRightLine, optionConfidenceLine } from '@/lib/confidence'
 import { roCount } from '@/lib/format'
 import { formatGrade, formatPoints, GRADE_FILL, GRADE_TEXT, gradeBand, romanianGrade, type GradeBand } from '@/lib/grades'
 import { cn } from '@/lib/utils'
@@ -48,6 +49,12 @@ function goToItem(itemId: number) {
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   title.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
   title.focus({ preventScroll: true })
+}
+
+/** How sure the students who chose an option said they were (V117, tests with no timer); nothing when none said. */
+function OptionConfidenceNote({ option }: { option: OptionStat }) {
+  const line = optionConfidenceLine(option)
+  return line && <p className="text-xs text-muted-foreground" data-testid="stats-option-confidence">{line}</p>
 }
 
 /**
@@ -83,6 +90,7 @@ function OptionCounts({ item, graded, aiOn, tutorOn, keyOpen, onMakeCorrect, onM
             <span className="shrink-0 tabular-nums text-muted-foreground">{roCount(option.chosen, 'elev', 'elevi')}</span>
           </div>
           <Bar fraction={graded === 0 ? 0 : option.chosen / graded} fill={GRADE_FILL[option.correct ? 'high' : 'low']} />
+          <OptionConfidenceNote option={option} />
           {!option.correct && (option.chosen > 0 || option.mistake || keyOpen || item.suspect?.letter === option.letter) && (
             <div className="flex flex-wrap items-start gap-1">
               {(option.chosen > 0 || option.mistake) && (
@@ -374,6 +382,11 @@ export function AdminQuizStatsPage() {
                           <p data-testid="stats-suspect" className="rounded-lg border border-warning/40 bg-warning/10 p-2 text-sm">
                             Verifică răspunsul marcat: {item.suspect.chosen} din {item.suspect.strong} elevi buni au ales{' '}
                             varianta {item.suspect.letter}). Dacă ei au dreptate, apasă „Asta e varianta corectă” la {item.suspect.letter}).
+                          </p>
+                        )}
+                        {item.guessedRight && (
+                          <p data-testid="stats-guessed-right" className="rounded-lg border border-info/40 bg-info/10 p-2 text-sm">
+                            {guessedRightLine(item.guessedRight)}
                           </p>
                         )}
                         {item.correctRate !== null && (

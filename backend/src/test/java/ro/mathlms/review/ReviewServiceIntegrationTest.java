@@ -14,6 +14,7 @@ import ro.mathlms.content.SchoolClassRepository;
 import ro.mathlms.enchapter.EnChapter;
 import ro.mathlms.enchapter.EnChapterRepository;
 import ro.mathlms.quiz.AttemptMode;
+import ro.mathlms.quiz.Confidence;
 import ro.mathlms.quiz.EnChapterLinks;
 import ro.mathlms.quiz.ItemResponse;
 import ro.mathlms.quiz.ItemResponseRepository;

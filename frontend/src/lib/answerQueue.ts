@@ -7,6 +7,8 @@
  * sign-out (a shared family computer).
  */
 
+import type { Confidence } from '@/lib/api'
+
 export interface PendingAnswer {
   itemId: number
   /** The option picked; null for a numeric question, which has `value`. */
@@ -15,6 +17,8 @@ export interface PendingAnswer {
   value?: string
   /** An open problem's typed final results, by part id - the whole set (an empty one takes them all back). */
   partValues?: Record<number, string>
+  /** How sure the student said they were of the option (V117, a test with no timer); missing = not said. */
+  confidence?: Confidence | null
   /** This browser's counter when the choice was made: higher = newer. */
   seq: number
 }
@@ -77,12 +81,12 @@ export class AnswerQueue {
    * A new answer for a question - an option, a typed number, or an open problem's typed results: replaces any older
    * one still waiting for it.
    */
-  enqueue(itemId: number, answer: number | string | Record<number, string>): PendingAnswer {
+  enqueue(itemId: number, answer: number | string | Record<number, string>, confidence: Confidence | null = null): PendingAnswer {
     const seq = this.state.nextSeq
     const entry: PendingAnswer = typeof answer === 'string'
       ? { itemId, optionId: null, value: answer, seq }
       : typeof answer === 'number'
-        ? { itemId, optionId: answer, seq }
+        ? { itemId, optionId: answer, seq, ...(confidence ? { confidence } : {}) }
         : { itemId, optionId: null, partValues: answer, seq }
     this.state = {
       ...this.state,

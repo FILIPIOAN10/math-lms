@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ApiError, type AnswerFeedback } from '@/lib/api'
+import { ApiError, type AnswerFeedback, type Confidence } from '@/lib/api'
 import { AnswerQueue, type PendingAnswer } from '@/lib/answerQueue'
 
 /** saving: on its way · queued: waiting for the connection (it retries by itself). Nothing = on the server. */
@@ -166,11 +166,12 @@ export function useAnswerSync({
    * Keeps the answer on the device and sends it. With `deferSend` it is only kept: a reload or a closed tab does not
    * lose it, and the next plain enqueue, a flush or the next page load sends it.
    */
-  const enqueue = useCallback((itemId: number, answer: number | string | Record<number, string>, deferSend = false) => {
+  const enqueue = useCallback((itemId: number, answer: number | string | Record<number, string>, deferSend = false,
+    confidence: Confidence | null = null) => {
     rejected.current.delete(itemId)
     if (deferSend) deferred.current.add(itemId)
     else deferred.current.delete(itemId)
-    queue.current?.enqueue(itemId, answer)
+    queue.current?.enqueue(itemId, answer, confidence)
     if (deferSend) changed()
     else pump()
   }, [changed, pump])

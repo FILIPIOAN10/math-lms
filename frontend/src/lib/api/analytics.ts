@@ -1,6 +1,6 @@
 import { type AccountStatus, apiFetch, postJson, putJson } from './client'
 import type { AttemptMode, OfferedQuiz, QuizDetail, QuizItemType, QuizSummary, RetakeBlock } from './quizzes'
-import type { AnswerFeedback, AttemptResultViewDto, ChapterMastery, HintDto, MyAttemptDto, ProgressPointDto, ReviewStatus, StartedAttemptDto, SubmitResultDto } from './student'
+import type { AnswerFeedback, AttemptResultViewDto, Confidence, ChapterMastery, HintDto, MyAttemptDto, ProgressPointDto, ReviewStatus, StartedAttemptDto, SubmitResultDto } from './student'
 import type { StudentAssignment } from './homework'
 import type { TutorLessonLink } from './tutor'
 
@@ -24,6 +24,11 @@ export interface OptionStat {
   mistakeLesson?: TutorLessonLink | null
   /** Students waiting for „De ce am greșit?" on this option; absent = 0. */
   requests?: number
+  /** Of those who chose it, how many said how sure they were (V117, tests with no timer); absent = 0. */
+  rated?: number
+  /** ...and of those, how many said „Știu sigur” and how many „Am ghicit”. */
+  sure?: number
+  guessed?: number
 }
 
 /** The marked answer looks wrong: `chosen` of the `strong` strongest students agree on `letter`. */
@@ -31,6 +36,12 @@ export interface SuspectAnswer {
   letter: string
   chosen: number
   strong: number
+}
+
+/** Most of the right answers were guesses: `guessed` of the `rated` who chose it and said how sure they were. */
+export interface GuessedRight {
+  guessed: number
+  rated: number
 }
 
 export interface QuizItemStat {
@@ -49,6 +60,8 @@ export interface QuizItemStat {
   /** The options of a grilă with how many chose each; empty for an open question. */
   options: OptionStat[]
   suspect: SuspectAnswer | null
+  /** Null/absent unless the right answers were mostly guesses (the correct rate then says too much). */
+  guessedRight?: GuessedRight | null
   /** A numeric question: the right answer, and the numbers typed, the same value counted once. */
   numericAnswer: string | null
   numbers: NumberStat[]
@@ -294,7 +307,8 @@ async function feedbackOrNull(response: Response): Promise<AnswerFeedback | null
 
 /**
  * Saves a grilă choice. `client` (this browser's id + its counter) lets the server ignore an older retry that arrives
- * after a newer answer (Feature 2); answered 204/200 either way, so the browser stops retrying.
+ * after a newer answer (Feature 2); answered 204/200 either way, so the browser stops retrying. `confidence` goes with
+ * an option only: how sure the student said they were (V117; the server keeps it only on a test with no timer).
  */
 export async function saveQuizAnswer(
   attemptId: number,
@@ -302,9 +316,10 @@ export async function saveQuizAnswer(
   // The option picked, the number typed, or an open problem's typed results by part id (always the whole set).
   answer: number | string | Record<number, string>,
   client?: { clientId: string; clientSeq: number },
+  confidence?: Confidence | null,
 ): Promise<AnswerFeedback | null> {
   const body = typeof answer === 'string' ? { value: answer }
-    : typeof answer === 'number' ? { optionId: answer } : { partValues: answer }
+    : typeof answer === 'number' ? { optionId: answer, ...(confidence ? { confidence } : {}) } : { partValues: answer }
   return feedbackOrNull(await putJson(`/quiz/attempts/${attemptId}/responses/${itemId}`, { ...body, ...client }))
 }
 

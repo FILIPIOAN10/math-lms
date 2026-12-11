@@ -29,7 +29,7 @@ import ro.mathlms.quiz.QuizItem;
 import ro.mathlms.quiz.QuizItemPart;
 import ro.mathlms.quiz.QuizItemPartRepository;
 import ro.mathlms.quiz.QuizItemRepository;
-import ro.mathlms.review.Confidence;
+import ro.mathlms.quiz.Confidence;
 import ro.mathlms.review.ReviewAnswer;
 import ro.mathlms.review.ReviewAnswerRepository;
 import ro.mathlms.user.User;

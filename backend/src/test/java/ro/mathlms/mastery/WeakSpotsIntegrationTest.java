@@ -23,7 +23,7 @@ import ro.mathlms.quiz.QuizOption;
 import ro.mathlms.quiz.QuizOptionRepository;
 import ro.mathlms.quiz.QuizRepository;
 import ro.mathlms.quiz.StudentQuizDtos.StartedAttemptDto;
-import ro.mathlms.review.Confidence;
+import ro.mathlms.quiz.Confidence;
 import ro.mathlms.review.ReviewAnswer;
 import ro.mathlms.review.ReviewAnswerRepository;
 import ro.mathlms.user.Role;

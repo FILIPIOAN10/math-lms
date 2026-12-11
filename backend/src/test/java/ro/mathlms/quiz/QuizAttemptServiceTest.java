@@ -361,6 +361,38 @@ class QuizAttemptServiceTest {
         verify(responseRepository).save(any(ItemResponse.class));
     }
 
+    /** Saves a choice of option 1000 on question 100 of attempt 50 said "Știu sigur", and returns what was stored. */
+    private ItemResponse savedSure(QuizAttempt attempt) {
+        QuizItem item = singleChoice(100L, 5);
+        QuizOption a = option(item, 1000L, true);
+        when(attemptRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(attempt));
+        when(itemRepository.findById(100L)).thenReturn(Optional.of(item));
+        when(optionRepository.findById(1000L)).thenReturn(Optional.of(a));
+        when(responseRepository.findByAttemptIdAndItemId(50L, 100L)).thenReturn(Optional.empty());
+
+        service.saveResponse(50L, 100L, 1000L, java.util.UUID.randomUUID(), 1L, Confidence.SURE, EMAIL);
+
+        ArgumentCaptor<ItemResponse> saved = ArgumentCaptor.forClass(ItemResponse.class);
+        verify(responseRepository).save(saved.capture());
+        return saved.getValue();
+    }
+
+    @Test
+    void anUntimedTestKeepsHowSureTheStudentWas() {
+        assertThat(savedSure(attempt(50L, student)).getConfidence()).isEqualTo(Confidence.SURE);
+    }
+
+    @Test
+    void aTimedTestNeverKeepsHowSureTheStudentWas() {
+        quiz.changeTimeLimit(30); // never asked there: the clock already presses enough
+        QuizAttempt timed = withId(new QuizAttempt(quiz, student, java.time.Instant.now(), AttemptMode.TEST), 50L);
+
+        ItemResponse saved = savedSure(timed);
+
+        assertThat(saved.getSelectedOption().getId()).isEqualTo(1000L);
+        assertThat(saved.getConfidence()).isNull();
+    }
+
     @Test
     void saveResponseRejectsOtherStudentsAttempt() {
         User other = withId(new User("altul@scoala.ro", "Altul", Role.STUDENT), 2L);

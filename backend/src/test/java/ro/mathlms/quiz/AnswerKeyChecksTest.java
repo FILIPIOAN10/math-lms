@@ -20,7 +20,7 @@ class AnswerKeyChecksTest {
     private final AnswerKeyChecks checks = new AnswerKeyChecks(statsService);
 
     private static ItemStatDto item(long id, SuspectDto suspect) {
-        return new ItemStatDto(id, (int) id, QuizItemType.SINGLE_CHOICE, "x", 5, 0.5, 2.5, null, List.of(), suspect, null, List.of());
+        return new ItemStatDto(id, (int) id, QuizItemType.SINGLE_CHOICE, "x", 5, 0.5, 2.5, null, List.of(), suspect, null, List.of(), null);
     }
 
     @Test

@@ -574,6 +574,67 @@ describe('TakeQuizPage', () => {
     })
   })
 
+  describe('how sure the student is (V117)', () => {
+    it('asks under a chosen grilă of an untimed test, and sends the choice again with what was tapped', async () => {
+      api.startQuizAttempt.mockResolvedValue(started('TEST'))
+      api.saveQuizAnswer.mockResolvedValue(null)
+      renderPage('')
+      await begin('Începe testul')
+      expect(screen.queryByTestId('confidence-tap')).not.toBeInTheDocument() // nothing chosen yet
+
+      await userEvent.click(screen.getByLabelText('a) Varianta A'))
+      await waitFor(() => expect(api.saveQuizAnswer).toHaveBeenCalledWith(50, 100, 1000, expect.anything()))
+      expect(screen.getByTestId('confidence-tap')).toHaveTextContent('Nu contează la notă.')
+
+      await userEvent.click(screen.getByRole('button', { name: 'Știu sigur' }))
+      await waitFor(() => expect(api.saveQuizAnswer).toHaveBeenLastCalledWith(
+        50, 100, 1000, expect.objectContaining({ clientSeq: 2 }), 'SURE'))
+      expect(screen.getByRole('button', { name: 'Știu sigur' })).toHaveAttribute('aria-pressed', 'true')
+
+      await userEvent.click(screen.getByLabelText('b) Varianta B')) // a new choice keeps what is shown
+      await waitFor(() => expect(api.saveQuizAnswer).toHaveBeenLastCalledWith(50, 100, 1001, expect.anything(), 'SURE'))
+
+      await userEvent.click(screen.getByRole('button', { name: 'Știu sigur' })) // taken back
+      await waitFor(() => expect(api.saveQuizAnswer).toHaveBeenLastCalledWith(
+        50, 100, 1001, expect.objectContaining({ clientSeq: 4 })))
+    })
+
+    it('never asks on a timed test', async () => {
+      api.startQuizAttempt.mockResolvedValue({ ...started('TEST'), deadlineAt: '2026-10-04T12:30:00Z' })
+      api.saveQuizAnswer.mockResolvedValue(null)
+      renderPage('')
+      await begin('Începe testul')
+
+      await userEvent.click(screen.getByLabelText('a) Varianta A'))
+
+      await waitFor(() => expect(api.saveQuizAnswer).toHaveBeenCalled())
+      expect(screen.queryByTestId('confidence-tap')).not.toBeInTheDocument()
+    })
+
+    it('never asks in a practice: the verdict comes with the tap', async () => {
+      api.startQuizAttempt.mockResolvedValue(started('PRACTICE'))
+      api.saveQuizAnswer.mockResolvedValue({ correct: true, correctOptionId: 1000, solution: null })
+      renderPage('?mode=practice')
+      await begin('Începe exersarea')
+
+      await userEvent.click(screen.getByLabelText('a) Varianta A'))
+
+      expect(await screen.findByTestId('item-feedback')).toBeInTheDocument()
+      expect(screen.queryByTestId('confidence-tap')).not.toBeInTheDocument()
+    })
+
+    it('shows what was said before, on a resumed test', async () => {
+      api.startQuizAttempt.mockResolvedValue(started('TEST', [{
+        itemId: 100, selectedOptionId: 1001, photoUploaded: false, feedback: null, photoIds: [], confidence: 'GUESS',
+      }]))
+      renderPage('')
+      await begin('Începe testul')
+
+      expect(screen.getByRole('button', { name: 'Am ghicit' })).toHaveAttribute('aria-pressed', 'true')
+      expect(api.saveQuizAnswer).not.toHaveBeenCalled() // restored, not sent again
+    })
+  })
+
   describe('hints (practice only)', () => {
     const hint = (number: number, text: string) => ({ number, text, total: 2 })
 
