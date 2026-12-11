@@ -17,6 +17,7 @@ import {
 } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { CatchUpDialog } from '@/components/CatchUpDialog'
+import { ClassMisconceptionsSection } from '@/components/misconceptions/ClassMisconceptions'
 import { RecapCatchUpDialog } from '@/components/RecapCatchUpDialog'
 import { weakStudentIds } from '@/lib/catchUp'
 import { formatDate, roCount } from '@/lib/format'
@@ -152,6 +153,9 @@ export function AdminMasteryPage() {
           <ClassGoalsTable rows={enGoals} />
         </HomeSection>
       )}
+
+      {/* The typical mistakes across every test (V118): who still makes which, and a homework aimed at one. */}
+      <ClassMisconceptionsSection classId={id} />
 
       {/* The class's own chapters (books added in Conținut), after the EN maps: most classes work on the EN chapters. */}
       {grid && (

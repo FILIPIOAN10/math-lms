@@ -18,6 +18,8 @@ import { errorMessage } from '@/lib/errors'
 import { PageHeader } from '@/components/PageHeader'
 import { LoadingCards } from '@/components/LoadingCards'
 import { MistakeEditor } from '@/components/MistakeEditor'
+import { MisconceptionTagSelect } from '@/components/misconceptions/MisconceptionTag'
+import { useMisconceptionTagging, type MisconceptionTagging } from '@/lib/useMisconceptionTagging'
 import { useConfirm } from '@/components/useConfirm'
 import { commonMistakes } from '@/lib/quizStats'
 import { guessedRightLine, optionConfidenceLine } from '@/lib/confidence'
@@ -63,8 +65,10 @@ function OptionConfidenceNote({ option }: { option: OptionStat }) {
  * "Asta e varianta corectă" buttons wait behind the question's "Schimbă răspunsul corect" (`keyOpen`), so a page of
  * numbers is not a page of buttons. A wrong option nobody chose has no mistake to explain.
  */
-function OptionCounts({ item, graded, aiOn, tutorOn, keyOpen, onMakeCorrect, onMistakeSaved }: {
+function OptionCounts({ item, graded, aiOn, tutorOn, keyOpen, tagging, onMakeCorrect, onMistakeSaved }: {
   item: QuizItemStat
+  /** The catalogue of typical mistakes and this test's tags; null = not loaded (no selects). */
+  tagging: MisconceptionTagging | null
   graded: number
   aiOn: boolean
   tutorOn: boolean
@@ -96,6 +100,7 @@ function OptionCounts({ item, graded, aiOn, tutorOn, keyOpen, onMakeCorrect, onM
               {(option.chosen > 0 || option.mistake) && (
                 <MistakeEditor option={option} aiOn={aiOn} tutorOn={tutorOn} onSaved={onMistakeSaved} />
               )}
+              {tagging && (option.chosen > 0 || option.mistake) && <MisconceptionTagSelect option={option} tagging={tagging} />}
               {item.suspect?.letter === option.letter ? (
                 <Button type="button" size="xs" data-testid="stats-suggested-fix" onClick={() => onMakeCorrect(option)}>
                   Asta e varianta corectă
@@ -195,6 +200,7 @@ export function AdminQuizStatsPage() {
   // Shown at once on the way back to it, then refreshed (lib/useCached); after a change, reload().
   const cached = useCached<QuizStatsDto>(`quiz-stats:${quizId}`, () => getQuizStats(Number(quizId)))
   const stats = cached.data
+  const tagging = useMisconceptionTagging(Number(quizId))
   // an action's own failure (changing the correct answer) wins over a load failure
   const [actionError, setError] = useState<string | null>(null)
   const error = actionError ?? (cached.error !== null && !stats ? errorMessage(cached.error) : null)
@@ -402,6 +408,7 @@ export function AdminQuizStatsPage() {
                             aiOn={aiOn}
                             tutorOn={tutorOn}
                             keyOpen={keyOpen.has(item.itemId)}
+                            tagging={tagging}
                             onMakeCorrect={(option) => void makeCorrect(label, `${option.letter})`, () => correctAnswerKey(item.itemId, option.id))}
                             onMistakeSaved={() => void cached.reload()}
                           />

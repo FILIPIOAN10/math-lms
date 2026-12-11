@@ -5,6 +5,7 @@ import { EmptyArt } from '@/components/EmptyArt'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
 import { PageHeader } from '@/components/PageHeader'
+import { MyTypicalMistakes } from '@/components/misconceptions/TypicalMistakes'
 import { MistakeCard } from '@/components/mistakes/MistakeCard'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -66,6 +67,7 @@ export function MistakeNotebookPage() {
           </Link>
         }
       />
+      <MyTypicalMistakes />
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtre">
         {STATUSES.map((s) => (
           <button

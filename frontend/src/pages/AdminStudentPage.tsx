@@ -1,5 +1,6 @@
 import { Page } from '@/components/Page'
 import { StudentMistakesSection } from '@/components/mistakes/MistakeSummaries'
+import { StudentTypicalMistakes } from '@/components/misconceptions/TypicalMistakes'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Link, useParams } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
@@ -196,6 +197,7 @@ export function AdminStudentPage() {
               : { to: paperHref(s.attemptId), label: s.status === 'SUBMITTED' ? 'Corectează' : 'Vezi lucrarea' }}
           />
           <StudentMistakesSection studentId={Number(studentId)} />
+          <StudentTypicalMistakes studentId={Number(studentId)} />
           <section className="space-y-2">
             <h2 className="font-medium">Lucrări</h2>
             {data.attempts.length === 0 && (

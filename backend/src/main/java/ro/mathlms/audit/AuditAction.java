@@ -63,6 +63,8 @@ public enum AuditAction {
     QUIZ_FROM_RECAP(AuditCategory.QUIZ),
     /** „Test asemănător” (V85) for one student, from their graded paper; QUIZ_CREATED and the homework come with it. */
     QUIZ_FOLLOW_UP(AuditCategory.QUIZ),
+    /** A catch-up homework aimed at one typical mistake (V118); QUIZ_CREATED and the homework come with it. */
+    QUIZ_FROM_MISCONCEPTION(AuditCategory.QUIZ),
     /** 4.1: a test kept as a template („Salvează ca șablon”). */
     QUIZ_TEMPLATE_SAVED(AuditCategory.QUIZ),
     /** 7.3: a test printed for a class (variants, seed and QR token). */

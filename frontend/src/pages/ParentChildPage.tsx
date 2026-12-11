@@ -1,5 +1,6 @@
 import { Page } from '@/components/Page'
 import { ChildMistakesSummary } from '@/components/mistakes/MistakeSummaries'
+import { ChildTypicalMistakes } from '@/components/misconceptions/TypicalMistakes'
 import { LoadFailed } from '@/components/LoadFailed'
 import { BadgeGrid } from '@/components/Gamification'
 import { Link, useParams } from 'react-router-dom'
@@ -194,6 +195,7 @@ export function ParentChildPage() {
           )}
           <SimulationsSection key={id} load={() => getChildSimulations(id)} />
           <ChildMistakesSummary childId={id} />
+          <ChildTypicalMistakes childId={id} />
           {badges && badges.length > 0 && (
             <HomeSection title="Insigne">
               <BadgeGrid badges={badges} earnedOnly />

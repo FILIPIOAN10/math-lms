@@ -55,6 +55,10 @@ public class QuizOption {
     @Column(name = "mistake_lesson_page")
     private Integer mistakeLessonPage;
 
+    /** Which typical mistake of the shared catalogue this wrong option gives away (V118); null = not tagged. */
+    @Column(name = "misconception_id")
+    private Long misconceptionId;
+
     /** The most characters an explanation may have - the column's length. */
     public static final int MAX_MISTAKE = 500;
 
@@ -68,6 +72,17 @@ public class QuizOption {
     /** Marks this choice right or wrong; the service keeps exactly one right per grilă and refuses it once taken. */
     void markCorrect(boolean correct) {
         this.correct = correct;
+        if (correct) { // the right answer gives no mistake away
+            this.misconceptionId = null;
+        }
+    }
+
+    /** Tags this wrong option with a typical mistake of the catalogue; null untags it. Safe on a quiz already taken. */
+    public void tagMisconception(Long misconceptionId) {
+        if (misconceptionId != null && correct) {
+            throw new IllegalArgumentException("only a wrong option gives a mistake away");
+        }
+        this.misconceptionId = misconceptionId;
     }
 
     /** Fixes a typo in the choice without touching which one is correct (safe on a quiz students already took). */

@@ -7,6 +7,7 @@ import type { QuizStatsDto } from '@/lib/api'
 
 const api = vi.hoisted(() => ({
   getQuizStats: vi.fn(), correctAnswerKey: vi.fn(), correctAnswerNumber: vi.fn(), getQuizStudents: vi.fn(),
+  listMisconceptions: vi.fn(), getQuizMisconceptionTags: vi.fn(), tagOption: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -43,6 +44,12 @@ describe('AdminQuizStatsPage', () => {
   beforeEach(() => {
     api.getQuizStats.mockReset()
     api.getQuizStats.mockResolvedValue(stats())
+    api.listMisconceptions.mockReset()
+    api.listMisconceptions.mockResolvedValue([])
+    api.getQuizMisconceptionTags.mockReset()
+    api.getQuizMisconceptionTags.mockResolvedValue([])
+    api.tagOption.mockReset()
+    api.tagOption.mockResolvedValue(undefined)
     api.getQuizStudents.mockReset()
     api.getQuizStudents.mockResolvedValue({
       quizId: 3, maxScore: 25, classFocus: [],
@@ -256,6 +263,22 @@ describe('AdminQuizStatsPage', () => {
 
     expect(await screen.findByTestId('stats-notice')).toHaveTextContent('Răspunsul corect e acum 1. S-au schimbat 1 notă.')
     expect(api.correctAnswerNumber).toHaveBeenCalledWith(3, '1')
+  })
+
+  it('tags a wrong option with a typical mistake of the catalogue (V118)', async () => {
+    api.getQuizStats.mockResolvedValue(stats({ items: [grila()] }))
+    api.listMisconceptions.mockResolvedValue([
+      { id: 4, name: 'Adună numitorii', explanation: null, chapter: null, options: 0, editable: true },
+    ])
+    renderPage()
+
+    const select = await screen.findByLabelText('Greșeala tipică')
+    expect(screen.getAllByTestId('misconception-tag')).toHaveLength(1) // the right answer gives no mistake away
+    await userEvent.selectOptions(select, '4')
+
+    expect(api.tagOption).toHaveBeenCalledWith(21, 4)
+    expect(api.getQuizMisconceptionTags).toHaveBeenCalledWith(3)
+    await vi.waitFor(() => expect(select).toHaveValue('4'))
   })
 
   it('says so before anyone has a grade', async () => {

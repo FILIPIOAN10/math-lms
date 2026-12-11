@@ -59,6 +59,7 @@ const AdminEnChapterSlotsPage = lazy(() => import('@/pages/AdminEnChapterSlotsPa
 const AdminEnChapterPage = lazy(() => import('@/pages/AdminEnChapterPage').then((m) => ({ default: m.AdminEnChapterPage })))
 const AdminRecapPage = lazy(() => import('@/pages/AdminRecapPage').then((m) => ({ default: m.AdminRecapPage })))
 const AdminQuestionBankPage = lazy(() => import('@/pages/AdminQuestionBankPage').then((m) => ({ default: m.AdminQuestionBankPage })))
+const AdminMisconceptionsPage = lazy(() => import('@/pages/AdminMisconceptionsPage').then((m) => ({ default: m.AdminMisconceptionsPage })))
 const AdminAiImportPage = lazy(() => import('@/pages/AdminAiImportPage').then((m) => ({ default: m.AdminAiImportPage })))
 const MessagesPage = lazy(() => import('@/pages/MessagesPage').then((m) => ({ default: m.MessagesPage })))
 const MistakeNotebookPage = lazy(() => import('@/pages/MistakeNotebookPage').then((m) => ({ default: m.MistakeNotebookPage })))
@@ -235,6 +236,14 @@ function App() {
               element={
                 <AdminRoute>
                   <AdminQuestionBankPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin/greseli-tipice"
+              element={
+                <AdminRoute>
+                  <AdminMisconceptionsPage />
                 </AdminRoute>
               }
             />

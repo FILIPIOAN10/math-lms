@@ -559,6 +559,7 @@ public class QuizAdminService {
         for (QuizOption option : optionRepository.findByItemIdOrderByPosition(item.getId())) {
             QuizOption optionCopy = new QuizOption(itemCopy, option.getPosition(), option.getText(), option.isCorrect());
             optionCopy.explainMistake(option.getMistake());
+            optionCopy.tagMisconception(option.getMisconceptionId());
             optionRepository.save(optionCopy);
         }
         for (QuizItemHint hint : hintRepository.findByItemIdOrderByPosition(item.getId())) {

@@ -31,4 +31,25 @@ class QuizOptionTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("text");
     }
+
+    @Test
+    void aWrongOptionTakesATypicalMistakeAndGivesItBack() {
+        QuizOption option = new QuizOption(item, 1, "$5$", false);
+
+        option.tagMisconception(7L);
+        assertThat(option.getMisconceptionId()).isEqualTo(7L);
+        option.tagMisconception(null);
+        assertThat(option.getMisconceptionId()).isNull();
+    }
+
+    @Test
+    void theRightAnswerNeverCarriesATypicalMistake() {
+        QuizOption right = new QuizOption(item, 0, "$4$", true);
+        assertThatThrownBy(() -> right.tagMisconception(7L)).isInstanceOf(IllegalArgumentException.class);
+
+        QuizOption wrong = new QuizOption(item, 1, "$5$", false);
+        wrong.tagMisconception(7L);
+        wrong.markCorrect(true); // the key corrected to this option: it gives no mistake away any more
+        assertThat(wrong.getMisconceptionId()).isNull();
+    }
 }
