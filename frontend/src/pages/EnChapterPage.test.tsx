@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -32,7 +33,7 @@ const summary = (id: number, code: string, title: string): EnChapterSummary => (
 })
 
 function renderPage(url = '/capitole/3') {
-  render(
+  renderWithQuery(
     <MemoryRouter initialEntries={[url]}>
       <Routes><Route path="/capitole/:id" element={<EnChapterPage />} /></Routes>
     </MemoryRouter>,

@@ -16,18 +16,17 @@ import {
   enChapterDrawingUrl,
   enChapterPhotoUrl,
   enExampleImageUrl,
-  getEnChapter,
-  getEnChapterLesson,
-  listEnChapters,
   showEnChapterLesson,
   markEnLessonPageReviewed,
   markStudyPlanStep,
   type EnChapterPage as EnChapterPageDto,
   type EnLesson,
-  type EnChapterSummary,
   type EnExample,
   type EnSection,
 } from '@/lib/api'
+import { useEnChapterPage, useEnChapters, useEnLesson } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import {
   backToTest,
   nextEnChapter,
@@ -140,13 +139,20 @@ export function EnChapterPage() {
   const wantedSection = Number(search.get('sectiune')) || null
   // A link that names a page of the book ("Deschide lecția G5, pagina 144"): its written-out page when there is one.
   const wantedPage = Number(search.get('pagina')) || null
-  const [page, setPage] = useState<EnChapterPageDto | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const pageQuery = useEnChapterPage(chapterId)
+  const page: EnChapterPageDto | null = pageQuery.data ?? null
+  // An error belongs to the chapter it happened on: a refused "Arată-o elevilor" is not the next chapter's.
+  const [failure, setFailure] = useState<{ chapterId: number; message: string } | null>(null)
+  const setError = (message: string) => setFailure({ chapterId, message })
+  const error = (failure?.chapterId === chapterId ? failure.message : null)
+    ?? (pageQuery.isError && !page ? errorMessage(pageQuery.error) : null)
   const [viewing, setViewing] = useState<number | null>(null)
   const [photosShown, setPhotosShown] = useState(false)
   const [contentsShown, setContentsShown] = useState(false)
-  const [next, setNext] = useState<EnChapterSummary | null>(null)
-  const [previous, setPrevious] = useState<EnChapterSummary | null>(null)
+  // Only for "Capitolul anterior / următor": the page works without it.
+  const chapterList = useEnChapters().data
+  const next = chapterList ? nextEnChapter(chapterList, chapterId) : null
+  const previous = chapterList ? previousEnChapter(chapterList, chapterId) : null
   const openedFor = useRef<number | null>(null)
   const navigate = useNavigate()
   // Arrived from inside the app (a result's "revezi capitolul", the list): "Înapoi" returns there.
@@ -164,41 +170,21 @@ export function EnChapterPage() {
   const [leaving, setLeaving] = useState(false)
   const teacher = role === 'ADMIN'
   // The book's pages written out with the app's drawings; a student gets them once the teacher has shown them.
-  const [lesson, setLesson] = useState<EnLesson | null>(null)
+  // Only for "Lecția completă": the page works without it.
+  const lessonQuery = useEnLesson(chapterId)
+  const lesson = lessonQuery.data ?? null
   // The lesson request has answered (or failed): until then a link to a page cannot tell where it goes.
-  const [lessonSettled, setLessonSettled] = useState(false)
-  const [lessonOpen, setLessonOpen] = useState(false)
+  const lessonSettled = !lessonQuery.isPending
+  const client = useAppQueryClient()
+  /** A change the server has accepted, written into this chapter's cached lesson. */
+  const setLesson = (change: (l: EnLesson) => EnLesson) =>
+    client.setQueryData<EnLesson>(queryKeys.chapters.enLesson(chapterId), (l) => (l ? change(l) : l))
+  // the written lesson is open on this chapter only: another chapter starts with it closed
+  const [lessonOpenFor, setLessonOpenFor] = useState<number | null>(null)
+  const lessonOpen = lessonOpenFor === chapterId
   const [showing, setShowing] = useState(false)
   const [linkedPage, setLinkedPage] = useState<number | null>(null)
   const pageOpenedFor = useRef<number | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    setPage(null)
-    setError(null) // an error of the chapter left behind (a refused "Arată-o elevilor") is not this chapter's
-    setLesson(null)
-    setLessonSettled(false)
-    setLessonOpen(false)
-    getEnChapter(chapterId)
-      .then((p) => !cancelled && setPage(p))
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-    // Only for "Lecția completă": the page works without it.
-    getEnChapterLesson(chapterId)
-      .then((l) => !cancelled && setLesson(l))
-      .catch(() => undefined)
-      .finally(() => !cancelled && setLessonSettled(true))
-    // Only for "Capitolul anterior / următor": the page works without it.
-    listEnChapters()
-      .then((list) => {
-        if (cancelled) return
-        setNext(nextEnChapter(list, chapterId))
-        setPrevious(previousEnChapter(list, chapterId))
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [chapterId])
 
   /**
    * The section's written text when it (or a point under it) has one: the table of contents folds away first, so the
@@ -223,7 +209,7 @@ export function EnChapterPage() {
     const published = !lesson.published
     setShowing(true)
     showEnChapterLesson(page.id, published)
-      .then(() => setLesson({ ...lesson, published }))
+      .then(() => setLesson((l) => ({ ...l, published })))
       .catch((e) => setError(errorMessage(e)))
       .finally(() => setShowing(false))
   }
@@ -232,11 +218,11 @@ export function EnChapterPage() {
   function pageReviewed(photoId: number) {
     if (!lesson || !page) return
     markEnLessonPageReviewed(page.id, photoId)
-      .then(() => setLesson((l) => l && {
+      .then(() => setLesson((l) => ({
         ...l,
         needsReview: Math.max(0, l.needsReview - 1),
         pages: l.pages.map((p) => (p.photoId === photoId ? { ...p, needsReview: false, reviewNote: null } : p)),
-      }))
+      })))
       .catch((e) => setError(errorMessage(e)))
   }
 
@@ -253,9 +239,9 @@ export function EnChapterPage() {
   useEffect(() => {
     if (lessonPageId === null || pageOpenedFor.current === wantedPage) return
     pageOpenedFor.current = wantedPage
-    setLessonOpen(true)
+    setLessonOpenFor(chapterId)
     setLinkedPage(lessonPageId)
-  }, [lessonPageId, wantedPage])
+  }, [lessonPageId, wantedPage, chapterId])
 
   // Once the lesson has opened and the chapter is on screen (they arrive in either order): scroll to that page, once.
   const scrolledTo = useRef<number | null>(null)
@@ -417,7 +403,7 @@ export function EnChapterPage() {
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => setLessonOpen((o) => !o)} aria-expanded={lessonOpen}>
+            <Button variant="outline" size="sm" onClick={() => setLessonOpenFor(lessonOpen ? null : chapterId)} aria-expanded={lessonOpen}>
               {lessonOpen ? 'Ascunde lecția completă' : `Citește lecția completă (${lesson.pages.length} pagini)`}
             </Button>
             {teacher && (

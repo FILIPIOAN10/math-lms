@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminEnChapterSlotsPage } from '@/pages/AdminEnChapterSlotsPage'
@@ -28,7 +29,7 @@ describe('AdminEnChapterSlotsPage', () => {
   })
 
   function renderPage() {
-    render(<AdminEnChapterSlotsPage />, { wrapper: MemoryRouter })
+    renderWithQuery(<AdminEnChapterSlotsPage />, { wrapper: MemoryRouter })
   }
 
   it('shows every place on the paper with its chapter, and nothing for a place without one', async () => {

@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { useCallback, useEffect, useState, type ChangeEvent } from 'react'
+import { useState, type ChangeEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -15,7 +15,6 @@ import {
   deleteEnExample,
   enChapterPhotoUrl,
   enExampleImageUrl,
-  getEnChapter,
   removeEnChapterPhoto,
   removeEnExampleImage,
   updateEnChapter,
@@ -27,6 +26,8 @@ import {
   type EnExample,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useEnChapterPage, useRefresh } from '@/lib/queries'
+import { queryKeys } from '@/lib/queryKeys'
 import { shrinkImage } from '@/lib/image'
 import { pdfPageCount, pdfPageImages } from '@/lib/pdfPages'
 import { cn } from '@/lib/utils'
@@ -111,8 +112,10 @@ function ExampleEditorCard({ page, example, number, busy, onEdit, onFigure, onRe
 export function AdminEnChapterPage() {
   const { id } = useParams()
   const chapterId = Number(id)
-  const [page, setPage] = useState<EnChapterPage | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const pageQuery = useEnChapterPage(chapterId)
+  const page = pageQuery.data ?? null
+  const [actionError, setError] = useState<string | null>(null)
+  const error = actionError ?? (pageQuery.isError && !page ? errorMessage(pageQuery.error) : null)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<string | null>(null)
   const [editingChapter, setEditingChapter] = useState(false)
@@ -121,15 +124,9 @@ export function AdminEnChapterPage() {
   const [viewing, setViewing] = useState<number | null>(null)
   const { confirm, dialog: confirmDialog } = useConfirm()
 
-  const load = useCallback(() => {
-    return getEnChapter(chapterId)
-      .then(setPage)
-      .catch((e) => setError(errorMessage(e)))
-  }, [chapterId])
-
-  useEffect(() => {
-    void load()
-  }, [load])
+  const refresh = useRefresh()
+  // the page again, and the list of chapters (a code or title may have changed)
+  const load = () => refresh(queryKeys.chapters.enPage(chapterId), queryKeys.chapters.en())
 
   async function run(action: () => Promise<void>) {
     setError(null)

@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { EmptyArt } from '@/components/EmptyArt'
 import { ErrorState } from '@/components/ErrorState'
@@ -10,13 +10,12 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   answerChapterPractice,
-  getChapterPractice,
   markStudyPlanStep,
-  type ChapterPractice,
   type ChapterPracticeResult,
 } from '@/lib/api'
 import { backToTest, returnLabel, returnPathOf, withReturn } from '@/lib/enChapters'
 import { errorMessage } from '@/lib/errors'
+import { useChapterPracticeRound } from '@/lib/queries'
 import { MINI_TEST_STEP, PLAN_PATH, PRACTICE_ROUND_SIZE, STEP_PARAM, isMiniTest, miniTestPass, practiceRounds } from '@/lib/studyPlan'
 import { usePageTitle } from '@/lib/usePageTitle'
 
@@ -42,8 +41,12 @@ function ChapterPractice({ chapterId, miniTest, back }: { chapterId: number; min
   const navigate = useNavigate()
   // Came from a test through the lesson, or from the plan: the way back stays on this page too.
   const fromPlan = back !== null && back.startsWith(PLAN_PATH)
-  const [practice, setPractice] = useState<ChapterPractice | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  // Each new round asks the server for the next grile of the chapter, not the same five again.
+  const [round, setRound] = useState(0)
+  // A round in progress: read once, never swapped for another under the student (see useChapterPracticeRound).
+  const practiceQuery = useChapterPracticeRound(chapterId, round)
+  const practice = practiceQuery.data ?? null
+  const loadError = practiceQuery.isError ? errorMessage(practiceQuery.error) : null
   const [index, setIndex] = useState(0)
   const [selected, setSelected] = useState<number | null>(null)
   const [result, setResult] = useState<ChapterPracticeResult | null>(null)
@@ -55,22 +58,7 @@ function ChapterPractice({ chapterId, miniTest, back }: { chapterId: number; min
   const [rounds, setRounds] = useState(0)
   usePageTitle(practice ? `${miniTest ? 'Mini-test' : 'Exersează'} ${practice.code}` : 'Exersează capitolul')
 
-  // Each new round asks the server for the next grile of the chapter, not the same five again.
-  const [round, setRound] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    getChapterPractice(chapterId, round)
-      .then((p) => !cancelled && setPractice(p))
-      .catch((e) => !cancelled && setLoadError(errorMessage(e)))
-    return () => {
-      cancelled = true
-    }
-  }, [chapterId, round])
-
   function again() {
-    setPractice(null)
-    setLoadError(null)
     setIndex(0)
     setSelected(null)
     setResult(null)

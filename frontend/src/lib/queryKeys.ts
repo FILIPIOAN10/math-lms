@@ -16,11 +16,31 @@ export const queryKeys = {
     all: ['classes'] as const,
     list: () => ['classes', 'list'] as const,
     summaries: () => ['classes', 'summaries'] as const,
+    /** A student's own classes (a parent's and staff's come from `list`, filtered by the server). */
+    mine: () => ['classes', 'mine'] as const,
+  },
+  content: {
+    all: ['content'] as const,
+    books: (classId: number) => ['content', 'books', classId] as const,
+    chapters: (bookId: number) => ['content', 'chapters', bookId] as const,
+    exercises: (chapterId: number) => ['content', 'exercises', chapterId] as const,
   },
   chapters: {
     all: ['chapters'] as const,
     options: () => ['chapters', 'options'] as const,
     en: () => ['chapters', 'en'] as const,
+    /** One EN chapter page (what the student reads and the teacher fills). */
+    enPage: (id: number) => ['chapters', 'enPage', id] as const,
+    enLesson: (id: number) => ['chapters', 'enLesson', id] as const,
+    enSlots: () => ['chapters', 'enSlots'] as const,
+  },
+  practice: {
+    all: ['practice'] as const,
+    round: (chapterId: number, round: number) => ['practice', chapterId, round] as const,
+  },
+  principal: {
+    all: ['principal'] as const,
+    class: (classId: number) => ['principal', 'class', classId] as const,
   },
   settings: {
     all: ['settings'] as const,

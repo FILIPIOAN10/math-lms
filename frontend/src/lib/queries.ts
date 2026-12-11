@@ -8,6 +8,10 @@ import {
   getAuditLog,
   getCalendarEvents,
   getCalendarSubscription,
+  getChapterPractice,
+  getEnChapter,
+  getEnChapterLesson,
+  getEnChapterSlots,
   getGamification,
   getMistakeNotebook,
   getMyAssignments,
@@ -18,6 +22,7 @@ import {
   getMyStudyPlan,
   getMessagingSettings,
   getNotificationPreferences,
+  getPrincipalClass,
   getPushPublicKey,
   getQuiz,
   getReviewToday,
@@ -26,12 +31,16 @@ import {
   listActiveUsers,
   listAssignments,
   listAttemptsForGrading,
+  listBooks,
   listChapterOptions,
+  listChapters,
   listClassReports,
   listClassSummaries,
   listClasses,
   listDifferentiated,
   listEnChapters,
+  listExercises,
+  listMyClasses,
   listMyChildren,
   listPendingUsers,
   listPushDevices,
@@ -88,6 +97,50 @@ export const useChapterOptions = () =>
   useQuery({ queryKey: queryKeys.chapters.options(), queryFn: () => listChapterOptions() }, useAppQueryClient())
 export const useEnChapters = () =>
   useQuery({ queryKey: queryKeys.chapters.en(), queryFn: () => listEnChapters() }, useAppQueryClient())
+export const useMyClasses = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.classes.mine(), queryFn: () => listMyClasses(), enabled }, useAppQueryClient())
+/** One EN chapter page with its sections, photos and examples. */
+export const useEnChapterPage = (id: number) =>
+  useQuery({ queryKey: queryKeys.chapters.enPage(id), queryFn: () => getEnChapter(id) }, useAppQueryClient())
+/** The written-out lesson of a chapter: only for „Lecția completă”, so a refusal is not asked again. */
+export const useEnLesson = (id: number) =>
+  useQuery({ queryKey: queryKeys.chapters.enLesson(id), queryFn: () => getEnChapterLesson(id), retry: false }, useAppQueryClient())
+export const useEnChapterSlots = () =>
+  useQuery({ queryKey: queryKeys.chapters.enSlots(), queryFn: () => getEnChapterSlots() }, useAppQueryClient())
+
+// --- Conținut: clasă → carte → capitol → exerciții (nothing is asked for while the level above is not open) ---
+export const useBooks = (classId: number | null) =>
+  useQuery({
+    queryKey: queryKeys.content.books(classId ?? 0), queryFn: () => listBooks(classId!), enabled: classId !== null,
+  }, useAppQueryClient())
+export const useContentChapters = (bookId: number | null) =>
+  useQuery({
+    queryKey: queryKeys.content.chapters(bookId ?? 0), queryFn: () => listChapters(bookId!), enabled: bookId !== null,
+  }, useAppQueryClient())
+export const useExercises = (chapterId: number | null) =>
+  useQuery({
+    queryKey: queryKeys.content.exercises(chapterId ?? 0), queryFn: () => listExercises(chapterId!), enabled: chapterId !== null,
+  }, useAppQueryClient())
+
+/** One class for the principal; `load` lets a test hand in its own reader. */
+export const usePrincipalClass = (classId: number, load = getPrincipalClass) =>
+  useQuery({ queryKey: queryKeys.principal.class(classId), queryFn: () => load(classId) }, useAppQueryClient())
+
+/**
+ * One round of a chapter's practice: a session in progress, so it is read once per visit and never refreshed under the
+ * student (no refresh on focus, after a save or on reconnect), and dropped when the page closes - the next visit
+ * starts a new round, as before.
+ */
+export const useChapterPracticeRound = (chapterId: number, round: number) =>
+  useQuery({
+    queryKey: queryKeys.practice.round(chapterId, round),
+    queryFn: () => getChapterPractice(chapterId, round),
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+  }, useAppQueryClient())
 
 // --- What the server has switched on (a button just stays hidden while unknown or on an error) ---
 export const useAiImportOn = () =>

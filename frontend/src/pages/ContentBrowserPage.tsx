@@ -1,23 +1,13 @@
 import { Page } from '@/components/Page'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { MathContent } from '@/components/MathContent'
 import { useAuth } from '@/context/AuthContext'
-import {
-  listBooks,
-  listChapters,
-  listClasses,
-  listExercises,
-  listMyClasses,
-  type Book,
-  type Chapter,
-  type Difficulty,
-  type Exercise,
-  type SchoolClass,
-} from '@/lib/api'
+import { type Book, type Chapter, type Difficulty, type Exercise, type SchoolClass } from '@/lib/api'
+import { useBooks, useClasses, useContentChapters, useExercises, useMyClasses } from '@/lib/queries'
 import { PageHeader } from '@/components/PageHeader'
 import { LoadingCards } from '@/components/LoadingCards'
 
@@ -67,108 +57,45 @@ export function ContentBrowserPage() {
   const { user } = useAuth()
   const isStudent = user?.role === 'STUDENT'
   const isParent = user?.role === 'PARENT'
-  const [classes, setClasses] = useState<SchoolClass[]>([])
-  const [cls, setCls] = useState<SchoolClass | null>(null)
-  const [books, setBooks] = useState<Book[]>([])
-  const [book, setBook] = useState<Book | null>(null)
-  const [chapters, setChapters] = useState<Chapter[]>([])
-  const [chapter, setChapter] = useState<Chapter | null>(null)
-  const [exercises, setExercises] = useState<Exercise[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const [searchParams] = useSearchParams()
-  const linked = {
-    classId: Number(searchParams.get('class')),
-    bookId: Number(searchParams.get('book')),
-    chapterId: Number(searchParams.get('chapter')),
-  }
+  /**
+   * What is open, by id; each level's list comes from the cache. A result links straight to a chapter's exercises
+   * (read once: the links inside the page do not touch the address); a level this reader cannot see is not opened.
+   */
+  const [open, setOpen] = useState<{ classId: number | null; bookId: number | null; chapterId: number | null }>(() => {
+    const id = (name: string) => Number(searchParams.get(name)) || null
+    const chapterId = id('chapter')
+    return chapterId ? { classId: id('class'), bookId: id('book'), chapterId } : { classId: null, bookId: null, chapterId: null }
+  })
 
-  /** A result links straight to a chapter's exercises. A class, book or chapter this reader cannot see stays on the list. */
-  async function openLinked(list: SchoolClass[]) {
-    const linkedClass = list.find((c) => c.id === linked.classId)
-    if (!linkedClass) return
-    const linkedBooks = await listBooks(linkedClass.id)
-    const linkedBook = linkedBooks.find((b) => b.id === linked.bookId)
-    if (!linkedBook) return
-    const linkedChapters = await listChapters(linkedBook.id)
-    const linkedChapter = linkedChapters.find((c) => c.id === linked.chapterId)
-    if (!linkedChapter) return
-    const linkedExercises = await listExercises(linkedChapter.id)
-    setCls(linkedClass)
-    setBooks(linkedBooks)
-    setBook(linkedBook)
-    setChapters(linkedChapters)
-    setChapter(linkedChapter)
-    setExercises(linkedExercises)
-  }
+  // Students see their own classes, parents their children's (the server filters /classes by role); admins see all.
+  const myClasses = useMyClasses(isStudent)
+  const allClasses = useClasses(!isStudent)
+  const classesQuery = isStudent ? myClasses : allClasses
+  const classes: SchoolClass[] = classesQuery.data ?? []
+  const cls = classes.find((c) => c.id === open.classId) ?? null
+  const booksQuery = useBooks(cls?.id ?? null)
+  const books: Book[] = booksQuery.data ?? []
+  const book = cls ? books.find((b) => b.id === open.bookId) ?? null : null
+  const chaptersQuery = useContentChapters(book?.id ?? null)
+  const chapters: Chapter[] = chaptersQuery.data ?? []
+  const chapter = book ? chapters.find((c) => c.id === open.chapterId) ?? null : null
+  const exercisesQuery = useExercises(chapter?.id ?? null)
+  const exercises: Exercise[] = exercisesQuery.data ?? []
 
-  useEffect(() => {
-    // Students see their own classes, parents their children's (the server filters /classes by role); admins see all.
-    ;(isStudent ? listMyClasses() : listClasses())
-      .then(async (list) => {
-        setClasses(list)
-        if (linked.chapterId) await openLinked(list)
-      })
-      .catch(() => setError('Nu am putut încărca lista de clase.'))
-      .finally(() => setLoading(false))
-    // Read once: the links inside the page do not touch the address.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isStudent])
+  // the open levels, top down: the page waits for the deepest one still on its way
+  const levels = [classesQuery, ...(cls ? [booksQuery] : []), ...(book ? [chaptersQuery] : []), ...(chapter ? [exercisesQuery] : [])]
+  const loading = levels.some((q) => q.isPending)
+  const error = classesQuery.isError && !classesQuery.data
+    ? 'Nu am putut încărca lista de clase.'
+    : levels.some((q) => q.isError && !q.data) ? 'Nu am putut încărca conținutul.' : null
 
-  // only the latest opened class/book/chapter may fill the lists: a slower earlier answer is dropped
-  const latest = useRef(0)
-  async function load<T>(promise: Promise<T>, apply: (value: T) => void) {
-    const mine = ++latest.current
-    setError(null)
-    setLoading(true)
-    try {
-      const value = await promise
-      if (latest.current === mine) apply(value)
-    } catch {
-      if (latest.current === mine) setError('Nu am putut încărca conținutul.')
-    } finally {
-      if (latest.current === mine) setLoading(false)
-    }
-  }
-
-  function openClass(next: SchoolClass) {
-    setCls(next)
-    setBook(null)
-    setChapter(null)
-    setBooks([])
-    setChapters([])
-    setExercises([])
-    void load(listBooks(next.id), setBooks)
-  }
-
-  function openBook(next: Book) {
-    setBook(next)
-    setChapter(null)
-    setChapters([])
-    setExercises([])
-    void load(listChapters(next.id), setChapters)
-  }
-
-  function openChapter(next: Chapter) {
-    setChapter(next)
-    setExercises([])
-    void load(listExercises(next.id), setExercises)
-  }
-
-  function goRoot() {
-    setCls(null)
-    setBook(null)
-    setChapter(null)
-  }
-
-  function goClass() {
-    setBook(null)
-    setChapter(null)
-  }
-
-  function goBook() {
-    setChapter(null)
-  }
+  const openClass = (next: SchoolClass) => setOpen({ classId: next.id, bookId: null, chapterId: null })
+  const openBook = (next: Book) => setOpen((o) => ({ ...o, bookId: next.id, chapterId: null }))
+  const openChapter = (next: Chapter) => setOpen((o) => ({ ...o, chapterId: next.id }))
+  const goRoot = () => setOpen({ classId: null, bookId: null, chapterId: null })
+  const goClass = () => setOpen((o) => ({ ...o, bookId: null, chapterId: null }))
+  const goBook = () => setOpen((o) => ({ ...o, chapterId: null }))
 
   return (
     <Page width="work">

@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
@@ -46,7 +47,7 @@ describe('7.5 principal', () => {
       tests: [{ quizId: 9, title: 'Fracții', papers: 20, average: 58.3 }],
     }
     const load = vi.fn().mockResolvedValue(detail)
-    render(<MemoryRouter initialEntries={['/director/clase/3']}><Routes>
+    renderWithQuery(<MemoryRouter initialEntries={['/director/clase/3']}><Routes>
       <Route path="/director/clase/:classId" element={<PrincipalClassPage load={load} />} />
     </Routes></MemoryRouter>)
     expect(await screen.findByRole('heading', { name: '8A' })).toBeInTheDocument()

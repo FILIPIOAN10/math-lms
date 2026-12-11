@@ -1,4 +1,6 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
+import { focusManager } from '@tanstack/react-query'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,7 +24,7 @@ const practice = (questions: ReviewQuestion[], over: Partial<ChapterPractice> = 
 })
 
 function renderPage(url = '/capitole/4/exersare') {
-  return render(
+  return renderWithQuery(
     <MemoryRouter initialEntries={[url]}>
       <Routes>
         <Route path="/capitole/:id/exersare" element={<ChapterPracticePage />} />
@@ -72,6 +74,29 @@ describe('ChapterPracticePage', () => {
     const back = await screen.findByRole('navigation', { name: 'Înapoi' })
     expect(within(back).getByRole('link', { name: '← Înapoi la lecție' })).toHaveAttribute('href', '/capitole/4')
     expect(screen.queryByTestId('back-to-test')).not.toBeInTheDocument()
+  })
+
+  it('keeps the round on screen after a save and a return to the tab: the grile are not swapped under the student', async () => {
+    const user = userEvent.setup()
+    api.getChapterPractice.mockResolvedValue(practice([question(1), question(2)]))
+    api.answerChapterPractice.mockResolvedValue(right(1))
+    const { client } = renderPage()
+    expect(await screen.findByText('Întrebarea 1 din 2')).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: /2/ }))
+    await user.click(screen.getByRole('button', { name: 'Verifică' }))
+    expect(await screen.findByTestId('practice-feedback')).toBeInTheDocument()
+
+    // what a save does to the cache, then the student comes back to the tab
+    await act(async () => {
+      await client.invalidateQueries({ refetchType: 'none' })
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    })
+    focusManager.setFocused(undefined)
+
+    expect(api.getChapterPractice).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('practice-feedback')).toBeInTheDocument()
+    expect(screen.getByText('Întrebarea 1 din 2')).toBeInTheDocument()
   })
 
   it('checks each grilă at once, with the solution, and ends with how it went', async () => {

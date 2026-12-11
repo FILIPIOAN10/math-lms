@@ -1,25 +1,22 @@
 import { DataTable, Td, Th, Tr } from '@/components/DataTable'
 import { Page } from '@/components/Page'
-import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
 import { Card, CardContent } from '@/components/ui/card'
-import { getPrincipalClass, type PrincipalClassDetail } from '@/lib/api'
+import { getPrincipalClass } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { usePrincipalClass } from '@/lib/queries'
 import { formatPercent } from '@/lib/school'
 import { usePageTitle } from '@/lib/usePageTitle'
 
 /** 7.5 `/director/clase/:classId`: one class for the principal - its numbers and every test's average, no names. */
 export function PrincipalClassPage({ load = getPrincipalClass }: { load?: typeof getPrincipalClass }) {
   const classId = Number(useParams().classId)
-  const [detail, setDetail] = useState<PrincipalClassDetail | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const query = usePrincipalClass(classId, load)
+  const detail = query.data ?? null
+  const error = query.isError && !detail ? errorMessage(query.error) : null
   usePageTitle(detail?.name ?? 'Clasa')
-
-  useEffect(() => {
-    load(classId).then(setDetail).catch((e) => setError(errorMessage(e)))
-  }, [classId, load])
 
   return (
     <Page width="work">

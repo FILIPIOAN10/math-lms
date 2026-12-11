@@ -1,19 +1,14 @@
 import { Page } from '@/components/Page'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
 import { Card, CardContent } from '@/components/ui/card'
 import { EnChapterSelect } from '@/components/EnChapterSelect'
 import { PageHeader } from '@/components/PageHeader'
 import { HomeSection } from '@/components/home/HomeBits'
-import {
-  getEnChapterSlots,
-  listEnChapters,
-  saveEnChapterSlots,
-  type EnChapterSlot,
-  type EnChapterSummary,
-} from '@/lib/api'
+import { saveEnChapterSlots, type EnChapterSlot } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useEnChapterSlots, useEnChapters } from '@/lib/queries'
 import { LoadingCards } from '@/components/LoadingCards'
 
 /** The EN paper: three subjects of six questions; Subiectul III's problems may link a) and b) apart. */
@@ -36,28 +31,18 @@ function toLinks(slots: EnChapterSlot[]): Links {
  * question. Seeded from the official papers (docs/EN-capitole.md); changing one applies at once to every test.
  */
 export function AdminEnChapterSlotsPage() {
-  const [chapters, setChapters] = useState<EnChapterSummary[]>([])
-  const [saved, setSaved] = useState<Links | null>(null)
-  const [links, setLinks] = useState<Links>({})
+  const chaptersQuery = useEnChapters()
+  const chapters = useMemo(() => chaptersQuery.data ?? [], [chaptersQuery.data])
+  const slots = useEnChapterSlots()
+  const saved = useMemo(() => (slots.data ? toLinks(slots.data) : null), [slots.data])
+  // the links being changed, until saved or dropped; otherwise what the server has
+  const [draft, setLinks] = useState<Links | null>(null)
+  const links = useMemo(() => draft ?? saved ?? {}, [draft, saved])
   const [error, setError] = useState<string | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const failed = [chaptersQuery, slots].find((q) => q.isError && !q.data)
+  const loadError = failed ? errorMessage(failed.error) : null
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-
-  const load = useCallback(() => {
-    return getEnChapterSlots()
-      .then((slots) => {
-        const next = toLinks(slots)
-        setSaved(next)
-        setLinks(next)
-      })
-      .catch((e) => setLoadError(errorMessage(e)))
-  }, [])
-
-  useEffect(() => {
-    listEnChapters().then(setChapters).catch((e) => setLoadError(errorMessage(e)))
-    void load()
-  }, [load])
 
   const changed = useMemo(() => {
     if (!saved) return 0
@@ -67,7 +52,7 @@ export function AdminEnChapterSlotsPage() {
 
   const set = (place: string, value: string) => {
     setNotice(null)
-    setLinks((current) => ({ ...current, [place]: value }))
+    setLinks((current) => ({ ...(current ?? saved ?? {}), [place]: value }))
   }
 
   async function save() {
@@ -77,7 +62,8 @@ export function AdminEnChapterSlotsPage() {
       await saveEnChapterSlots(Object.entries(links)
         .filter(([, value]) => value !== '')
         .map(([slot, value]) => ({ slot, chapterId: Number(value) })))
-      await load()
+      await slots.refetch()
+      setLinks(null)
       setNotice('Salvat. Întrebările fără capitol ales de tine urmează de acum aceste legături.')
     } catch (e) {
       setError(errorMessage(e))
@@ -94,7 +80,7 @@ export function AdminEnChapterSlotsPage() {
         breadcrumbs={[{ label: 'Capitole EN', to: '/admin/en-chapters' }, { label: 'Legături automate' }]}
         actions={
           <>
-            <Button variant="outline" onClick={() => { setLinks(saved ?? {}); setNotice(null) }} disabled={busy || changed === 0}>
+            <Button variant="outline" onClick={() => { setLinks(null); setNotice(null) }} disabled={busy || changed === 0}>
               Anulează modificările
             </Button>
             <Button onClick={() => void save()} disabled={busy || changed === 0}>

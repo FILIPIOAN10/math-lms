@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ContentBrowserPage } from '@/pages/ContentBrowserPage'
@@ -14,7 +15,7 @@ vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: { role: 'STUDENT' } }) }))
 
 function renderAt(url: string) {
-  return render(
+  return renderWithQuery(
     <MemoryRouter initialEntries={[url]}>
       <ContentBrowserPage />
     </MemoryRouter>,
