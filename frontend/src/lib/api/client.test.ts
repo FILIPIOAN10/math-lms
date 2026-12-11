@@ -4,6 +4,7 @@ import {
   getTwoFactorStatus, handedInAttempts, keepSessionAlive, login, logout, previewInvite, putJson,
   regenerateRecoveryCodes, register, resetPassword, startTwoFactorSetup, verifyEmail, verifyTwoFactor,
 } from '@/lib/api/client'
+import { queryClient } from '@/lib/queryClient'
 
 /** What lib/api.test.ts does not reach: network errors, the refusal headers and the small auth calls. */
 
@@ -26,6 +27,31 @@ describe('API client (auth and edge cases)', () => {
   function lastCall(): [string, RequestInit] {
     return fetchMock.mock.calls[fetchMock.mock.calls.length - 1] as [string, RequestInit]
   }
+
+  describe('the query cache after a save (lib/queryClient)', () => {
+    const stored = () => queryClient.getQueryState(['quizzes', 'list'])?.isInvalidated
+
+    beforeEach(() => queryClient.setQueryData(['quizzes', 'list'], ['Fracții']))
+
+    it('marks every stored answer old after a successful write, without fetching it', async () => {
+      fetchMock.mockResolvedValueOnce(new Response(null, { status: 200 }))
+      await putJson('/admin/quizzes/1', { title: 'Fracții' })
+
+      expect(stored()).toBe(true)
+      expect(queryClient.getQueryData(['quizzes', 'list'])).toEqual(['Fracții']) // still shown at once
+    })
+
+    it('leaves it alone after a read, a refused write or the keep-alive ping', async () => {
+      fetchMock.mockResolvedValueOnce(json({ id: 1 }))
+      await getCurrentUser()
+      fetchMock.mockResolvedValueOnce(new Response('nu', { status: 403 }))
+      await expect(del('/admin/quizzes/1')).rejects.toBeInstanceOf(ApiError)
+      fetchMock.mockResolvedValueOnce(json({ idleTimeoutMinutes: 60 }))
+      await keepSessionAlive()
+
+      expect(stored()).toBe(false)
+    })
+  })
 
   describe('network errors', () => {
     it('a request that never reaches the server rejects as it is (no ApiError, no refresh)', async () => {

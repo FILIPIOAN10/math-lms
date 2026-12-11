@@ -1,4 +1,5 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -36,7 +37,7 @@ describe('AdminQuestionBankPage', () => {
     api.deleteQuizItem.mockImplementation(async (id: number) => {
       if (id === 2) throw new ApiError(409, 'Testul a fost dat deja: nu mai poți șterge întrebări.')
     })
-    render(<MemoryRouter><AdminQuestionBankPage /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><AdminQuestionBankPage /></MemoryRouter>)
     await screen.findByText('Aria pătratului')
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează toate' }))

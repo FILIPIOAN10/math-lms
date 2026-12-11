@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { StudentQuizListPage } from '@/pages/StudentQuizListPage'
@@ -26,7 +27,7 @@ const homework = (quizId: number, state: StudentAssignment['state']): StudentAss
 })
 
 function renderPage() {
-  return render(
+  return renderWithQuery(
     <MemoryRouter>
       <StudentQuizListPage />
     </MemoryRouter>,

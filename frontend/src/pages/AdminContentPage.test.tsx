@@ -1,4 +1,5 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -25,7 +26,7 @@ const chapter = (id: number, title: string): Chapter => ({ id, bookId: 2, title,
 
 /** Clase → the class → its book: the book's chapters, in the order the server keeps them. */
 async function openTheBook() {
-  render(
+  renderWithQuery(
     <MemoryRouter>
       <AdminContentPage />
     </MemoryRouter>,
@@ -90,7 +91,7 @@ describe('AdminContentPage — deleting a class that still has books and tests',
         throw new ApiError(409, 'Clasa nu poate fi ștearsă.', new Headers({ 'X-Class-Books': '2', 'X-Class-Quizzes': '1' }))
       }
     })
-    render(
+    renderWithQuery(
       <MemoryRouter>
         <AdminContentPage />
       </MemoryRouter>,
@@ -119,7 +120,7 @@ describe('AdminContentPage — deleting a class that still has books and tests',
       if (!withContents) throw new ApiError(409, 'Clasa nu poate fi ștearsă.', new Headers({ 'X-Class-Books': '0', 'X-Class-Quizzes': '1' }))
       if (!stopOpenAttempts) throw new ApiError(409, 'Testul nu poate fi șters acum.', new Headers({ 'X-Attempts-In-Progress': '1' }))
     })
-    render(
+    renderWithQuery(
       <MemoryRouter>
         <AdminContentPage />
       </MemoryRouter>,
@@ -139,7 +140,7 @@ describe('AdminContentPage — deleting a class that still has books and tests',
   it('deletes several classes at once: tick them, one question, then every one goes', async () => {
     api.listClasses.mockResolvedValue([cls, { ...cls, id: 3, name: 'Clasa a 7-a' }])
     api.deleteClass.mockResolvedValue(undefined)
-    render(
+    renderWithQuery(
       <MemoryRouter>
         <AdminContentPage />
       </MemoryRouter>,

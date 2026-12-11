@@ -15,6 +15,7 @@ export const queryKeys = {
   classes: {
     all: ['classes'] as const,
     list: () => ['classes', 'list'] as const,
+    summaries: () => ['classes', 'summaries'] as const,
   },
   chapters: {
     all: ['chapters'] as const,
@@ -41,10 +42,12 @@ export const queryKeys = {
     all: ['users'] as const,
     pending: () => ['users', 'pending'] as const,
     active: (role: Role) => ['users', 'active', role] as const,
+    rows: () => ['users', 'rows'] as const,
   },
   student: {
     all: ['student'] as const,
     home: () => ['student', 'home'] as const,
+    quizList: () => ['student', 'quizList'] as const,
     review: () => ['student', 'review'] as const,
     gamification: () => ['student', 'gamification'] as const,
     enGoal: () => ['student', 'enGoal'] as const,

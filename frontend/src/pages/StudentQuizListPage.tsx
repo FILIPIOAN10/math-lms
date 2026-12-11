@@ -10,12 +10,7 @@ import { AttemptModeBadge } from '@/components/AttemptModeBadge'
 import { AttemptStatusBadge } from '@/components/AttemptStatusBadge'
 import { NewResultBadge } from '@/components/NewResultBadge'
 import {
-  getMyAssignments,
-  getMyAttempts,
-  getStudentQuizzes,
   type MyAttemptDto,
-  type OfferedQuiz,
-  type StudentAssignment,
 } from '@/lib/api'
 import { assignmentBadge, BADGE_TONES, dueCountdown, isHandedIn, type BadgeTone } from '@/lib/assignments'
 import { errorMessage } from '@/lib/errors'
@@ -25,6 +20,7 @@ import { buildQuizCards, type QuizCard } from '@/lib/quizCards'
 import { cn } from '@/lib/utils'
 import { elapsedClock, formatTimeLeft, runningClock } from '@/lib/countdown'
 import { useNow } from '@/lib/useNow'
+import { useStudentQuizList } from '@/lib/queries'
 import { PageHeader } from '@/components/PageHeader'
 import { ListCard, ListRow } from '@/components/ListCard'
 import { ClockLine } from '@/components/TestClock'
@@ -195,13 +191,15 @@ function QuizCardView({ card, now, showClass, clock }: {
  * attempts. "De făcut" comes first, then what they already handed in; older attempts fold away inside each card.
  */
 export function StudentQuizListPage() {
-  const [quizzes, setQuizzes] = useState<OfferedQuiz[]>([])
-  const [attempts, setAttempts] = useState<MyAttemptDto[]>([])
-  const [assignments, setAssignments] = useState<StudentAssignment[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  // From the query cache (lib/queries): at once on the way back, then refreshed.
+  const list = useStudentQuizList()
+  const quizzes = list.data?.quizzes ?? []
+  const attempts = list.data?.attempts ?? []
+  const assignments = list.data?.assignments ?? []
+  const loading = list.isPending
+  const error = list.error && !list.data ? errorMessage(list.error) : null
   const [loadedAt] = useState(() => Date.now()) // deadlines count down from when the list was shown
-  const [receivedAt, setReceivedAt] = useState(0) // when the attempts arrived: open timed tests count down from there
+  const receivedAt = list.data?.receivedAt ?? 0 // when the attempts arrived: open timed tests count down from there
   useNow(CLOCK_TICK_MS) // re-render once a tick: the clocks read elapsedClock()
   // Set by "Salvează și ieși" in a test: the work it saved, so the student knows it is safe and where to pick it up.
   // Read once, then dropped from the history entry, so coming Back here later does not repeat it.
@@ -215,23 +213,6 @@ export function StudentQuizListPage() {
     if (savedQuizTitle) navigate(location.pathname, { replace: true, state: null })
   }, [savedQuizTitle, navigate, location.pathname])
 
-  useEffect(() => {
-    let cancelled = false
-    Promise.all([getStudentQuizzes(), getMyAttempts(), getMyAssignments()])
-      .then(([q, a, hw]) => {
-        if (!cancelled) {
-          setQuizzes(q)
-          setAttempts(a)
-          setAssignments(hw)
-          setReceivedAt(elapsedClock())
-        }
-      })
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-      .finally(() => !cancelled && setLoading(false))
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   const { todo, done } = buildQuizCards(quizzes, assignments, attempts)
   // "Teste date" grows all year: from five on it can be searched and narrowed by state, like the teacher's lists.

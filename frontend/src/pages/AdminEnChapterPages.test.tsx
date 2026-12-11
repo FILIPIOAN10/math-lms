@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminEnChaptersPage } from '@/pages/AdminEnChaptersPage'
@@ -40,7 +41,7 @@ const page = (over: Partial<EnChapterPage> = {}): EnChapterPage => ({
 })
 
 function renderAt(url: string) {
-  return render(
+  return renderWithQuery(
     <MemoryRouter initialEntries={[url]}>
       <Routes>
         <Route path="/admin/en-chapters" element={<AdminEnChaptersPage />} />

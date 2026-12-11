@@ -14,11 +14,13 @@ import {
   getMyStudyPlan,
   getQuiz,
   getReviewToday,
+  getStudentQuizzes,
   getTutorSettings,
   listActiveUsers,
   listAssignments,
   listAttemptsForGrading,
   listChapterOptions,
+  listClassSummaries,
   listClasses,
   listDifferentiated,
   listEnChapters,
@@ -26,7 +28,9 @@ import {
   listQuizSummaries,
   listQuizzes,
   listSharedQuizIds,
+  listStudentRows,
   type MyAttemptDto,
+  type OfferedQuiz,
   type ProgressPointDto,
   type QuizAttemptStatus,
   type Role,
@@ -61,6 +65,8 @@ export const useSharedQuizIds = () => useQuery(sharedQuizIdsQuery(), useAppQuery
 // --- Clase și capitole ---
 export const useClasses = () =>
   useQuery({ queryKey: queryKeys.classes.list(), queryFn: () => listClasses() }, useAppQueryClient())
+export const useClassSummaries = () =>
+  useQuery({ queryKey: queryKeys.classes.summaries(), queryFn: () => listClassSummaries() }, useAppQueryClient())
 export const useChapterOptions = () =>
   useQuery({ queryKey: queryKeys.chapters.options(), queryFn: () => listChapterOptions() }, useAppQueryClient())
 export const useEnChapters = () =>
@@ -94,8 +100,11 @@ export const useGradingQueue = (status: QuizAttemptStatus) =>
 /** Accounts waiting for approval: only an admin may ask, so nothing is asked for otherwise. */
 export const usePendingUsers = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.users.pending(), queryFn: () => listPendingUsers(), enabled }, useAppQueryClient())
-export const useActiveUsers = (role: Role) =>
-  useQuery({ queryKey: queryKeys.users.active(role), queryFn: () => listActiveUsers(role) }, useAppQueryClient())
+export const useActiveUsers = (role: Role, enabled = true) =>
+  useQuery({ queryKey: queryKeys.users.active(role), queryFn: () => listActiveUsers(role), enabled }, useAppQueryClient())
+/** Classes and latest result per student, for the student list. */
+export const useStudentRows = () =>
+  useQuery({ queryKey: queryKeys.users.rows(), queryFn: () => listStudentRows() }, useAppQueryClient())
 
 // --- Elevul ---
 /** What the student's home page is built from, and when it arrived. */
@@ -127,6 +136,22 @@ export const useOpenMistakes = () =>
   useQuery({ queryKey: queryKeys.student.openMistakes(), queryFn: () => getMistakeNotebook('open') }, useAppQueryClient())
 export const useMyLatestDigest = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.student.digest(), queryFn: () => getMyLatestDigest(), enabled }, useAppQueryClient())
+
+/** The student's tests page: what is offered, their attempts and homework, and when they arrived (for the clocks). */
+export interface StudentQuizListData {
+  quizzes: OfferedQuiz[]
+  attempts: MyAttemptDto[]
+  assignments: StudentAssignment[]
+  receivedAt: number
+}
+export const useStudentQuizList = () =>
+  useQuery({
+    queryKey: queryKeys.student.quizList(),
+    queryFn: async (): Promise<StudentQuizListData> => {
+      const [quizzes, attempts, assignments] = await Promise.all([getStudentQuizzes(), getMyAttempts(), getMyAssignments()])
+      return { quizzes, attempts, assignments, receivedAt: elapsedClock() }
+    },
+  }, useAppQueryClient())
 
 // --- After a save ---
 

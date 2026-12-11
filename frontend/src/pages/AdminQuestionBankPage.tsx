@@ -1,12 +1,13 @@
 import { Page } from '@/components/Page'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
 import { QuestionBankBrowser } from '@/components/QuestionBankBrowser'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { deleteQuizItem, importBankItems, listQuizzes, restoreQuizItem, type QuizSummary } from '@/lib/api'
+import { deleteQuizItem, importBankItems, restoreQuizItem } from '@/lib/api'
+import { useQuizzes } from '@/lib/queries'
 import { errorMessage } from '@/lib/errors'
 import { selectClass } from '@/lib/formClasses'
 import { toast } from '@/lib/toast'
@@ -17,7 +18,9 @@ import { useConfirm } from '@/components/useConfirm'
 export function AdminQuestionBankPage() {
   const navigate = useNavigate()
   const [selected, setSelected] = useState<number[]>([])
-  const [quizzes, setQuizzes] = useState<QuizSummary[]>([])
+  // The teacher's tests, from the query cache (lib/queries): questions are added only to a draft.
+  const quizzesQuery = useQuizzes()
+  const quizzes = (quizzesQuery.data ?? []).filter((q) => q.status === 'DRAFT')
   const [target, setTarget] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -26,12 +29,8 @@ export function AdminQuestionBankPage() {
   const [titles, setTitles] = useState<Record<number, string>>({})
   const { confirm, dialog: confirmDialog } = useConfirm()
 
-  const [quizzesFailed, setQuizzesFailed] = useState(false)
-  const loadQuizzes = () => {
-    setQuizzesFailed(false)
-    listQuizzes().then((list) => setQuizzes(list.filter((q) => q.status === 'DRAFT'))).catch(() => setQuizzesFailed(true))
-  }
-  useEffect(loadQuizzes, [])
+  const quizzesFailed = quizzesQuery.error !== null && !quizzesQuery.data
+  const loadQuizzes = () => void quizzesQuery.refetch()
 
   async function add() {
     const quiz = quizzes.find((q) => q.id === Number(target))

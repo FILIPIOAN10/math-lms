@@ -1,6 +1,6 @@
 import { DataTable, Td, Th, Tr } from '@/components/DataTable'
 import { Page } from '@/components/Page'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -19,13 +19,14 @@ import { useAuth } from '@/context/AuthContext'
 import {
   createParentInvite,
   linkParent,
-  listActiveUsers,
-  listStudentRows,
   removeStudent,
   type AdminUserSummary,
   type InviteLink,
   type StudentListRow,
 } from '@/lib/api'
+import { useActiveUsers, useRefresh, useStudentRows } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { errorMessage } from '@/lib/errors'
 import { toast } from '@/lib/toast'
 import { selectClass } from '@/lib/formClasses'
@@ -52,14 +53,24 @@ function LastGrade({ row }: { row: StudentListRow | undefined }) {
 export function AdminStudentsPage() {
   const { user } = useAuth()
   const isAdmin = user?.role === 'ADMIN'
-  const [students, setStudents] = useState<AdminUserSummary[]>([])
+  // From the query cache (lib/queries): at once on the way back, then refreshed.
+  const client = useAppQueryClient()
+  const refresh = useRefresh()
+  const studentsQuery = useActiveUsers('STUDENT')
+  const parentsQuery = useActiveUsers('PARENT', isAdmin)
+  const rowsQuery = useStudentRows()
+  const students = studentsQuery.data ?? []
+  /** A change made here (a parent linked, a student removed) shows at once, before the next refresh. */
+  const setStudents = (change: (prev: AdminUserSummary[]) => AdminUserSummary[]) =>
+    client.setQueryData<AdminUserSummary[]>(queryKeys.users.active('STUDENT'), (prev) => change(prev ?? []))
   // Classes and latest result per student; the columns stay empty if they could not be loaded.
-  const [rows, setRows] = useState<Record<number, StudentListRow>>({})
+  const rows: Record<number, StudentListRow> = Object.fromEntries((rowsQuery.data ?? []).map((row) => [row.studentId, row]))
   const [query, setQuery] = useState('')
   const [classFilter, setClassFilter] = useState('')
-  const [parents, setParents] = useState<AdminUserSummary[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const parents = isAdmin ? parentsQuery.data ?? [] : []
+  const loading = studentsQuery.isPending || (isAdmin && parentsQuery.isPending)
+  const peopleFailed = (studentsQuery.error && !studentsQuery.data) || (isAdmin && parentsQuery.error && !parentsQuery.data)
+  const error = peopleFailed ? 'Nu am putut încărca elevii și părinții.' : null
   const [actionError, setActionError] = useState<string | null>(null)
   // Parent the admin picked per student row (parent id, or '' for none chosen yet).
   const [selectedParent, setSelectedParent] = useState<Record<number, number | ''>>({})
@@ -75,27 +86,8 @@ export function AdminStudentsPage() {
   const { confirm, dialog: confirmDialog } = useConfirm()
 
   // classes + last grade per row: without them the rows still list, but the page says they are missing
-  const [rowsFailed, setRowsFailed] = useState(false)
-  function loadPeople() {
-    listStudentRows()
-      .then((list) => {
-        setRows(Object.fromEntries(list.map((row) => [row.studentId, row])))
-        setRowsFailed(false)
-      })
-      .catch(() => setRowsFailed(true))
-    return Promise.all([listActiveUsers('STUDENT'), isAdmin ? listActiveUsers('PARENT') : Promise.resolve([])])
-      .then(([studentList, parentList]) => {
-        setStudents(studentList)
-        setParents(parentList)
-      })
-      .catch(() => setError('Nu am putut încărca elevii și părinții.'))
-      .finally(() => setLoading(false))
-  }
-
-  useEffect(() => {
-    void loadPeople()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- loads once per role
-  }, [isAdmin])
+  const rowsFailed = rowsQuery.error !== null
+  const loadPeople = () => refresh(queryKeys.users.all)
 
   const classNames = [...new Set(Object.values(rows).flatMap((r) => r.classes))]
     .sort((a, b) => a.localeCompare(b, 'ro', { numeric: true }))

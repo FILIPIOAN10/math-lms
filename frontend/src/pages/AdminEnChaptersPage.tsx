@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { Link } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -14,12 +14,13 @@ import {
   createEnChapter,
   deleteEnChapter,
   getEnChapter,
-  listEnChapters,
   moveEnChapter,
   updateEnChapter,
   type EnChapterInput,
   type EnChapterSummary,
 } from '@/lib/api'
+import { useEnChapters, useRefresh } from '@/lib/queries'
+import { queryKeys } from '@/lib/queryKeys'
 import { EN_AREAS, enPageContents, sectionPageStatus, treeRows } from '@/lib/enChapters'
 import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
@@ -31,24 +32,20 @@ import { LoadingCards } from '@/components/LoadingCards'
  * (photos) are to be opened, so they show their page of the book instead of photo counts.
  */
 export function AdminEnChaptersPage() {
-  const [chapters, setChapters] = useState<EnChapterSummary[] | null>(null)
+  // From the query cache (lib/queries): at once on the way back, then refreshed.
+  const chaptersQuery = useEnChapters()
+  const chapters = chaptersQuery.data ?? null
   const [error, setError] = useState<string | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const loadError = chaptersQuery.error && !chapters ? errorMessage(chaptersQuery.error) : null
   // null = closed; 'new' = adding; otherwise the chapter being edited, with its current values.
   const [dialog, setDialog] = useState<'new' | { id: number; input: EnChapterInput } | null>(null)
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set())
   const { confirm, dialog: confirmDialog } = useConfirm()
 
-  const load = useCallback(() => {
-    return listEnChapters()
-      .then(setChapters)
-      .catch((e) => setLoadError(errorMessage(e)))
-  }, [])
-
-  useEffect(() => {
-    void load()
-  }, [load])
+  const refresh = useRefresh()
+  /** After a change: every EN chapter list (here, the editors, the student lessons) asks again. */
+  const load = () => refresh(queryKeys.chapters.en())
 
   async function run(action: () => Promise<void>) {
     setError(null)

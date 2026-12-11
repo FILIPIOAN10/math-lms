@@ -34,8 +34,6 @@ import {
   listActiveUsers,
   listBooks,
   listChapters,
-  listClassSummaries,
-  listClasses,
   listExercises,
   listRoster,
   moveChapter,
@@ -53,6 +51,8 @@ import {
   type Exercise,
   type SchoolClass,
 } from '@/lib/api'
+import { useActiveUsers, useClassSummaries, useClasses, useRefresh } from '@/lib/queries'
+import { queryKeys } from '@/lib/queryKeys'
 import { PageHeader } from '@/components/PageHeader'
 import { useConfirm } from '@/components/useConfirm'
 import { errorMessage } from '@/lib/errors'
@@ -347,57 +347,43 @@ type Dialogs =
 export function AdminContentPage() {
   const { user } = useAuth()
   const isAdmin = user?.role === 'ADMIN'
-  const [teachers, setTeachers] = useState<AdminUserSummary[]>([])
+  // The classes, their numbers and the teachers come from the query cache (lib/queries).
+  const refresh = useRefresh()
+  const classesQuery = useClasses()
+  const classes = classesQuery.data ?? []
+  const summariesQuery = useClassSummaries()
+  const summaries: Record<number, ClassSummary> = Object.fromEntries(
+    (summariesQuery.data ?? []).map((row) => [row.classId, row]),
+  )
+  const teacherQuery = useActiveUsers('TEACHER', isAdmin)
+  const adminQuery = useActiveUsers('ADMIN', isAdmin)
+  const teachers: AdminUserSummary[] = teacherQuery.data && adminQuery.data ? [...teacherQuery.data, ...adminQuery.data] : []
   const navigate = useNavigate()
   const { confirm, dialog: confirmDialog } = useConfirm()
-  const [classes, setClasses] = useState<SchoolClass[]>([])
   // Classes ticked on the left, for one delete of several.
   const [selectedClasses, setSelectedClasses] = useState<Set<number>>(new Set())
-  const [summaries, setSummaries] = useState<Record<number, ClassSummary>>({})
   const [cls, setCls] = useState<SchoolClass | null>(null)
   const [books, setBooks] = useState<Book[]>([])
   const [book, setBook] = useState<Book | null>(null)
   const [chapters, setChapters] = useState<Chapter[]>([])
   const [chapter, setChapter] = useState<Chapter | null>(null)
   const [exercises, setExercises] = useState<Exercise[]>([])
-  const [loading, setLoading] = useState(true)
+  // the class's books, chapters and exercises still load on each step down (below)
+  const [stepLoading, setLoading] = useState(false)
+  const loading = classesQuery.isPending || stepLoading
   const [error, setError] = useState<string | null>(null)
   const [dialog, setDialog] = useState<Dialogs>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const [stepError, setLoadError] = useState<string | null>(null)
+  const loadError = stepError ?? (classesQuery.error && !classesQuery.data ? errorMessage(classesQuery.error) : null)
 
   // the per-class numbers and the teacher list are extras: the classes still show, but the page says what is missing
-  const [summariesFailed, setSummariesFailed] = useState(false)
-  const [teachersFailed, setTeachersFailed] = useState(false)
-  const loadSummaries = () =>
-    listClassSummaries()
-      .then((list) => {
-        setSummaries(Object.fromEntries(list.map((row) => [row.classId, row])))
-        setSummariesFailed(false)
-      })
-      .catch(() => setSummariesFailed(true))
-  const loadTeachers = () =>
-    Promise.all([listActiveUsers('TEACHER'), listActiveUsers('ADMIN')])
-      .then(([t, a]) => {
-        setTeachers([...t, ...a])
-        setTeachersFailed(false)
-      })
-      .catch(() => setTeachersFailed(true))
+  const summariesFailed = summariesQuery.error !== null
+  const teachersFailed = isAdmin && (teacherQuery.error !== null || adminQuery.error !== null)
+  const loadSummaries = () => summariesQuery.refetch()
+  const loadTeachers = () => Promise.all([teacherQuery.refetch(), adminQuery.refetch()])
 
-  useEffect(() => {
-    listClasses()
-      .then(setClasses)
-      .catch((e) => setLoadError(errorMessage(e)))
-      .finally(() => setLoading(false))
-    void loadSummaries()
-  }, [])
 
-  useEffect(() => {
-    if (!isAdmin) return
-    void loadTeachers()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per role, like before
-  }, [isAdmin])
-
-  const reloadClasses = () => Promise.all([listClasses().then(setClasses), loadSummaries()])
+  const reloadClasses = () => refresh(queryKeys.classes.all)
 
   async function changeTeacher(c: SchoolClass, teacherId: number) {
     setError(null)
