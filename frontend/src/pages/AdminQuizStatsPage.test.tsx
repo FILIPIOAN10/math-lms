@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,7 +32,7 @@ const grila = (suspect: QuizStatsDto['items'][number]['suspect'] = null): QuizSt
 
 /** Most tests read the questions; `tab` null opens the page as a teacher does, on „Pe elevi”. */
 function renderPage(tab: string | null = 'intrebari') {
-  return render(
+  return renderWithQuery(
     <MemoryRouter initialEntries={[tab ? `/admin/quizzes/3/stats?vezi=${tab}` : '/admin/quizzes/3/stats']}>
       <Routes>
         <Route path="/admin/quizzes/:quizId/stats" element={<AdminQuizStatsPage />} />

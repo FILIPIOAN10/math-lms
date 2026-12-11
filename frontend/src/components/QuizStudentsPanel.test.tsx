@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type QuizStudentsDto } from '@/lib/api'
@@ -24,7 +25,7 @@ const data: QuizStudentsDto = {
 }
 
 function renderPanel() {
-  return render(<MemoryRouter><QuizStudentsPanel quizId={10} /></MemoryRouter>)
+  return renderWithQuery(<MemoryRouter><QuizStudentsPanel quizId={10} /></MemoryRouter>)
 }
 
 describe('QuizStudentsPanel', () => {

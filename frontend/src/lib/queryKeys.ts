@@ -15,6 +15,8 @@ export const queryKeys = {
     explanationRequests: () => ['quizzes', 'explanationRequests'] as const,
     /** „Ordine diferită la fiecare elev”: the test's two shuffle switches. */
     shuffle: (quizId: number) => ['quizzes', 'shuffle', quizId] as const,
+    /** „Pe elevi” on a test's statistics. */
+    students: (quizId: number) => ['quizzes', 'students', quizId] as const,
     /** „Propuneri AI automate” on one test. */
     autoProposals: (quizId: number) => ['quizzes', 'autoProposals', quizId] as const,
     /** „Din șablon”: the built-in templates and the teacher's own. */
@@ -54,6 +56,8 @@ export const queryKeys = {
     /** One EN chapter page (what the student reads and the teacher fills). */
     enPage: (id: number) => ['chapters', 'enPage', id] as const,
     enLesson: (id: number) => ['chapters', 'enLesson', id] as const,
+    /** The written lesson of a chapter (the AI draft the teacher reviews, or the approved text). */
+    writtenLesson: (id: number) => ['chapters', 'writtenLesson', id] as const,
     enSlots: () => ['chapters', 'enSlots'] as const,
   },
   practice: {
@@ -135,6 +139,8 @@ export const queryKeys = {
   student: {
     all: ['student'] as const,
     home: () => ['student', 'home'] as const,
+    /** „Nu înțeleg…”: whether the AI box is there and how many questions are left today. */
+    tutor: () => ['student', 'tutor'] as const,
     quizList: () => ['student', 'quizList'] as const,
     /** The student's attempts alone: the menu's count of new grades. */
     attempts: () => ['student', 'attempts'] as const,
@@ -156,6 +162,7 @@ export const queryKeys = {
   account: {
     all: ['account'] as const,
     me: () => ['account', 'me'] as const,
+    twoFactor: () => ['account', 'twoFactor'] as const,
     sessions: () => ['account', 'sessions'] as const,
     push: () => ['account', 'push'] as const,
     pushAvailable: () => ['account', 'pushAvailable'] as const,

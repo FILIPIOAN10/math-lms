@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import { describe, expect, it, vi } from 'vitest'
 import { BankImportDialog } from '@/components/BankImportDialog'
 
@@ -20,7 +21,7 @@ vi.mock('@/components/QuestionBankBrowser', () => ({
 function setup(importBankItems = vi.fn().mockResolvedValue({ added: 2 })) {
   const onClose = vi.fn()
   const onAdded = vi.fn()
-  render(<BankImportDialog open onClose={onClose} quizId={7} onAdded={onAdded} importBankItems={importBankItems} />)
+  renderWithQuery(<BankImportDialog open onClose={onClose} quizId={7} onAdded={onAdded} importBankItems={importBankItems} />)
   return { onClose, onAdded, importBankItems }
 }
 

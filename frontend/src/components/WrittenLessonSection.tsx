@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { FormulaStarProvider } from '@/components/formulas/FormulaCard'
@@ -14,6 +14,9 @@ import {
   type WrittenLessonSource,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useWrittenLesson } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { FORMULAS_SECTION, splitFormulas } from '@/lib/formulaBlocks'
 import { cn } from '@/lib/utils'
 
@@ -72,7 +75,10 @@ export function WrittenLessonSection({ chapterId, teacher, photoUrl }: {
   teacher: boolean
   photoUrl?: (photoId: number) => string
 }) {
-  const [lesson, setLesson] = useState<WrittenLesson | null>(null)
+  const client = useAppQueryClient()
+  // keyed by chapter; the chapter page works without it
+  const lesson = useWrittenLesson(chapterId).data ?? null
+  const setLesson = (l: WrittenLesson) => client.setQueryData<WrittenLesson>(queryKeys.chapters.writtenLesson(chapterId), l)
   const [error, setError] = useState<string | null>(null)
   const [reviewing, setReviewing] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
@@ -81,17 +87,6 @@ export function WrittenLessonSection({ chapterId, teacher, photoUrl }: {
   const editor = useRef<HTMLTextAreaElement>(null)
   // Where „Adaugă o formulă” puts the block: the caret the teacher chose, else the end of the formulas section.
   const place = useRef<number | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    setLesson(null)
-    getWrittenLesson(chapterId)
-      .then((l) => !cancelled && setLesson(l))
-      .catch(() => undefined) // the chapter page works without it
-    return () => {
-      cancelled = true
-    }
-  }, [chapterId])
 
   if (!lesson?.exists || !lesson.markdown) return null
   if (!teacher) {

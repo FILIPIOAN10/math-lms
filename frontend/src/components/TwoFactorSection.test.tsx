@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TwoFactorSection } from '@/components/TwoFactorSection'
@@ -31,7 +32,7 @@ describe('TwoFactorSection', () => {
       .mockResolvedValue({ enabled: true, required: true, recoveryCodesLeft: 10 })
     api.startTwoFactorSetup.mockResolvedValue({ secret: 'JBSWY3DPEHPK3PXP', otpauthUri: 'otpauth://totp/x' })
     api.enableTwoFactor.mockResolvedValue(codes)
-    render(<TwoFactorSection />)
+    renderWithQuery(<TwoFactorSection />)
 
     expect(await screen.findByText(/Pentru administratori e obligatorie/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Activează autentificarea în doi pași' }))
@@ -52,7 +53,7 @@ describe('TwoFactorSection', () => {
     api.getTwoFactorStatus.mockResolvedValue({ enabled: false, required: false, recoveryCodesLeft: 0 })
     api.startTwoFactorSetup.mockResolvedValue({ secret: 'ABC', otpauthUri: 'otpauth://totp/x' })
     api.enableTwoFactor.mockRejectedValue(new ApiError(400, 'Codul nu se potrivește. Verifică ora telefonului și încearcă din nou.'))
-    render(<TwoFactorSection />)
+    renderWithQuery(<TwoFactorSection />)
 
     await userEvent.click(await screen.findByRole('button', { name: 'Activează autentificarea în doi pași' }))
     await userEvent.type(await screen.findByLabelText('Codul din aplicație'), '000000')
@@ -64,7 +65,7 @@ describe('TwoFactorSection', () => {
   it('lets a teacher turn it off with a current code, but never an admin', async () => {
     api.getTwoFactorStatus.mockResolvedValue({ enabled: true, required: false, recoveryCodesLeft: 9 })
     api.disableTwoFactor.mockResolvedValue(undefined)
-    const { unmount } = render(<TwoFactorSection />)
+    const { unmount } = renderWithQuery(<TwoFactorSection />)
 
     await userEvent.type(await screen.findByLabelText('Codul din aplicație'), '654321')
     await userEvent.click(screen.getByRole('button', { name: 'Oprește' }))
@@ -72,7 +73,7 @@ describe('TwoFactorSection', () => {
     unmount()
 
     api.getTwoFactorStatus.mockResolvedValue({ enabled: true, required: true, recoveryCodesLeft: 9 })
-    render(<TwoFactorSection />)
+    renderWithQuery(<TwoFactorSection />)
     expect(await screen.findByRole('button', { name: 'Coduri de recuperare noi' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Oprește' })).not.toBeInTheDocument()
   })

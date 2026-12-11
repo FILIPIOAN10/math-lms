@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -19,7 +20,7 @@ const explained: TutorExplanation = {
 }
 
 function renderBox() {
-  return render(
+  return renderWithQuery(
     <MemoryRouter>
       <StudentTutorBox />
     </MemoryRouter>,
@@ -40,6 +41,16 @@ describe('StudentTutorBox', () => {
   beforeEach(() => {
     api.getStudentTutor.mockReset().mockResolvedValue(open)
     api.askStudentTutor.mockReset().mockResolvedValue(explained)
+  })
+
+  it('is there at once on the next page, without asking the server again', async () => {
+    const first = renderBox()
+    await screen.findByRole('button', { name: /Nu înțeleg/ })
+    first.unmount()
+
+    renderWithQuery(<MemoryRouter><StudentTutorBox /></MemoryRouter>, { client: first.client })
+    expect(screen.getByRole('button', { name: /Nu înțeleg/ })).toBeInTheDocument()
+    expect(api.getStudentTutor).toHaveBeenCalledTimes(1)
   })
 
   it('is not there while the box is switched off', async () => {

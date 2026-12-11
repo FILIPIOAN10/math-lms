@@ -7,12 +7,14 @@ import { Textarea } from '@/components/ui/textarea'
 import { MathContent } from '@/components/MathContent'
 import {
   askStudentTutor,
-  getStudentTutor,
   type StudentTutorStatus,
   type TutorExplanation,
   type TutorTurn,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useStudentTutor } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { lessonHref, lessonLabel } from '@/lib/lessons'
 import { roCount } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -41,7 +43,10 @@ function asTurn(message: Message): TutorTurn {
  * all while the server has it switched off.
  */
 export function StudentTutorBox() {
-  const [status, setStatus] = useState<StudentTutorStatus | null>(null)
+  const client = useAppQueryClient()
+  // no box rather than an error on every page
+  const statusQuery = useStudentTutor()
+  const status = statusQuery.data ?? null
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
@@ -50,21 +55,11 @@ export function StudentTutorBox() {
   const inputId = useId()
   const endRef = useRef<HTMLDivElement | null>(null)
 
-  useEffect(() => {
-    let cancelled = false
-    getStudentTutor()
-      .then((s) => !cancelled && setStatus(s))
-      .catch(() => undefined) // no box rather than an error on every page
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
   // A test may have been started or handed in since the page loaded: ask again each time the box opens.
   function openBox() {
     setOpen(true)
     setError(null)
-    getStudentTutor().then(setStatus).catch(() => undefined)
+    void statusQuery.refetch()
   }
 
   useEffect(() => {
@@ -87,12 +82,12 @@ export function StudentTutorBox() {
     try {
       const answer = await askStudentTutor(question, history)
       setMessages((m) => [...m, { role: 'bot', answer }])
-      setStatus((s) => (s ? { ...s, remainingToday: answer.remainingToday } : s))
+      client.setQueryData<StudentTutorStatus>(queryKeys.student.tutor(), (s) => (s ? { ...s, remainingToday: answer.remainingToday } : s))
     } catch (e) {
       setError(errorMessage(e))
       setMessages((m) => m.slice(0, -1)) // not answered: the question goes back into the box
       setDraft(question)
-      getStudentTutor().then(setStatus).catch(() => undefined)
+      void statusQuery.refetch()
     } finally {
       setAsking(false)
     }

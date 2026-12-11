@@ -1,4 +1,5 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { MemoryRouter } from 'react-router-dom'
@@ -27,7 +28,7 @@ function Harness(props: Partial<Parameters<typeof QuestionBankBrowser>[0]>) {
 describe('QuestionBankBrowser', () => {
   it('shows each question with its rate and difficulty, and ticks them', async () => {
     const search = vi.fn().mockResolvedValue(pageOf([item({}), item({ itemId: 2, statement: 'Aria', successPercent: null, answers: 0, difficulty: 'NEW' })]))
-    render(<Harness searchQuestionBank={search} />)
+    renderWithQuery(<Harness searchQuestionBank={search} />)
 
     expect(await screen.findByText('60% din 12 răspunsuri')).toBeInTheDocument()
     expect(screen.getByText('niciun răspuns încă')).toBeInTheDocument()
@@ -38,7 +39,7 @@ describe('QuestionBankBrowser', () => {
 
   it('ticks every question on the page with "Selectează toate", and clears them again', async () => {
     const search = vi.fn().mockResolvedValue(pageOf([item({}), item({ itemId: 2, statement: 'Aria' })]))
-    render(<Harness searchQuestionBank={search} />)
+    renderWithQuery(<Harness searchQuestionBank={search} />)
     await screen.findByText('Aria')
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează toate' }))
@@ -49,7 +50,7 @@ describe('QuestionBankBrowser', () => {
 
   it('asks the server again when told the list changed', async () => {
     const search = vi.fn().mockResolvedValue(pageOf([item({})]))
-    const { rerender } = render(<Harness searchQuestionBank={search} reloadKey={0} />)
+    const { rerender } = renderWithQuery(<Harness searchQuestionBank={search} reloadKey={0} />)
     await screen.findByText('Cât face 2+2?')
     rerender(<Harness searchQuestionBank={search} reloadKey={1} />)
     await waitFor(() => expect(search).toHaveBeenCalledTimes(2))
@@ -57,7 +58,7 @@ describe('QuestionBankBrowser', () => {
 
   it('asks the server again with the filters chosen', async () => {
     const search = vi.fn().mockResolvedValue(pageOf([]))
-    render(<Harness searchQuestionBank={search} />)
+    renderWithQuery(<Harness searchQuestionBank={search} />)
     await screen.findByText('Nicio întrebare găsită')
 
     await userEvent.selectOptions(screen.getByLabelText('Rata de reușită'), '40')
@@ -67,7 +68,7 @@ describe('QuestionBankBrowser', () => {
 
   it('the teacher can overrule the difficulty', async () => {
     const setDifficulty = vi.fn().mockResolvedValue(undefined)
-    render(<Harness searchQuestionBank={vi.fn().mockResolvedValue(pageOf([item({})]))} setItemDifficulty={setDifficulty} />)
+    renderWithQuery(<Harness searchQuestionBank={vi.fn().mockResolvedValue(pageOf([item({})]))} setItemDifficulty={setDifficulty} />)
     await userEvent.selectOptions(await screen.findByLabelText('Dificultatea întrebării din „Fracții”'), 'HARD')
     expect(setDifficulty).toHaveBeenCalledWith(1, 'HARD')
   })

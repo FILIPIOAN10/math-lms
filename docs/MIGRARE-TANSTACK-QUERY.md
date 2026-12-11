@@ -6,8 +6,8 @@ clasa), `8b11b51` (lotul 5: Recapitularea zilnică, Simulările, Foile de formul
 foilor, „Din poze (AI)”, paginile de tipărit, editorul de clase, Planul EN), `f95c987` (lotul 7: meniul: contoarele
 de lângă linkuri, clopoțelul, căutarea Ctrl+K), `2a55098` (lotul 8: cardurile de pe Elevi, clasamentul clasei,
 caietul de greșeli văzut de profesor și de părinte) `8bf7db8` (lotul 9: secțiunile de pe Acasă profesor, pagina elevului și
-pagina clasei, consumul AI, data EN) și lotul 10 (comutatoarele de pe test și patru dialoguri). Toate paginile au
-trecut; rămân celelalte componente și fișierele pe
+pagina clasei, consumul AI, data EN) `d8a0194` (lotul 10: comutatoarele de pe test și patru dialoguri) și lotul 11 (ultimele componente). Toate
+paginile și componentele au trecut; rămân celelalte componente și fișierele pe
 `useCached`.
 
 ## Ce ai tu de făcut
@@ -15,7 +15,7 @@ trecut; rămân celelalte componente și fișierele pe
 Nimic de scris în cod. Lista de mai jos e munca rămasă pentru Claude, în loturi de câte 5–6 pagini; fiecare lot
 iese ca un commit separat, cu testele lui. Tu decizi doar:
 
-- când continuăm cu lotul următor (spune „continuă cu lotul 11”: ultimele 7 componente, apoi fișierele pe `useCached`);
+- când continuăm cu lotul următor (spune „continuă cu lotul 12”: primele fișiere pe `useCached` trecute pe cheile pe domenii);
 - după fiecare deploy, te uiți în aplicație la paginile din lotul acela (se încarcă, iar la întoarcere apar imediat).
 
 ## Ce e gata
@@ -52,7 +52,10 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
   elev”, „Propuneri AI automate”: valoarea salvată intră în cache), „Din șablon” și „Invită elevi” (un șablon șters,
   un link generat sau oprit intră în cache), „Temă diferențiată” (capitolele EN din cache-ul paginilor) și „Test
   asemănător” (propunerea se citește o dată cât e deschis dialogul, regula 7; alegerile profesorului sunt o ciornă
-  peste ea, regula 6).
+  peste ea, regula 6); din lotul 11: „Pe elevi” din statisticile testului, lecția scrisă a capitolului (o modificare
+  sau o aprobare intră în cache), ☆ de la formulele din lecție (aceeași fișă ca „Fișa mea de formule”), 2FA din Cont,
+  caseta „Nu înțeleg…” a elevului (cerută o dată, nu la fiecare pagină; din nou când se deschide) și capitolele din
+  filtrul băncii de întrebări.
 
 ## Reguli pentru paginile care urmează
 
@@ -106,14 +109,14 @@ pagină.
 - [x] Clase, editorul profesorului — `AdminContentPage`: cărțile, capitolele, exercițiile (lotul 6; lista claselor din lotul 2)
 - [x] Planul EN — `StudyPlanPage` (lotul 6)
 
-### Componente care încă încarcă manual (7)
+### Componente care încă încarcă manual (0)
 
-Gata: meniul (lotul 7), cardurile lotului 8, secțiunile lotului 9 și, din lotul 10, `ShuffleSwitches`,
-`AiAutoProposalsSwitch`, `TemplatePickerDialog`, `ClassInviteDialog`, `DifferentiatedHomeworkDialog`,
-`FollowUpTestDialog`. Lotul 11 propus: `QuizStudentsPanel`, `QuestionBankBrowser`, `WrittenLessonSection`,
-`FormulaCard`, `PushOptInCard`, `TwoFactorSection`, `StudentTutorBox`. Anunțurile văzute de elev și părinte
-(`AnnouncementsStrip`, `AnnouncementsList`) merg pe `useCached`: intră cu fișierele de mai jos. `IdleSessionGuard`,
-`GradeByItem`, `BaremDialog` și `QuestionBaremReader` rămân așa (de ce: la „Nu le mutăm”).
+Gata: meniul (lotul 7), cardurile lotului 8, secțiunile lotului 9, comutatoarele și dialogurile lotului 10 și, din
+lotul 11, `QuizStudentsPanel`, `WrittenLessonSection`, `FormulaStarProvider` (în `FormulaCard`), `TwoFactorSection`,
+`StudentTutorBox` și lista de capitole din `QuestionBankBrowser`. Anunțurile văzute de elev și părinte
+(`AnnouncementsStrip`, `AnnouncementsList`) merg pe `useCached`: intră cu fișierele de mai jos. Rămân scrise de mână,
+cu motivul la „Nu le mutăm”: `IdleSessionGuard`, `GradeByItem`, `BaremDialog`, `QuestionBaremReader`, căutarea din
+`QuestionBankBrowser` și `PushOptInCard`.
 
 ### Pagini pe `useCached` de trecut pe cheile pe domenii (25 de fișiere)
 
@@ -136,3 +139,7 @@ Greșeli tipice și celelalte.
 - `BaremDialog` și `QuestionBaremReader`: urmăresc o citire AI pe care profesorul tocmai a pornit-o. Răspunsul umple
   o singură dată formularul (sau îl dă paginii), apoi dialogul se închide: nu rămâne nimic de ținut în cache, iar
   bucla lor se oprește după câteva verificări eșuate la rând.
+- Căutarea din `QuestionBankBrowser`: pornește la 300 ms după ce profesorul se oprește din scris și dă rezultatele
+  paginii care a deschis-o (de exemplu dialogul „Adaugă din bancă”). Doar lista de capitole a filtrului e în cache.
+- `PushOptInCard`: întrebarea vine din browser (permisiunea pentru notificări, abonamentul push al dispozitivului);
+  ce cere de la server e doar un semn că are rost să apară.

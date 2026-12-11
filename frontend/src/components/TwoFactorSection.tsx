@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import QRCode from 'qrcode'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Button } from '@/components/ui/button'
@@ -9,12 +9,11 @@ import { useAuth } from '@/context/AuthContext'
 import {
   disableTwoFactor,
   enableTwoFactor,
-  getTwoFactorStatus,
   regenerateRecoveryCodes,
   startTwoFactorSetup,
-  type TwoFactorStatus,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useTwoFactorStatus } from '@/lib/queries'
 import { LoadingCards } from '@/components/LoadingCards'
 
 const okText = 'text-sm text-success-foreground'
@@ -62,7 +61,8 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
  */
 export function TwoFactorSection() {
   const { refreshUser } = useAuth()
-  const [status, setStatus] = useState<TwoFactorStatus | null>(null)
+  const statusQuery = useTwoFactorStatus()
+  const status = statusQuery.data ?? null
   const [setup, setSetup] = useState<{ secret: string; qr: string } | null>(null)
   const [code, setCode] = useState('')
   const [codes, setCodes] = useState<string[] | null>(null)
@@ -70,11 +70,8 @@ export function TwoFactorSection() {
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
 
-  const [failed, setFailed] = useState(false)
-  const reload = () => getTwoFactorStatus().then((s) => { setStatus(s); setFailed(false) }).catch(() => setFailed(true))
-  useEffect(() => {
-    void reload()
-  }, [])
+  const failed = statusQuery.isError && !statusQuery.isFetching
+  const reload = () => statusQuery.refetch()
 
   async function run(action: () => Promise<void>) {
     setBusy(true)

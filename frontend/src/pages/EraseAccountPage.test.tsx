@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,7 +13,7 @@ const api = vi.hoisted(() => ({ confirmAccountErasure: vi.fn() }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
 function renderAt(url: string) {
-  return render(
+  return renderWithQuery(
     <MemoryRouter initialEntries={[url]}>
       <EraseAccountPage />
     </MemoryRouter>,

@@ -12,9 +12,9 @@ import {
   type BankFilter,
   type BankItem,
   type BankPage,
-  type EnChapterSummary,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useEnChapters } from '@/lib/queries'
 import { selectClass } from '@/lib/formClasses'
 import { DIFFICULTY_LABELS, TYPE_LABELS, successLine } from '@/lib/questionBank'
 import { cn } from '@/lib/utils'
@@ -49,16 +49,13 @@ export function QuestionBankBrowser({ selected, onSelectedChange, searchQuestion
   listEnChapters = listEnChaptersRequest, setItemDifficulty = setDifficultyRequest, reloadKey = 0, onItems }: Props) {
   const [filter, setFilter] = useState<BankFilter>({ q: '', type: '', difficulty: '', maxSuccess: null, unused: false, page: 0 })
   const [page, setPage] = useState<BankPage | null>(null)
-  const [chapters, setChapters] = useState<EnChapterSummary[]>([])
+  // the filter is extra: the list works without it; the same chapters as Capitole EN
+  const chapters = useEnChapters(true, listEnChapters).data ?? []
   const [error, setError] = useState<string | null>(null)
   const onItemsRef = useRef(onItems)
   useEffect(() => {
     onItemsRef.current = onItems
   })
-
-  useEffect(() => {
-    listEnChapters().then(setChapters).catch(() => undefined) // the filter is extra: the list works without it
-  }, [listEnChapters])
 
   useEffect(() => {
     let cancelled = false

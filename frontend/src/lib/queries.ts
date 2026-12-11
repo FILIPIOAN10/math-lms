@@ -22,6 +22,10 @@ import {
   getEnChapterSlots,
   getFormulaDrill,
   getFormulaSheet,
+  getQuizStudents,
+  getStudentTutor,
+  getTwoFactorStatus,
+  getWrittenLesson,
   getGamification,
   getMistakeNotebook,
   getUnreadNotificationCount,
@@ -121,6 +125,8 @@ export const useShuffle = (quizId: number, load = getShuffle) =>
 /** „Propuneri AI automate” on one test; `load` lets a test hand in its own answer. */
 export const useAutoProposals = (quizId: number, load = getAutoProposals) =>
   useQuery({ queryKey: queryKeys.quizzes.autoProposals(quizId), queryFn: () => load(quizId) }, useAppQueryClient())
+export const useQuizStudents = (quizId: number) =>
+  useQuery({ queryKey: queryKeys.quizzes.students(quizId), queryFn: () => getQuizStudents(quizId) }, useAppQueryClient())
 export const useQuizTemplates = (load = listQuizTemplates) =>
   useQuery({ queryKey: queryKeys.quizzes.templates(), queryFn: () => load() }, useAppQueryClient())
 export const useExplanationRequests = () =>
@@ -133,8 +139,12 @@ export const useClassSummaries = () =>
   useQuery({ queryKey: queryKeys.classes.summaries(), queryFn: () => listClassSummaries() }, useAppQueryClient())
 export const useChapterOptions = () =>
   useQuery({ queryKey: queryKeys.chapters.options(), queryFn: () => listChapterOptions() }, useAppQueryClient())
-export const useEnChapters = (enabled = true) =>
-  useQuery({ queryKey: queryKeys.chapters.en(), queryFn: () => listEnChapters(), enabled }, useAppQueryClient())
+/** The EN chapters; `load` lets a test hand in its own answer. */
+export const useEnChapters = (enabled = true, load = listEnChapters) =>
+  useQuery({ queryKey: queryKeys.chapters.en(), queryFn: () => load(), enabled }, useAppQueryClient())
+export const useWrittenLesson = (chapterId: number) =>
+  useQuery({ queryKey: queryKeys.chapters.writtenLesson(chapterId), queryFn: () => getWrittenLesson(chapterId) },
+    useAppQueryClient())
 export const useClassLeaderboard = (classId: number) =>
   useQuery({ queryKey: queryKeys.classes.leaderboard(classId), queryFn: () => getClassLeaderboard(classId) }, useAppQueryClient())
 export const useClassTutorQuestions = (classId: number) =>
@@ -391,6 +401,11 @@ export const useMyChildren = (enabled = true) =>
   useQuery({ queryKey: queryKeys.parent.children(), queryFn: () => listMyChildren(), enabled }, useAppQueryClient())
 
 // --- Contul meu ---
+export const useTwoFactorStatus = () =>
+  useQuery({ queryKey: queryKeys.account.twoFactor(), queryFn: () => getTwoFactorStatus() }, useAppQueryClient())
+/** „Nu înțeleg…”: shown on every page of a student, so asked once and kept 30 s like the rest. */
+export const useStudentTutor = () =>
+  useQuery({ queryKey: queryKeys.student.tutor(), queryFn: () => getStudentTutor() }, useAppQueryClient())
 export const useAccount = () =>
   useQuery({ queryKey: queryKeys.account.me(), queryFn: () => getAccount() }, useAppQueryClient())
 export const useSessions = () =>

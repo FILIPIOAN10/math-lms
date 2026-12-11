@@ -1,8 +1,11 @@
 import { Star } from 'lucide-react'
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react'
 import { MathContent } from '@/components/MathContent'
-import { addFormula, getFormulaSheet, removeFormula, type FormulaEntry } from '@/lib/api'
+import { addFormula, removeFormula, type FormulaEntry, type FormulaSheet } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useFormulaSheet } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
@@ -19,11 +22,12 @@ const FormulaStarContext = createContext<FormulaStar | null>(null)
  */
 export function FormulaStarProvider({ chapterId, children }: { chapterId: number; children: ReactNode }) {
   // null until the sheet answers; a parent (403) or a failed load keeps the cards without ☆.
-  const [entries, setEntries] = useState<FormulaEntry[] | null>(null)
-
-  useEffect(() => {
-    getFormulaSheet().then((s) => setEntries(s.entries)).catch(() => undefined) // the lesson reads without it
-  }, [])
+  // the same sheet as „Fișa mea de formule”: a ☆ saved here is there at once, and the other way round
+  const client = useAppQueryClient()
+  const entries = useFormulaSheet().data?.entries ?? null
+  const setEntries = useCallback((change: (list: FormulaEntry[]) => FormulaEntry[]) =>
+    client.setQueryData<FormulaSheet>(queryKeys.formulas.sheet(), (sheet) => (sheet ? { ...sheet, entries: change(sheet.entries) } : sheet)),
+  [client])
 
   const entryOf = useCallback(
     (slug: string) => (entries ?? []).find((e) => e.slug === slug && e.chapterId === chapterId),
@@ -56,7 +60,7 @@ export function FormulaStarProvider({ chapterId, children }: { chapterId: number
         toast({ message: errorMessage(e), tone: 'danger' })
       }
     },
-  }), [entryOf, chapterId])
+  }), [entryOf, chapterId, setEntries])
 
   return <FormulaStarContext.Provider value={entries === null ? null : value}>{children}</FormulaStarContext.Provider>
 }

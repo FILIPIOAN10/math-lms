@@ -1,12 +1,11 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
-import { getQuizStudents, type QuizStudentsDto } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
+import { useQuizStudents } from '@/lib/queries'
 import { formatGrade, GRADE_TEXT, gradeBand, romanianGrade } from '@/lib/grades'
 import { cn } from '@/lib/utils'
 
@@ -24,18 +23,9 @@ function ChapterName({ enChapterId, code, title }: { enChapterId: number | null;
  * class is weak at. Computed from the papers that count; no model is asked.
  */
 export function QuizStudentsPanel({ quizId }: { quizId: number }) {
-  const [data, setData] = useState<QuizStudentsDto | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    getQuizStudents(quizId)
-      .then((d) => !cancelled && setData(d))
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-    return () => {
-      cancelled = true
-    }
-  }, [quizId])
+  const query = useQuizStudents(quizId)
+  const data = query.data ?? null
+  const error = query.isError && !query.isFetching ? errorMessage(query.error) : null
 
   if (error) return <ErrorState message={error} />
   if (!data) return <LoadingCards />

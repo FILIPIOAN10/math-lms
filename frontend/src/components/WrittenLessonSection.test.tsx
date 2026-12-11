@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { WrittenLessonSection } from '@/components/WrittenLessonSection'
 import type { WrittenLesson } from '@/lib/api'
@@ -34,16 +35,27 @@ describe('WrittenLessonSection', () => {
     Object.values(api).forEach((fn) => fn.mockReset())
   })
 
+  it('shows at once the lesson already read when coming back to the chapter, without asking again', async () => {
+    api.getWrittenLesson.mockResolvedValue({ exists: true, markdown: '## Ideea pe scurt\n\nAdunăm numere.' })
+    const first = renderWithQuery(<WrittenLessonSection chapterId={1} teacher={false} />)
+    expect(await screen.findByText('Adunăm numere.')).toBeInTheDocument()
+    first.unmount()
+
+    renderWithQuery(<WrittenLessonSection chapterId={1} teacher={false} />, { client: first.client })
+    expect(screen.getByText('Adunăm numere.')).toBeInTheDocument()
+    expect(api.getWrittenLesson).toHaveBeenCalledTimes(1)
+  })
+
   it('shows a student the approved lesson and nothing when there is none', async () => {
     api.getWrittenLesson.mockResolvedValue({ exists: true, markdown: '## Ideea pe scurt\n\nAdunăm numere.' })
-    const { unmount } = render(<WrittenLessonSection chapterId={1} teacher={false} />)
+    const { unmount } = renderWithQuery(<WrittenLessonSection chapterId={1} teacher={false} />)
 
     expect(await screen.findByText('Adunăm numere.')).toBeInTheDocument()
     expect(screen.queryByText(/Ciornă|Aprob/)).not.toBeInTheDocument()
     unmount()
 
     api.getWrittenLesson.mockResolvedValue({ exists: false })
-    render(<WrittenLessonSection chapterId={1} teacher={false} />)
+    renderWithQuery(<WrittenLessonSection chapterId={1} teacher={false} />)
     await waitFor(() => expect(api.getWrittenLesson).toHaveBeenCalledTimes(2))
     expect(screen.queryByRole('heading', { name: 'Lecția' })).not.toBeInTheDocument()
   })
@@ -51,7 +63,7 @@ describe('WrittenLessonSection', () => {
   it('lets the teacher review each claim with its sources and approve once the yellow ones are read', async () => {
     api.getWrittenLesson.mockResolvedValue(review())
     api.approveWrittenLesson.mockResolvedValue(undefined)
-    render(<WrittenLessonSection chapterId={1} teacher />)
+    renderWithQuery(<WrittenLessonSection chapterId={1} teacher />)
 
     expect(await screen.findByText('Ciornă: 0 roșii, 1 de citit. Elevii n-o văd.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Revizuiește afirmațiile' }))
@@ -75,7 +87,7 @@ describe('WrittenLessonSection', () => {
   it('keeps a lesson with a red claim from being approved until the teacher corrects the text', async () => {
     api.getWrittenLesson.mockResolvedValue(review({ status: 'flagged', redCount: 1, yellowCount: 0 }))
     api.editWrittenLesson.mockResolvedValue(undefined)
-    render(<WrittenLessonSection chapterId={1} teacher />)
+    renderWithQuery(<WrittenLessonSection chapterId={1} teacher />)
 
     expect(await screen.findByText(/1 roșie/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Aprobă lecția' })).toBeDisabled()
@@ -94,7 +106,7 @@ describe('WrittenLessonSection', () => {
   it('in the editor, „Adaugă o formulă” puts a formula block at the cursor and the count says what students can save', async () => {
     api.getWrittenLesson.mockResolvedValue(review({
       markdown: '## Formule și proprietăți\n\n- **Pitagora:** $a^2+b^2=c^2$\n\nSfârșit.' }))
-    render(<WrittenLessonSection chapterId={1} teacher />)
+    renderWithQuery(<WrittenLessonSection chapterId={1} teacher />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Corectează textul' }))
     expect(screen.getByText(/Elevii pot salva 1 formulă/)).toBeInTheDocument()
@@ -111,7 +123,7 @@ describe('WrittenLessonSection', () => {
   it('without a place chosen in the text, the formula block goes at the end of the formulas section', async () => {
     api.getWrittenLesson.mockResolvedValue(review({
       markdown: '## Ideea pe scurt\n\nText.\n\n## Formule și proprietăți\n\n- $a = b$\n\n## Greșeli frecvente\n\n- Una.' }))
-    render(<WrittenLessonSection chapterId={1} teacher />)
+    renderWithQuery(<WrittenLessonSection chapterId={1} teacher />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Corectează textul' }))
     fireEvent.click(screen.getByRole('button', { name: 'Adaugă o formulă' }))
