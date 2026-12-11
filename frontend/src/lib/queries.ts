@@ -2,6 +2,7 @@ import { queryOptions, useInfiniteQuery, useMutation, useQueries, useQuery, type
 import { useCallback } from 'react'
 import {
   getAccount,
+  getAiImport,
   getAiGradingSettings,
   getAiImportSettings,
   getAssignmentStatus,
@@ -24,6 +25,7 @@ import {
   getMyStudyPlan,
   getMessagingSettings,
   getNotificationPreferences,
+  getPaperPrint,
   getPrincipalClass,
   getPushPublicKey,
   getQuiz,
@@ -33,6 +35,7 @@ import {
   getStudentQuizzes,
   getTutorSettings,
   listActiveUsers,
+  listAiImports,
   listAssignments,
   listAttemptsForGrading,
   listBooks,
@@ -56,6 +59,7 @@ import {
   listSessions,
   listSharedQuizIds,
   listStudentRows,
+  type AiImport,
   type AuditQuery,
   type MyAttemptDto,
   type OfferedQuiz,
@@ -158,6 +162,32 @@ export const useReviewSession = () =>
   useQuery({ queryKey: queryKeys.student.reviewSession(), queryFn: () => getReviewToday(), ...SESSION }, useAppQueryClient())
 export const useFormulaDrill = () =>
   useQuery({ queryKey: queryKeys.formulas.drill(), queryFn: () => getFormulaDrill(), ...SESSION }, useAppQueryClient())
+/**
+ * A print page's data, read once like a session: the page opens the print dialog when it arrives, so a refetch after
+ * the dialog closes (the window gets its focus back) would print a second time. `load` comes from the page (a print
+ * may need more than one call, or QR codes that only that page loads).
+ */
+export const usePrintData = <T,>(queryKey: QueryKey, load: () => Promise<T>) =>
+  useQuery({ queryKey, queryFn: load, ...SESSION }, useAppQueryClient())
+
+// --- „Din poze (AI)” and the paper sheets ---
+export const useAiImports = () =>
+  useQuery({ queryKey: queryKeys.aiImports.recent(), queryFn: () => listAiImports() }, useAppQueryClient())
+const stillReading = (ai: AiImport | undefined) => ai?.status === 'QUEUED' || ai?.status === 'RUNNING'
+/**
+ * One reading: asked again every `pollMs` while the pages are still being read (on in a background tab too, as the
+ * teacher may wait elsewhere), then left alone - the review below it is the teacher's draft, a session.
+ */
+export const useAiImport = (id: number, pollMs: number) =>
+  useQuery({
+    queryKey: queryKeys.aiImports.detail(id),
+    queryFn: () => getAiImport(id),
+    ...SESSION,
+    refetchInterval: (query) => (stillReading(query.state.data) ? pollMs : false),
+    refetchIntervalInBackground: true,
+  }, useAppQueryClient())
+export const usePaperPrint = (printId: number) =>
+  useQuery({ queryKey: queryKeys.papers.print(printId), queryFn: () => getPaperPrint(printId) }, useAppQueryClient())
 
 // --- Formula sheet and simulations ---
 export const useFormulaSheet = () =>
@@ -169,9 +199,9 @@ export const useSelfGradeSheet = (attemptId: number) =>
     useAppQueryClient())
 
 // --- What the server has switched on (a button just stays hidden while unknown or on an error) ---
-export const useAiImportOn = () =>
+export const useAiImportSettings = () =>
   useQuery({ queryKey: queryKeys.settings.aiImport(), queryFn: () => getAiImportSettings() }, useAppQueryClient())
-    .data?.enabled ?? false
+export const useAiImportOn = () => useAiImportSettings().data?.enabled ?? false
 export const useAiGradingOn = () =>
   useQuery({ queryKey: queryKeys.settings.aiGrading(), queryFn: () => getAiGradingSettings() }, useAppQueryClient())
     .data?.enabled ?? false

@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { LoadingRows } from '@/components/LoadingCards'
 import { useParams, useSearchParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { MathContent } from '@/components/MathContent'
 import { getPaperPrint, getPrintVariant, questionImageUrl, type PrintVariant, type PrintVariantItem } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { usePrintData } from '@/lib/queries'
+import { queryKeys } from '@/lib/queryKeys'
 import { paperUrl, sectionHeadings, SPACE_MM } from '@/lib/paperPrint'
 import { usePageTitle } from '@/lib/usePageTitle'
 
@@ -26,32 +28,24 @@ export function PrintTestPage() {
   const withQr = params.get('qr') !== '0'
   const school = params.get('scoala') ?? ''
   const date = formatDate(params.get('data'))
-  const [variants, setVariants] = useState<PrintVariant[] | null>(null)
-  const [qrs, setQrs] = useState<Record<string, string>>({})
-  const [error, setError] = useState<string | null>(null)
   usePageTitle(barem ? 'Barem' : 'Tipărește testul')
 
-  useEffect(() => {
-    const id = Number(printId)
-    let cancelled = false
-    getPaperPrint(id)
-      .then((info) => Promise.all(info.letters.map((letter) => getPrintVariant(id, letter))))
-      .then(async (list) => {
-        if (cancelled) return
-        if (withQr && !barem) {
-          const codes: Record<string, string> = {}
-          for (const v of list) {
-            codes[v.letter] = await QRCode.toDataURL(paperUrl(window.location.origin, v.token, v.letter), { margin: 1, width: 160 })
-          }
-          if (!cancelled) setQrs(codes)
-        }
-        if (!cancelled) setVariants(list)
-      })
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-    return () => {
-      cancelled = true
+  const id = Number(printId)
+  const qr = withQr && !barem
+  const sheets = usePrintData(queryKeys.print.test(id, qr), async (): Promise<{ variants: PrintVariant[]; qrs: Record<string, string> }> => {
+    const info = await getPaperPrint(id)
+    const variants = await Promise.all(info.letters.map((letter) => getPrintVariant(id, letter)))
+    const qrs: Record<string, string> = {}
+    if (qr) {
+      for (const v of variants) {
+        qrs[v.letter] = await QRCode.toDataURL(paperUrl(window.location.origin, v.token, v.letter), { margin: 1, width: 160 })
+      }
     }
-  }, [printId, withQr, barem])
+    return { variants, qrs }
+  })
+  const variants = sheets.data?.variants ?? null
+  const qrs = sheets.data?.qrs ?? {}
+  const error = sheets.error ? errorMessage(sheets.error) : null
 
   useEffect(() => {
     if (!variants) return

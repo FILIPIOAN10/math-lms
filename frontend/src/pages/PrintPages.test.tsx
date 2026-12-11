@@ -1,4 +1,6 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
+import { focusManager } from '@tanstack/react-query'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -58,7 +60,7 @@ const result = (over: Partial<AttemptResultViewDto> = {}): AttemptResultViewDto 
 })
 
 function at(path: string, pattern: string, element: React.ReactElement) {
-  return render(
+  return renderWithQuery(
     <MemoryRouter initialEntries={[path]}>
       <Routes><Route path={pattern} element={element} /></Routes>
     </MemoryRouter>,
@@ -97,6 +99,26 @@ describe('print pages', () => {
       await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1), { timeout: 2000 })
     })
 
+    it('prints once: coming back from the print dialog neither reloads the reports nor prints again', async () => {
+      api.listClassReports.mockResolvedValue([{ studentId: 4 }])
+      api.previewReport.mockResolvedValueOnce(report(4, 'Ana Pop')).mockResolvedValue(report(4, 'Ana Pop (nou)'))
+      const { client } = page()
+      await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1), { timeout: 2000 })
+
+      // a save elsewhere marks everything stale, then the window gets its focus back from the dialog
+      await act(async () => {
+        await client.invalidateQueries({ refetchType: 'none' })
+        focusManager.setFocused(false)
+        focusManager.setFocused(true)
+      })
+      focusManager.setFocused(undefined)
+      await act(() => new Promise((r) => setTimeout(r, 700)))
+
+      expect(api.listClassReports).toHaveBeenCalledTimes(1)
+      expect(print).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('print-reports')).not.toHaveTextContent('(nou)')
+    })
+
     it('a class without reports says so and prints nothing', async () => {
       api.listClassReports.mockResolvedValue([])
       page()
@@ -123,7 +145,7 @@ describe('print pages', () => {
         ],
         dueToday: 0, classSheet: 0,
       })
-      render(<FormulaSheetPrintPage />)
+      renderWithQuery(<FormulaSheetPrintPage />)
 
       expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Fișa de formule – Pop – EN')
       const chapters = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
@@ -135,12 +157,12 @@ describe('print pages', () => {
     it('without a name the title has no dash, and a failed load shows why', async () => {
       auth.value = { user: null }
       api.getFormulaSheet.mockResolvedValueOnce({ entries: [], dueToday: 0, classSheet: 0 })
-      const { unmount } = render(<FormulaSheetPrintPage />)
+      const { unmount } = renderWithQuery(<FormulaSheetPrintPage />)
       expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/^Fișa de formule – EN$/)
       unmount()
 
       api.getFormulaSheet.mockRejectedValue(new ApiError(500, 'Fișa nu s-a încărcat.'))
-      render(<FormulaSheetPrintPage />)
+      renderWithQuery(<FormulaSheetPrintPage />)
       expect(await screen.findByText(/Fișa nu s-a încărcat/)).toBeInTheDocument()
     })
   })

@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { LoadingRows } from '@/components/LoadingCards'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { ProgressReportView } from '@/components/reports/ProgressReportView'
-import { listClassReports, previewReport, type ProgressReport } from '@/lib/api'
+import { listClassReports, previewReport } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { usePrintData } from '@/lib/queries'
+import { queryKeys } from '@/lib/queryKeys'
 import { usePageTitle } from '@/lib/usePageTitle'
 
 /** 7.4 „Descarcă toate”: every student's report on its own A4 page, then the print dialog (save as PDF or print). */
@@ -13,20 +15,13 @@ export function PrintReportsPage() {
   const [params] = useSearchParams()
   const from = params.get('from') ?? ''
   const to = params.get('to') ?? ''
-  const [reports, setReports] = useState<ProgressReport[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
   usePageTitle('Rapoarte pentru ședință')
-
-  useEffect(() => {
-    let cancelled = false
-    listClassReports(classId, from, to)
-      .then((rows) => Promise.all(rows.map((row) => previewReport(classId, row.studentId, from, to))))
-      .then((list) => !cancelled && setReports(list))
-      .catch((e) => !cancelled && setError(errorMessage(e)))
-    return () => {
-      cancelled = true
-    }
-  }, [classId, from, to])
+  const loaded = usePrintData(queryKeys.print.reports(classId, from, to), async () => {
+    const rows = await listClassReports(classId, from, to)
+    return Promise.all(rows.map((row) => previewReport(classId, row.studentId, from, to)))
+  })
+  const reports = loaded.data ?? null
+  const error = loaded.error ? errorMessage(loaded.error) : null
 
   useEffect(() => {
     if (!reports || reports.length === 0) return

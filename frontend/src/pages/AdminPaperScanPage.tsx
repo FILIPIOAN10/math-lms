@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { LoadingCards } from '@/components/LoadingCards'
 import { ErrorState } from '@/components/ErrorState'
@@ -9,16 +9,16 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import {
   attemptPhotoUrl,
   choosePaperOptionAsTeacher,
-  getPaperPrint,
   scanPaperFor,
   submitPaperAsTeacher,
   uploadPaperPageAsTeacher,
   type PaperAttempt,
-  type PaperPrintInfo,
   type PrintRosterRow,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { printPageUrl } from '@/lib/paperPrint'
+import { usePaperPrint, useRefresh } from '@/lib/queries'
+import { queryKeys } from '@/lib/queryKeys'
 import { toast } from '@/lib/toast'
 import { usePageTitle } from '@/lib/usePageTitle'
 
@@ -29,18 +29,16 @@ import { usePageTitle } from '@/lib/usePageTitle'
 export function AdminPaperScanPage() {
   const { printId } = useParams()
   const id = Number(printId)
-  const [info, setInfo] = useState<PaperPrintInfo | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const refresh = useRefresh()
+  const infoQuery = usePaperPrint(id)
+  const info = infoQuery.data
+  // a refused scan start says why here; a list that does not load (or reload) is the query's own error
+  const [actionError, setError] = useState<string | null>(null)
+  const error = actionError ?? (infoQuery.error ? errorMessage(infoQuery.error) : null)
   const [scanning, setScanning] = useState<PaperAttempt | null>(null)
   usePageTitle('Scanez lucrările clasei')
 
-  const reload = useCallback(() => {
-    getPaperPrint(id).then(setInfo).catch((e) => setError(errorMessage(e)))
-  }, [id])
-
-  useEffect(() => {
-    reload()
-  }, [reload])
+  const reload = () => void refresh(queryKeys.papers.print(id))
 
   const [starting, setStarting] = useState(false)
   async function start(row: PrintRosterRow, letter: string) {

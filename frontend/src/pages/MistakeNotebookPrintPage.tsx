@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
 import { MistakeCard } from '@/components/mistakes/MistakeCard'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { getMistakeNotebook, type MistakeNotebook } from '@/lib/api'
+import { getMistakeNotebook } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { usePrintData } from '@/lib/queries'
+import { queryKeys } from '@/lib/queryKeys'
 import { chapterHeading } from '@/lib/mistakeNotebook'
 import { usePageTitle } from '@/lib/usePageTitle'
 
@@ -14,12 +15,9 @@ import { usePageTitle } from '@/lib/usePageTitle'
  */
 export function MistakeNotebookPrintPage() {
   usePageTitle('Caietul de greșeli – tipar')
-  const [notebook, setNotebook] = useState<MistakeNotebook | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    getMistakeNotebook('open').then(setNotebook).catch((e) => setError(errorMessage(e)))
-  }, [])
+  const loaded = usePrintData(queryKeys.print.mistakes(), () => getMistakeNotebook('open'))
+  const notebook = loaded.data
+  const error = loaded.error ? errorMessage(loaded.error) : null
 
   return (
     <div className="print-sheet mx-auto max-w-[210mm] space-y-4 p-4">

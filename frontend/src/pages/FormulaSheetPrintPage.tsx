@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { LoadingRows } from '@/components/LoadingCards'
 import { MathContent } from '@/components/MathContent'
 import { useAuth } from '@/context/AuthContext'
-import { getFormulaSheet, type FormulaSheet } from '@/lib/api'
+import { getFormulaSheet } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { usePrintData } from '@/lib/queries'
+import { queryKeys } from '@/lib/queryKeys'
 import { groupByChapter } from '@/lib/formulaSheet'
 import { usePageTitle } from '@/lib/usePageTitle'
 
@@ -11,12 +13,9 @@ import { usePageTitle } from '@/lib/usePageTitle'
 export function FormulaSheetPrintPage() {
   usePageTitle('Fișa de formule')
   const { user } = useAuth()
-  const [sheet, setSheet] = useState<FormulaSheet | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    getFormulaSheet().then(setSheet).catch((e) => setError(errorMessage(e)))
-  }, [])
+  const loaded = usePrintData(queryKeys.print.formulas(), () => getFormulaSheet())
+  const sheet = loaded.data ?? null
+  const error = loaded.error ? errorMessage(loaded.error) : null
 
   useEffect(() => {
     if (!sheet) return

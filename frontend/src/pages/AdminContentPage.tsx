@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
@@ -32,9 +32,6 @@ import {
   deleteExercise,
   enrollStudent,
   listActiveUsers,
-  listBooks,
-  listChapters,
-  listExercises,
   listRoster,
   moveChapter,
   unenroll,
@@ -51,7 +48,7 @@ import {
   type Exercise,
   type SchoolClass,
 } from '@/lib/api'
-import { useActiveUsers, useClassSummaries, useClasses, useRefresh } from '@/lib/queries'
+import { useActiveUsers, useBooks, useClassSummaries, useClasses, useContentChapters, useExercises, useRefresh } from '@/lib/queries'
 import { queryKeys } from '@/lib/queryKeys'
 import { PageHeader } from '@/components/PageHeader'
 import { useConfirm } from '@/components/useConfirm'
@@ -363,17 +360,22 @@ export function AdminContentPage() {
   // Classes ticked on the left, for one delete of several.
   const [selectedClasses, setSelectedClasses] = useState<Set<number>>(new Set())
   const [cls, setCls] = useState<SchoolClass | null>(null)
-  const [books, setBooks] = useState<Book[]>([])
   const [book, setBook] = useState<Book | null>(null)
-  const [chapters, setChapters] = useState<Chapter[]>([])
   const [chapter, setChapter] = useState<Chapter | null>(null)
-  const [exercises, setExercises] = useState<Exercise[]>([])
-  // the class's books, chapters and exercises still load on each step down (below)
-  const [stepLoading, setLoading] = useState(false)
-  const loading = classesQuery.isPending || stepLoading
+  // the opened class's books, the opened book's chapters, the opened chapter's exercises: each level stays cached, the
+  // same as on „Conținut” (a change here shows there too)
+  const booksQuery = useBooks(cls?.id ?? null)
+  const chaptersQuery = useContentChapters(book?.id ?? null)
+  const exercisesQuery = useExercises(chapter?.id ?? null)
+  const books: Book[] = booksQuery.data ?? []
+  const chapters: Chapter[] = chaptersQuery.data ?? []
+  const exercises: Exercise[] = exercisesQuery.data ?? []
+  // the deepest level open is the one on screen
+  const step = chapter ? exercisesQuery : book ? chaptersQuery : cls ? booksQuery : null
+  const loading = classesQuery.isPending || (step?.isPending ?? false)
   const [error, setError] = useState<string | null>(null)
   const [dialog, setDialog] = useState<Dialogs>(null)
-  const [stepError, setLoadError] = useState<string | null>(null)
+  const stepError = step?.error && !step.data ? errorMessage(step.error) : null
   const loadError = stepError ?? (classesQuery.error && !classesQuery.data ? errorMessage(classesQuery.error) : null)
 
   // the per-class numbers and the teacher list are extras: the classes still show, but the page says what is missing
@@ -394,46 +396,22 @@ export function AdminContentPage() {
       setError(errorMessage(e))
     }
   }
-  const reloadBooks = () => (cls ? listBooks(cls.id).then(setBooks) : Promise.resolve())
-  const reloadChapters = () => (book ? listChapters(book.id).then(setChapters) : Promise.resolve())
-  const reloadExercises = () => (chapter ? listExercises(chapter.id).then(setExercises) : Promise.resolve())
+  const reloadBooks = () => (cls ? refresh(queryKeys.content.books(cls.id)) : Promise.resolve())
+  const reloadChapters = () => (book ? refresh(queryKeys.content.chapters(book.id)) : Promise.resolve())
+  const reloadExercises = () => (chapter ? refresh(queryKeys.content.exercises(chapter.id)) : Promise.resolve())
 
-  // only the latest opened class/book/chapter may fill the lists: a slower earlier answer is dropped
-  const latest = useRef(0)
-  async function loadInto<T>(promise: Promise<T>, apply: (v: T) => void) {
-    const mine = ++latest.current
-    setLoadError(null)
-    setLoading(true)
-    try {
-      const value = await promise
-      if (latest.current === mine) apply(value)
-    } catch (e) {
-      if (latest.current === mine) setLoadError(errorMessage(e))
-    } finally {
-      if (latest.current === mine) setLoading(false)
-    }
-  }
-
+  // each level is its own query (keyed by the id), so a slower answer for an earlier pick never fills the lists
   function openClass(c: SchoolClass) {
     setCls(c)
     setBook(null)
     setChapter(null)
-    setBooks([])
-    setChapters([])
-    setExercises([])
-    void loadInto(listBooks(c.id), setBooks)
   }
   function openBook(b: Book) {
     setBook(b)
     setChapter(null)
-    setChapters([])
-    setExercises([])
-    void loadInto(listChapters(b.id), setChapters)
   }
   function openChapter(ch: Chapter) {
     setChapter(ch)
-    setExercises([])
-    void loadInto(listExercises(ch.id), setExercises)
   }
 
   async function removeWithConfirm(label: string, run: () => Promise<void>, reload: () => Promise<unknown>) {

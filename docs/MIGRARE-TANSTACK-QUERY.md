@@ -2,14 +2,16 @@
 
 Stare la 11 decembrie 2026. Commit-uri: `c1a0021` (lotul 1), `1acc44e` (lotul 2), `67c8f1a` (lotul 3: Cont, Jurnal,
 Rapoarte, Școli, Culegere, Calendar), `b4c2751` (lotul 4: Lecțiile EN, Exersarea pe capitol, Conținut, Directorul:
-clasa) și lotul 5 (Recapitularea zilnică, Simulările, Foile de formule).
+clasa), `8b11b51` (lotul 5: Recapitularea zilnică, Simulările, Foile de formule) și lotul 6 (Scanarea foilor, „Din
+poze (AI)”, paginile de tipărit, editorul de clase, Planul EN). Toate paginile au trecut; rămân componentele și
+fișierele pe `useCached`.
 
 ## Ce ai tu de făcut
 
 Nimic de scris în cod. Lista de mai jos e munca rămasă pentru Claude, în loturi de câte 5–6 pagini; fiecare lot
 iese ca un commit separat, cu testele lui. Tu decizi doar:
 
-- când continuăm cu lotul următor (spune „continuă cu lotul 6”);
+- când continuăm cu lotul următor (spune „continuă cu lotul 7”: componentele meniului);
 - după fiecare deploy, te uiți în aplicație la paginile din lotul acela (se încarcă, iar la întoarcere apar imediat).
 
 ## Ce e gata
@@ -26,7 +28,9 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
   ei (profesor), Legături automate (cu ciornă până la „Salvează”), Exersarea pe capitol, Conținut (clasă → carte →
   capitol, fiecare nivel în cache), Directorul: clasa; din lotul 5: Recapitularea zilnică (coada e o sesiune),
   Simulare EN și autocorectarea (punctajele pornesc de la zero pe altă lucrare), Fișa de formule (nota salvată intră și
-  în cache) și „Repetă” (sesiune).
+  în cache) și „Repetă” (sesiune); din lotul 6: Scanarea foilor, „Din poze (AI)” (citirea se urmărește cu
+  `refetchInterval` până e gata, și după o verificare eșuată), cele 4 pagini de tipărit (citite o dată), editorul de
+  clase (cărți, capitole, exerciții: aceleași chei ca la Conținut) și Planul EN (același cache cu Acasă).
 
 ## Reguli pentru paginile care urmează
 
@@ -46,13 +50,17 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
    O rundă nouă = o cheie nouă (de ex. `practice.round(capitol, runda)`), nu o reîmprospătare. Opțiunile stau o
    singură dată în `lib/queries.ts` (`SESSION`); când pagina însăși cere din nou (capătul cozii), `refetch()`.
    Sesiunea are cheia ei, separată de numărul afișat pe Acasă (`student.reviewSession` față de `student.review`).
+   O pagină de tipărit e tot o citire o singură dată (`usePrintData`): deschide dialogul de tipărire când sosesc
+   datele, așa că o reîmprospătare la întoarcerea din dialog ar tipări din nou.
+8. Ceva ce se urmărește până se termină (o citire AI): `refetchInterval` care întoarce `false` când e gata, nu un
+   `setTimeout` scris de mână.
 
 ## Ce rămâne
 
-### Pagini care încă încarcă manual (6)
+### Pagini care încă încarcă manual (0)
 
-Lotul 6 propus: Scanarea foilor, „Din poze (AI)”, paginile de tipărit. După el rămân doar componentele și paginile
-pe `useCached`.
+Toate paginile au trecut. Lotul 7 propus: meniul (`AppShell`, `NotificationBell`, `CommandPalette`), cerut pe fiecare
+pagină.
 
 - [x] Lecțiile EN — `EnChapterPage`, `AdminEnChapterPage`, `AdminEnChapterSlotsPage` (lotul 4)
 - [x] Exersarea pe capitol — `ChapterPracticePage` (lotul 4)
@@ -61,21 +69,23 @@ pe `useCached`.
 - [x] Recapitularea zilnică — `ReviewPage` (lotul 5)
 - [x] Simulările — `SimulationIntroPage`, `SimulationSelfGradePage` (lotul 5)
 - [x] Foile de formule — `FormulaSheetPage`, `FormulaDrillPage` (lotul 5)
-- [ ] Scanarea foilor — `AdminPaperScanPage`
-- [ ] „Din poze (AI)” — `AdminAiImportPage` (are citiri care se urmăresc până se termină)
-- [ ] Paginile de tipărit — `PrintTestPage`, `PrintReportsPage`, `FormulaSheetPrintPage`, `MistakeNotebookPrintPage`
+- [x] Scanarea foilor — `AdminPaperScanPage` (lotul 6)
+- [x] „Din poze (AI)” — `AdminAiImportPage` (lotul 6)
+- [x] Paginile de tipărit — `PrintTestPage`, `PrintReportsPage`, `FormulaSheetPrintPage`, `MistakeNotebookPrintPage` (lotul 6)
+- [x] Clase, editorul profesorului — `AdminContentPage`: cărțile, capitolele, exercițiile (lotul 6; lista claselor din lotul 2)
+- [x] Planul EN — `StudyPlanPage` (lotul 6)
 
-### Componente care încă încarcă manual (39)
+### Componente care încă încarcă manual (~30)
 
 Cele mai folosite întâi: meniul (`AppShell`, `NotificationBell`, `CommandPalette`: contoarele cerute pe fiecare
 pagină), apoi `PendingAccountsCard`, `AdminInviteCard`, `Gamification`, `MistakeSummaries`, `QuizStudentsPanel`,
 `QuestionBankBrowser`, `StudentStudyPlanSection`, `SimulationsSection`, restul dialogurilor.
 
-### Pagini pe `useCached` de trecut pe cheile pe domenii (29 de fișiere)
+### Pagini pe `useCached` de trecut pe cheile pe domenii (25 de fișiere)
 
 Merg deja pe TanStack Query, dar cu chei de tip text (`['cached', 'home:student']`), așa că o salvare din alt
 domeniu nu le poate reîmprospăta țintit. De trecut pe hook-uri din `lib/queries.ts`: Corectură, Pe capitole, Mesaje,
-Statistici test, Fișa elevului, Rezultatul lucrării, Caietul de greșeli, paginile părintelui, Planul EN, Progresul,
+Statistici test, Fișa elevului, Rezultatul lucrării, Caietul de greșeli, paginile părintelui, Progresul,
 Greșeli tipice și celelalte.
 
 ## Nu le mutăm

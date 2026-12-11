@@ -38,6 +38,23 @@ export const queryKeys = {
     all: ['practice'] as const,
     round: (chapterId: number, round: number) => ['practice', chapterId, round] as const,
   },
+  /** A print page's data: read once when it opens (see usePrintData). */
+  print: {
+    all: ['print'] as const,
+    test: (printId: number, withQr: boolean) => ['print', 'test', printId, withQr] as const,
+    reports: (classId: number, from: string, to: string) => ['print', 'reports', classId, from, to] as const,
+    formulas: () => ['print', 'formulas'] as const,
+    mistakes: () => ['print', 'mistakes'] as const,
+  },
+  papers: {
+    all: ['papers'] as const,
+    print: (printId: number) => ['papers', 'print', printId] as const,
+  },
+  aiImports: {
+    all: ['aiImports'] as const,
+    recent: () => ['aiImports', 'recent'] as const,
+    detail: (id: number) => ['aiImports', 'detail', id] as const,
+  },
   formulas: {
     all: ['formulas'] as const,
     sheet: () => ['formulas', 'sheet'] as const,

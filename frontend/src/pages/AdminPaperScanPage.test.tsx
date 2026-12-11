@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -27,7 +28,7 @@ const paper: PaperAttempt = {
 }
 
 function renderPage() {
-  render(
+  renderWithQuery(
     <MemoryRouter initialEntries={['/admin/prints/9/scan']}>
       <Routes><Route path="/admin/prints/:printId/scan" element={<AdminPaperScanPage />} /></Routes>
     </MemoryRouter>,

@@ -1,9 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminAiImportPage } from '@/pages/AdminAiImportPage'
-import type { AiImport } from '@/lib/api'
+import { ApiError, type AiImport } from '@/lib/api'
 
 const api = vi.hoisted(() => ({
   getAiImportSettings: vi.fn(),
@@ -70,7 +71,7 @@ function Where() {
 }
 
 function renderAt(path: string) {
-  return render(
+  return renderWithQuery(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/admin/quizzes/ai-import" element={<><AdminAiImportPage /><Where /></>} />
@@ -248,6 +249,23 @@ describe('AdminAiImportPage', () => {
     expect(await screen.findByText('Se citește pagina...')).toBeInTheDocument()
     expect(await screen.findAllByTestId('ai-draft', {}, { timeout: 4000 })).toHaveLength(2)
   })
+
+  it('keeps checking past a failed check while the pages are read, and stops once the questions are there', async () => {
+    api.getAiImport
+      .mockResolvedValueOnce(done({ status: 'RUNNING', items: null }))
+      .mockRejectedValueOnce(new ApiError(502, 'Serverul nu răspunde.'))
+      .mockResolvedValue(done())
+    renderAt('/admin/quizzes/ai-import/5')
+
+    expect(await screen.findByText('Se citește pagina...')).toBeInTheDocument()
+    expect(await screen.findByText('Serverul nu răspunde.', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(await screen.findAllByTestId('ai-draft', {}, { timeout: 3000 })).toHaveLength(2)
+    expect(screen.queryByText('Serverul nu răspunde.')).not.toBeInTheDocument()
+
+    // read: nothing more is asked while the teacher checks the questions
+    await new Promise((r) => setTimeout(r, 2300))
+    expect(api.getAiImport).toHaveBeenCalledTimes(3)
+  }, 12_000)
 
   it("keeps the teacher's corrections through a refresh, and can start again from the AI's reading", async () => {
     const user = userEvent.setup()

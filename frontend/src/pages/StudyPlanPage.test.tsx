@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -63,7 +64,7 @@ const withDone = (...types: StudyPlanItem['type'][]) => {
 }
 
 function renderPage() {
-  return render(<MemoryRouter><StudyPlanPage /></MemoryRouter>)
+  return renderWithQuery(<MemoryRouter><StudyPlanPage /></MemoryRouter>)
 }
 
 describe('StudyPlanPage', () => {
@@ -173,6 +174,19 @@ describe('StudyPlanPage', () => {
     await userEvent.click(screen.getByRole('button', { name: '9,50' }))
 
     expect(api.setMyEnGoal).toHaveBeenCalledWith(9.5)
+    expect(await screen.findByTestId('study-plan-goal-line')).toHaveTextContent('ținta 9,50')
+    expect(screen.getByRole('button', { name: '9,50' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('a new target is still there when the student comes back to the plan', async () => {
+    api.getMyStudyPlan.mockResolvedValue(plan()) // the server's plan from before the change
+    api.setMyEnGoal.mockResolvedValue(plan({ target: 9.5 }))
+    const { client, unmount } = renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: '9,50' }))
+    expect(await screen.findByTestId('study-plan-goal-line')).toHaveTextContent('ținta 9,50')
+    unmount()
+
+    renderWithQuery(<MemoryRouter><StudyPlanPage /></MemoryRouter>, { client })
     expect(await screen.findByTestId('study-plan-goal-line')).toHaveTextContent('ținta 9,50')
     expect(screen.getByRole('button', { name: '9,50' })).toHaveAttribute('aria-pressed', 'true')
   })

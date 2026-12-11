@@ -1,6 +1,5 @@
 import { Page } from '@/components/Page'
-import { useEffect, useId, useState, type FormEvent } from 'react'
-import { useCached } from '@/lib/useCached'
+import { useId, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -10,9 +9,12 @@ import { LoadingCards } from '@/components/LoadingCards'
 import { PageHeader } from '@/components/PageHeader'
 import { HomeSection } from '@/components/home/HomeBits'
 import { StudyPlanView } from '@/components/StudyPlanView'
-import { getMyStudyPlan, getReviewToday, setMyEnGoal, type StudyPlan } from '@/lib/api'
+import { setMyEnGoal, type StudyPlan } from '@/lib/api'
 import { formatGrade } from '@/lib/enPrediction'
 import { errorMessage } from '@/lib/errors'
+import { useMyStudyPlan, useReviewToday } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { parseTarget, TARGET_CHOICES, type ReviewStatus } from '@/lib/studyPlan'
 
 /**
@@ -21,20 +23,16 @@ import { parseTarget, TARGET_CHOICES, type ReviewStatus } from '@/lib/studyPlan'
  * to the exam - all worked out by the server from their answers and the steps they did, so it moves as they practise.
  */
 export function StudyPlanPage() {
-  // shown at once on the way back, then refreshed (lib/useCached); a plan saved here wins until the page is left
-  const cached = useCached<StudyPlan>('study-plan', getMyStudyPlan)
-  const [saved, setPlan] = useState<StudyPlan | null>(null)
-  const plan = saved ?? cached.data
-  const loadError = cached.error && !plan ? errorMessage(cached.error) : null
+  // the same cache as the home page's plan: shown at once on the way back, then refreshed
+  const client = useAppQueryClient()
+  const planQuery = useMyStudyPlan(true)
+  const plan = planQuery.data
+  const loadError = planQuery.error && !plan ? errorMessage(planQuery.error) : null
+  // a new target comes back with the plan worked out again: it goes into the cache, so the home page has it too
+  const setPlan = (next: StudyPlan) => client.setQueryData(queryKeys.student.studyPlan(), next)
   // "Azi" offers the review only while it has questions left today (null = could not be read: offered anyway).
-  const [review, setReview] = useState<ReviewStatus>(undefined)
-  useEffect(() => {
-    let cancelled = false
-    getReviewToday().then((r) => !cancelled && setReview(r)).catch(() => !cancelled && setReview(null))
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  const reviewQuery = useReviewToday()
+  const review: ReviewStatus = reviewQuery.data ?? (reviewQuery.isError ? null : undefined)
 
   return (
     <Page width="read">

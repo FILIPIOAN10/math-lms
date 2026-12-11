@@ -17,18 +17,10 @@ import {
   createAiImport,
   createQuizFromAiImport,
   discardAiImport,
-  getAiImport,
-  getAiGradingSettings,
-  getAiImportSettings,
-  listAiImports,
-  listChapterOptions,
-  listEnChapters,
   type EnChapterSummary,
-  listClasses,
   publishAndAssign,
   retryAiImport,
   type AiImport,
-  type AiImportSettings,
   type ChapterOption,
   type QuizItemType,
   type SchoolClass,
@@ -42,6 +34,11 @@ import { FigureCropEditor } from '@/components/FigureCropEditor'
 import { PhotoCrop } from '@/components/PhotoCrop'
 import { defaultHomeworkDue, localInputToIso } from '@/lib/assignments'
 import { errorMessage } from '@/lib/errors'
+import {
+  useAiGradingOn, useAiImport, useAiImportSettings, useAiImports, useChapterOptions, useClasses, useEnChapters,
+} from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { formatDate, optionLetter, roCount } from '@/lib/format'
 import { shrinkImage, UPLOAD_SIDE } from '@/lib/image'
 import { checkPhoto, PHOTO_PROBLEM_TEXT, type PhotoProblem } from '@/lib/photoCheck'
@@ -160,23 +157,19 @@ const crumbs = (last: string) => [{ label: 'Teste', to: '/admin/quizzes' }, { la
 export function AdminAiImportPage() {
   const { importId: importIdParam } = useParams<{ importId?: string }>()
   const importId = importIdParam === undefined ? null : Number(importIdParam)
-  const [classes, setClasses] = useState<SchoolClass[]>([])
-  const [chapters, setChapters] = useState<ChapterOption[]>([])
-  const [enChapters, setEnChapters] = useState<EnChapterSummary[]>([])
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    const fail = () => setFailed(true)
-    listClasses().then(setClasses).catch(fail)
-    listChapterOptions().then(setChapters).catch(fail)
-    listEnChapters().then(setEnChapters).catch(fail) // only the EN chapter choice is missing without it
-  }, [attempt])
+  const loads = [useClasses(), useChapterOptions(), useEnChapters()] as const
+  const [classesQuery, chaptersQuery, enQuery] = loads
+  const classes: SchoolClass[] = classesQuery.data ?? []
+  const chapters: ChapterOption[] = chaptersQuery.data ?? []
+  const enChapters: EnChapterSummary[] = enQuery.data ?? [] // only the EN chapter choice is missing without it
+  // said once the try is over; „Reîncearcă” asks again for what failed
+  const failed = loads.some((q) => q.isError && !q.isFetching)
+  const retryLoads = () => loads.forEach((q) => { if (q.isError) void q.refetch() })
 
   return (
     <Page width="read">
       {failed && (
-        <LoadFailed message="Clasele sau capitolele nu s-au încărcat." onRetry={() => { setFailed(false); setAttempt((n) => n + 1) }} />
+        <LoadFailed message="Clasele sau capitolele nu s-au încărcat." onRetry={retryLoads} />
       )}
       {importId === null
         ? <UploadView classes={classes} chapters={chapters} />
@@ -189,9 +182,11 @@ export function AdminAiImportPage() {
 
 function UploadView({ classes, chapters }: { classes: SchoolClass[]; chapters: ChapterOption[] }) {
   const navigate = useNavigate()
-  const [settings, setSettings] = useState<AiImportSettings | null>(null)
-  const [recent, setRecent] = useState<AiImport[]>([])
-  const [recentFailed, setRecentFailed] = useState(false)
+  const settingsQuery = useAiImportSettings()
+  const settings = settingsQuery.data ?? null
+  const recentQuery = useAiImports()
+  const recent: AiImport[] = recentQuery.data ?? []
+  const recentFailed = recentQuery.isError && !recentQuery.isFetching
   const [pages, setPages] = useState<File[]>([])
   const [classId, setClassId] = useState<number | null>(null)
   const [chapterId, setChapterId] = useState<number | null>(null)
@@ -203,10 +198,8 @@ function UploadView({ classes, chapters }: { classes: SchoolClass[]; chapters: C
   const gallery = useRef<HTMLInputElement>(null)
   const camera = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    getAiImportSettings().then(setSettings).catch((e) => setError(errorMessage(e)))
-    listAiImports().then(setRecent).catch(() => setRecentFailed(true))
-  }, [])
+  // the limits that do not load say why where the upload errors go
+  const shownError = error ?? (settingsQuery.error ? errorMessage(settingsQuery.error) : null)
 
   const previews = useMemo(() => pages.map((p) => (isPdf(p) ? '' : URL.createObjectURL(p))), [pages])
   useEffect(() => () => previews.forEach((url) => url && URL.revokeObjectURL(url)), [previews])
@@ -334,7 +327,7 @@ function UploadView({ classes, chapters }: { classes: SchoolClass[]; chapters: C
             <span>Pozele sunt doar pagini din manual sau culegere — fără lucrări ale elevilor, nume sau fețe.</span>
           </label>
 
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {shownError && <p role="alert" className="text-sm text-destructive">{shownError}</p>}
           <div className="flex flex-wrap items-center gap-3">
             <Button type="button" onClick={() => void send()}
                     disabled={busy || pages.length === 0 || !onlyTextbook || pages.length > leftToday}>
@@ -354,10 +347,7 @@ function UploadView({ classes, chapters }: { classes: SchoolClass[]; chapters: C
       {recentFailed && (
         <LoadFailed
           message="Citirile recente nu s-au încărcat."
-          onRetry={() => {
-            setRecentFailed(false)
-            listAiImports().then(setRecent).catch(() => setRecentFailed(true))
-          }}
+          onRetry={() => void recentQuery.refetch()}
         />
       )}
       {recent.length > 0 && (
@@ -392,31 +382,22 @@ function ImportView({ id, classes, chapters, enChapters }: {
 }) {
   const navigate = useNavigate()
   const { confirm, dialog: confirmDialog } = useConfirm()
-  const [ai, setAi] = useState<AiImport | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const client = useAppQueryClient()
+  // The first load at once, then one more every POLL_MS while the pages are still being read (lib/queries).
+  const aiQuery = useAiImport(id, POLL_MS)
+  const ai = aiQuery.data ?? null
+  const [actionError, setError] = useState<string | null>(null)
+  const error = actionError ?? (aiQuery.error ? errorMessage(aiQuery.error) : null)
   const [busy, setBusy] = useState(false)
 
   const waiting = ai === null || ai.status === 'QUEUED' || ai.status === 'RUNNING'
-  useEffect(() => {
-    if (!waiting) return
-    let cancelled = false
-    // The first load at once, then one more every POLL_MS while the pages are still being read.
-    const timer = setTimeout(() => {
-      getAiImport(id)
-        .then((next) => !cancelled && setAi(next))
-        .catch((e) => !cancelled && setError(errorMessage(e)))
-    }, ai === null ? 0 : POLL_MS)
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [id, ai, waiting])
 
   async function retry() {
     setBusy(true)
     setError(null)
     try {
-      setAi(await retryAiImport(id))
+      // back to QUEUED: the cached reading changes, and the polling starts again from it
+      client.setQueryData(queryKeys.aiImports.detail(id), await retryAiImport(id))
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -555,13 +536,8 @@ function Review({ ai, classes, chapters, enChapters, onDiscard }: {
   const [due, setDue] = useState(() => defaultHomeworkDue(Date.now()))
   // "Barem din poză (AI)" on Subiectul III problems: only when the server reads barems; the barem pages chosen once
   // stay here for every problem of the review (they are never uploaded whole, only the framed part).
-  const [baremOn, setBaremOn] = useState(false)
+  const baremOn = useAiGradingOn()
   const [baremPhotos, setBaremPhotos] = useState<File[]>([])
-  useEffect(() => {
-    let stopped = false
-    getAiGradingSettings().then((s) => { if (!stopped) setBaremOn(s.enabled) }).catch(() => {})
-    return () => { stopped = true }
-  }, [])
 
   const problems = draftProblems(drafts)
   const kept = drafts.filter((d) => d.include).length
