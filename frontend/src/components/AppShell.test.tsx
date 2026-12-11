@@ -1,4 +1,5 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -30,7 +31,7 @@ const user = (over: Partial<User>): User => ({
 })
 
 function renderShell(path = '/') {
-  return render(
+  return renderWithQuery(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<AppShell />}>
@@ -203,6 +204,24 @@ describe('AppShell', () => {
     renderShell()
     await waitFor(() => expect(api.listPendingUsers).toHaveBeenCalled())
     expect(within(nav()).getByRole('link', { name: 'Corectură' })).toBeInTheDocument()
+  })
+
+  it('a page change asks again only for a count that is old, not on every page', async () => {
+    auth.value.user = user({ role: 'ADMIN' })
+    api.listAttemptsForGrading.mockResolvedValue([{}, {}])
+    const { client } = renderShell()
+    expect(await within(nav()).findByRole('link', { name: 'Corectură, 2 lucrări de corectat' })).toBeInTheDocument()
+
+    await userEvent.click(within(nav()).getByRole('link', { name: /^Corectură/ }))
+    expect(await screen.findByText('pagina corectură')).toBeInTheDocument()
+    expect(api.listAttemptsForGrading).toHaveBeenCalledTimes(1)
+
+    // a save marks every answer old: the next page asks again, and the number follows
+    api.listAttemptsForGrading.mockResolvedValue([{}])
+    await act(() => client.invalidateQueries({ refetchType: 'none' }))
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Acasă' }))
+    expect(await within(nav()).findByRole('link', { name: 'Corectură, 1 lucrare de corectat' })).toBeInTheDocument()
+    expect(api.listAttemptsForGrading).toHaveBeenCalledTimes(2)
   })
 
   it('S3: shows the student how many new grades wait, and re-reads it when a result is opened', async () => {

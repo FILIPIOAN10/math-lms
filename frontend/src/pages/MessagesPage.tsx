@@ -26,7 +26,7 @@ import {
 } from '@/lib/api'
 import { useCommentSnippets } from '@/lib/useCommentSnippets'
 import { usePageTitle } from '@/lib/usePageTitle'
-import { isStaff } from '@/lib/roles'
+import { isStaff, NAV_COUNTS_CHANGED } from '@/lib/roles'
 import { errorMessage } from '@/lib/errors'
 import { formatDate, roCount } from '@/lib/format'
 import { useConfirm } from '@/components/useConfirm'
@@ -114,7 +114,10 @@ export function MessagesPage() {
     const key = `${conversationId}:${newest}`
     if (lastMarked.current === key) return
     lastMarked.current = key
-    await markConversationRead(conversationId).catch(() => { lastMarked.current = null })
+    // the menu's unread number drops now, not at the next page
+    await markConversationRead(conversationId)
+      .then(() => window.dispatchEvent(new Event(NAV_COUNTS_CHANGED)))
+      .catch(() => { lastMarked.current = null })
   }, [conversationId])
 
   useEffect(() => {

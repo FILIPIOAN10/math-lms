@@ -1,17 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Award, Bell, BookOpen, CalendarClock, CalendarRange, CheckCheck, FileCheck2, FileText, Inbox, Megaphone, MessageCircle, Sparkles, UserPlus, type LucideIcon } from 'lucide-react'
 import { Menu } from '@base-ui/react/menu'
 import { useLocation, useNavigate } from 'react-router-dom'
-import {
-  getUnreadNotificationCount,
-  listNotifications,
-  markAllNotificationsRead,
-  markNotificationRead,
-  type AppNotification,
-  type NotificationType,
-} from '@/lib/api'
+import { markAllNotificationsRead, markNotificationRead, type AppNotification, type NotificationType } from '@/lib/api'
 import { relativeTime, roCount } from '@/lib/format'
-import { NAV_COUNTS_CHANGED } from '@/lib/roles'
+import { useCountsFollowPages, useNotifications, useUnreadNotificationCount } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { cn } from '@/lib/utils'
 import { LoadingRows } from '@/components/LoadingCards'
 
@@ -32,44 +27,24 @@ const ICONS: Record<NotificationType, LucideIcon> = {
   REPORT_READY: FileText,
 }
 
+const UNREAD_KEYS = [queryKeys.notifications.unread()] as const
+
 /**
- * The unread number: read on every page change, when a page says a count changed (NAV_COUNTS_CHANGED), when the tab
- * comes back into view, and every minute while it is in view - never in a hidden tab. Only a hint: a failed call
- * keeps the last number.
+ * The unread number, from the shared cache: asked for every minute while the tab is in view (never in a hidden tab),
+ * when the tab comes back into view or the page changes once it is older than 30 s, and at once when a page says a
+ * count changed (NAV_COUNTS_CHANGED). Only a hint: a failed call keeps the last number. `setCount` shows a number
+ * before the server says it (a notification just read); `reload` asks the server again.
  */
 function useUnreadCount(pathname: string): [number, (n: number) => void, () => void] {
-  const [count, setCount] = useState(0)
-  const [changed, setChanged] = useState(0)
-  const reload = useCallback(() => setChanged((n) => n + 1), [])
-
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') reload()
-    }
-    window.addEventListener(NAV_COUNTS_CHANGED, reload)
-    document.addEventListener('visibilitychange', onVisible)
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') reload()
-    }, POLL_MS)
-    return () => {
-      window.removeEventListener(NAV_COUNTS_CHANGED, reload)
-      document.removeEventListener('visibilitychange', onVisible)
-      window.clearInterval(timer)
-    }
-  }, [reload])
-
-  useEffect(() => {
-    let cancelled = false
-    getUnreadNotificationCount()
-      .then((n) => {
-        if (!cancelled) setCount(n)
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [pathname, changed])
-
+  const client = useAppQueryClient()
+  const count = useUnreadNotificationCount(POLL_MS).data ?? 0
+  useCountsFollowPages(pathname, UNREAD_KEYS)
+  const setCount = (n: number) => {
+    // an answer already on its way must not bring back the number just changed here
+    void client.cancelQueries({ queryKey: queryKeys.notifications.unread() })
+    client.setQueryData(queryKeys.notifications.unread(), n)
+  }
+  const reload = () => void client.invalidateQueries({ queryKey: queryKeys.notifications.unread() })
   return [count, setCount, reload]
 }
 
@@ -83,26 +58,25 @@ const ITEM =
 export function NotificationBell({ className }: { className?: string }) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const client = useAppQueryClient()
   const [count, setCount, reload] = useUnreadCount(pathname)
-  const [items, setItems] = useState<AppNotification[] | null>(null)
-  const [failed, setFailed] = useState(false)
-
-  const load = () => {
-    setFailed(false)
-    listNotifications()
-      .then(setItems)
-      .catch(() => setFailed(true))
-  }
+  // read each time the bell opens; the last list shows meanwhile
+  const [menuOpen, setMenuOpen] = useState(false)
+  const list = useNotifications(menuOpen)
+  const items = list.data ?? null
+  const failed = list.isError && !list.isFetching
+  const setItems = (change: (list: AppNotification[] | undefined) => AppNotification[] | undefined) =>
+    client.setQueryData(queryKeys.notifications.list(), change)
 
   // a failed „read” goes back to how it was: the bell must not hide what the server still counts as unread
   const open = (n: AppNotification) => {
     if (!n.readAt) {
       const before = { count, items }
       setCount(Math.max(0, count - 1))
-      setItems((list) => list?.map((x) => (x.id === n.id ? { ...x, readAt: new Date().toISOString() } : x)) ?? null)
+      setItems((list) => list?.map((x) => (x.id === n.id ? { ...x, readAt: new Date().toISOString() } : x)))
       markNotificationRead(n.id).then(reload, () => {
         setCount(before.count)
-        setItems(before.items)
+        setItems(() => before.items ?? undefined)
       })
     }
     if (n.link) navigate(n.link)
@@ -114,11 +88,11 @@ export function NotificationBell({ className }: { className?: string }) {
     setReadingAll(true)
     const before = { count, items }
     setCount(0)
-    setItems((list) => list?.map((x) => (x.readAt ? x : { ...x, readAt: new Date().toISOString() })) ?? null)
+    setItems((list) => list?.map((x) => (x.readAt ? x : { ...x, readAt: new Date().toISOString() })))
     markAllNotificationsRead()
       .then(reload, () => {
         setCount(before.count)
-        setItems(before.items)
+        setItems(() => before.items ?? undefined)
       })
       .finally(() => setReadingAll(false))
   }
@@ -126,7 +100,7 @@ export function NotificationBell({ className }: { className?: string }) {
   const unread = items?.some((n) => !n.readAt) ?? false
 
   return (
-    <Menu.Root onOpenChange={(isOpen) => isOpen && load()}>
+    <Menu.Root onOpenChange={setMenuOpen}>
       <Menu.Trigger
         data-testid="notification-bell"
         data-tour="bell"

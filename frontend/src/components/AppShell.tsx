@@ -5,12 +5,13 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { NotificationBell } from '@/components/NotificationBell'
 import { useAuth } from '@/context/AuthContext'
-import { completeTour, getMessageUnreadCount, getMyAttempts, listAttemptsForGrading, listPendingUsers, type Role } from '@/lib/api'
+import { completeTour, type Role } from '@/lib/api'
+import { useCountsFollowPages, useGradingQueue, useMessageUnreadCount, useMyAttempts, usePendingUsers } from '@/lib/queries'
+import { queryKeys } from '@/lib/queryKeys'
 import { initials, roCount } from '@/lib/format'
 import {
   hasNavigation,
   isNavActive,
-  NAV_COUNTS_CHANGED,
   sideNavGroups,
   roleLabel,
   secondaryNavItems,
@@ -33,45 +34,34 @@ const StudentTutorBox = lazy(() => import('@/components/StudentTutorBox').then((
 
 type Counts = Record<NavCount, number | null>
 
+/** What the numbers next to the links are read from: the same answers the pages show (the teacher's home, Corectură). */
+const NAV_COUNT_KEYS = [
+  queryKeys.grading.queue('SUBMITTED'),
+  queryKeys.users.pending(),
+  queryKeys.student.attempts(),
+  queryKeys.messages.unread(),
+] as const
+
 /**
- * The numbers next to the links: the teacher's work queue sizes, the student's new grades (S3). Re-read on every page
- * change - and when a page says a count changed - so the number drops as soon as the teacher comes back from grading
- * or the student opens the result. Only hints: if a call fails the link simply shows no number.
+ * The numbers next to the links: the teacher's work queue sizes, the student's new grades (S3), unread messages. Read
+ * from the shared cache: a page change asks again only for an old number (over 30 s, or after a save), and a page that
+ * says a count changed has it asked for at once, so the number drops as soon as the teacher comes back from grading or
+ * the student opens the result. Only hints: until a call succeeds the link simply shows no number.
  */
 function useNavCounts(role: Role | null, pathname: string): Counts {
-  const [counts, setCounts] = useState<Counts>({ grading: null, pending: null, newResults: null, messages: null })
-  const [changed, setChanged] = useState(0)
-
-  useEffect(() => {
-    const bump = () => setChanged((n) => n + 1)
-    window.addEventListener(NAV_COUNTS_CHANGED, bump)
-    return () => window.removeEventListener(NAV_COUNTS_CHANGED, bump)
-  }, [])
-
-  useEffect(() => {
-    let cancelled = false
-    if (role === 'ADMIN' || role === 'TEACHER') {
-      listAttemptsForGrading('SUBMITTED')
-        .then((list) => !cancelled && setCounts((c) => ({ ...c, grading: list.length })))
-        .catch(() => undefined)
-    }
-    if (role) getMessageUnreadCount().then((count) => !cancelled && setCounts((c) => ({ ...c, messages: count }))).catch(() => undefined)
-    if (role === 'ADMIN') {
-      // Approving accounts is an admin's job: a teacher has no such count.
-      listPendingUsers()
-        .then((list) => !cancelled && setCounts((c) => ({ ...c, pending: list.length })))
-        .catch(() => undefined)
-    } else if (role === 'STUDENT') {
-      getMyAttempts()
-        .then((list) => !cancelled && setCounts((c) => ({ ...c, newResults: list.filter((a) => a.newResult).length })))
-        .catch(() => undefined)
-    }
-    return () => {
-      cancelled = true
-    }
-  }, [role, pathname, changed])
-
-  return counts
+  const staff = role === 'ADMIN' || role === 'TEACHER'
+  const grading = useGradingQueue('SUBMITTED', staff).data
+  // Approving accounts is an admin's job: a teacher has no such count.
+  const pending = usePendingUsers(role === 'ADMIN').data
+  const attempts = useMyAttempts(role === 'STUDENT').data
+  const messages = useMessageUnreadCount(role !== null).data
+  useCountsFollowPages(pathname, NAV_COUNT_KEYS)
+  return {
+    grading: staff ? (grading?.length ?? null) : null,
+    pending: role === 'ADMIN' ? (pending?.length ?? null) : null,
+    newResults: role === 'STUDENT' ? (attempts?.filter((a) => a.newResult).length ?? null) : null,
+    messages: role ? (messages ?? null) : null,
+  }
 }
 
 const COUNT_WORDS: Record<NavCount, (n: number) => string> = {

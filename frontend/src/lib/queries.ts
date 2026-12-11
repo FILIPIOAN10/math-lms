@@ -1,5 +1,5 @@
 import { queryOptions, useInfiniteQuery, useMutation, useQueries, useQuery, type QueryKey } from '@tanstack/react-query'
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import {
   getAccount,
   getAiImport,
@@ -17,6 +17,8 @@ import {
   getFormulaSheet,
   getGamification,
   getMistakeNotebook,
+  getUnreadNotificationCount,
+  getMessageUnreadCount,
   getMyAssignments,
   getMyAttempts,
   getMyEnGoal,
@@ -35,6 +37,7 @@ import {
   getStudentQuizzes,
   getTutorSettings,
   listActiveUsers,
+  listNotifications,
   listAiImports,
   listAssignments,
   listAttemptsForGrading,
@@ -73,6 +76,7 @@ import {
 import { elapsedClock } from '@/lib/countdown'
 import { useAppQueryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
+import { NAV_COUNTS_CHANGED } from '@/lib/roles'
 
 /*
  * Thin TanStack Query hooks over the server calls of lib/api: one per thing a page shows. They call the functions
@@ -89,7 +93,7 @@ export const sharedQuizIdsQuery = () =>
   // an older server has no answer here: nothing is shared then
   queryOptions({ queryKey: queryKeys.quizzes.shared(), queryFn: async () => (await listSharedQuizIds()) ?? [] })
 
-export const useQuizzes = () => useQuery(quizListQuery(), useAppQueryClient())
+export const useQuizzes = (enabled = true) => useQuery({ ...quizListQuery(), enabled }, useAppQueryClient())
 export const useQuizSummaries = () => useQuery(quizSummariesQuery(), useAppQueryClient())
 /** One test with its questions; nothing is asked for while `id` is null. */
 export const useQuiz = (id: number | null) =>
@@ -103,8 +107,8 @@ export const useClassSummaries = () =>
   useQuery({ queryKey: queryKeys.classes.summaries(), queryFn: () => listClassSummaries() }, useAppQueryClient())
 export const useChapterOptions = () =>
   useQuery({ queryKey: queryKeys.chapters.options(), queryFn: () => listChapterOptions() }, useAppQueryClient())
-export const useEnChapters = () =>
-  useQuery({ queryKey: queryKeys.chapters.en(), queryFn: () => listEnChapters() }, useAppQueryClient())
+export const useEnChapters = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.chapters.en(), queryFn: () => listEnChapters(), enabled }, useAppQueryClient())
 export const useMyClasses = (enabled = true) =>
   useQuery({ queryKey: queryKeys.classes.mine(), queryFn: () => listMyClasses(), enabled }, useAppQueryClient())
 /** One EN chapter page with its sections, photos and examples. */
@@ -221,8 +225,8 @@ export const useAssignmentStatuses = (ids: number[]) =>
   }, useAppQueryClient())
 
 // --- Corectură și conturi ---
-export const useGradingQueue = (status: QuizAttemptStatus) =>
-  useQuery({ queryKey: queryKeys.grading.queue(status), queryFn: () => listAttemptsForGrading(status) }, useAppQueryClient())
+export const useGradingQueue = (status: QuizAttemptStatus, enabled = true) =>
+  useQuery({ queryKey: queryKeys.grading.queue(status), queryFn: () => listAttemptsForGrading(status), enabled }, useAppQueryClient())
 /** Accounts waiting for approval: only an admin may ask, so nothing is asked for otherwise. */
 export const usePendingUsers = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.users.pending(), queryFn: () => listPendingUsers(), enabled }, useAppQueryClient())
@@ -278,6 +282,48 @@ export const useStudentQuizList = () =>
       return { quizzes, attempts, assignments, receivedAt: elapsedClock() }
     },
   }, useAppQueryClient())
+
+export const useMyAttempts = (enabled: boolean) =>
+  useQuery({ queryKey: queryKeys.student.attempts(), queryFn: () => getMyAttempts(), enabled }, useAppQueryClient())
+
+// --- Meniul: mesaje și notificări ---
+export const useMessageUnreadCount = (enabled: boolean) =>
+  useQuery({ queryKey: queryKeys.messages.unread(), queryFn: () => getMessageUnreadCount(), enabled }, useAppQueryClient())
+/** The bell's number, asked for again every `pollMs` while the tab is in view (never in a hidden tab). */
+export const useUnreadNotificationCount = (pollMs: number) =>
+  useQuery({
+    queryKey: queryKeys.notifications.unread(),
+    queryFn: () => getUnreadNotificationCount(),
+    refetchInterval: pollMs,
+  }, useAppQueryClient())
+/** The latest notifications, asked for each time the bell opens (the last list shows meanwhile). */
+export const useNotifications = (open: boolean) =>
+  useQuery({
+    queryKey: queryKeys.notifications.list(),
+    queryFn: () => listNotifications(),
+    enabled: open,
+    staleTime: 0,
+    retry: false,
+  }, useAppQueryClient())
+
+/**
+ * The menu's numbers on a page change: each of these keys is asked for again only when it is old (older than 30 s, or
+ * marked old by a save) and shown somewhere, and never twice at once. A page that says a number changed
+ * (NAV_COUNTS_CHANGED) has them asked for again at once.
+ */
+export function useCountsFollowPages(pathname: string, keys: readonly QueryKey[]) {
+  const client = useAppQueryClient()
+  useEffect(() => {
+    for (const queryKey of keys) void client.refetchQueries({ queryKey, type: 'active', stale: true }, { cancelRefetch: false })
+  }, [client, keys, pathname])
+  useEffect(() => {
+    const changed = () => {
+      for (const queryKey of keys) void client.invalidateQueries({ queryKey })
+    }
+    window.addEventListener(NAV_COUNTS_CHANGED, changed)
+    return () => window.removeEventListener(NAV_COUNTS_CHANGED, changed)
+  }, [client, keys])
+}
 
 // --- Părintele ---
 export const useMyChildren = (enabled = true) =>

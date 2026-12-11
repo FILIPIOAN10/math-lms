@@ -80,6 +80,16 @@ export const queryKeys = {
     all: ['grading'] as const,
     queue: (status: QuizAttemptStatus) => ['grading', 'queue', status] as const,
   },
+  /** The bell: the unread number (polled) and the latest notifications (read when the bell opens). */
+  notifications: {
+    all: ['notifications'] as const,
+    unread: () => ['notifications', 'unread'] as const,
+    list: () => ['notifications', 'list'] as const,
+  },
+  messages: {
+    all: ['messages'] as const,
+    unread: () => ['messages', 'unread'] as const,
+  },
   users: {
     all: ['users'] as const,
     pending: () => ['users', 'pending'] as const,
@@ -90,6 +100,8 @@ export const queryKeys = {
     all: ['student'] as const,
     home: () => ['student', 'home'] as const,
     quizList: () => ['student', 'quizList'] as const,
+    /** The student's attempts alone: the menu's count of new grades. */
+    attempts: () => ['student', 'attempts'] as const,
     review: () => ['student', 'review'] as const,
     /** The review page's queue: a session, apart from the home's count so it always starts from the server. */
     reviewSession: () => ['student', 'reviewSession'] as const,

@@ -1,4 +1,5 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -27,7 +28,7 @@ const note = (over: Partial<AppNotification>): AppNotification => ({
 })
 
 function renderBell(path = '/') {
-  return render(
+  return renderWithQuery(
     <MemoryRouter initialEntries={[path]}>
       <NotificationBell />
       <Routes>

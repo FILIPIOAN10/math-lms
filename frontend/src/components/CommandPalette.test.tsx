@@ -1,4 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
+import { renderWithQuery, testQueryClient } from '@/test/query'
+import type { QueryClient } from '@tanstack/react-query'
+import { queryKeys } from '@/lib/queryKeys'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,8 +15,8 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
-function renderPalette(role: Role, onClose = vi.fn()) {
-  render(
+function renderPalette(role: Role, onClose = vi.fn(), client?: QueryClient) {
+  renderWithQuery(
     <MemoryRouter initialEntries={['/']}>
       <Routes>
         <Route path="/" element={<CommandPalette role={role} open onClose={onClose} />} />
@@ -22,6 +25,7 @@ function renderPalette(role: Role, onClose = vi.fn()) {
         <Route path="/capitole/:id" element={<p>pagina capitolului</p>} />
       </Routes>
     </MemoryRouter>,
+    { client },
   )
   return onClose
 }
@@ -61,6 +65,16 @@ describe('CommandPalette', () => {
     expect(input()).toHaveAttribute('aria-activedescendant', picked?.id)
     await userEvent.click(screen.getByRole('option', { name: /Ana Popescu/ }))
     expect(await screen.findByText('pagina elevului')).toBeInTheDocument()
+  })
+
+  it('finds at once the tests a page already loaded, without asking for them again', async () => {
+    const client = testQueryClient()
+    client.setQueryData(queryKeys.quizzes.list(), [{ id: 9, title: 'Teză semestrială', schoolClassName: '8A' }])
+    renderPalette('TEACHER', vi.fn(), client)
+
+    await userEvent.type(input(), 'teza')
+    expect(screen.getByRole('option', { name: /Teză semestrială/ })).toBeInTheDocument()
+    expect(api.listQuizzes).not.toHaveBeenCalled()
   })
 
   it('never asks for the staff lists for a student, and finds the chapters', async () => {

@@ -2,16 +2,17 @@
 
 Stare la 11 decembrie 2026. Commit-uri: `c1a0021` (lotul 1), `1acc44e` (lotul 2), `67c8f1a` (lotul 3: Cont, Jurnal,
 Rapoarte, Școli, Culegere, Calendar), `b4c2751` (lotul 4: Lecțiile EN, Exersarea pe capitol, Conținut, Directorul:
-clasa), `8b11b51` (lotul 5: Recapitularea zilnică, Simulările, Foile de formule) și lotul 6 (Scanarea foilor, „Din
-poze (AI)”, paginile de tipărit, editorul de clase, Planul EN). Toate paginile au trecut; rămân componentele și
-fișierele pe `useCached`.
+clasa), `8b11b51` (lotul 5: Recapitularea zilnică, Simulările, Foile de formule), `bf74dc3` (lotul 6: Scanarea
+foilor, „Din poze (AI)”, paginile de tipărit, editorul de clase, Planul EN) și lotul 7 (meniul: contoarele de lângă
+linkuri, clopoțelul, căutarea Ctrl+K). Toate paginile au trecut; rămân celelalte componente și fișierele pe
+`useCached`.
 
 ## Ce ai tu de făcut
 
 Nimic de scris în cod. Lista de mai jos e munca rămasă pentru Claude, în loturi de câte 5–6 pagini; fiecare lot
 iese ca un commit separat, cu testele lui. Tu decizi doar:
 
-- când continuăm cu lotul următor (spune „continuă cu lotul 7”: componentele meniului);
+- când continuăm cu lotul următor (spune „continuă cu lotul 8”: cardurile de pe Acasă și Elevi);
 - după fiecare deploy, te uiți în aplicație la paginile din lotul acela (se încarcă, iar la întoarcere apar imediat).
 
 ## Ce e gata
@@ -30,7 +31,13 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
   Simulare EN și autocorectarea (punctajele pornesc de la zero pe altă lucrare), Fișa de formule (nota salvată intră și
   în cache) și „Repetă” (sesiune); din lotul 6: Scanarea foilor, „Din poze (AI)” (citirea se urmărește cu
   `refetchInterval` până e gata, și după o verificare eșuată), cele 4 pagini de tipărit (citite o dată), editorul de
-  clase (cărți, capitole, exerciții: aceleași chei ca la Conținut) și Planul EN (același cache cu Acasă).
+  clase (cărți, capitole, exerciții: aceleași chei ca la Conținut) și Planul EN (același cache cu Acasă); din lotul 7:
+  meniul. Contoarele de lângă linkuri (corectură, conturi de aprobat, note noi, mesaje) și numărul de pe clopoțel nu
+  se mai cer la fiecare schimbare de pagină, ci doar când sunt mai vechi de 30 s sau după o salvare; o pagină care
+  schimbă un număr (Corectură, rezultatul deschis, o conversație citită) trimite `NAV_COUNTS_CHANGED` și numărul se
+  cere imediat. Contorul de corectură și conturile de aprobat au aceleași chei ca pe Acasă (o singură cerere).
+  Căutarea Ctrl+K ia testele, elevii și capitolele din cache-ul paginilor și le cere din nou cât e deschisă, dacă
+  sunt vechi (un test făcut între timp se găsește).
 
 ## Reguli pentru paginile care urmează
 
@@ -53,7 +60,11 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
    O pagină de tipărit e tot o citire o singură dată (`usePrintData`): deschide dialogul de tipărire când sosesc
    datele, așa că o reîmprospătare la întoarcerea din dialog ar tipări din nou.
 8. Ceva ce se urmărește până se termină (o citire AI): `refetchInterval` care întoarce `false` când e gata, nu un
-   `setTimeout` scris de mână.
+   `setTimeout` scris de mână. Un număr care se urmărește cât timp tab-ul e vizibil (clopoțelul): `refetchInterval`
+   fix; TanStack nu cere nimic într-un tab ascuns.
+9. Ceva afișat pe toate paginile (meniul): `useCountsFollowPages(pathname, chei)` din `lib/queries.ts` cere din nou la
+   schimbarea paginii doar ce e vechi și reacționează la `NAV_COUNTS_CHANGED`. Cheile se țin într-o constantă din
+   afara componentei, ca efectul să nu ruleze la fiecare randare.
 
 ## Ce rămâne
 
@@ -75,11 +86,12 @@ pagină.
 - [x] Clase, editorul profesorului — `AdminContentPage`: cărțile, capitolele, exercițiile (lotul 6; lista claselor din lotul 2)
 - [x] Planul EN — `StudyPlanPage` (lotul 6)
 
-### Componente care încă încarcă manual (~30)
+### Componente care încă încarcă manual (~27)
 
-Cele mai folosite întâi: meniul (`AppShell`, `NotificationBell`, `CommandPalette`: contoarele cerute pe fiecare
-pagină), apoi `PendingAccountsCard`, `AdminInviteCard`, `Gamification`, `MistakeSummaries`, `QuizStudentsPanel`,
-`QuestionBankBrowser`, `StudentStudyPlanSection`, `SimulationsSection`, restul dialogurilor.
+Meniul e gata (lotul 7: `AppShell`, `NotificationBell`, `CommandPalette`). Lotul 8 propus: cardurile de pe Acasă și
+Elevi, care se încarcă la fiecare deschidere a paginii (`PendingAccountsCard` cere conturile de aprobat separat de
+Acasă, `AdminInviteCard`, `Gamification`, `MistakeSummaries`). Apoi `QuizStudentsPanel`, `QuestionBankBrowser`,
+`StudentStudyPlanSection`, `SimulationsSection`, restul dialogurilor.
 
 ### Pagini pe `useCached` de trecut pe cheile pe domenii (25 de fișiere)
 

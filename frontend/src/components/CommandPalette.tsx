@@ -1,8 +1,8 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useMemo, useState, type KeyboardEvent } from 'react'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { CornerDownLeft, Search } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { listActiveUsers, listEnChapters, listQuizzes, type Role } from '@/lib/api'
+import { type Role } from '@/lib/api'
 import {
   chapterEntries,
   pageEntries,
@@ -11,22 +11,32 @@ import {
   studentEntries,
   type CommandEntry,
 } from '@/lib/commandSearch'
+import { useActiveUsers, useEnChapters, useQuizzes } from '@/lib/queries'
 import { isStaff } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 
-/** The lists behind the search, asked for once, the first time the palette opens. A list that fails is left out. */
-async function loadEntries(role: Role): Promise<CommandEntry[]> {
+/**
+ * The lists behind the search, from the shared cache: what Teste, Elevi or Capitole EN already loaded shows at once,
+ * and an old list is asked for again while the palette is open (a test made since is found). Nothing is asked for
+ * while it is closed. A list that fails is left out; `null` until every list asked for has answered or failed.
+ */
+function useEntries(role: Role, open: boolean): CommandEntry[] | null {
   const staff = isStaff(role)
-  const [quizzes, students, chapters] = await Promise.allSettled([
-    staff ? listQuizzes() : Promise.resolve([]),
-    staff ? listActiveUsers('STUDENT') : Promise.resolve([]),
-    role === 'PARENT' ? Promise.resolve([]) : listEnChapters(),
-  ])
-  return [
-    ...(quizzes.status === 'fulfilled' ? quizEntries(quizzes.value) : []),
-    ...(students.status === 'fulfilled' ? studentEntries(students.value) : []),
-    ...(chapters.status === 'fulfilled' ? chapterEntries(chapters.value, role) : []),
-  ]
+  const quizzes = useQuizzes(open && staff)
+  const students = useActiveUsers('STUDENT', open && staff)
+  const chapters = useEnChapters(open && role !== 'PARENT')
+  const waiting = [quizzes, students, chapters].some((q) => q.isPending && q.fetchStatus === 'fetching')
+  return useMemo(
+    () =>
+      waiting
+        ? null
+        : [
+            ...(staff ? quizEntries(quizzes.data ?? []) : []),
+            ...(staff ? studentEntries(students.data ?? []) : []),
+            ...(role !== 'PARENT' ? chapterEntries(chapters.data ?? [], role) : []),
+          ],
+    [waiting, staff, role, quizzes.data, students.data, chapters.data],
+  )
 }
 
 /**
@@ -37,16 +47,9 @@ export function CommandPalette({ role, open, onClose }: { role: Role; open: bool
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
-  const [loaded, setLoaded] = useState<CommandEntry[] | null>(null)
-  const asked = useRef(false)
+  const loaded = useEntries(role, open)
   const listId = useId()
   const optionId = (i: number) => `${listId}-o${i}`
-
-  useEffect(() => {
-    if (!open || asked.current) return
-    asked.current = true
-    void loadEntries(role).then(setLoaded)
-  }, [open, role])
 
   const sections = useMemo(
     () => searchCommands([...pageEntries(role), ...(loaded ?? [])], query),
