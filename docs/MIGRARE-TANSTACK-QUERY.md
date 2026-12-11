@@ -1,0 +1,75 @@
+# Migrarea pe TanStack Query: ce s-a făcut și ce rămâne
+
+Stare la 11 decembrie 2026. Commit-uri: `c1a0021` (lotul 1) și `1acc44e` (lotul 2).
+
+## Ce ai tu de făcut
+
+Nimic de scris în cod. Lista de mai jos e munca rămasă pentru Claude, în loturi de câte 5–6 pagini; fiecare lot
+iese ca un commit separat, cu testele lui. Tu decizi doar:
+
+- când continuăm cu lotul următor (spune „continuă cu lotul 3”);
+- după fiecare deploy, te uiți în aplicație la paginile din lotul acela (se încarcă, iar la întoarcere apar imediat).
+
+## Ce e gata
+
+- Un singur cache pentru tot tab-ul (`frontend/src/lib/queryClient.ts`): datele sunt „proaspete” 30 de secunde,
+  o reîncercare la eroare, reîmprospătare când revii în tab. Se golește la autentificare și la ieșirea din cont.
+- După orice salvare reușită (POST, PUT, PATCH, DELETE), tot ce e în cache se marchează „vechi” fără nicio cerere;
+  pagina deschisă după aceea arată imediat ce avea, apoi cere din nou de la server.
+- `useCached` merge peste TanStack Query, deci toate paginile care îl foloseau sunt deja pe același cache.
+- Cheile pe domenii: `frontend/src/lib/queryKeys.ts`. Hook-urile: `frontend/src/lib/queries.ts`.
+- Pagini mutate pe hook-uri: Acasă (profesor și elev), Teste (cu editorul de test), Teme, Testele elevului, Elevi,
+  Banca de întrebări, Capitole EN, Clase.
+
+## Reguli pentru paginile care urmează
+
+1. Hook-ul nou intră în `lib/queries.ts` (nu în `lib/api/<domeniu>.ts`): testele fac mock pe `@/lib/api`, iar un
+   hook pus în fișierul domeniului ar chema funcția reală, nu mock-ul.
+2. Cheia intră în `lib/queryKeys.ts`, în grupul domeniului (`quizzes`, `classes`, `student`...).
+3. În pagină: dispar `useState` + `useEffect` de încărcare; „se încarcă” = `isPending` → `<LoadingCards />`.
+4. După o salvare: `useRefresh()(cheile schimbate)`, sau `client.setQueryData(...)` pentru o schimbare pe loc.
+   `useSave` (useMutation) doar unde se potrivește; altfel rămân handler-ele cu mesajele lor de eroare.
+5. Testul paginii randează cu `renderWithQuery` (`frontend/src/test/query.tsx`): un client nou la fiecare randare.
+   Un test care randează de două ori și așteaptă date noi de la server pică altfel.
+
+## Ce rămâne
+
+### Pagini care încă încarcă manual (~23)
+
+- [ ] Cont — `AccountPage`
+- [ ] Jurnal — `AdminAuditPage` (lista are „Încarcă mai multe”: doar prima pagină intră în cache)
+- [ ] Rapoarte — `AdminReportsPage`
+- [ ] Școli — `AdminSchoolsPage`
+- [ ] Recapitulare (Culegere) — `AdminRecapPage`
+- [ ] Calendar — `CalendarPage`
+- [ ] Lecțiile EN — `EnChapterPage`, `AdminEnChapterPage`, `AdminEnChapterSlotsPage`
+- [ ] Exersarea pe capitol — `ChapterPracticePage`
+- [ ] Recapitularea zilnică — `ReviewPage` (sesiune în desfășurare: doar lista de pornire)
+- [ ] Simulările — `SimulationIntroPage`, `SimulationSelfGradePage`
+- [ ] Foile de formule — `FormulaSheetPage`, `FormulaDrillPage`
+- [ ] Conținut — `ContentBrowserPage`
+- [ ] Directorul: clasa — `PrincipalClassPage`
+- [ ] Scanarea foilor — `AdminPaperScanPage`
+- [ ] „Din poze (AI)” — `AdminAiImportPage` (are citiri care se urmăresc până se termină)
+- [ ] Paginile de tipărit — `PrintTestPage`, `PrintReportsPage`, `FormulaSheetPrintPage`, `MistakeNotebookPrintPage`
+
+### Componente care încă încarcă manual (39)
+
+Cele mai folosite întâi: meniul (`AppShell`, `NotificationBell`, `CommandPalette`: contoarele cerute pe fiecare
+pagină), apoi `PendingAccountsCard`, `AdminInviteCard`, `Gamification`, `MistakeSummaries`, `QuizStudentsPanel`,
+`QuestionBankBrowser`, `StudentStudyPlanSection`, `SimulationsSection`, restul dialogurilor.
+
+### Pagini pe `useCached` de trecut pe cheile pe domenii (29 de fișiere)
+
+Merg deja pe TanStack Query, dar cu chei de tip text (`['cached', 'home:student']`), așa că o salvare din alt
+domeniu nu le poate reîmprospăta țintit. De trecut pe hook-uri din `lib/queries.ts`: Corectură, Pe capitole, Mesaje,
+Statistici test, Fișa elevului, Rezultatul lucrării, Caietul de greșeli, paginile părintelui, Planul EN, Progresul,
+Greșeli tipice și celelalte.
+
+## Nu le mutăm
+
+- Login, înregistrare, confirmarea emailului, încărcarea foii din link: sunt fluxuri cu un singur token, nu au ce
+  ține în cache.
+- Live (`LivePlayerPage`, `LivePresenterPage`): datele vin pe SSE, în timp real.
+- `TakeQuizPage` rămâne la final: are coada lui offline pentru răspunsuri, iar un test în desfășurare se citește
+  mereu de la server.
