@@ -105,6 +105,8 @@ export const queryKeys = {
     list: () => ['assignments', 'list'] as const,
     differentiated: () => ['assignments', 'differentiated'] as const,
     status: (id: number) => ['assignments', 'status', id] as const,
+    /** A differentiated homework's result per level. */
+    levels: (id: number) => ['assignments', 'levels', id] as const,
   },
   grading: {
     all: ['grading'] as const,
@@ -154,10 +156,17 @@ export const queryKeys = {
     studyPlan: () => ['student', 'studyPlan'] as const,
     openMistakes: () => ['student', 'mistakes', 'open'] as const,
     digest: () => ['student', 'digest'] as const,
+    /** The student's own result of one paper. */
+    result: (attemptId: number) => ['student', 'result', attemptId] as const,
+    simulationReport: (attemptId: number) => ['student', 'simulationReport', attemptId] as const,
   },
   parent: {
     all: ['parent'] as const,
     children: () => ['parent', 'children'] as const,
+    /** A child's paper, a sent report and the EN plan, as the parent reads them. */
+    attemptResult: (childId: number, attemptId: number) => ['parent', 'attemptResult', childId, attemptId] as const,
+    report: (childId: number, reportId: number) => ['parent', 'report', childId, reportId] as const,
+    studyPlan: (childId: number) => ['parent', 'studyPlan', childId] as const,
   },
   account: {
     all: ['account'] as const,

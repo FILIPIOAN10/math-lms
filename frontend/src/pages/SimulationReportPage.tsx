@@ -5,21 +5,21 @@ import { LoadingCards } from '@/components/LoadingCards'
 import { PageHeader } from '@/components/PageHeader'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { getSimulationReport, type SimulationReport } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
 import { formatGrade, minutesLine } from '@/lib/simulation'
 import { usePageTitle } from '@/lib/usePageTitle'
-import { useCached } from '@/lib/useCached'
+import { useSimulationReport } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
 
 /** The report after a simulation (6.3): the grade against the target, time per section, where points were lost. */
 export function SimulationReportPage() {
   usePageTitle('Raportul simulării')
   const attemptId = Number(useParams().attemptId)
-  // Another id has another key: the old report never shows while this one loads (lib/useCached).
-  const { data: report, error, reload, stale } = useCached<SimulationReport>(`simulation-report:${attemptId}`,
-    () => getSimulationReport(attemptId))
+  // Another id has another key: the old report never shows while this one loads (lib/queries).
+  const query = useSimulationReport(attemptId)
+  const { data: report, error } = query
+  const stale = error !== null && report !== undefined
 
   if (!report) {
     return <Page width="read">{error !== null ? <ErrorState message={errorMessage(error)} /> : <LoadingCards />}</Page>
@@ -32,7 +32,7 @@ export function SimulationReportPage() {
   return (
     <Page width="read">
       <PageHeader title="Raportul simulării" />
-      {stale && <StaleNote onRetry={() => void reload()} />}
+      {stale && <StaleNote onRetry={() => void query.refetch()} />}
       <Card>
         <CardContent className="space-y-2 py-4" data-testid="simulation-grade">
           {report.grade !== null ? (

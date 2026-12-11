@@ -4,11 +4,10 @@ import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
 import { PageHeader } from '@/components/PageHeader'
 import { Card, CardContent } from '@/components/ui/card'
-import { getDifferentiatedLevels, type DifferentiatedLevels } from '@/lib/api'
 import { LEVEL_NAMES } from '@/lib/differentiation'
 import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
-import { useCached } from '@/lib/useCached'
+import { useDifferentiatedLevels } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
 
 /**
@@ -17,9 +16,10 @@ import { StaleNote } from '@/components/StaleNote'
  */
 export function DifferentiatedLevelsPage() {
   const id = Number(useParams().id)
-  // Another id has another key: the old data never shows while this one loads (lib/useCached).
-  const { data, error, reload, stale } = useCached<DifferentiatedLevels>(`differentiated-levels:${id}`,
-    () => getDifferentiatedLevels(id))
+  // Another id has another key: the old data never shows while this one loads (lib/queries).
+  const query = useDifferentiatedLevels(id)
+  const { data, error } = query
+  const stale = error !== null && data !== undefined
 
   if (!data) {
     return <Page width="read">{error !== null ? <ErrorState message={errorMessage(error)} /> : <LoadingCards />}</Page>
@@ -31,7 +31,7 @@ export function DifferentiatedLevelsPage() {
         description={`${data.className} · ${data.questionCount} întrebări de elev · termen ${formatDate(data.dueAt)} · ${data.chapters.join(', ')}`}
         actions={<Link to="/admin/assignments" className="text-sm text-primary underline-offset-4 hover:underline">Înapoi la teme</Link>}
       />
-      {stale && <StaleNote onRetry={() => void reload()} />}
+      {stale && <StaleNote onRetry={() => void query.refetch()} />}
       {data.levels.map((level) => (
         <Card key={level.level}>
           <CardContent className="space-y-2 py-3" data-testid={`level-${level.level}`}>

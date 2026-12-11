@@ -2,21 +2,21 @@ import { Page } from '@/components/Page'
 import { Link, useParams } from 'react-router-dom'
 import { AttemptResultView } from '@/components/AttemptResultView'
 import { ErrorState } from '@/components/ErrorState'
-import { getAttemptResult, markResultSeen, type AttemptResultViewDto } from '@/lib/api'
+import { getAttemptResult, markResultSeen } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { clearFlags } from '@/lib/flags'
 import { NAV_COUNTS_CHANGED } from '@/lib/roles'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { LoadingCards } from '@/components/LoadingCards'
-import { useCached } from '@/lib/useCached'
+import { useAttemptResult } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
 
 /** The student's own result (Q8 backend): score, per-item right/wrong, and the barem after submit. */
 export function AttemptResultPage() {
   const { attemptId } = useParams<{ attemptId: string }>()
-  // Shown at once on the way back to it, then refreshed (lib/useCached).
-  const { data: result, error, reload, stale } = useCached<AttemptResultViewDto>(`attempt-result:${attemptId}`, () =>
-    getAttemptResult(Number(attemptId)).then((r) => {
+  // Shown at once on the way back to it, then refreshed (lib/queries).
+  const query = useAttemptResult(Number(attemptId), (id) =>
+    getAttemptResult(id).then((r) => {
       // A paper with a result is handed in: its "Revin la ea" marks are done with, even when it was handed in by the
       // clock or on another device and the take page never got to drop them.
       clearFlags(r.attemptId)
@@ -29,6 +29,9 @@ export function AttemptResultPage() {
       return r
     }),
   )
+  const result = query.data
+  const error = query.error
+  const stale = error !== null && result !== undefined
   usePageTitle(result ? `Rezultat · ${result.quizTitle}` : 'Rezultat')
 
   return (
@@ -40,7 +43,7 @@ export function AttemptResultPage() {
       </div>
 
       {error !== null && !result && <ErrorState message={errorMessage(error)} />}
-      {stale && <StaleNote onRetry={() => void reload()} />}
+      {stale && <StaleNote onRetry={() => void query.refetch()} />}
       {!result && error === null && <LoadingCards />}
 
       {result && <AttemptResultView result={result} />}

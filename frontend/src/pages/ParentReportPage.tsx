@@ -5,18 +5,18 @@ import { useParams } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
 import { ProgressReportView } from '@/components/reports/ProgressReportView'
 import { Button } from '@/components/ui/button'
-import { getSentReport, type ProgressReport } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { usePageTitle } from '@/lib/usePageTitle'
-import { useCached } from '@/lib/useCached'
+import { useSentReport } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
 
 /** 7.4: the report the teacher sent for the parents' meeting, as it was sent. */
 export function ParentReportPage() {
   const { childId, reportId } = useParams()
-  // Another report has another key: the old one never shows while this one loads (lib/useCached).
-  const { data: report, error, reload, stale } = useCached<ProgressReport>(`sent-report:${childId}:${reportId}`,
-    () => getSentReport(Number(childId), Number(reportId)))
+  // Another report has another key: the old one never shows while this one loads (lib/queries).
+  const query = useSentReport(Number(childId), Number(reportId))
+  const { data: report, error } = query
+  const stale = error !== null && report !== undefined
   usePageTitle('Raport pentru ședință')
 
   return (
@@ -24,7 +24,7 @@ export function ParentReportPage() {
       <PageHeader title="Raport pentru ședință"
         breadcrumbs={[{ label: 'Acasă', to: '/' }, { label: report?.studentName ?? 'Copilul meu', to: `/parent/children/${childId}` }, { label: 'Raport' }]} />
       {error !== null && !report && <ErrorState message={errorMessage(error)} />}
-      {stale && <StaleNote onRetry={() => void reload()} />}
+      {stale && <StaleNote onRetry={() => void query.refetch()} />}
       {!report && error === null && <LoadingCards cards={2} />}
       {report && (
         <>

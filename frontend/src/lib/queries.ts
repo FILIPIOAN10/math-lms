@@ -6,6 +6,12 @@ import {
   getAiGradingSettings,
   getAiImportSettings,
   getAssignmentStatus,
+  getAttemptResult,
+  getChildAttemptResult,
+  getChildStudyPlan,
+  getDifferentiatedLevels,
+  getSentReport,
+  getSimulationReport,
   getAuditLog,
   getCalendarEvents,
   getCalendarSubscription,
@@ -273,6 +279,8 @@ export const useAssignmentStatuses = (ids: number[]) =>
   useQueries({
     queries: ids.map((id) => ({ queryKey: queryKeys.assignments.status(id), queryFn: () => getAssignmentStatus(id) })),
   }, useAppQueryClient())
+export const useDifferentiatedLevels = (id: number) =>
+  useQuery({ queryKey: queryKeys.assignments.levels(id), queryFn: () => getDifferentiatedLevels(id) }, useAppQueryClient())
 
 // --- Corectură și conturi ---
 export const useGradingQueue = (status: QuizAttemptStatus, enabled = true) =>
@@ -342,6 +350,13 @@ export const useStudentQuizList = () =>
     },
   }, useAppQueryClient())
 
+/** The student's own result; `load` lets the page add what follows from opening it (see AttemptResultPage). */
+export const useAttemptResult = (attemptId: number, load = getAttemptResult) =>
+  useQuery({ queryKey: queryKeys.student.result(attemptId), queryFn: () => load(attemptId) }, useAppQueryClient())
+export const useSimulationReport = (attemptId: number) =>
+  useQuery({ queryKey: queryKeys.student.simulationReport(attemptId), queryFn: () => getSimulationReport(attemptId) },
+    useAppQueryClient())
+
 export const useMyAttempts = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.student.attempts(), queryFn: () => getMyAttempts(), enabled }, useAppQueryClient())
 
@@ -399,6 +414,15 @@ export const useChildMistakeSummary = (childId: number) =>
 // --- Părintele ---
 export const useMyChildren = (enabled = true) =>
   useQuery({ queryKey: queryKeys.parent.children(), queryFn: () => listMyChildren(), enabled }, useAppQueryClient())
+export const useChildAttemptResult = (childId: number, attemptId: number) =>
+  useQuery({
+    queryKey: queryKeys.parent.attemptResult(childId, attemptId), queryFn: () => getChildAttemptResult(childId, attemptId),
+  }, useAppQueryClient())
+export const useSentReport = (childId: number, reportId: number) =>
+  useQuery({ queryKey: queryKeys.parent.report(childId, reportId), queryFn: () => getSentReport(childId, reportId) },
+    useAppQueryClient())
+export const useChildStudyPlan = (childId: number) =>
+  useQuery({ queryKey: queryKeys.parent.studyPlan(childId), queryFn: () => getChildStudyPlan(childId) }, useAppQueryClient())
 
 // --- Contul meu ---
 export const useTwoFactorStatus = () =>

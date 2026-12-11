@@ -2,6 +2,8 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type StudyPlan } from '@/lib/api'
+import { queryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { ParentStudyPlanPage } from './ParentStudyPlanPage'
 
 const api = vi.hoisted(() => ({ getChildStudyPlan: vi.fn(), listMyChildren: vi.fn() }))
@@ -51,6 +53,29 @@ describe('ParentStudyPlanPage', () => {
     expect(within(week).getByText('Citește lecția')).toBeInTheDocument()
     expect(within(week).queryByRole('link')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ana Pop' })).toHaveAttribute('href', '/parent/children/4')
+  })
+
+  it("names the child from the parent's list already loaded (the home's), without asking again", async () => {
+    queryClient.setQueryData(queryKeys.parent.children(), [{ id: 4, fullName: 'Ana Pop', email: 'ana@scoala.ro' }])
+    api.getChildStudyPlan.mockResolvedValue(plan)
+
+    renderPage()
+
+    expect(screen.getByRole('heading', { name: 'Planul EN — Ana Pop' })).toBeInTheDocument()
+    await screen.findByTestId('study-plan-goal-line')
+    expect(api.listMyChildren).not.toHaveBeenCalled()
+  })
+
+  it('shows the plan at once on the way back to it', async () => {
+    api.getChildStudyPlan.mockResolvedValue(plan)
+    const first = renderPage()
+    await screen.findByTestId('study-plan-goal-line')
+    first.unmount()
+
+    api.getChildStudyPlan.mockReturnValue(new Promise(() => undefined))
+    renderPage()
+
+    expect(screen.getByTestId('study-plan-goal-line')).toBeInTheDocument()
   })
 
   it('shows the error when the plan cannot be read', async () => {
