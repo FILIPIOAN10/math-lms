@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { DifferentiationPreview } from '@/components/DifferentiationPreview'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -6,10 +6,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   createDifferentiated,
-  listEnChapters,
   previewDifferentiation,
   type DifferentiationPreview as Preview,
-  type EnChapterSummary,
   type LevelOverride,
   type SchoolClass,
 } from '@/lib/api'
@@ -18,6 +16,7 @@ import { moveStudent } from '@/lib/differentiation'
 import { EN_AREAS } from '@/lib/enChapters'
 import { errorMessage } from '@/lib/errors'
 import { selectClass } from '@/lib/formClasses'
+import { useEnChapters } from '@/lib/queries'
 
 /**
  * 7.2 „Temă diferențiată pe capitol”: the class, the EN chapters and how many questions; the preview puts each student
@@ -29,7 +28,9 @@ export function DifferentiatedHomeworkDialog({ classes, onClose, onCreated }: {
   onClose: () => void
   onCreated: (result: { students: number; title: string; className: string }) => Promise<void> | void
 }) {
-  const [chapters, setChapters] = useState<EnChapterSummary[]>([])
+  // the same list as Capitole EN: already there when the teacher came from a page that showed it
+  const chaptersQuery = useEnChapters()
+  const chapters = chaptersQuery.data ?? []
   const [classId, setClassId] = useState(classes.length === 1 ? String(classes[0].id) : '')
   const [picked, setPicked] = useState<number[]>([])
   const [count, setCount] = useState('8')
@@ -38,11 +39,8 @@ export function DifferentiatedHomeworkDialog({ classes, onClose, onCreated }: {
   const [overrides, setOverrides] = useState<LevelOverride[]>([])
   const [preview, setPreview] = useState<Preview | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    listEnChapters().then(setChapters).catch((e) => setError(errorMessage(e)))
-  }, [])
+  const [actionError, setError] = useState<string | null>(null)
+  const error = actionError ?? (chaptersQuery.isError && !chaptersQuery.isFetching ? errorMessage(chaptersQuery.error) : null)
 
   const codes = chapters.filter((c) => picked.includes(c.id)).map((c) => c.code)
   const n = Number(count)

@@ -5,8 +5,9 @@ Rapoarte, Școli, Culegere, Calendar), `b4c2751` (lotul 4: Lecțiile EN, Exersar
 clasa), `8b11b51` (lotul 5: Recapitularea zilnică, Simulările, Foile de formule), `bf74dc3` (lotul 6: Scanarea
 foilor, „Din poze (AI)”, paginile de tipărit, editorul de clase, Planul EN), `f95c987` (lotul 7: meniul: contoarele
 de lângă linkuri, clopoțelul, căutarea Ctrl+K), `2a55098` (lotul 8: cardurile de pe Elevi, clasamentul clasei,
-caietul de greșeli văzut de profesor și de părinte) și lotul 9 (secțiunile de pe Acasă profesor, pagina elevului și
-pagina clasei, consumul AI, data EN). Toate paginile au trecut; rămân celelalte componente și fișierele pe
+caietul de greșeli văzut de profesor și de părinte) `8bf7db8` (lotul 9: secțiunile de pe Acasă profesor, pagina elevului și
+pagina clasei, consumul AI, data EN) și lotul 10 (comutatoarele de pe test și patru dialoguri). Toate paginile au
+trecut; rămân celelalte componente și fișierele pe
 `useCached`.
 
 ## Ce ai tu de făcut
@@ -14,7 +15,7 @@ pagina clasei, consumul AI, data EN). Toate paginile au trecut; rămân celelalt
 Nimic de scris în cod. Lista de mai jos e munca rămasă pentru Claude, în loturi de câte 5–6 pagini; fiecare lot
 iese ca un commit separat, cu testele lui. Tu decizi doar:
 
-- când continuăm cu lotul următor (spune „continuă cu lotul 10”: comutatoarele și dialogurile);
+- când continuăm cu lotul următor (spune „continuă cu lotul 11”: ultimele 7 componente, apoi fișierele pe `useCached`);
 - după fiecare deploy, te uiți în aplicație la paginile din lotul acela (se încarcă, iar la întoarcere apar imediat).
 
 ## Ce e gata
@@ -47,7 +48,11 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
   greșit?»” și întrebările fără răspuns din lecții (tăcute când funcția e oprită), anunțurile profesorului pentru
   clasă (unul trimis, modificat sau șters intră în cache), „Ce are de îmbunătățit” și planul elevului pe pagina lui
   (un capitol pus în plan intră în cache; lista de capitole e cea de la Capitole EN), consumul AI din Jurnal și data
-  EN (ciornă peste data salvată, regula 6).
+  EN (ciornă peste data salvată, regula 6); din lotul 10: comutatoarele de pe test („Ordine diferită la fiecare
+  elev”, „Propuneri AI automate”: valoarea salvată intră în cache), „Din șablon” și „Invită elevi” (un șablon șters,
+  un link generat sau oprit intră în cache), „Temă diferențiată” (capitolele EN din cache-ul paginilor) și „Test
+  asemănător” (propunerea se citește o dată cât e deschis dialogul, regula 7; alegerile profesorului sunt o ciornă
+  peste ea, regula 6).
 
 ## Reguli pentru paginile care urmează
 
@@ -71,7 +76,8 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
    datele, așa că o reîmprospătare la întoarcerea din dialog ar tipări din nou.
 8. Ceva ce se urmărește până se termină (o citire AI): `refetchInterval` care întoarce `false` când e gata, nu un
    `setTimeout` scris de mână. Un număr care se urmărește cât timp tab-ul e vizibil (clopoțelul): `refetchInterval`
-   fix; TanStack nu cere nimic într-un tab ascuns.
+   fix; TanStack nu cere nimic într-un tab ascuns. Excepție: o citire AI pornită dintr-un dialog, al cărei răspuns
+   doar umple o dată formularul (baremul), rămâne o buclă scrisă de mână (vezi „Nu le mutăm”).
 9. Ceva afișat pe toate paginile (meniul): `useCountsFollowPages(pathname, chei)` din `lib/queries.ts` cere din nou la
    schimbarea paginii doar ce e vechi și reacționează la `NAV_COUNTS_CHANGED`. Cheile se țin într-o constantă din
    afara componentei, ca efectul să nu ruleze la fiecare randare.
@@ -100,16 +106,14 @@ pagină.
 - [x] Clase, editorul profesorului — `AdminContentPage`: cărțile, capitolele, exercițiile (lotul 6; lista claselor din lotul 2)
 - [x] Planul EN — `StudyPlanPage` (lotul 6)
 
-### Componente care încă încarcă manual (17)
+### Componente care încă încarcă manual (7)
 
-Gata: meniul (lotul 7), cardurile lotului 8 și secțiunile lotului 9 (`ExplanationRequestsSection`,
-`TutorQuestionsSection`, `ClassAnnouncements`, `StudentFocusCard`, `StudentStudyPlanSection`, `AiUsageCard`,
-`EnExamDateCard`). Lotul 10 propus: comutatoarele și dialogurile (`ShuffleSwitches`, `AiAutoProposalsSwitch`,
-`ClassInviteDialog`, `DifferentiatedHomeworkDialog`, `FollowUpTestDialog`, `TemplatePickerDialog`, `BaremDialog`,
-`QuestionBaremReader`, `GradeByItem`). Apoi `QuizStudentsPanel`, `QuestionBankBrowser`, `WrittenLessonSection`,
-`FormulaCard`, `PushOptInCard`, `TwoFactorSection`, `StudentTutorBox`. `IdleSessionGuard` rămâne așa (nu încarcă
-date, urmărește sesiunea). Anunțurile văzute de elev și părinte (`AnnouncementsStrip`, `AnnouncementsList`) merg pe
-`useCached`: intră cu fișierele de mai jos.
+Gata: meniul (lotul 7), cardurile lotului 8, secțiunile lotului 9 și, din lotul 10, `ShuffleSwitches`,
+`AiAutoProposalsSwitch`, `TemplatePickerDialog`, `ClassInviteDialog`, `DifferentiatedHomeworkDialog`,
+`FollowUpTestDialog`. Lotul 11 propus: `QuizStudentsPanel`, `QuestionBankBrowser`, `WrittenLessonSection`,
+`FormulaCard`, `PushOptInCard`, `TwoFactorSection`, `StudentTutorBox`. Anunțurile văzute de elev și părinte
+(`AnnouncementsStrip`, `AnnouncementsList`) merg pe `useCached`: intră cu fișierele de mai jos. `IdleSessionGuard`,
+`GradeByItem`, `BaremDialog` și `QuestionBaremReader` rămân așa (de ce: la „Nu le mutăm”).
 
 ### Pagini pe `useCached` de trecut pe cheile pe domenii (25 de fișiere)
 
@@ -125,3 +129,10 @@ Greșeli tipice și celelalte.
 - Live (`LivePlayerPage`, `LivePresenterPage`): datele vin pe SSE, în timp real.
 - `TakeQuizPage` rămâne la final: are coada lui offline pentru răspunsuri, iar un test în desfășurare se citește
   mereu de la server.
+- `IdleSessionGuard`: nu încarcă date, urmărește sesiunea.
+- `GradeByItem` (corectarea pe întrebări): e o sesiune de corectare. Lucrările se citesc o dată, apoi se schimbă pe
+  loc la fiecare punctaj salvat; o copie mai veche din cache, arătată întâi, ar putea afișa punctaje deja schimbate.
+  Propunerile AI ale lucrării deschise au regulile lor (cel mult trei încercări, niciuna după un refuz).
+- `BaremDialog` și `QuestionBaremReader`: urmăresc o citire AI pe care profesorul tocmai a pornit-o. Răspunsul umple
+  o singură dată formularul (sau îl dă paginii), apoi dialogul se închide: nu rămâne nimic de ținut în cache, iar
+  bucla lor se oprește după câteva verificări eșuate la rând.

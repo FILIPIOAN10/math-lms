@@ -13,6 +13,12 @@ export const queryKeys = {
     shared: () => ['quizzes', 'shared'] as const,
     /** The teacher's tests where students asked „De ce am greșit?” and wait. */
     explanationRequests: () => ['quizzes', 'explanationRequests'] as const,
+    /** „Ordine diferită la fiecare elev”: the test's two shuffle switches. */
+    shuffle: (quizId: number) => ['quizzes', 'shuffle', quizId] as const,
+    /** „Propuneri AI automate” on one test. */
+    autoProposals: (quizId: number) => ['quizzes', 'autoProposals', quizId] as const,
+    /** „Din șablon”: the built-in templates and the teacher's own. */
+    templates: () => ['quizzes', 'templates'] as const,
   },
   classes: {
     all: ['classes'] as const,
@@ -26,6 +32,8 @@ export const queryKeys = {
     tutorQuestions: (classId: number) => ['classes', 'tutorQuestions', classId] as const,
     /** The teacher's announcements for the class (the readers' own lists are apart). */
     announcements: (classId: number) => ['classes', 'announcements', classId] as const,
+    /** „Invită elevi”: the class's active invite links. */
+    invites: (classId: number) => ['classes', 'invites', classId] as const,
   },
   /** One student as the teacher sees them on the student's page. */
   studentProfile: {
@@ -97,6 +105,8 @@ export const queryKeys = {
   grading: {
     all: ['grading'] as const,
     queue: (status: QuizAttemptStatus) => ['grading', 'queue', status] as const,
+    /** „Test asemănător”: the replacements proposed for one graded paper (read once per dialog). */
+    followUp: (attemptId: number) => ['grading', 'followUp', attemptId] as const,
   },
   /** The bell: the unread number (polled) and the latest notifications (read when the bell opens). */
   notifications: {

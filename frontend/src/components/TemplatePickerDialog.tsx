@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -14,6 +14,9 @@ import {
 import { errorMessage } from '@/lib/errors'
 import { selectClass } from '@/lib/formClasses'
 import { roCount } from '@/lib/format'
+import { useQuizTemplates } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { cn } from '@/lib/utils'
 import { LoadingRows } from '@/components/LoadingCards'
 
@@ -36,26 +39,16 @@ const keyOf = (t: QuizTemplate) => (t.builtIn ? `b-${t.key}` : `t-${t.id}`)
  */
 export function TemplatePickerDialog({ open, onClose, classes, onCreated, listQuizTemplates = listRequest,
   createQuizFromTemplate = createRequest, deleteQuizTemplate = deleteRequest }: Props) {
-  const [templates, setTemplates] = useState<QuizTemplate[] | null>(null)
+  const client = useAppQueryClient()
+  const query = useQuizTemplates(listQuizTemplates)
+  // a list that cannot be read shows as none, with the reason below
+  const templates = query.isError ? [] : (query.data ?? null)
   const [picked, setPicked] = useState<string | null>(null)
   const [title, setTitle] = useState('')
   const [classId, setClassId] = useState(classes.length === 1 ? String(classes[0].id) : '')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    listQuizTemplates()
-      .then((list) => !cancelled && setTemplates(list))
-      .catch((e) => {
-        if (cancelled) return
-        setTemplates([])
-        setError(errorMessage(e))
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [listQuizTemplates])
+  const [actionError, setError] = useState<string | null>(null)
+  const error = actionError ?? (query.isError && !query.isFetching ? errorMessage(query.error) : null)
 
   const chosen = templates?.find((t) => keyOf(t) === picked) ?? null
 
@@ -82,7 +75,7 @@ export function TemplatePickerDialog({ open, onClose, classes, onCreated, listQu
     setError(null)
     try {
       await deleteQuizTemplate(t.id)
-      setTemplates((list) => (list ?? []).filter((x) => x !== t))
+      client.setQueryData<QuizTemplate[]>(queryKeys.quizzes.templates(), (list) => (list ?? []).filter((x) => x.id !== t.id))
       if (picked === keyOf(t)) setPicked(null)
     } catch (err) {
       setError(errorMessage(err))

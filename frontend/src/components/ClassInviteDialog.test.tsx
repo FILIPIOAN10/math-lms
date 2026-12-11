@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ClassInviteDialog } from '@/components/ClassInviteDialog'
@@ -20,7 +21,7 @@ function renderDialog(api: {
   const list = vi.fn(api.list ?? (() => Promise.resolve([])))
   const create = vi.fn(api.create ?? ((_: number, max?: number) => Promise.resolve(link(9, { uses: 0, maxUses: max ?? 30 }))))
   const revoke = vi.fn(api.revoke ?? (() => Promise.resolve()))
-  render(
+  renderWithQuery(
     <ClassInviteDialog open onClose={() => {}} schoolClass={clasa}
       listClassInvites={list} createClassInvite={create} revokeInviteLink={revoke} />,
   )
@@ -36,6 +37,23 @@ describe('ClassInviteDialog', () => {
     expect(items[0]).toHaveTextContent('Folosit 2 / 30')
     expect(within(items[0]).getByRole('textbox')).toHaveValue('http://localhost:5173/register?token=cod1')
     expect(items[1]).toHaveTextContent('plin — generează altul')
+  })
+
+  it('a link just generated is still there when the dialog opens again, without asking again', async () => {
+    const user = userEvent.setup()
+    const list = vi.fn().mockResolvedValue([link(1)]) // the server's list from before the new link
+    const create = vi.fn().mockResolvedValue(link(9, { uses: 0 }))
+    const dialog = () => <ClassInviteDialog open onClose={() => {}} schoolClass={clasa}
+      listClassInvites={list} createClassInvite={create} revokeInviteLink={vi.fn()} />
+    const first = renderWithQuery(dialog())
+    await screen.findByTestId('class-invites')
+    await user.click(screen.getByRole('button', { name: 'Generează link nou' }))
+    expect(await screen.findByDisplayValue('http://localhost:5173/register?token=cod9')).toBeInTheDocument()
+    first.unmount()
+
+    renderWithQuery(dialog(), { client: first.client })
+    expect(within(screen.getByTestId('class-invites')).getAllByRole('listitem')).toHaveLength(2)
+    expect(list).toHaveBeenCalledTimes(1)
   })
 
   it('says so when the class has no link yet', async () => {

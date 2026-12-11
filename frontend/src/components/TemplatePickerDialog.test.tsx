@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { TemplatePickerDialog } from '@/components/TemplatePickerDialog'
@@ -12,7 +13,7 @@ describe('TemplatePickerDialog', () => {
   it("a teacher's own template makes a test under the title typed", async () => {
     const create = vi.fn().mockResolvedValue({ id: 99 })
     const onCreated = vi.fn()
-    render(<TemplatePickerDialog open onClose={vi.fn()} classes={classes} onCreated={onCreated}
+    renderWithQuery(<TemplatePickerDialog open onClose={vi.fn()} classes={classes} onCreated={onCreated}
       listQuizTemplates={() => Promise.resolve([mock, own])} createQuizFromTemplate={create} deleteQuizTemplate={vi.fn()} />)
 
     await userEvent.click(await screen.findByRole('radio', { name: /Fracții/ }))
@@ -26,10 +27,25 @@ describe('TemplatePickerDialog', () => {
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith({ id: 99 }))
   })
 
+  it('a deleted template stays gone when the dialog opens again, without asking again', async () => {
+    const list = vi.fn().mockResolvedValue([mock, own]) // the server's list from before the delete
+    const dialog = () => <TemplatePickerDialog open onClose={vi.fn()} classes={classes} onCreated={vi.fn()}
+      listQuizTemplates={list} createQuizFromTemplate={vi.fn()} deleteQuizTemplate={vi.fn().mockResolvedValue(undefined)} />
+    const first = renderWithQuery(dialog())
+    await userEvent.click(await screen.findByRole('button', { name: 'Șterge șablonul Fracții' }))
+    await waitFor(() => expect(screen.queryByRole('radio', { name: /Fracții/ })).not.toBeInTheDocument())
+    first.unmount()
+
+    renderWithQuery(dialog(), { client: first.client })
+    expect(screen.getByRole('radio', { name: /Simulare EN/ })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Fracții/ })).not.toBeInTheDocument()
+    expect(list).toHaveBeenCalledTimes(1)
+  })
+
   it('a built-in template asks for the class; an own template can be deleted', async () => {
     const create = vi.fn().mockResolvedValue({ id: 5 })
     const remove = vi.fn().mockResolvedValue(undefined)
-    render(<TemplatePickerDialog open onClose={vi.fn()} classes={classes} onCreated={vi.fn()}
+    renderWithQuery(<TemplatePickerDialog open onClose={vi.fn()} classes={classes} onCreated={vi.fn()}
       listQuizTemplates={() => Promise.resolve([mock, own])} createQuizFromTemplate={create} deleteQuizTemplate={remove} />)
 
     await userEvent.click(await screen.findByRole('radio', { name: /Simulare EN/ }))

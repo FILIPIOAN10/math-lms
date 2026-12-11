@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   getShuffle as getShuffleRequest,
   setShuffle as setShuffleRequest,
   type ShuffleSettings,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useShuffle } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 
 /**
  * "Ordine diferită la fiecare elev" (Moodle "Shuffle questions" / "Shuffle within questions"): two switches on a test.
@@ -20,19 +23,11 @@ export function ShuffleSwitches({
   getShuffle?: typeof getShuffleRequest
   setShuffle?: typeof setShuffleRequest
 }) {
-  const [settings, setSettings] = useState<ShuffleSettings | null>(null)
+  const client = useAppQueryClient()
+  // not loaded or not readable: no switches shown; the test works in its own order
+  const settings = useShuffle(quizId, getShuffle).data ?? null
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    getShuffle(quizId)
-      .then((s) => !cancelled && setSettings(s))
-      .catch(() => undefined) // no switches shown; the test works in its own order
-    return () => {
-      cancelled = true
-    }
-  }, [quizId, getShuffle])
 
   if (settings === null) return null
 
@@ -40,7 +35,7 @@ export function ShuffleSwitches({
     setBusy(true)
     setError(null)
     try {
-      setSettings(await setShuffle(quizId, next))
+      client.setQueryData<ShuffleSettings>(queryKeys.quizzes.shuffle(quizId), await setShuffle(quizId, next))
     } catch (e) {
       setError(errorMessage(e))
     } finally {

@@ -11,6 +11,7 @@ import {
   getCalendarSubscription,
   getChapterPractice,
   getAiUsage,
+  getAutoProposals,
   getChildMistakeSummary,
   getClassAnnouncements,
   getClassTutorQuestions,
@@ -28,7 +29,10 @@ import {
   getStudentMistakes,
   getStudentStudyPlan,
   getStudentWeakSpots,
+  listClassInvites,
   listExplanationRequests,
+  listQuizTemplates,
+  getShuffle,
   getMyAssignments,
   getMyAttempts,
   getMyEnGoal,
@@ -75,6 +79,7 @@ import {
   listStudentRows,
   type AiImport,
   type AuditQuery,
+  type FollowUpProposal,
   type MyAttemptDto,
   type OfferedQuiz,
   type ProgressPointDto,
@@ -110,6 +115,14 @@ export const useQuizSummaries = () => useQuery(quizSummariesQuery(), useAppQuery
 export const useQuiz = (id: number | null) =>
   useQuery({ ...quizQuery(id ?? 0), enabled: id !== null }, useAppQueryClient())
 export const useSharedQuizIds = () => useQuery(sharedQuizIdsQuery(), useAppQueryClient())
+/** The test's shuffle switches; `load` lets a test hand in its own answer. */
+export const useShuffle = (quizId: number, load = getShuffle) =>
+  useQuery({ queryKey: queryKeys.quizzes.shuffle(quizId), queryFn: () => load(quizId) }, useAppQueryClient())
+/** „Propuneri AI automate” on one test; `load` lets a test hand in its own answer. */
+export const useAutoProposals = (quizId: number, load = getAutoProposals) =>
+  useQuery({ queryKey: queryKeys.quizzes.autoProposals(quizId), queryFn: () => load(quizId) }, useAppQueryClient())
+export const useQuizTemplates = (load = listQuizTemplates) =>
+  useQuery({ queryKey: queryKeys.quizzes.templates(), queryFn: () => load() }, useAppQueryClient())
 export const useExplanationRequests = () =>
   useQuery({ queryKey: queryKeys.quizzes.explanationRequests(), queryFn: () => listExplanationRequests() }, useAppQueryClient())
 
@@ -128,6 +141,8 @@ export const useClassTutorQuestions = (classId: number) =>
   useQuery({ queryKey: queryKeys.classes.tutorQuestions(classId), queryFn: () => getClassTutorQuestions(classId) }, useAppQueryClient())
 export const useClassAnnouncements = (classId: number) =>
   useQuery({ queryKey: queryKeys.classes.announcements(classId), queryFn: () => getClassAnnouncements(classId) }, useAppQueryClient())
+export const useClassInvites = (classId: number, load = listClassInvites) =>
+  useQuery({ queryKey: queryKeys.classes.invites(classId), queryFn: () => load(classId) }, useAppQueryClient())
 export const useMyClasses = (enabled = true) =>
   useQuery({ queryKey: queryKeys.classes.mine(), queryFn: () => listMyClasses(), enabled }, useAppQueryClient())
 /** One EN chapter page with its sections, photos and examples. */
@@ -252,6 +267,12 @@ export const useAssignmentStatuses = (ids: number[]) =>
 // --- Corectură și conturi ---
 export const useGradingQueue = (status: QuizAttemptStatus, enabled = true) =>
   useQuery({ queryKey: queryKeys.grading.queue(status), queryFn: () => listAttemptsForGrading(status), enabled }, useAppQueryClient())
+/**
+ * „Test asemănător”: read once while the dialog is open (doc rule 7). The teacher's picks are indexes into the
+ * candidates, so a refresh under them could swap the questions they chose.
+ */
+export const useFollowUpProposal = (attemptId: number, load: (attemptId: number) => Promise<FollowUpProposal>) =>
+  useQuery({ queryKey: queryKeys.grading.followUp(attemptId), queryFn: () => load(attemptId), ...SESSION }, useAppQueryClient())
 /** Accounts waiting for approval: only an admin may ask, so nothing is asked for otherwise. */
 export const usePendingUsers = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.users.pending(), queryFn: () => listPendingUsers(), enabled }, useAppQueryClient())

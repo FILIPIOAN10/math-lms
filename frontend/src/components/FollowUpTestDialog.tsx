@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { LoadingRows } from '@/components/LoadingCards'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -12,8 +12,22 @@ import { defaultCatchUpDue, notInFuture } from '@/lib/catchUp'
 import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
 import { itemTypeLabel } from '@/lib/numericAnswer'
+import { useFollowUpProposal } from '@/lib/queries'
 
 const keyOf = (c: FollowUpCandidate) => `${c.kind}:${c.id}`
+
+/** What the search suggests: each lost question that has a replacement starts with it, in the test. */
+function suggestedOf(proposal: FollowUpProposal | null) {
+  const picks: Record<number, number> = {}
+  const included: Record<number, boolean> = {}
+  for (const q of proposal?.questions ?? []) {
+    if (q.suggestedIndex !== null) {
+      picks[q.itemId] = q.suggestedIndex
+      included[q.itemId] = true
+    }
+  }
+  return { picks, included }
+}
 const LETTERS = 'abcdefghij'
 
 /**
@@ -34,39 +48,22 @@ export function FollowUpTestDialog({ attemptId, studentName, onClose, onCreated,
     title: string; dueAt: string; picks: { itemId: number; kind: FollowUpCandidate['kind']; id: number }[]
   }) => Promise<{ quizId: number; assignmentId: number; questionCount: number }>
 }) {
-  const [proposal, setProposal] = useState<FollowUpProposal | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  // Per lost question: the replacement shown (an index into its candidates) and whether it goes in the test.
-  const [picks, setPicks] = useState<Record<number, number>>({})
-  const [included, setIncluded] = useState<Record<number, boolean>>({})
-  const [title, setTitle] = useState('')
+  // read once while the dialog is open: nothing asks again under the teacher's picks
+  const query = useFollowUpProposal(attemptId, getFollowUpProposal)
+  const proposal = query.data ?? null
+  const loadError = query.isError ? errorMessage(query.error) : null
+  // Per lost question: the replacement shown (an index into its candidates) and whether it goes in the test; what the
+  // teacher changed, over what the search suggested (doc rule 6).
+  const [pickDrafts, setPicks] = useState<Record<number, number>>({})
+  const [includedDrafts, setIncluded] = useState<Record<number, boolean>>({})
+  const [titleDraft, setTitle] = useState<string | null>(null)
+  const suggested = suggestedOf(proposal)
+  const picks = { ...suggested.picks, ...pickDrafts }
+  const included = { ...suggested.included, ...includedDrafts }
+  const title = titleDraft ?? proposal?.suggestedTitle ?? ''
   const [due, setDue] = useState(() => defaultCatchUpDue())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let live = true
-    getFollowUpProposal(attemptId)
-      .then((p) => {
-        if (!live) return
-        setProposal(p)
-        setTitle(p.suggestedTitle)
-        const start: Record<number, number> = {}
-        const on: Record<number, boolean> = {}
-        for (const q of p.questions) {
-          if (q.suggestedIndex !== null) {
-            start[q.itemId] = q.suggestedIndex
-            on[q.itemId] = true
-          }
-        }
-        setPicks(start)
-        setIncluded(on)
-      })
-      .catch((e) => live && setLoadError(errorMessage(e)))
-    return () => {
-      live = false
-    }
-  }, [attemptId, getFollowUpProposal])
 
   const questions = proposal?.questions ?? []
   const chosen = questions.filter((q) => included[q.itemId] && picks[q.itemId] !== undefined)

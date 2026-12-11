@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   getAutoProposals as getAutoProposalsRequest,
   setAutoProposals as setAutoProposalsRequest,
+  type AutoProposals,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
+import { useAutoProposals } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 
 /**
  * "Propuneri AI automate" for one test: when on, every hand-in asks the AI for grade proposals by itself; when off
@@ -23,21 +27,12 @@ export function AiAutoProposalsSwitch({
   getAutoProposals?: typeof getAutoProposalsRequest
   setAutoProposals?: typeof setAutoProposalsRequest
 }) {
-  const [auto, setAuto] = useState<boolean | null>(null)
+  const client = useAppQueryClient()
+  // keyed by test; not loaded or not readable: no switch shown, "Cere propunere AI" still works
+  const auto = useAutoProposals(quizId, getAutoProposals).data?.auto ?? null
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    // One test per mount: the grading page keys it by test, so another test starts from a fresh state.
-    let cancelled = false
-    getAutoProposals(quizId)
-      .then((r) => !cancelled && setAuto(r.auto))
-      .catch(() => undefined) // no switch shown; "Cere propunere AI" still works
-    return () => {
-      cancelled = true
-    }
-  }, [quizId, getAutoProposals])
 
   if (auto === null) return null
 
@@ -47,7 +42,7 @@ export function AiAutoProposalsSwitch({
     setMessage(null)
     try {
       const result = await setAutoProposals(quizId, on)
-      setAuto(result.auto)
+      client.setQueryData<AutoProposals>(queryKeys.quizzes.autoProposals(quizId), result)
       if (on && result.queued > 0) {
         setMessage(`Cerute acum pentru ${roCount(result.queued, 'răspuns', 'răspunsuri')} care așteaptă nota.`)
         onQueued?.()

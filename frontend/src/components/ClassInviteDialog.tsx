@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { CopyLinkField } from '@/components/CopyLinkField'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -13,6 +13,9 @@ import {
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
+import { useClassInvites } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { LoadingRows } from '@/components/LoadingCards'
 
 const DEFAULT_USES = 30
@@ -41,19 +44,16 @@ export function ClassInviteDialog({
   createClassInvite = createClassInviteRequest,
   revokeInviteLink = revokeInviteLinkRequest,
 }: Props) {
-  const [links, setLinks] = useState<InviteLink[] | null>(null)
+  const client = useAppQueryClient()
+  const query = useClassInvites(schoolClass.id, listClassInvites)
+  // a list that cannot be read shows as none, with the reason below
+  const links = query.isError ? [] : (query.data ?? null)
+  const setLinks = (change: (prev: InviteLink[] | undefined) => InviteLink[]) =>
+    client.setQueryData<InviteLink[]>(queryKeys.classes.invites(schoolClass.id), change)
   const [maxUses, setMaxUses] = useState(String(DEFAULT_USES))
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    listClassInvites(schoolClass.id)
-      .then(setLinks)
-      .catch((e) => {
-        setLinks([])
-        setError(errorMessage(e))
-      })
-  }, [schoolClass.id, listClassInvites])
+  const [actionError, setError] = useState<string | null>(null)
+  const error = actionError ?? (query.isError && !query.isFetching ? errorMessage(query.error) : null)
 
   const cap = Number(maxUses)
   const capValid = Number.isInteger(cap) && cap >= 1 && cap <= MAX_USES

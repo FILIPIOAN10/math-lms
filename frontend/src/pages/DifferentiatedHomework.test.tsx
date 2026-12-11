@@ -1,10 +1,12 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import { renderWithQuery, testQueryClient } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DifferentiatedHomeworkDialog } from '@/components/DifferentiatedHomeworkDialog'
 import type { AssignmentSummary, DifferentiationPreview } from '@/lib/api'
 import { moveStudent } from '@/lib/differentiation'
+import { queryKeys } from '@/lib/queryKeys'
 import { AdminAssignmentsPage } from '@/pages/AdminAssignmentsPage'
 import { DifferentiatedLevelsPage } from '@/pages/DifferentiatedLevelsPage'
 
@@ -54,12 +56,22 @@ describe('7.2 Teme diferențiate', () => {
     expect(moveStudent([], 5, 2)).toEqual([{ studentId: 5, level: 2 }])
   })
 
+  it('shows at once the EN chapters a page already loaded, without asking for them again', () => {
+    const client = testQueryClient()
+    client.setQueryData(queryKeys.chapters.en(), [{ id: 11, code: 'A2', title: 'Rapoarte', area: 'ALGEBRA' }])
+    renderWithQuery(<DifferentiatedHomeworkDialog classes={[{ id: 4, name: '8A' } as never]} onClose={() => {}}
+      onCreated={vi.fn()} />, { client })
+
+    expect(screen.getByRole('checkbox', { name: /A2 Rapoarte/ })).toBeInTheDocument()
+    expect(api.listEnChapters).not.toHaveBeenCalled()
+  })
+
   it('previews the levels, lets the teacher move a student, then gives the homework', async () => {
     const user = userEvent.setup()
     api.previewDifferentiation.mockResolvedValueOnce(preview(1)).mockResolvedValueOnce(preview(2))
     api.createDifferentiated.mockResolvedValue({ id: 3, students: 2, questions: 16 })
     const onCreated = vi.fn()
-    render(<DifferentiatedHomeworkDialog classes={[{ id: 4, name: '8A' } as never]} onClose={() => {}} onCreated={onCreated} />)
+    renderWithQuery(<DifferentiatedHomeworkDialog classes={[{ id: 4, name: '8A' } as never]} onClose={() => {}} onCreated={onCreated} />)
 
     await user.click(await screen.findByRole('checkbox', { name: /A2 Rapoarte/ }))
     await user.click(screen.getByRole('button', { name: 'Vezi nivelurile' }))
@@ -85,7 +97,7 @@ describe('7.2 Teme diferențiate', () => {
     api.listClasses.mockResolvedValue([])
     api.listDifferentiated.mockResolvedValue([{ id: 3, title: 'Temă pe A2', classId: 1, className: '8A',
       dueAt: new Date(Date.now() + 86_400_000).toISOString(), students: 2, handedIn: 1, assignmentIds: [21, 22] }])
-    render(
+    renderWithQuery(
       <MemoryRouter initialEntries={['/admin/assignments']}>
         <Routes><Route path="/admin/assignments" element={<AdminAssignmentsPage />} /></Routes>
       </MemoryRouter>,
@@ -103,7 +115,7 @@ describe('7.2 Teme diferențiate', () => {
       id: 3, title: 'Temă pe A2', className: '8A', dueAt: '2026-12-10T18:00:00Z', questionCount: 8, chapters: ['A2 Rapoarte'],
       levels: [{ level: 1, average: 90, students: [{ studentId: 2, name: 'Dan Ion', assignmentId: 22, quizId: 9, overridden: false, handedIn: true, percent: 90, suggestUp: true }] }],
     })
-    render(
+    renderWithQuery(
       <MemoryRouter initialEntries={['/admin/teme-diferentiate/3']}>
         <Routes><Route path="/admin/teme-diferentiate/:id" element={<DifferentiatedLevelsPage />} /></Routes>
       </MemoryRouter>,

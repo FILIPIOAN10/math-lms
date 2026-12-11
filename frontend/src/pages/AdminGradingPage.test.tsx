@@ -1,5 +1,6 @@
 import { readToasts } from '@/lib/toast'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -60,7 +61,7 @@ function Address() {
 }
 
 function renderPage(path = '/admin/grading') {
-  return render(
+  return renderWithQuery(
     <MemoryRouter initialEntries={['/', path]} initialIndex={1}>
       <AdminGradingPage />
       <Address />
@@ -811,7 +812,7 @@ describe('AdminGradingPage', () => {
         .mockResolvedValueOnce([{ itemId: 101, status: 'RUNNING', points: null, parts: [], reason: null, confidence: null, error: null }])
         .mockImplementationOnce(() => new Promise((resolve) => { ready = resolve })) // the next look, answered later
         .mockResolvedValue([done])
-      render(<MemoryRouter initialEntries={['/admin/grading']}><AdminGradingPage aiPollMs={0} /></MemoryRouter>)
+      renderWithQuery(<MemoryRouter initialEntries={['/admin/grading']}><AdminGradingPage aiPollMs={0} /></MemoryRouter>)
       api.getAttemptForGrading.mockResolvedValue(enProblem())
       await userEvent.click(await screen.findByTestId('attempt-open'))
 
@@ -828,7 +829,7 @@ describe('AdminGradingPage', () => {
         .mockResolvedValueOnce([{ itemId: 101, status: 'RUNNING', points: null, parts: [], reason: null, confidence: null, error: null }])
         .mockRejectedValueOnce(new Error('offline'))
         .mockResolvedValue([done])
-      render(<MemoryRouter initialEntries={['/admin/grading']}><AdminGradingPage aiPollMs={0} /></MemoryRouter>)
+      renderWithQuery(<MemoryRouter initialEntries={['/admin/grading']}><AdminGradingPage aiPollMs={0} /></MemoryRouter>)
       api.getAttemptForGrading.mockResolvedValue(enProblem())
       await userEvent.click(await screen.findByTestId('attempt-open'))
 
@@ -838,7 +839,7 @@ describe('AdminGradingPage', () => {
 
     it('says when the proposals could not load: no retrying after a refusal, "Reîncearcă" loads them again', async () => {
       api.getAiProposals.mockRejectedValueOnce(new ApiError(403, 'Nu ai acces.')).mockResolvedValue([done])
-      render(<MemoryRouter initialEntries={['/admin/grading']}><AdminGradingPage aiPollMs={0} /></MemoryRouter>)
+      renderWithQuery(<MemoryRouter initialEntries={['/admin/grading']}><AdminGradingPage aiPollMs={0} /></MemoryRouter>)
       api.getAttemptForGrading.mockResolvedValue(enProblem())
       await userEvent.click(await screen.findByTestId('attempt-open'))
 

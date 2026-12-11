@@ -1,4 +1,6 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
+import { focusManager } from '@tanstack/react-query'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { FollowUpTestDialog } from '@/components/FollowUpTestDialog'
@@ -43,12 +45,36 @@ function renderDialog(
   const createSpy = vi.fn(create)
   const onCreated = vi.fn()
   const onClose = vi.fn()
-  render(<FollowUpTestDialog attemptId={50} studentName="Ana Pop" onClose={onClose} onCreated={onCreated}
+  renderWithQuery(<FollowUpTestDialog attemptId={50} studentName="Ana Pop" onClose={onClose} onCreated={onCreated}
                              getFollowUpProposal={load} createFollowUpTest={createSpy} />)
   return { createSpy, onCreated, onClose }
 }
 
 describe('FollowUpTestDialog', () => {
+  it("keeps the teacher's picks while the dialog is open: a save elsewhere and a return to the tab search nothing again", async () => {
+    const user = userEvent.setup()
+    const reordered = proposal()
+    reordered.questions[1] = { ...reordered.questions[1], candidates: [...reordered.questions[1].candidates].reverse() }
+    // a second search would list question 2's candidates in another order: the pick (an index) would change question
+    const load = vi.fn().mockResolvedValueOnce(proposal()).mockResolvedValue(reordered)
+    const { client } = renderWithQuery(<FollowUpTestDialog attemptId={50} studentName="Ana Pop" onClose={vi.fn()}
+      onCreated={vi.fn()} getFollowUpProposal={load} createFollowUpTest={vi.fn()} />)
+    const second = await screen.findByRole('group', { name: /Întrebarea 2/ })
+    await user.click(within(second).getByRole('button', { name: /Altă variantă/ }))
+    expect(within(second).getByText('Calculează 6 + 4 · 2.')).toBeInTheDocument()
+
+    // what a save does to the cache, then the teacher comes back to the tab
+    await act(async () => {
+      await client.invalidateQueries({ refetchType: 'none' })
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    })
+    focusManager.setFocused(undefined)
+
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(within(second).getByText('Calculează 6 + 4 · 2.')).toBeInTheDocument()
+  })
+
   it('pairs each lost question with an unseen similar one and gives the test to the student only', async () => {
     const user = userEvent.setup()
     const { createSpy, onCreated, onClose } = renderDialog()
