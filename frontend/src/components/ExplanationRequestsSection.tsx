@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Link } from 'react-router-dom'
 import { errorKind } from '@/lib/errors'
 import { Card, CardContent } from '@/components/ui/card'
 import { HomeSection } from '@/components/home/HomeBits'
-import { listExplanationRequests, type ExplanationRequestsRow } from '@/lib/api'
+import { useExplanationRequests } from '@/lib/queries'
 import { roCount } from '@/lib/format'
 
 /**
@@ -12,23 +11,13 @@ import { roCount } from '@/lib/format'
  * options asked about say how many asked. Nothing at all when nobody is waiting or the list cannot be read.
  */
 export function ExplanationRequestsSection() {
-  const [rows, setRows] = useState<ExplanationRequestsRow[]>([])
+  const query = useExplanationRequests()
+  // switched off or not allowed stays silent; a failed load says so
+  const kind = query.isError ? errorKind(query.error) : null
+  const failed = !query.isFetching && (kind === 'server' || kind === 'offline')
+  const rows = query.isError ? [] : (query.data ?? [])
 
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    listExplanationRequests()
-      .then((list) => { if (!cancelled) { setRows(list); setFailed(false) } })
-      // switched off or not allowed stays silent; a failed load says so
-      .catch((e) => { if (!cancelled) { setRows([]); setFailed(errorKind(e) === 'server' || errorKind(e) === 'offline') } })
-    return () => {
-      cancelled = true
-    }
-  }, [attempt])
-
-  if (failed) return <LoadFailed message="Întrebările „De ce am greșit?” nu s-au încărcat." onRetry={() => setAttempt((n) => n + 1)} />
+  if (failed) return <LoadFailed message="Întrebările „De ce am greșit?” nu s-au încărcat." onRetry={() => void query.refetch()} />
   if (rows.length === 0) return null
   return (
     <HomeSection title="Elevii întreabă „De ce am greșit?”">

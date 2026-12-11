@@ -4,8 +4,9 @@ Stare la 11 decembrie 2026. Commit-uri: `c1a0021` (lotul 1), `1acc44e` (lotul 2)
 Rapoarte, Școli, Culegere, Calendar), `b4c2751` (lotul 4: Lecțiile EN, Exersarea pe capitol, Conținut, Directorul:
 clasa), `8b11b51` (lotul 5: Recapitularea zilnică, Simulările, Foile de formule), `bf74dc3` (lotul 6: Scanarea
 foilor, „Din poze (AI)”, paginile de tipărit, editorul de clase, Planul EN), `f95c987` (lotul 7: meniul: contoarele
-de lângă linkuri, clopoțelul, căutarea Ctrl+K) și lotul 8 (cardurile de pe Elevi, clasamentul clasei, caietul de
-greșeli văzut de profesor și de părinte). Toate paginile au trecut; rămân celelalte componente și fișierele pe
+de lângă linkuri, clopoțelul, căutarea Ctrl+K), `2a55098` (lotul 8: cardurile de pe Elevi, clasamentul clasei,
+caietul de greșeli văzut de profesor și de părinte) și lotul 9 (secțiunile de pe Acasă profesor, pagina elevului și
+pagina clasei, consumul AI, data EN). Toate paginile au trecut; rămân celelalte componente și fișierele pe
 `useCached`.
 
 ## Ce ai tu de făcut
@@ -13,13 +14,14 @@ greșeli văzut de profesor și de părinte). Toate paginile au trecut; rămân 
 Nimic de scris în cod. Lista de mai jos e munca rămasă pentru Claude, în loturi de câte 5–6 pagini; fiecare lot
 iese ca un commit separat, cu testele lui. Tu decizi doar:
 
-- când continuăm cu lotul următor (spune „continuă cu lotul 9”: secțiunile de pe Acasă profesor și de pe pagina elevului);
+- când continuăm cu lotul următor (spune „continuă cu lotul 10”: comutatoarele și dialogurile);
 - după fiecare deploy, te uiți în aplicație la paginile din lotul acela (se încarcă, iar la întoarcere apar imediat).
 
 ## Ce e gata
 
 - Un singur cache pentru tot tab-ul (`frontend/src/lib/queryClient.ts`): datele sunt „proaspete” 30 de secunde,
-  o reîncercare la eroare, reîmprospătare când revii în tab. Se golește la autentificare și la ieșirea din cont.
+  o reîncercare doar după o eroare de server sau de rețea (un refuz 401/403/404 nu se mai cere încă o dată: o funcție
+  oprită răspunde la fel și a doua oară), reîmprospătare când revii în tab. Se golește la autentificare și la ieșirea din cont.
 - După orice salvare reușită (POST, PUT, PATCH, DELETE), tot ce e în cache se marchează „vechi” fără nicio cerere;
   pagina deschisă după aceea arată imediat ce avea, apoi cere din nou de la server.
 - `useCached` merge peste TanStack Query, deci toate paginile care îl foloseau sunt deja pe același cache.
@@ -41,7 +43,11 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
   sunt vechi (un test făcut între timp se găsește); din lotul 8: conturile de aprobat de pe Elevi (aceeași listă ca
   meniul și Acasă: un cont aprobat dispare din toate trei deodată; rolul ales pe rând e o ciornă peste listă),
   invitațiile pentru profesori, comutatorul de clasament al clasei (valoarea salvată intră în cache), caietul de
-  greșeli al elevului văzut de profesor și rezumatul lui pentru părinte.
+  greșeli al elevului văzut de profesor și rezumatul lui pentru părinte; din lotul 9: „Elevii întreabă «De ce am
+  greșit?»” și întrebările fără răspuns din lecții (tăcute când funcția e oprită), anunțurile profesorului pentru
+  clasă (unul trimis, modificat sau șters intră în cache), „Ce are de îmbunătățit” și planul elevului pe pagina lui
+  (un capitol pus în plan intră în cache; lista de capitole e cea de la Capitole EN), consumul AI din Jurnal și data
+  EN (ciornă peste data salvată, regula 6).
 
 ## Reguli pentru paginile care urmează
 
@@ -69,6 +75,10 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
 9. Ceva afișat pe toate paginile (meniul): `useCountsFollowPages(pathname, chei)` din `lib/queries.ts` cere din nou la
    schimbarea paginii doar ce e vechi și reacționează la `NAV_COUNTS_CHANGED`. Cheile se țin într-o constantă din
    afara componentei, ca efectul să nu ruleze la fiecare randare.
+10. O secțiune care tace când funcția e oprită (403/404) și spune doar o eroare de server sau de rețea:
+   `kind = query.isError ? errorKind(query.error) : null`, `failed = !query.isFetching && (kind === 'server' ||
+   kind === 'offline')`, iar lista e `[]` la orice eroare. Clientul nu reîncearcă refuzurile, deci o funcție oprită
+   costă o singură cerere.
 
 ## Ce rămâne
 
@@ -90,16 +100,16 @@ pagină.
 - [x] Clase, editorul profesorului — `AdminContentPage`: cărțile, capitolele, exercițiile (lotul 6; lista claselor din lotul 2)
 - [x] Planul EN — `StudyPlanPage` (lotul 6)
 
-### Componente care încă încarcă manual (24)
+### Componente care încă încarcă manual (17)
 
-Gata: meniul (lotul 7) și cardurile lotului 8 (`PendingAccountsCard`, `AdminInviteCard`, `LeaderboardSwitch`,
-`ChildMistakesSummary`, `StudentMistakesSection`). Lotul 9 propus: secțiunile de pe Acasă profesor și de pe pagina
-elevului (`ExplanationRequestsSection`, `TutorQuestionsSection`, `Announcements`, `StudentFocusCard`,
-`StudentStudyPlanSection`, `AiUsageCard`, `EnExamDateCard`). Apoi comutatoarele și dialogurile (`ShuffleSwitches`,
-`AiAutoProposalsSwitch`, `ClassInviteDialog`, `DifferentiatedHomeworkDialog`, `FollowUpTestDialog`,
-`TemplatePickerDialog`, `BaremDialog`, `QuestionBaremReader`, `GradeByItem`), apoi `QuizStudentsPanel`,
-`QuestionBankBrowser`, `WrittenLessonSection`, `FormulaCard`, `PushOptInCard`, `TwoFactorSection`,
-`StudentTutorBox`. `IdleSessionGuard` rămâne așa (nu încarcă date, urmărește sesiunea).
+Gata: meniul (lotul 7), cardurile lotului 8 și secțiunile lotului 9 (`ExplanationRequestsSection`,
+`TutorQuestionsSection`, `ClassAnnouncements`, `StudentFocusCard`, `StudentStudyPlanSection`, `AiUsageCard`,
+`EnExamDateCard`). Lotul 10 propus: comutatoarele și dialogurile (`ShuffleSwitches`, `AiAutoProposalsSwitch`,
+`ClassInviteDialog`, `DifferentiatedHomeworkDialog`, `FollowUpTestDialog`, `TemplatePickerDialog`, `BaremDialog`,
+`QuestionBaremReader`, `GradeByItem`). Apoi `QuizStudentsPanel`, `QuestionBankBrowser`, `WrittenLessonSection`,
+`FormulaCard`, `PushOptInCard`, `TwoFactorSection`, `StudentTutorBox`. `IdleSessionGuard` rămâne așa (nu încarcă
+date, urmărește sesiunea). Anunțurile văzute de elev și părinte (`AnnouncementsStrip`, `AnnouncementsList`) merg pe
+`useCached`: intră cu fișierele de mai jos.
 
 ### Pagini pe `useCached` de trecut pe cheile pe domenii (25 de fișiere)
 

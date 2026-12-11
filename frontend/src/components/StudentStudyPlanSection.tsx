@@ -1,18 +1,14 @@
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { StudyPlanView } from '@/components/StudyPlanView'
-import {
-  getStudentStudyPlan,
-  listEnChapters,
-  pinStudyPlanChapter,
-  unpinStudyPlanChapter,
-  type EnChapterSummary,
-  type StudyPlan,
-} from '@/lib/api'
+import { pinStudyPlanChapter, unpinStudyPlanChapter, type StudyPlan } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useEnChapters, useStudentStudyPlan } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 
 /**
  * „Planul până la EN" of one student, on the teacher's student page: the plan as the student sees it (read only), and
@@ -21,36 +17,22 @@ import { errorMessage } from '@/lib/errors'
  */
 export function StudentStudyPlanSection({ studentId }: { studentId: number }) {
   const selectId = useId()
-  const [plan, setPlan] = useState<StudyPlan | null>(null)
-  const [chapters, setChapters] = useState<EnChapterSummary[]>([])
+  const client = useAppQueryClient()
+  // keyed by student: another student's plan never shows while this one loads
+  const planQuery = useStudentStudyPlan(studentId)
+  const plan = planQuery.data ?? null
+  const failed = planQuery.isError && !planQuery.isFetching
+  // the same list as Capitole EN; without it only the „add” picker is empty
+  const chapters = useEnChapters().data ?? []
   const [chosen, setChosen] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    // another student: never show the previous one's plan while this one loads
-    setPlan(null)
-    setFailed(false)
-    getStudentStudyPlan(studentId)
-      .then((p) => !cancelled && setPlan(p))
-      .catch(() => !cancelled && setFailed(true))
-    listEnChapters()
-      .then((list) => !cancelled && setChapters(list))
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [studentId, attempt])
 
   async function run(action: () => Promise<StudyPlan>) {
     setBusy(true)
     setError(null)
     try {
-      setPlan(await action())
+      client.setQueryData<StudyPlan>(queryKeys.studentProfile.studyPlan(studentId), await action())
       setChosen('')
     } catch (e) {
       setError(errorMessage(e))
@@ -59,7 +41,7 @@ export function StudentStudyPlanSection({ studentId }: { studentId: number }) {
     }
   }
 
-  if (failed) return <LoadFailed message="Planul până la EN nu s-a încărcat." onRetry={() => setAttempt((n) => n + 1)} />
+  if (failed) return <LoadFailed message="Planul până la EN nu s-a încărcat." onRetry={() => void planQuery.refetch()} />
   if (!plan) return null
 
   const pinned = new Set(plan.pins.map((p) => p.chapterId))

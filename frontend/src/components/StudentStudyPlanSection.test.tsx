@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,7 +32,7 @@ const plan = (over: Partial<StudyPlan> = {}): StudyPlan => ({
 })
 
 function renderSection() {
-  return render(<MemoryRouter><StudentStudyPlanSection studentId={7} /></MemoryRouter>)
+  return renderWithQuery(<MemoryRouter><StudentStudyPlanSection studentId={7} /></MemoryRouter>)
 }
 
 describe('StudentStudyPlanSection', () => {

@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { errorKind } from '@/lib/errors'
 import { Card, CardContent } from '@/components/ui/card'
 import { HomeSection } from '@/components/home/HomeBits'
-import { getClassTutorQuestions, type TutorUnansweredQuestion } from '@/lib/api'
+import { useClassTutorQuestions } from '@/lib/queries'
 import { formatDate } from '@/lib/format'
 
 /**
@@ -12,23 +11,13 @@ import { formatDate } from '@/lib/format'
  * list is empty or cannot be read (the box may be switched off).
  */
 export function TutorQuestionsSection({ classId }: { classId: number }) {
-  const [questions, setQuestions] = useState<TutorUnansweredQuestion[]>([])
+  const query = useClassTutorQuestions(classId)
+  // switched off or not allowed stays silent; a failed load says so
+  const kind = query.isError ? errorKind(query.error) : null
+  const failed = !query.isFetching && (kind === 'server' || kind === 'offline')
+  const questions = query.isError ? [] : (query.data ?? [])
 
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    getClassTutorQuestions(classId)
-      .then((list) => { if (!cancelled) { setQuestions(list); setFailed(false) } })
-      // switched off or not allowed stays silent; a failed load says so
-      .catch((e) => { if (!cancelled) { setQuestions([]); setFailed(errorKind(e) === 'server' || errorKind(e) === 'offline') } })
-    return () => {
-      cancelled = true
-    }
-  }, [classId, attempt])
-
-  if (failed) return <LoadFailed message="Întrebările fără răspuns nu s-au încărcat." onRetry={() => setAttempt((n) => n + 1)} />
+  if (failed) return <LoadFailed message="Întrebările fără răspuns nu s-au încărcat." onRetry={() => void query.refetch()} />
   if (questions.length === 0) return null
   return (
     <HomeSection title="Întrebări fără răspuns în lecții">

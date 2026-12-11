@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type ProgressPointDto, type WeakSpot } from '@/lib/api'
@@ -17,7 +18,7 @@ const point = (score: number): ProgressPointDto => ({
 })
 
 function renderCard(progress: ProgressPointDto[] = [point(4), point(4), point(6)]) {
-  return render(<MemoryRouter><StudentFocusCard studentId={7} progress={progress} /></MemoryRouter>)
+  return renderWithQuery(<MemoryRouter><StudentFocusCard studentId={7} progress={progress} /></MemoryRouter>)
 }
 
 describe('StudentFocusCard', () => {

@@ -10,7 +10,11 @@ import {
   getCalendarEvents,
   getCalendarSubscription,
   getChapterPractice,
+  getAiUsage,
   getChildMistakeSummary,
+  getClassAnnouncements,
+  getClassTutorQuestions,
+  getEnExamDate,
   getClassLeaderboard,
   getEnChapter,
   getEnChapterLesson,
@@ -22,6 +26,9 @@ import {
   getUnreadNotificationCount,
   getMessageUnreadCount,
   getStudentMistakes,
+  getStudentStudyPlan,
+  getStudentWeakSpots,
+  listExplanationRequests,
   getMyAssignments,
   getMyAttempts,
   getMyEnGoal,
@@ -103,6 +110,8 @@ export const useQuizSummaries = () => useQuery(quizSummariesQuery(), useAppQuery
 export const useQuiz = (id: number | null) =>
   useQuery({ ...quizQuery(id ?? 0), enabled: id !== null }, useAppQueryClient())
 export const useSharedQuizIds = () => useQuery(sharedQuizIdsQuery(), useAppQueryClient())
+export const useExplanationRequests = () =>
+  useQuery({ queryKey: queryKeys.quizzes.explanationRequests(), queryFn: () => listExplanationRequests() }, useAppQueryClient())
 
 // --- Clase și capitole ---
 export const useClasses = (enabled = true) =>
@@ -115,6 +124,10 @@ export const useEnChapters = (enabled = true) =>
   useQuery({ queryKey: queryKeys.chapters.en(), queryFn: () => listEnChapters(), enabled }, useAppQueryClient())
 export const useClassLeaderboard = (classId: number) =>
   useQuery({ queryKey: queryKeys.classes.leaderboard(classId), queryFn: () => getClassLeaderboard(classId) }, useAppQueryClient())
+export const useClassTutorQuestions = (classId: number) =>
+  useQuery({ queryKey: queryKeys.classes.tutorQuestions(classId), queryFn: () => getClassTutorQuestions(classId) }, useAppQueryClient())
+export const useClassAnnouncements = (classId: number) =>
+  useQuery({ queryKey: queryKeys.classes.announcements(classId), queryFn: () => getClassAnnouncements(classId) }, useAppQueryClient())
 export const useMyClasses = (enabled = true) =>
   useQuery({ queryKey: queryKeys.classes.mine(), queryFn: () => listMyClasses(), enabled }, useAppQueryClient())
 /** One EN chapter page with its sections, photos and examples. */
@@ -209,6 +222,12 @@ export const useSelfGradeSheet = (attemptId: number) =>
     useAppQueryClient())
 
 // --- What the server has switched on (a button just stays hidden while unknown or on an error) ---
+/** The school's EN exam date: `null` when none is set yet (undefined only until the first answer). */
+export const useEnExamDate = () =>
+  useQuery({ queryKey: queryKeys.settings.enExamDate(), queryFn: () => getEnExamDate() }, useAppQueryClient())
+/** This month's AI usage; `load` lets a test hand in its own answer. */
+export const useAiUsage = (load = getAiUsage) =>
+  useQuery({ queryKey: queryKeys.settings.aiUsage(), queryFn: () => load() }, useAppQueryClient())
 export const useAiImportSettings = () =>
   useQuery({ queryKey: queryKeys.settings.aiImport(), queryFn: () => getAiImportSettings() }, useAppQueryClient())
 export const useAiImportOn = () => useAiImportSettings().data?.enabled ?? false
@@ -333,6 +352,12 @@ export function useCountsFollowPages(pathname: string, keys: readonly QueryKey[]
     return () => window.removeEventListener(NAV_COUNTS_CHANGED, changed)
   }, [client, keys])
 }
+
+// --- Elevul văzut de profesor ---
+export const useStudentWeakSpots = (studentId: number) =>
+  useQuery({ queryKey: queryKeys.studentProfile.weakSpots(studentId), queryFn: () => getStudentWeakSpots(studentId) }, useAppQueryClient())
+export const useStudentStudyPlan = (studentId: number) =>
+  useQuery({ queryKey: queryKeys.studentProfile.studyPlan(studentId), queryFn: () => getStudentStudyPlan(studentId) }, useAppQueryClient())
 
 // --- Caietul de greșeli văzut de alții ---
 export const useStudentMistakes = (studentId: number) =>

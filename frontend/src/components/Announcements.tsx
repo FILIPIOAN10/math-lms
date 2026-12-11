@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Link } from 'react-router-dom'
 import { Megaphone, Pin } from 'lucide-react'
@@ -11,7 +11,6 @@ import { Label } from '@/components/ui/label'
 import {
   createAnnouncement,
   deleteAnnouncement,
-  getClassAnnouncements,
   getMyAnnouncements,
   markAnnouncementRead,
   updateAnnouncement,
@@ -21,6 +20,9 @@ import {
 import { localInputToIso } from '@/lib/assignments'
 import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
+import { useClassAnnouncements } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { toast } from '@/lib/toast'
 import { useCached } from '@/lib/useCached'
 import { cn } from '@/lib/utils'
@@ -140,20 +142,18 @@ function isoToLocalInput(iso: string | null): string {
  * email too), and the ones already sent with "citit de X din Y", to change or delete.
  */
 export function ClassAnnouncements({ classId }: { classId: number }) {
-  const [list, setList] = useState<TeacherAnnouncement[] | null>(null)
+  const client = useAppQueryClient()
+  const listQuery = useClassAnnouncements(classId)
+  const list = listQuery.data ?? null
+  const setList = (change: (list: TeacherAnnouncement[] | undefined) => TeacherAnnouncement[] | undefined) =>
+    client.setQueryData(queryKeys.classes.announcements(classId), change)
   const [editing, setEditing] = useState<number | 'new' | null>(null)
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [actionError, setError] = useState<string | null>(null)
+  const loadError = listQuery.isError && !listQuery.isFetching ? errorMessage(listQuery.error) : null
+  const error = actionError ?? (editing === null ? loadError : null)
   const ids = useId()
-
-  useEffect(() => {
-    let cancelled = false
-    getClassAnnouncements(classId).then((l) => !cancelled && setList(l)).catch((e) => !cancelled && setError(errorMessage(e)))
-    return () => {
-      cancelled = true
-    }
-  }, [classId])
 
   function open(a: TeacherAnnouncement | null) {
     setError(null)
@@ -209,7 +209,7 @@ export function ClassAnnouncements({ classId }: { classId: number }) {
       await deleteAnnouncement(a.id)
       toast({ message: 'Anunțul a fost șters.' })
     } catch (err) {
-      setList(before)
+      setList(() => before ?? undefined)
       toast({ message: errorMessage(err), tone: 'danger' })
     } finally {
       setRemoving((r) => r.filter((id) => id !== a.id))

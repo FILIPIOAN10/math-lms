@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TutorQuestionsSection } from './TutorQuestionsSection'
 
@@ -16,7 +17,7 @@ describe('TutorQuestionsSection', () => {
       { id: 1, question: 'Cum aflu aria cercului?', askedAt: '2026-11-12T16:00:00Z' },
     ])
 
-    render(<TutorQuestionsSection classId={4} />)
+    renderWithQuery(<TutorQuestionsSection classId={4} />)
 
     expect(await screen.findByText('Ce este un logaritm?')).toBeInTheDocument()
     expect(screen.getByText('Cum aflu aria cercului?')).toBeInTheDocument()
@@ -27,13 +28,13 @@ describe('TutorQuestionsSection', () => {
 
   it('shows nothing when there is nothing to show or the list cannot be read', async () => {
     api.getClassTutorQuestions.mockResolvedValueOnce([])
-    const { container, unmount } = render(<TutorQuestionsSection classId={4} />)
+    const { container, unmount } = renderWithQuery(<TutorQuestionsSection classId={4} />)
     await vi.waitFor(() => expect(api.getClassTutorQuestions).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()
     unmount()
 
     api.getClassTutorQuestions.mockRejectedValueOnce(new Error('404'))
-    const second = render(<TutorQuestionsSection classId={4} />)
+    const second = renderWithQuery(<TutorQuestionsSection classId={4} />)
     await vi.waitFor(() => expect(api.getClassTutorQuestions).toHaveBeenCalledTimes(2))
     expect(second.container).toBeEmptyDOMElement()
   })

@@ -11,6 +11,8 @@ export const queryKeys = {
     summaries: () => ['quizzes', 'summaries'] as const,
     detail: (id: number) => ['quizzes', 'detail', id] as const,
     shared: () => ['quizzes', 'shared'] as const,
+    /** The teacher's tests where students asked „De ce am greșit?” and wait. */
+    explanationRequests: () => ['quizzes', 'explanationRequests'] as const,
   },
   classes: {
     all: ['classes'] as const,
@@ -20,6 +22,16 @@ export const queryKeys = {
     mine: () => ['classes', 'mine'] as const,
     /** Whether the class's weekly leaderboard is on (the teacher's switch). */
     leaderboard: (classId: number) => ['classes', 'leaderboard', classId] as const,
+    /** What the class asked the AI box and the lessons did not answer. */
+    tutorQuestions: (classId: number) => ['classes', 'tutorQuestions', classId] as const,
+    /** The teacher's announcements for the class (the readers' own lists are apart). */
+    announcements: (classId: number) => ['classes', 'announcements', classId] as const,
+  },
+  /** One student as the teacher sees them on the student's page. */
+  studentProfile: {
+    all: ['studentProfile'] as const,
+    weakSpots: (studentId: number) => ['studentProfile', 'weakSpots', studentId] as const,
+    studyPlan: (studentId: number) => ['studentProfile', 'studyPlan', studentId] as const,
   },
   content: {
     all: ['content'] as const,
@@ -71,6 +83,10 @@ export const queryKeys = {
     aiImport: () => ['settings', 'aiImport'] as const,
     aiGrading: () => ['settings', 'aiGrading'] as const,
     tutor: () => ['settings', 'tutor'] as const,
+    /** The school's EN exam date, which every student's plan counts down to. */
+    enExamDate: () => ['settings', 'enExamDate'] as const,
+    /** This month's AI calls and tokens (admin). */
+    aiUsage: () => ['settings', 'aiUsage'] as const,
   },
   assignments: {
     all: ['assignments'] as const,

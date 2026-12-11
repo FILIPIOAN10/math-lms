@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ExplanationRequestsSection } from './ExplanationRequestsSection'
@@ -7,7 +8,7 @@ const api = vi.hoisted(() => ({ listExplanationRequests: vi.fn() }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
 function renderSection() {
-  return render(<MemoryRouter><ExplanationRequestsSection /></MemoryRouter>)
+  return renderWithQuery(<MemoryRouter><ExplanationRequestsSection /></MemoryRouter>)
 }
 
 describe('ExplanationRequestsSection', () => {

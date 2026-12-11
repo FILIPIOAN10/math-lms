@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { HomeSection } from '@/components/home/HomeBits'
-import { getStudentWeakSpots, type ProgressPointDto, type WeakSpot } from '@/lib/api'
+import { type ProgressPointDto } from '@/lib/api'
+import { useStudentWeakSpots } from '@/lib/queries'
 import { formatGrade, GRADE_TEXT, gradeBand } from '@/lib/grades'
 import { gradeTrend } from '@/lib/studentSummary'
 import { weakSpotGain, weakSpotReason } from '@/lib/weakSpots'
@@ -22,18 +22,10 @@ const DIRECTION = {
  * The same numbers as the student's „La ce stau prost?”; no model is asked. Without the list the grade line still shows.
  */
 export function StudentFocusCard({ studentId, progress }: { studentId: number; progress: ProgressPointDto[] }) {
-  const [spots, setSpots] = useState<WeakSpot[] | null>(null)
+  const spotsQuery = useStudentWeakSpots(studentId)
+  // a list that cannot be read reads as none: the trend above still helps
+  const spots = spotsQuery.isError ? [] : (spotsQuery.data ?? null)
   const trend = gradeTrend(progress)
-
-  useEffect(() => {
-    let cancelled = false
-    getStudentWeakSpots(studentId)
-      .then((list) => !cancelled && setSpots(list))
-      .catch(() => !cancelled && setSpots([]))
-    return () => {
-      cancelled = true
-    }
-  }, [studentId])
 
   return (
     <HomeSection title="Ce are de îmbunătățit">

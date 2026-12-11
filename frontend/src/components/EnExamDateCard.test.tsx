@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
+import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EnExamDateCard } from './EnExamDateCard'
@@ -16,7 +17,7 @@ describe('EnExamDateCard', () => {
     api.getEnExamDate.mockResolvedValue('2027-06-17')
     api.setEnExamDate.mockResolvedValue('2027-06-18')
 
-    render(<EnExamDateCard />)
+    renderWithQuery(<EnExamDateCard />)
 
     const input = await screen.findByLabelText('Data EN')
     expect(input).toHaveValue('2027-06-17')
@@ -27,10 +28,24 @@ describe('EnExamDateCard', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Salvat')
   })
 
+  it('a saved date is still there on the way back, before the server answers again', async () => {
+    api.getEnExamDate.mockResolvedValue('2027-06-17') // the server's date from before the change
+    api.setEnExamDate.mockResolvedValue('2027-06-18')
+    const first = renderWithQuery(<EnExamDateCard />)
+    fireEvent.change(await screen.findByLabelText('Data EN'), { target: { value: '2027-06-18' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Salvează data' }))
+    await screen.findByRole('status')
+    first.unmount()
+
+    renderWithQuery(<EnExamDateCard />, { client: first.client })
+    expect(screen.getByLabelText('Data EN')).toHaveValue('2027-06-18')
+    expect(screen.getByRole('button', { name: 'Salvează data' })).toBeDisabled() // nothing new to save
+  })
+
   it('says that there are no plans until the date is set', async () => {
     api.getEnExamDate.mockResolvedValue(null)
 
-    render(<EnExamDateCard />)
+    renderWithQuery(<EnExamDateCard />)
 
     expect(await screen.findByText(/Fără dată, elevii nu au plan/)).toBeInTheDocument()
     expect(screen.getByLabelText('Data EN')).toHaveValue('')
@@ -40,7 +55,7 @@ describe('EnExamDateCard', () => {
     api.getEnExamDate.mockResolvedValue('2027-06-17')
     api.setEnExamDate.mockRejectedValue({ status: 400, body: 'Data EN nu poate fi în trecut.' })
 
-    render(<EnExamDateCard />)
+    renderWithQuery(<EnExamDateCard />)
 
     const input = await screen.findByLabelText('Data EN')
     fireEvent.change(input, { target: { value: '2020-01-01' } })
@@ -52,7 +67,7 @@ describe('EnExamDateCard', () => {
   it('shows nothing when the date cannot be read', async () => {
     api.getEnExamDate.mockRejectedValue(new Error('500'))
 
-    const { container } = render(<EnExamDateCard />)
+    const { container } = renderWithQuery(<EnExamDateCard />)
 
     await vi.waitFor(() => expect(api.getEnExamDate).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()

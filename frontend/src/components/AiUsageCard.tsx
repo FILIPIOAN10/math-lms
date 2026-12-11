@@ -1,8 +1,8 @@
 import { DataTable, Td, Th, Tr } from '@/components/DataTable'
-import { useEffect, useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Card, CardContent } from '@/components/ui/card'
-import { getAiUsage as getAiUsageRequest, type AiUsageRow } from '@/lib/api'
+import { getAiUsage as getAiUsageRequest } from '@/lib/api'
+import { useAiUsage } from '@/lib/queries'
 
 const FEATURE_LABELS: Record<string, string> = {
   GRADING: 'Propuneri de notă',
@@ -22,25 +22,15 @@ const number = new Intl.NumberFormat('ro-RO')
  * month has no calls, and a failed load hides the card: the journal below works without it.
  */
 export function AiUsageCard({ getAiUsage = getAiUsageRequest }: { getAiUsage?: typeof getAiUsageRequest }) {
-  const [rows, setRows] = useState<AiUsageRow[] | null>(null)
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    getAiUsage()
-      .then((usage) => { if (!cancelled) { setRows(usage.rows); setFailed(false) } })
-      .catch(() => !cancelled && setFailed(true))
-    return () => {
-      cancelled = true
-    }
-  }, [getAiUsage, attempt])
+  const usage = useAiUsage(getAiUsage)
+  const rows = usage.data?.rows ?? null
+  const failed = usage.isError && !usage.isFetching
 
   if (failed) {
     return (
       <Card>
         <CardContent className="py-3">
-          <LoadFailed message="Consumul AI nu s-a încărcat." onRetry={() => setAttempt((n) => n + 1)} />
+          <LoadFailed message="Consumul AI nu s-a încărcat." onRetry={() => void usage.refetch()} />
         </CardContent>
       </Card>
     )

@@ -8,10 +8,19 @@ import { useContext } from 'react'
  */
 export const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: true },
+    queries: { staleTime: 30_000, retry: retryOnce, refetchOnWindowFocus: true },
     mutations: { retry: 0 },
   },
 })
+
+/**
+ * One more try after a network or server failure (502, 500, no connection). A refusal (403: switched off or not
+ * allowed, 404, 401) would only be refused again, so it shows at once and asks for nothing more.
+ */
+export function retryOnce(failures: number, error: unknown): boolean {
+  const status = (error as { status?: number } | null)?.status
+  return failures < 1 && (status === undefined || status === 0 || status >= 500)
+}
 
 /**
  * The client of the nearest QueryClientProvider, else the app's own. The app always has the provider (main.tsx); a
