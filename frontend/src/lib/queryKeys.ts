@@ -17,6 +17,8 @@ export const queryKeys = {
     shuffle: (quizId: number) => ['quizzes', 'shuffle', quizId] as const,
     /** „Pe elevi” on a test's statistics. */
     students: (quizId: number) => ['quizzes', 'students', quizId] as const,
+    /** A test's statistics: per question, per option, per student. */
+    stats: (quizId: number) => ['quizzes', 'stats', quizId] as const,
     /** „Propuneri AI automate” on one test. */
     autoProposals: (quizId: number) => ['quizzes', 'autoProposals', quizId] as const,
     /** „Din șablon”: the built-in templates and the teacher's own. */
@@ -36,6 +38,13 @@ export const queryKeys = {
     announcements: (classId: number) => ['classes', 'announcements', classId] as const,
     /** „Invită elevi”: the class's active invite links. */
     invites: (classId: number) => ['classes', 'invites', classId] as const,
+    /** „Pe capitole”: the class's maps (chapters, EN chapters), the daily review and the EN targets. */
+    mastery: (classId: number) => ['classes', 'mastery', classId] as const,
+    enMastery: (classId: number) => ['classes', 'enMastery', classId] as const,
+    review: (classId: number) => ['classes', 'review', classId] as const,
+    enGoals: (classId: number) => ['classes', 'enGoals', classId] as const,
+    /** „Greșeli tipice” on the class page. */
+    misconceptions: (classId: number) => ['classes', 'misconceptions', classId] as const,
   },
   /** One student as the teacher sees them on the student's page. */
   studentProfile: {
@@ -44,6 +53,12 @@ export const queryKeys = {
     studyPlan: (studentId: number) => ['studentProfile', 'studyPlan', studentId] as const,
     enPrediction: (studentId: number) => ['studentProfile', 'enPrediction', studentId] as const,
     enGoal: (studentId: number) => ['studentProfile', 'enGoal', studentId] as const,
+    /** The top of the student's page: profile, papers, homework and grades over time, read together. */
+    core: (studentId: number) => ['studentProfile', 'core', studentId] as const,
+    mastery: (studentId: number) => ['studentProfile', 'mastery', studentId] as const,
+    enMastery: (studentId: number) => ['studentProfile', 'enMastery', studentId] as const,
+    review: (studentId: number) => ['studentProfile', 'review', studentId] as const,
+    misconceptions: (studentId: number) => ['studentProfile', 'misconceptions', studentId] as const,
   },
   content: {
     all: ['content'] as const,
@@ -87,6 +102,14 @@ export const queryKeys = {
     all: ['formulas'] as const,
     sheet: () => ['formulas', 'sheet'] as const,
     drill: () => ['formulas', 'drill'] as const,
+  },
+  /** „Greșeli tipice”: the shared catalogue, the explanations not tagged yet, and each person's own list. */
+  misconceptions: {
+    all: ['misconceptions'] as const,
+    catalogue: () => ['misconceptions', 'catalogue'] as const,
+    untagged: () => ['misconceptions', 'untagged'] as const,
+    mine: () => ['misconceptions', 'mine'] as const,
+    child: (childId: number) => ['misconceptions', 'child', childId] as const,
   },
   principal: {
     all: ['principal'] as const,

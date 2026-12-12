@@ -7,15 +7,16 @@ foilor, „Din poze (AI)”, paginile de tipărit, editorul de clase, Planul EN)
 de lângă linkuri, clopoțelul, căutarea Ctrl+K), `2a55098` (lotul 8: cardurile de pe Elevi, clasamentul clasei,
 caietul de greșeli văzut de profesor și de părinte) `8bf7db8` (lotul 9: secțiunile de pe Acasă profesor, pagina elevului și
 pagina clasei, consumul AI, data EN) `d8a0194` (lotul 10: comutatoarele de pe test și patru dialoguri) `0e23b18` (lotul 11: ultimele componente) `1a8d4f9` (lotul 12: rezultatele și rapoartele, primele 6 fișiere de pe
-`useCached`) și lotul 13 (partea elevului: Progresul, Capitole EN, Caietul de greșeli, Raportul săptămânal, „La ce
-stau prost?”, estimarea EN). Toate paginile și componentele au trecut; rămân 15 fișiere pe `useCached`.
+`useCached`) `6da38a3` (lotul 13: partea elevului: Progresul, Capitole EN, Caietul de greșeli, Raportul săptămânal,
+„La ce stau prost?”, estimarea EN) și lotul 14 (profesorul: Pe capitole, Statistici test, Vezi ca elev, Fișa
+elevului, Greșeli tipice). Toate paginile și componentele au trecut; rămân 8 fișiere pe `useCached`.
 
 ## Ce ai tu de făcut
 
 Nimic de scris în cod. Lista de mai jos e munca rămasă pentru Claude, în loturi de câte 5–6 pagini; fiecare lot
 iese ca un commit separat, cu testele lui. Tu decizi doar:
 
-- când continuăm cu lotul următor (spune „continuă cu lotul 14”: următoarele fișiere pe `useCached` trecute pe cheile pe domenii);
+- când continuăm cu lotul următor (spune „continuă cu lotul 15”: următoarele fișiere pe `useCached` trecute pe cheile pe domenii);
 - după fiecare deploy, te uiți în aplicație la paginile din lotul acela (se încarcă, iar la întoarcere apar imediat).
 
 ## Ce e gata
@@ -61,7 +62,11 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
   obiectivul zilnic sunt aceeași intrare ca pe Acasă), Capitole EN (aceeași listă de capitole ca la profesor),
   „La ce stau prost?” (o singură intrare pentru Progres și Capitole EN), estimarea EN și ținta (ținta elevului e
   aceeași intrare ca pe Acasă), Caietul de greșeli (taburile pe cheia lor; „Nerezolvate” e numărul de pe Acasă) și
-  Raportul săptămânal (al elevului e aceeași intrare ca cardul de pe Acasă).
+  Raportul săptămânal (al elevului e aceeași intrare ca cardul de pe Acasă); din lotul 14: Pe capitole (fiecare parte
+  pe cheia ei; numele clasei din lista claselor), Statistici test, Vezi ca elev (aceeași intrare ca editorul de test:
+  deschisă din editor apare imediat), Fișa elevului, catalogul „Greșeli tipice” și listele de greșeli tipice ale
+  clasei, ale elevului, ale copilului și ale profesorului despre un elev. Etichetarea din statistici își citește încă
+  singură catalogul, împreună cu etichetele testului.
 
 ## Reguli pentru paginile care urmează
 
@@ -124,13 +129,12 @@ lotul 11, `QuizStudentsPanel`, `WrittenLessonSection`, `FormulaStarProvider` (î
 cu motivul la „Nu le mutăm”: `IdleSessionGuard`, `GradeByItem`, `BaremDialog`, `QuestionBaremReader`, căutarea din
 `QuestionBankBrowser` și `PushOptInCard`.
 
-### Pagini pe `useCached` de trecut pe cheile pe domenii (15 fișiere)
+### Pagini pe `useCached` de trecut pe cheile pe domenii (8 fișiere)
 
 Merg deja pe TanStack Query, dar cu chei de tip text (`['cached', 'home:student']`), așa că o salvare din alt
 domeniu nu le poate reîmprospăta țintit. De trecut pe hook-uri din `lib/queries.ts`: Corectură, Pe capitole, Mesaje,
-Statistici test, Fișa elevului, Greșeli tipice (pagina profesorului, harta clasei și lista elevului), Previzualizarea
-testului (lotul 14, profesorul); Fișa copilului, Acasă părinte, Acasă director și cardurile rămase: anunțuri,
-calendar, rapoartele trimise (lotul 15). Corectura și Mesaje își țin singure lista (`readCached`/`writeCached`).
+Fișa copilului, Acasă părinte, Acasă director și cardurile rămase: anunțuri, calendar, rapoartele trimise (lotul 15).
+Corectura și Mesaje își țin singure lista (`readCached`/`writeCached`): lotul 16.
 
 ## Nu le mutăm
 

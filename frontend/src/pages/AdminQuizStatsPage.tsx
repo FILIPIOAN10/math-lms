@@ -10,8 +10,7 @@ import { MathContent } from '@/components/MathContent'
 import { SectionHeadingView } from '@/components/SectionHeadingView'
 import { numberItems } from '@/lib/sections'
 import {
-  correctAnswerKey, correctAnswerNumber, getAiImportSettings, getQuizStats, getTutorSettings, type NumberStat, type OptionStat, type QuizItemStat,
-  type QuizStatsDto,
+  correctAnswerKey, correctAnswerNumber, getAiImportSettings, getTutorSettings, type NumberStat, type OptionStat, type QuizItemStat,
 } from '@/lib/api'
 import { isNumber, itemTypeLabel } from '@/lib/numericAnswer'
 import { errorMessage } from '@/lib/errors'
@@ -26,7 +25,7 @@ import { guessedRightLine, optionConfidenceLine } from '@/lib/confidence'
 import { roCount } from '@/lib/format'
 import { formatGrade, formatPoints, GRADE_FILL, GRADE_TEXT, gradeBand, romanianGrade, type GradeBand } from '@/lib/grades'
 import { cn } from '@/lib/utils'
-import { useCached } from '@/lib/useCached'
+import { useQuizStats } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
 
 /** A horizontal bar: `fraction` (0..1) of the track is filled, in `fill` (the brand colour by default). */
@@ -197,13 +196,14 @@ export function AdminQuizStatsPage() {
     pendingItem.current = itemId
     setTab('intrebari')
   }
-  // Shown at once on the way back to it, then refreshed (lib/useCached); after a change, reload().
-  const cached = useCached<QuizStatsDto>(`quiz-stats:${quizId}`, () => getQuizStats(Number(quizId)))
-  const stats = cached.data
+  // Shown at once on the way back to it, then refreshed (lib/queries); after a change, refetch.
+  const statsQ = useQuizStats(Number(quizId))
+  const stats = statsQ.data
+  const stale = statsQ.error !== null && stats !== undefined
   const tagging = useMisconceptionTagging(Number(quizId))
   // an action's own failure (changing the correct answer) wins over a load failure
   const [actionError, setError] = useState<string | null>(null)
-  const error = actionError ?? (cached.error !== null && !stats ? errorMessage(cached.error) : null)
+  const error = actionError ?? (statsQ.error !== null && !stats ? errorMessage(statsQ.error) : null)
   const [notice, setNotice] = useState<string | null>(null)
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [aiOn, setAiOn] = useState(false) // "Propune cu AI" only where the server has the AI switched on
@@ -239,7 +239,7 @@ export function AdminQuizStatsPage() {
     setNotice(null)
     try {
       const { changedGrades } = await correct()
-      await cached.reload()
+      await statsQ.refetch()
       setNotice(`✓ Răspunsul corect e acum ${newAnswer}. ${changedGrades === 0
         ? 'Nicio notă nu s-a schimbat.' : `S-au schimbat ${roCount(changedGrades, 'notă', 'note')}.`}`)
     } catch (e) {
@@ -272,7 +272,7 @@ export function AdminQuizStatsPage() {
         />
 
         {error && <ErrorState message={error} />}
-        {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
+        {stale && <StaleNote onRetry={() => void statsQ.refetch()} />}
         {!stats && !error && <LoadingCards />}
         {notice && <p role="status" data-testid="stats-notice" className="text-sm text-success-foreground">{notice}</p>}
 
@@ -410,7 +410,7 @@ export function AdminQuizStatsPage() {
                             keyOpen={keyOpen.has(item.itemId)}
                             tagging={tagging}
                             onMakeCorrect={(option) => void makeCorrect(label, `${option.letter})`, () => correctAnswerKey(item.itemId, option.id))}
-                            onMistakeSaved={() => void cached.reload()}
+                            onMistakeSaved={() => void statsQ.refetch()}
                           />
                         )}
                         {item.type === 'NUMERIC' && stats.gradedAttempts > 0 && (

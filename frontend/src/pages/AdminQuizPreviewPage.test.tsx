@@ -3,6 +3,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminQuizPreviewPage } from '@/pages/AdminQuizPreviewPage'
 import type { QuizDetail } from '@/lib/api'
+import { queryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 
 const api = vi.hoisted(() => ({ getQuiz: vi.fn() }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
@@ -97,5 +99,16 @@ describe('AdminQuizPreviewPage', () => {
     renderPage()
 
     expect(await screen.findByTestId('error-state')).toBeInTheDocument()
+  })
+
+  it('shows at once the test the editor already loaded (the same entry), then refreshes it after a save', async () => {
+    queryClient.setQueryData(queryKeys.quizzes.detail(7), quiz({ title: 'Din editor' }))
+    await queryClient.invalidateQueries({ refetchType: 'none' }) // what any save does (lib/queryClient)
+    api.getQuiz.mockResolvedValue(quiz({ title: 'Salvat între timp' }))
+
+    renderPage()
+
+    expect(screen.getByRole('heading', { name: 'Din editor' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Salvat între timp' })).toBeInTheDocument()
   })
 })

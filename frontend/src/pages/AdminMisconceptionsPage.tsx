@@ -17,9 +17,6 @@ import { Textarea } from '@/components/ui/textarea'
 import {
   createMisconception,
   deleteMisconception,
-  listEnChapters,
-  listMisconceptions,
-  listUntaggedExplanations,
   tagExplanation,
   updateMisconception,
   type EnChapterSummary,
@@ -31,7 +28,7 @@ import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
 import { selectClass } from '@/lib/formClasses'
 import { suggestedName } from '@/lib/misconceptions'
-import { useCached } from '@/lib/useCached'
+import { useEnChapters, useMisconceptionCatalogue, useUntaggedExplanations } from '@/lib/queries'
 
 const NEW = 'new'
 
@@ -41,19 +38,21 @@ const NEW = 'new'
  * catalogue mistake a wrong option gives away; the class page then shows who makes it across every test.
  */
 export function AdminMisconceptionsPage() {
-  const catalogueC = useCached<Misconception[]>('misconceptions', listMisconceptions)
-  const untaggedC = useCached<UntaggedExplanation[]>('misconceptions-untagged', listUntaggedExplanations)
-  const chapters = useCached<EnChapterSummary[]>('en-chapters', listEnChapters).data
-  const catalogue = catalogueC.data
-  const loadError = catalogueC.error !== null && !catalogue ? errorMessage(catalogueC.error) : null
+  // shown at once on the way back, then refreshed (lib/queries); the chapters are the EN pages' list
+  const catalogueQ = useMisconceptionCatalogue()
+  const untaggedQ = useUntaggedExplanations()
+  const chapters = useEnChapters().data
+  const catalogue = catalogueQ.data
+  const loadError = catalogueQ.error !== null && !catalogue ? errorMessage(catalogueQ.error) : null
+  const stale = catalogueQ.error !== null && catalogue !== undefined
   const [editing, setEditing] = useState<Misconception | 'new' | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const { confirm, dialog: confirmDialog } = useConfirm()
 
   function reload() {
-    void catalogueC.reload()
-    void untaggedC.reload()
+    void catalogueQ.refetch()
+    void untaggedQ.refetch()
   }
 
   async function remove(m: Misconception) {
@@ -85,12 +84,12 @@ export function AdminMisconceptionsPage() {
       />
       {confirmDialog}
       {loadError && <ErrorState message={loadError} />}
-      {catalogueC.stale && <StaleNote onRetry={reload} />}
+      {stale && <StaleNote onRetry={reload} />}
       {!catalogue && !loadError && <LoadingCards />}
       {notice && <p role="status" className="text-sm">{notice}</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
-      {catalogue && untaggedC.data && untaggedC.data.length > 0 && (
+      {catalogue && untaggedQ.data && untaggedQ.data.length > 0 && (
         <HomeSection title="Explicații de grupat">
           <p className="text-sm text-muted-foreground">
             Explicațiile pe care le-ai scris deja la variantele greșite, încă fără greșeală tipică. Pune fiecare într-o
@@ -98,7 +97,7 @@ export function AdminMisconceptionsPage() {
           </p>
           <Card>
             <CardContent className="divide-y p-0" data-testid="untagged-explanations">
-              {untaggedC.data.map((u) => (
+              {untaggedQ.data.map((u) => (
                 <UntaggedRow key={u.text} untagged={u} catalogue={catalogue}
                              onTagged={(text) => { setNotice(text); reload() }} />
               ))}

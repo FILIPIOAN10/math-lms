@@ -2,14 +2,9 @@ import { Link } from 'react-router-dom'
 import { HomeSection } from '@/components/home/HomeBits'
 import { LoadFailed } from '@/components/LoadFailed'
 import { MathContent } from '@/components/MathContent'
-import {
-  getChildMisconceptions,
-  getMyMisconceptions,
-  getStudentMisconceptions,
-  type StudentMisconception,
-} from '@/lib/api'
+import { type StudentMisconception } from '@/lib/api'
 import { misconceptionNote, misconceptionTally } from '@/lib/misconceptions'
-import { useCached } from '@/lib/useCached'
+import { useStudentMisconceptions, type Whose } from '@/lib/queries'
 import { cn } from '@/lib/utils'
 
 /** How many a student and a parent see at once: the ones still to clear up come first. */
@@ -48,14 +43,14 @@ export function TypicalMistakesList({ items, you, limit }: { items: StudentMisco
 }
 
 /** One list, kept per key so coming back shows it at once (lib/useCached); `null` while loading. */
-function useMistakes(key: string, load: () => Promise<StudentMisconception[]>) {
-  const { data, error, reload } = useCached<StudentMisconception[]>(`misconceptions:${key}`, load)
-  return { items: data, failed: error !== null && !data, retry: () => void reload() }
+function useMistakes(whose: Whose) {
+  const { data, error, refetch } = useStudentMisconceptions(whose)
+  return { items: data, failed: error !== null && !data, retry: () => void refetch() }
 }
 
 /** On the student's notebook page: nothing at all until a tagged mistake was made. */
 export function MyTypicalMistakes() {
-  const { items, failed, retry } = useMistakes('me', getMyMisconceptions)
+  const { items, failed, retry } = useMistakes({})
   if (failed) return <LoadFailed message="Greșelile tipice nu s-au încărcat." onRetry={retry} />
   if (!items || items.length === 0) return null
   return (
@@ -71,7 +66,7 @@ export function MyTypicalMistakes() {
 
 /** On the parent's page of one child: the first few, never the answers. */
 export function ChildTypicalMistakes({ childId }: { childId: number }) {
-  const { items, failed, retry } = useMistakes(`child:${childId}`, () => getChildMisconceptions(childId))
+  const { items, failed, retry } = useMistakes({ childId })
   if (failed) return <LoadFailed message="Greșelile tipice nu s-au încărcat." onRetry={retry} />
   if (!items || items.length === 0) return null
   return (
@@ -83,7 +78,7 @@ export function ChildTypicalMistakes({ childId }: { childId: number }) {
 
 /** On the teacher's page of one student: folded, every mistake, from every paper. */
 export function StudentTypicalMistakes({ studentId }: { studentId: number }) {
-  const { items, failed, retry } = useMistakes(`student:${studentId}`, () => getStudentMisconceptions(studentId))
+  const { items, failed, retry } = useMistakes({ studentId })
   if (failed) return <LoadFailed message="Greșelile tipice nu s-au încărcat." onRetry={retry} />
   if (!items) return null
   const open = items.filter((m) => !m.rightSince).length

@@ -12,8 +12,8 @@ import { ClassAverageCell } from '@/components/ClassAverageCell'
 import { PageHeader } from '@/components/PageHeader'
 import { HomeSection } from '@/components/home/HomeBits'
 import {
-  createCatchUpAssignment, createRecapCatchUp, getRecapChapters, getClassEnGoals, getClassEnMastery, getClassMastery, getClassReview, listAssignments, listClasses, listQuizzes,
-  type AssignmentSummary, type ClassGoalRow, type ClassMastery, type EnClassMastery, type QuizSummary, type StudentReviewStatus,
+  createCatchUpAssignment, createRecapCatchUp, getRecapChapters, listAssignments, listQuizzes,
+  type AssignmentSummary, type ClassMastery, type QuizSummary,
 } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { CatchUpDialog } from '@/components/CatchUpDialog'
@@ -27,7 +27,7 @@ import { GradebookExportDialog } from '@/components/GradebookExportDialog'
 import { classAverage, MASTERY_LABELS, MASTERY_TONES, masteryLevel } from '@/lib/mastery'
 import { LoadingCards } from '@/components/LoadingCards'
 import { TutorQuestionsSection } from '@/components/TutorQuestionsSection'
-import { useCached } from '@/lib/useCached'
+import { useClassEnGoals, useClassEnMastery, useClassMastery, useClassReview, useClasses } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
 
 /** The class average of one chapter: the mean percent of the students who have data there. */
@@ -44,19 +44,20 @@ export function AdminMasteryPage() {
   const { classId } = useParams<{ classId: string }>()
   const id = Number(classId)
   // Each part is keyed by the class: another class never shows this one's data, and going back to a class shows what
-  // was loaded last time at once, then refreshes it (lib/useCached).
-  const gridC = useCached<ClassMastery>(`class-mastery:${id}`, () => getClassMastery(id))
-  const grid = gridC.data
-  const error = gridC.error !== null && !grid ? errorMessage(gridC.error) : null
-  // only for the title: the page works without it
-  const className = useCached('classes', listClasses).data?.find((c) => c.id === id)?.name ?? null
+  // was loaded last time at once, then refreshes it (lib/queries).
+  const gridQ = useClassMastery(id)
+  const grid = gridQ.data
+  const error = gridQ.error !== null && !grid ? errorMessage(gridQ.error) : null
+  const stale = gridQ.error !== null && grid !== undefined
+  // only for the title: the page works without it (the same list as the classes page)
+  const className = useClasses().data?.find((c) => c.id === id)?.name ?? null
   // The daily review on its own, so a failure says so here and "Reîncearcă" loads only this part again.
-  const reviewC = useCached<StudentReviewStatus[]>(`class-review:${id}`, () => getClassReview(id))
-  const review = reviewC.data
-  const reviewError = reviewC.error !== null && !review ? errorMessage(reviewC.error) : null
+  const reviewQ = useClassReview(id)
+  const review = reviewQ.data
+  const reviewError = reviewQ.error !== null && !review ? errorMessage(reviewQ.error) : null
   // extras: the class chapters above still work without the EN grid and „Ținta la EN"
-  const enGrid = useCached<EnClassMastery>(`class-en-mastery:${id}`, () => getClassEnMastery(id)).data
-  const enGoals = useCached<ClassGoalRow[]>(`class-en-goals:${id}`, () => getClassEnGoals(id)).data
+  const enGrid = useClassEnMastery(id).data
+  const enGoals = useClassEnGoals(id).data
   // Catch-up homework from the collection („Teme recapitulative”), from the EN grid: the column, approved counts, result.
   const [recapColumn, setRecapColumn] = useState<number | null>(null)
   const [recapCounts, setRecapCounts] = useState<Record<number, number> | null>(null)
@@ -122,7 +123,7 @@ export function AdminMasteryPage() {
         <GradebookExportDialog open onClose={() => setExportOpen(false)} classId={id} className={className} />
       )}
       {error && <ErrorState message={error} />}
-      {gridC.stale && <StaleNote onRetry={() => void gridC.reload()} />}
+      {stale && <StaleNote onRetry={() => void gridQ.refetch()} />}
       {!grid && !error && <LoadingCards />}
 
       {enGrid && enGrid.chapters.length > 0 && (
@@ -278,7 +279,7 @@ export function AdminMasteryPage() {
 
       {reviewError && (
         <HomeSection title="Recapitulare zilnică">
-          <PageRetryContext.Provider value={() => void reviewC.reload()}>
+          <PageRetryContext.Provider value={() => void reviewQ.refetch()}>
             <ErrorState message={reviewError} kind="server" />
           </PageRetryContext.Provider>
         </HomeSection>

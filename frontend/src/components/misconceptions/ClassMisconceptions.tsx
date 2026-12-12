@@ -10,16 +10,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   createMisconceptionCatchUp,
-  getClassMisconceptions,
   type ClassMisconception,
-  type ClassMisconceptions,
 } from '@/lib/api'
 import { localInputToIso } from '@/lib/assignments'
 import { defaultCatchUpDue } from '@/lib/catchUp'
 import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
 import { catchUpStudentIds, classMisconceptionLine } from '@/lib/misconceptions'
-import { useCached } from '@/lib/useCached'
+import { useClassMisconceptions } from '@/lib/queries'
 
 /**
  * „Greșeli tipice” on the class page (V118): each typical mistake the class's students made in handed-in papers, the
@@ -27,13 +25,13 @@ import { useCached } from '@/lib/useCached'
  * option was chosen; a teacher without tags gets a pointer to the catalogue instead.
  */
 export function ClassMisconceptionsSection({ classId }: { classId: number }) {
-  const cached = useCached<ClassMisconceptions>(`class-misconceptions:${classId}`, () => getClassMisconceptions(classId))
-  const data = cached.data
+  const query = useClassMisconceptions(classId)
+  const data = query.data
   const [open, setOpen] = useState<ClassMisconception | null>(null)
   const [given, setGiven] = useState<string | null>(null)
 
-  if (cached.error !== null && !data) {
-    return <LoadFailed message="Greșelile tipice nu s-au încărcat." onRetry={() => void cached.reload()} />
+  if (query.error !== null && !data) {
+    return <LoadFailed message="Greșelile tipice nu s-au încărcat." onRetry={() => void query.refetch()} />
   }
   if (!data) return null
   return (
@@ -85,7 +83,7 @@ export function ClassMisconceptionsSection({ classId }: { classId: number }) {
           misconception={open}
           classId={classId}
           onClose={() => setOpen(null)}
-          onCreated={(text) => { setGiven(text); void cached.reload() }}
+          onCreated={(text) => { setGiven(text); void query.refetch() }}
           createMisconceptionCatchUp={createMisconceptionCatchUp}
         />
       )}

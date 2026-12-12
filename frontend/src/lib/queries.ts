@@ -23,6 +23,20 @@ import {
   getClassTutorQuestions,
   getEnExamDate,
   getClassLeaderboard,
+  getClassEnGoals,
+  getClassEnMastery,
+  getClassMastery,
+  getClassMisconceptions,
+  getClassReview,
+  getChildMisconceptions,
+  getMyMisconceptions,
+  getQuizStats,
+  getStudentEnMastery,
+  getStudentMastery,
+  getStudentMisconceptions,
+  getStudentReview,
+  listMisconceptions,
+  listUntaggedExplanations,
   getEnChapter,
   getEnChapterLesson,
   getEnChapterSlots,
@@ -146,6 +160,9 @@ export const useQuizStudents = (quizId: number) =>
   useQuery({ queryKey: queryKeys.quizzes.students(quizId), queryFn: () => getQuizStudents(quizId) }, useAppQueryClient())
 export const useQuizTemplates = (load = listQuizTemplates) =>
   useQuery({ queryKey: queryKeys.quizzes.templates(), queryFn: () => load() }, useAppQueryClient())
+/** A test's statistics; after a change the page refetches it. */
+export const useQuizStats = (quizId: number) =>
+  useQuery({ queryKey: queryKeys.quizzes.stats(quizId), queryFn: () => getQuizStats(quizId) }, useAppQueryClient())
 export const useExplanationRequests = () =>
   useQuery({ queryKey: queryKeys.quizzes.explanationRequests(), queryFn: () => listExplanationRequests() }, useAppQueryClient())
 
@@ -170,6 +187,18 @@ export const useClassAnnouncements = (classId: number) =>
   useQuery({ queryKey: queryKeys.classes.announcements(classId), queryFn: () => getClassAnnouncements(classId) }, useAppQueryClient())
 export const useClassInvites = (classId: number, load = listClassInvites) =>
   useQuery({ queryKey: queryKeys.classes.invites(classId), queryFn: () => load(classId) }, useAppQueryClient())
+// „Pe capitole”: each part on its own, so a failure says so in its place and is retried alone.
+export const useClassMastery = (classId: number) =>
+  useQuery({ queryKey: queryKeys.classes.mastery(classId), queryFn: () => getClassMastery(classId) }, useAppQueryClient())
+export const useClassEnMastery = (classId: number) =>
+  useQuery({ queryKey: queryKeys.classes.enMastery(classId), queryFn: () => getClassEnMastery(classId) }, useAppQueryClient())
+export const useClassReview = (classId: number) =>
+  useQuery({ queryKey: queryKeys.classes.review(classId), queryFn: () => getClassReview(classId) }, useAppQueryClient())
+export const useClassEnGoals = (classId: number) =>
+  useQuery({ queryKey: queryKeys.classes.enGoals(classId), queryFn: () => getClassEnGoals(classId) }, useAppQueryClient())
+export const useClassMisconceptions = (classId: number) =>
+  useQuery({ queryKey: queryKeys.classes.misconceptions(classId), queryFn: () => getClassMisconceptions(classId) },
+    useAppQueryClient())
 export const useMyClasses = (enabled = true) =>
   useQuery({ queryKey: queryKeys.classes.mine(), queryFn: () => listMyClasses(), enabled }, useAppQueryClient())
 /** One EN chapter page with its sections, photos and examples. */
@@ -457,6 +486,34 @@ export const useStudentMistakes = (studentId: number) =>
   useQuery({ queryKey: queryKeys.mistakes.student(studentId), queryFn: () => getStudentMistakes(studentId) }, useAppQueryClient())
 export const useChildMistakeSummary = (childId: number) =>
   useQuery({ queryKey: queryKeys.mistakes.child(childId), queryFn: () => getChildMistakeSummary(childId) }, useAppQueryClient())
+
+// --- Greșeli tipice ---
+export const useMisconceptionCatalogue = () =>
+  useQuery({ queryKey: queryKeys.misconceptions.catalogue(), queryFn: () => listMisconceptions() }, useAppQueryClient())
+export const useUntaggedExplanations = () =>
+  useQuery({ queryKey: queryKeys.misconceptions.untagged(), queryFn: () => listUntaggedExplanations() }, useAppQueryClient())
+/** A student's typical mistakes: their own (no ids), a parent's child or, for the teacher, any student. */
+export const useStudentMisconceptions = ({ childId, studentId }: Whose) =>
+  useQuery({
+    queryKey: childId !== undefined ? queryKeys.misconceptions.child(childId)
+      : studentId !== undefined ? queryKeys.studentProfile.misconceptions(studentId) : queryKeys.misconceptions.mine(),
+    queryFn: () => (childId !== undefined ? getChildMisconceptions(childId)
+      : studentId !== undefined ? getStudentMisconceptions(studentId) : getMyMisconceptions()),
+  }, useAppQueryClient())
+
+// --- Fișa elevului (profesorul) ---
+/** The top of the student's page, read together; `load` is the page's (it knows what goes in it). */
+export const useStudentCore = <T,>(studentId: number, load: () => Promise<T>) =>
+  useQuery({ queryKey: queryKeys.studentProfile.core(studentId), queryFn: () => load() }, useAppQueryClient())
+export const useStudentMastery = (studentId: number) =>
+  useQuery({ queryKey: queryKeys.studentProfile.mastery(studentId), queryFn: () => getStudentMastery(studentId) },
+    useAppQueryClient())
+export const useStudentEnMastery = (studentId: number) =>
+  useQuery({ queryKey: queryKeys.studentProfile.enMastery(studentId), queryFn: () => getStudentEnMastery(studentId) },
+    useAppQueryClient())
+export const useStudentReview = (studentId: number) =>
+  useQuery({ queryKey: queryKeys.studentProfile.review(studentId), queryFn: () => getStudentReview(studentId) },
+    useAppQueryClient())
 
 // --- Părintele ---
 export const useMyChildren = (enabled = true) =>

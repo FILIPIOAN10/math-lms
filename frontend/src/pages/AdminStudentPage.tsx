@@ -22,17 +22,11 @@ import { ReviewStatusLine } from '@/components/ReviewStatusLine'
 import {
   getStudentAssignments,
   getStudentAttempts,
-  getStudentEnMastery,
-  getStudentMastery,
-  type EnChapterMastery,
   getStudentProfile,
   getStudentProgress,
-  getStudentReview,
   getStudentSimulations,
-  type ChapterMastery,
   type MyAttemptDto,
   type ProgressPointDto,
-  type ReviewStatus,
   type StudentAssignment,
   type StudentProfile,
 } from '@/lib/api'
@@ -41,7 +35,7 @@ import { formatDate } from '@/lib/format'
 import { scoreLine } from '@/lib/grades'
 import { LoadingCards } from '@/components/LoadingCards'
 import { SimulationsSection } from '@/components/SimulationsSection'
-import { useCached } from '@/lib/useCached'
+import { useStudentCore, useStudentEnMastery, useStudentMastery, useStudentReview } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
 
 /** Where the teacher reads (and, while it waits, grades) one paper: the grading screen opened on it. */
@@ -63,8 +57,8 @@ export function AdminStudentPage() {
   const { studentId } = useParams<{ studentId: string }>()
   const id = Number(studentId)
   // Each student has their own keys: another student's page never shows the previous one while it loads, and going
-  // back to a student shows what was loaded last time at once, then refreshes it (lib/useCached).
-  const core = useCached<StudentData>(`student:${studentId}`, async () => {
+  // back to a student shows what was loaded last time at once, then refreshes it (lib/queries).
+  const core = useStudentCore<StudentData>(id, async () => {
     const [profile, attempts, assignments, progress] = await Promise.all([
       getStudentProfile(id), getStudentAttempts(id), getStudentAssignments(id), getStudentProgress(id),
     ])
@@ -72,13 +66,14 @@ export function AdminStudentPage() {
   })
   const data = core.data
   const error = core.error !== null && !data ? errorMessage(core.error) : null
+  const stale = core.error !== null && data !== undefined
   // The two derived views are extras: the page works without them. A failure says so instead of looking like no data.
-  const masteryC = useCached<ChapterMastery[]>(`student-mastery:${studentId}`, () => getStudentMastery(id))
-  const mastery = masteryC.data
-  const enMasteryC = useCached<EnChapterMastery[]>(`student-en-mastery:${studentId}`, () => getStudentEnMastery(id))
-  const enMastery = enMasteryC.data
-  const extrasFailed = (masteryC.error !== null && !mastery) || (enMasteryC.error !== null && !enMastery)
-  const review = useCached<ReviewStatus>(`student-review:${studentId}`, () => getStudentReview(id)).data
+  const masteryQ = useStudentMastery(id)
+  const mastery = masteryQ.data
+  const enMasteryQ = useStudentEnMastery(id)
+  const enMastery = enMasteryQ.data
+  const extrasFailed = (masteryQ.error !== null && !mastery) || (enMasteryQ.error !== null && !enMastery)
+  const review = useStudentReview(id).data ?? null
 
   const name = data?.profile.fullName ?? 'Elev'
 
@@ -96,7 +91,7 @@ export function AdminStudentPage() {
       />
 
       {error && <ErrorState message={error} />}
-      {core.stale && <StaleNote onRetry={() => void core.reload()} />}
+      {stale && <StaleNote onRetry={() => void core.refetch()} />}
       {!data && !error && <LoadingCards />}
 
       {data && (
@@ -157,7 +152,7 @@ export function AdminStudentPage() {
               Toate statisticile <span className="font-normal text-muted-foreground">(pe capitole, EN, progres în timp)</span>
             </summary>
             <div className="space-y-4 px-4 pb-4">
-              {extrasFailed && <LoadFailed message="Statisticile pe capitole nu s-au încărcat." onRetry={() => { void masteryC.reload(); void enMasteryC.reload() }} />}
+              {extrasFailed && <LoadFailed message="Statisticile pe capitole nu s-au încărcat." onRetry={() => { void masteryQ.refetch(); void enMasteryQ.refetch() }} />}
               {mastery && (
                 <HomeSection title="Pe capitole">
                   <Card>

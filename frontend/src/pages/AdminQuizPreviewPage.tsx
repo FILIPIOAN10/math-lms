@@ -11,13 +11,12 @@ import { PageHeader } from '@/components/PageHeader'
 import { PartsView } from '@/components/PartsView'
 import { QuestionImage } from '@/components/QuestionImage'
 import { SectionHeadingView } from '@/components/SectionHeadingView'
-import { getQuiz, type QuizDetail } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { optionRadioClass, optionRowClass, readingTextClass } from '@/lib/formClasses'
 import { cn } from '@/lib/utils'
 import { numberItems } from '@/lib/sections'
 import { usePageTitle } from '@/lib/usePageTitle'
-import { useCached } from '@/lib/useCached'
+import { useQuiz } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
 
 /**
@@ -27,10 +26,12 @@ import { StaleNote } from '@/components/StaleNote'
 export function AdminQuizPreviewPage() {
   const { quizId } = useParams<{ quizId: string }>()
   const id = Number(quizId)
-  // Shown at once on the way back to it, then refreshed: an edit made meanwhile shows a moment later (lib/useCached).
-  const cached = useCached<QuizDetail>(`quiz-preview:${id}`, () => getQuiz(id))
-  const quiz = cached.data
-  const error = cached.error !== null && !quiz ? errorMessage(cached.error) : null
+  // The editor's entry: opened from the editor it shows at once, then refreshes; an edit made meanwhile shows a
+  // moment later (lib/queries).
+  const quizQ = useQuiz(id)
+  const quiz = quizQ.data
+  const error = quizQ.error !== null && !quiz ? errorMessage(quizQ.error) : null
+  const stale = quizQ.error !== null && quiz !== undefined
   usePageTitle(quiz ? `Vezi ca elev · ${quiz.title}` : 'Vezi ca elev')
 
   const total = quiz?.items.reduce((sum, item) => sum + item.points, 0) ?? 0
@@ -47,7 +48,7 @@ export function AdminQuizPreviewPage() {
         ]}
       />
       {error && <ErrorState message={error} />}
-      {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
+      {stale && <StaleNote onRetry={() => void quizQ.refetch()} />}
       {!quiz && !error && <LoadingCards />}
       {quiz && (
         <>
