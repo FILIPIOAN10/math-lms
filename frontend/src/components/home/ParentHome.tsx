@@ -1,5 +1,5 @@
 import { LoadFailed } from '@/components/LoadFailed'
-import { useCached } from '@/lib/useCached'
+import { useParentHome } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
 import { AnnouncementsStrip } from '@/components/Announcements'
 import { EmptyState } from '@/components/EmptyState'
@@ -79,9 +79,9 @@ function WeekLine({ week, weakest }: { week: WeekSummary; weakest: WeakSpot | nu
  */
 export function ParentHome() {
   const { user } = useAuth()
-  // shown at once on the way back home, then refreshed (lib/useCached). Children whose card could not load are kept
+  // shown at once on the way back home, then refreshed (lib/queries). Children whose card could not load are kept
   // apart: one failed child must not hide the others.
-  const cached = useCached<{ overviews: ChildOverview[]; failedChildren: ChildOverview['child'][] }>('home:parent', async () => {
+  const query = useParentHome<{ overviews: ChildOverview[]; failedChildren: ChildOverview['child'][] }>(async () => {
     const children = await listMyChildren()
     const settled = await Promise.allSettled(
       children.map(async (child) => {
@@ -122,10 +122,11 @@ export function ParentHome() {
       failedChildren: children.filter((_, i) => settled[i].status === 'rejected'),
     }
   })
-  const overviews = cached.data?.overviews ?? null
-  const failedChildren = cached.data?.failedChildren ?? []
-  const error = cached.error && !cached.data ? errorMessage(cached.error) : null
-  const retry = () => void cached.reload()
+  const overviews = query.data?.overviews ?? null
+  const failedChildren = query.data?.failedChildren ?? []
+  const error = query.error && !query.data ? errorMessage(query.error) : null
+  const stale = query.error !== null && query.data !== undefined
+  const retry = () => void query.refetch()
 
   if (error) return <ErrorState message={error} />
   if (!overviews) return <LoadingCards />
@@ -158,7 +159,7 @@ export function ParentHome() {
   const monday = showDigestCard()
   return (
     <div className="space-y-3">
-      {cached.stale && <StaleNote onRetry={retry} />}
+      {stale && <StaleNote onRetry={retry} />}
       <AnnouncementsStrip role="PARENT" />
       <UpcomingCalendarCard />
       {checklist}

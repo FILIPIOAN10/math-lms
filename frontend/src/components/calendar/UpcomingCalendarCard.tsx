@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { getCalendarEvents, type CalendarEvent } from '@/lib/api'
+import { type CalendarEvent } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { useCached } from '@/lib/useCached'
+import { useCalendarEvents } from '@/lib/queries'
 
 const key = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const dayLabel = new Intl.DateTimeFormat('ro-RO', { weekday: 'short', day: 'numeric', month: 'short' })
@@ -23,8 +23,8 @@ export function UpcomingCalendarCard({ studentId }: { studentId?: number }) {
   const from = key(today)
   const to = key(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 6))
   // Shown at once on the way back to a home, then refreshed; the dates are in the key, so tomorrow loads its own week.
-  const loaded = useCached<CalendarEvent[]>(`calendar-week:${studentId ?? 'mine'}:${from}`,
-    () => getCalendarEvents(from, to, studentId)).data
+  // The same entry as the calendar page's for these dates (lib/queries).
+  const loaded = useCalendarEvents(from, to, studentId).data
   // Homework already handed in stays in the full calendar (ticked) but is not something to do this week.
   const events = loaded?.filter((event) => event.type !== 'ASSIGNMENT_DONE')
 

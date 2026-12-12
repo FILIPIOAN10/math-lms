@@ -8,15 +8,16 @@ de lângă linkuri, clopoțelul, căutarea Ctrl+K), `2a55098` (lotul 8: carduril
 caietul de greșeli văzut de profesor și de părinte) `8bf7db8` (lotul 9: secțiunile de pe Acasă profesor, pagina elevului și
 pagina clasei, consumul AI, data EN) `d8a0194` (lotul 10: comutatoarele de pe test și patru dialoguri) `0e23b18` (lotul 11: ultimele componente) `1a8d4f9` (lotul 12: rezultatele și rapoartele, primele 6 fișiere de pe
 `useCached`) `6da38a3` (lotul 13: partea elevului: Progresul, Capitole EN, Caietul de greșeli, Raportul săptămânal,
-„La ce stau prost?”, estimarea EN) și lotul 14 (profesorul: Pe capitole, Statistici test, Vezi ca elev, Fișa
-elevului, Greșeli tipice). Toate paginile și componentele au trecut; rămân 8 fișiere pe `useCached`.
+„La ce stau prost?”, estimarea EN) `8e50a63` (lotul 14: profesorul: Pe capitole, Statistici test, Vezi ca elev,
+Fișa elevului, Greșeli tipice) și lotul 15 (părintele, directorul, anunțurile, calendarul săptămânii, rapoartele
+trimise). Nicio pagină nu mai folosește `useCached()`; rămân Corectura și Mesaje, care își țin singure lista.
 
 ## Ce ai tu de făcut
 
 Nimic de scris în cod. Lista de mai jos e munca rămasă pentru Claude, în loturi de câte 5–6 pagini; fiecare lot
 iese ca un commit separat, cu testele lui. Tu decizi doar:
 
-- când continuăm cu lotul următor (spune „continuă cu lotul 15”: următoarele fișiere pe `useCached` trecute pe cheile pe domenii);
+- când continuăm cu lotul următor (spune „continuă cu lotul 16”: Corectura și Mesaje, apoi `useCached` se poate șterge);
 - după fiecare deploy, te uiți în aplicație la paginile din lotul acela (se încarcă, iar la întoarcere apar imediat).
 
 ## Ce e gata
@@ -66,7 +67,10 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
   pe cheia ei; numele clasei din lista claselor), Statistici test, Vezi ca elev (aceeași intrare ca editorul de test:
   deschisă din editor apare imediat), Fișa elevului, catalogul „Greșeli tipice” și listele de greșeli tipice ale
   clasei, ale elevului, ale copilului și ale profesorului despre un elev. Etichetarea din statistici își citește încă
-  singură catalogul, împreună cu etichetele testului.
+  singură catalogul, împreună cu etichetele testului; din lotul 15: Acasă părinte, Fișa copilului (numele din lista
+  părintelui deja încărcată; hărțile, insignele și „De lucrat acum” pe cheile lor), Acasă director, anunțurile văzute
+  de elev și părinte (un anunț citit intră în cache înainte de răspunsul serverului), „Săptămâna asta” (aceeași
+  intrare ca pagina Calendar pentru aceleași zile) și rapoartele trimise.
 
 ## Reguli pentru paginile care urmează
 
@@ -125,16 +129,16 @@ pagină.
 Gata: meniul (lotul 7), cardurile lotului 8, secțiunile lotului 9, comutatoarele și dialogurile lotului 10 și, din
 lotul 11, `QuizStudentsPanel`, `WrittenLessonSection`, `FormulaStarProvider` (în `FormulaCard`), `TwoFactorSection`,
 `StudentTutorBox` și lista de capitole din `QuestionBankBrowser`. Anunțurile văzute de elev și părinte
-(`AnnouncementsStrip`, `AnnouncementsList`) merg pe `useCached`: intră cu fișierele de mai jos. Rămân scrise de mână,
+(`AnnouncementsStrip`, `AnnouncementsList`) au trecut în lotul 15. Rămân scrise de mână,
 cu motivul la „Nu le mutăm”: `IdleSessionGuard`, `GradeByItem`, `BaremDialog`, `QuestionBaremReader`, căutarea din
 `QuestionBankBrowser` și `PushOptInCard`.
 
-### Pagini pe `useCached` de trecut pe cheile pe domenii (8 fișiere)
+### Pagini pe `useCached` de trecut pe cheile pe domenii (2 fișiere)
 
-Merg deja pe TanStack Query, dar cu chei de tip text (`['cached', 'home:student']`), așa că o salvare din alt
-domeniu nu le poate reîmprospăta țintit. De trecut pe hook-uri din `lib/queries.ts`: Corectură, Pe capitole, Mesaje,
-Fișa copilului, Acasă părinte, Acasă director și cardurile rămase: anunțuri, calendar, rapoartele trimise (lotul 15).
-Corectura și Mesaje își țin singure lista (`readCached`/`writeCached`): lotul 16.
+Corectura (`AdminGradingPage`) și Mesaje (`MessagesPage`) își țin singure lista (pagini adăugate la coadă, rânduri
+schimbate pe loc) și o păstrează între vizite cu `readCached`/`writeCached`, sub chei de tip text. Lotul 16 le trece
+pe chei pe domenii (de preferat `useInfiniteQuery`, ca la Jurnal); după el `lib/useCached.ts` rămâne doar cu
+`clearCached` (sau se mută în `lib/queryClient`).
 
 ## Nu le mutăm
 

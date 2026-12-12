@@ -1,11 +1,11 @@
-import { useCached } from '@/lib/useCached'
+import { usePrincipalClasses } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
 import { Card, CardContent } from '@/components/ui/card'
-import { listPrincipalClasses, type PrincipalClass } from '@/lib/api'
+import { listPrincipalClasses } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { formatPercent } from '@/lib/school'
 
@@ -14,10 +14,11 @@ import { formatPercent } from '@/lib/school'
  * teachers, the average of graded tests, how many were active this week, papers this month, EN simulations.
  */
 export function PrincipalHome({ load = listPrincipalClasses }: { load?: typeof listPrincipalClasses }) {
-  // shown at once on the way back home, then refreshed (lib/useCached)
-  const cached = useCached<PrincipalClass[]>('home:principal', load)
-  const classes = cached.data
-  const error = cached.error && !classes ? errorMessage(cached.error) : null
+  // shown at once on the way back home, then refreshed (lib/queries)
+  const query = usePrincipalClasses(load)
+  const classes = query.data
+  const error = query.error && !classes ? errorMessage(query.error) : null
+  const stale = query.error !== null && classes !== undefined
 
   if (error) return <ErrorState message={error} />
   if (!classes) return <LoadingCards cards={3} />
@@ -27,7 +28,7 @@ export function PrincipalHome({ load = listPrincipalClasses }: { load?: typeof l
 
   return (
     <section className="space-y-3" data-testid="principal-home">
-      {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
+      {stale && <StaleNote onRetry={() => void query.refetch()} />}
       <h2 className="text-lg font-semibold">Clasele școlii</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {classes.map((c) => (

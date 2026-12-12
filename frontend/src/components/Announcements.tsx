@@ -11,7 +11,6 @@ import { Label } from '@/components/ui/label'
 import {
   createAnnouncement,
   deleteAnnouncement,
-  getMyAnnouncements,
   markAnnouncementRead,
   updateAnnouncement,
   type Announcement,
@@ -20,11 +19,10 @@ import {
 import { localInputToIso } from '@/lib/assignments'
 import { errorMessage } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
-import { useClassAnnouncements } from '@/lib/queries'
+import { useClassAnnouncements, useMyAnnouncements } from '@/lib/queries'
 import { useAppQueryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
 import { toast } from '@/lib/toast'
-import { useCached } from '@/lib/useCached'
 import { cn } from '@/lib/utils'
 import { LoadingRows } from '@/components/LoadingCards'
 
@@ -68,12 +66,15 @@ export function AnnouncementCard({
  * back to Acasă before the server answers does not show it unread again; a failed mark is undone.
  */
 function useAnnouncements(role: Reader) {
-  const cached = useCached<Announcement[]>(`announcements:${role}`, () => getMyAnnouncements(role))
-  const list = cached.data
-  const error = cached.error && !cached.data ? errorMessage(cached.error) : null
-  const retry = () => void cached.reload()
+  const client = useAppQueryClient()
+  const query = useMyAnnouncements(role)
+  const list = query.data
+  const error = query.error && !query.data ? errorMessage(query.error) : null
+  const stale = query.error !== null && query.data !== undefined
+  const retry = () => void query.refetch()
   const setRead = (id: number, read: boolean) =>
-    cached.update((l) => l.map((a) => (a.id === id ? { ...a, read } : a)))
+    client.setQueryData<Announcement[]>(queryKeys.announcements.mine(role),
+      (l) => l?.map((a) => (a.id === id ? { ...a, read } : a)))
   const read = (id: number) => {
     setRead(id, true)
     markAnnouncementRead(role, id).catch((e) => {
@@ -81,7 +82,7 @@ function useAnnouncements(role: Reader) {
       toast({ message: errorMessage(e), tone: 'danger' })
     })
   }
-  return { list, error, read, retry, stale: cached.stale }
+  return { list, error, read, retry, stale }
 }
 
 /**

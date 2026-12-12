@@ -16,21 +16,8 @@ import { HomeSection } from '@/components/home/HomeBits'
 import { MasteryList } from '@/components/MasteryList'
 import { EnMasteryList } from '@/components/EnMasteryList'
 import {
-  getChildAssignments,
-  getChildAttempts,
-  getChildBadges,
-  type Badge,
-  getChildEnMastery,
-  getChildWeakSpots,
-  getChildMastery,
-  type EnChapterMastery,
-  type WeakSpot,
-  getChildProgress,
   getChildSimulations,
-  listMyChildren,
-  type ChapterMastery,
   type MyAttemptDto,
-  type ProgressPointDto,
   type StudentAssignment,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
@@ -41,15 +28,8 @@ import { chaptersToRevise } from '@/lib/mastery'
 import { PageHeader } from '@/components/PageHeader'
 import { SentReportsSection } from '@/components/reports/SentReportsSection'
 import { LoadingCards } from '@/components/LoadingCards'
-import { useCached } from '@/lib/useCached'
+import { useChildBadges, useChildCore, useChildEnMastery, useChildMastery, useChildWeakSpots, useMyChildren } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
-
-interface ChildCore {
-  attempts: MyAttemptDto[]
-  progress: ProgressPointDto[]
-  assignments: StudentAssignment[]
-  childName: string | null
-}
 
 /** What a parent came for, in plain words: the homework still to hand in, and the chapters to go back to, by name. */
 function WorkOnNow({ homework, chapters }: { homework: StudentAssignment[]; chapters: string[] }) {
@@ -114,37 +94,33 @@ export function ParentChildPage() {
   const { childId } = useParams<{ childId: string }>()
   const id = Number(childId)
 
-  const core = useCached<ChildCore>(`child:${childId}`, async () => {
-    const [[attempts, progress, assignments], children] = await Promise.all([
-      Promise.all([getChildAttempts(id), getChildProgress(id), getChildAssignments(id)]),
-      listMyChildren().catch(() => null),
-    ])
-    const childName = children?.find((c) => c.id === id)?.fullName ?? null
-    return { attempts, progress, assignments, childName }
-  })
+  // Each part on its own key per child (lib/queries): shown at once on the way back, then refreshed.
+  const core = useChildCore(id)
+  // The name comes from the parent's list the home already loaded; without it the page still works.
+  const childName = useMyChildren().data?.find((c) => c.id === id)?.fullName ?? null
 
   // Apart, so one that fails does not hide the other two (the badges only ever fail quietly).
-  const masteryC = useCached<ChapterMastery[]>(`child-mastery:${childId}`, () => getChildMastery(id))
-  const enMasteryC = useCached<EnChapterMastery[]>(`child-en-mastery:${childId}`, () => getChildEnMastery(id))
-  const badgesC = useCached<Badge[]>(`child-badges:${childId}`, () => getChildBadges(id))
+  const masteryQ = useChildMastery(id)
+  const enMasteryQ = useChildEnMastery(id)
+  const badgesQ = useChildBadges(id)
   // The EN chapters of "De lucrat acum": the app's one "start here" list, as the child sees it. Unreadable = none.
-  const spotsC = useCached<WeakSpot[]>(`child-weak-spots:${childId}`, () => getChildWeakSpots(id).catch(() => []))
+  const spotsQ = useChildWeakSpots(id)
 
   const error = core.error && !core.data ? errorMessage(core.error) : null
   const attempts = core.data?.attempts ?? null
   const progress = core.data?.progress ?? null
   const assignments = core.data?.assignments ?? null
-  const childName = core.data?.childName ?? null
 
-  const mastery = masteryC.data
-  const enMastery = enMasteryC.data
-  const badges = badgesC.data
-  const extrasFailed = Boolean((masteryC.error && !mastery) || (enMasteryC.error && !enMastery))
-  const stale = core.stale || masteryC.stale || enMasteryC.stale
+  const mastery = masteryQ.data
+  const enMastery = enMasteryQ.data
+  const badges = badgesQ.data
+  const extrasFailed = Boolean((masteryQ.error && !mastery) || (enMasteryQ.error && !enMastery))
+  const staleOf = (q: { error: unknown; data: unknown }) => q.error !== null && q.data !== undefined
+  const stale = staleOf(core) || staleOf(masteryQ) || staleOf(enMasteryQ)
   const retryStale = () => {
-    void core.reload()
-    void masteryC.reload()
-    void enMasteryC.reload()
+    void core.refetch()
+    void masteryQ.refetch()
+    void enMasteryQ.refetch()
   }
   const showEn = Boolean(enMastery && enMastery.some((r) => r.questions > 0))
 
@@ -171,8 +147,8 @@ export function ParentChildPage() {
         <>
           {!attempts && <LoadingCards />}
           {/* Only with everything in: "nothing urgent" must not flash up before the chapters arrive. */}
-          {assignments && mastery && spotsC.data && (
-            <WorkOnNow homework={assignments} chapters={chaptersToRevise(mastery, spotsC.data)} />
+          {assignments && mastery && spotsQ.data && (
+            <WorkOnNow homework={assignments} chapters={chaptersToRevise(mastery, spotsQ.data)} />
           )}
           <SentReportsSection childId={id} />
           {progress && (
@@ -205,8 +181,8 @@ export function ParentChildPage() {
             <LoadFailed
               message="Statisticile pe capitole nu s-au încărcat."
               onRetry={() => {
-                void masteryC.reload()
-                void enMasteryC.reload()
+                void masteryQ.refetch()
+                void enMasteryQ.refetch()
               }}
             />
           )}

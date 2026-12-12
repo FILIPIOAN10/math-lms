@@ -23,6 +23,16 @@ import {
   getClassTutorQuestions,
   getEnExamDate,
   getClassLeaderboard,
+  getChildAssignments,
+  getChildAttempts,
+  getChildBadges,
+  getChildEnMastery,
+  getChildMastery,
+  getChildProgress,
+  getChildWeakSpots,
+  getMyAnnouncements,
+  listPrincipalClasses,
+  listSentReports,
   getClassEnGoals,
   getClassEnMastery,
   getClassMastery,
@@ -224,6 +234,9 @@ export const useExercises = (chapterId: number | null) =>
     queryKey: queryKeys.content.exercises(chapterId ?? 0), queryFn: () => listExercises(chapterId!), enabled: chapterId !== null,
   }, useAppQueryClient())
 
+/** The principal's board; `load` lets a test hand in its own reader. */
+export const usePrincipalClasses = (load = listPrincipalClasses) =>
+  useQuery({ queryKey: queryKeys.principal.classes(), queryFn: () => load() }, useAppQueryClient())
 /** One class for the principal; `load` lets a test hand in its own reader. */
 export const usePrincipalClass = (classId: number, load = getPrincipalClass) =>
   useQuery({ queryKey: queryKeys.principal.class(classId), queryFn: () => load(classId) }, useAppQueryClient())
@@ -527,6 +540,36 @@ export const useSentReport = (childId: number, reportId: number) =>
     useAppQueryClient())
 export const useChildStudyPlan = (childId: number) =>
   useQuery({ queryKey: queryKeys.parent.studyPlan(childId), queryFn: () => getChildStudyPlan(childId) }, useAppQueryClient())
+
+/** The parent's home, every child's card read together; `load` is the page's (it knows what goes in a card). */
+export const useParentHome = <T,>(load: () => Promise<T>) =>
+  useQuery({ queryKey: queryKeys.parent.home(), queryFn: () => load() }, useAppQueryClient())
+/** The child's papers, grades over time and homework, read together (the name comes from useMyChildren). */
+export const useChildCore = (childId: number) =>
+  useQuery({
+    queryKey: queryKeys.parent.child(childId),
+    queryFn: async () => {
+      const [attempts, progress, assignments] =
+        await Promise.all([getChildAttempts(childId), getChildProgress(childId), getChildAssignments(childId)])
+      return { attempts, progress, assignments }
+    },
+  }, useAppQueryClient())
+export const useChildMastery = (childId: number) =>
+  useQuery({ queryKey: queryKeys.parent.mastery(childId), queryFn: () => getChildMastery(childId) }, useAppQueryClient())
+export const useChildEnMastery = (childId: number) =>
+  useQuery({ queryKey: queryKeys.parent.enMastery(childId), queryFn: () => getChildEnMastery(childId) }, useAppQueryClient())
+export const useChildBadges = (childId: number) =>
+  useQuery({ queryKey: queryKeys.parent.badges(childId), queryFn: () => getChildBadges(childId) }, useAppQueryClient())
+/** „De lucrat acum”: the child's weak EN chapters; one that cannot be read counts as none. */
+export const useChildWeakSpots = (childId: number) =>
+  useQuery({
+    queryKey: queryKeys.parent.weakSpots(childId), queryFn: () => getChildWeakSpots(childId).catch(() => []),
+  }, useAppQueryClient())
+export const useSentReports = (childId: number) =>
+  useQuery({ queryKey: queryKeys.parent.sentReports(childId), queryFn: () => listSentReports(childId) }, useAppQueryClient())
+/** The announcements a student or a parent reads. */
+export const useMyAnnouncements = (role: 'STUDENT' | 'PARENT') =>
+  useQuery({ queryKey: queryKeys.announcements.mine(role), queryFn: () => getMyAnnouncements(role) }, useAppQueryClient())
 
 // --- Contul meu ---
 export const useTwoFactorStatus = () =>

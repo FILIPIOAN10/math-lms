@@ -111,9 +111,15 @@ export const queryKeys = {
     mine: () => ['misconceptions', 'mine'] as const,
     child: (childId: number) => ['misconceptions', 'child', childId] as const,
   },
+  /** What the teachers announced, as a student or a parent reads it (the teacher's own list is under classes). */
+  announcements: {
+    all: ['announcements'] as const,
+    mine: (role: 'STUDENT' | 'PARENT') => ['announcements', 'mine', role] as const,
+  },
   principal: {
     all: ['principal'] as const,
     class: (classId: number) => ['principal', 'class', classId] as const,
+    classes: () => ['principal', 'classes'] as const,
   },
   settings: {
     all: ['settings'] as const,
@@ -205,6 +211,15 @@ export const queryKeys = {
     digest: (childId: number) => ['parent', 'digest', childId] as const,
     enPrediction: (childId: number) => ['parent', 'enPrediction', childId] as const,
     enGoal: (childId: number) => ['parent', 'enGoal', childId] as const,
+    /** The parent's home: one card per child, read together. */
+    home: () => ['parent', 'home'] as const,
+    /** The child's page: papers, grades and homework, then each extra on its own. */
+    child: (childId: number) => ['parent', 'child', childId] as const,
+    mastery: (childId: number) => ['parent', 'mastery', childId] as const,
+    enMastery: (childId: number) => ['parent', 'enMastery', childId] as const,
+    badges: (childId: number) => ['parent', 'badges', childId] as const,
+    weakSpots: (childId: number) => ['parent', 'weakSpots', childId] as const,
+    sentReports: (childId: number) => ['parent', 'sentReports', childId] as const,
   },
   account: {
     all: ['account'] as const,

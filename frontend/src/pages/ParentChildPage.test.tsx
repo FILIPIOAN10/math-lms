@@ -3,6 +3,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ParentChildPage } from '@/pages/ParentChildPage'
 import { ApiError, type StudentAssignment } from '@/lib/api'
+import { queryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 
 const api = vi.hoisted(() => ({
   getChildAttempts: vi.fn(),
@@ -210,5 +212,15 @@ describe('ParentChildPage', () => {
     expect(await screen.findByText('Statisticile pe capitole nu s-au încărcat.')).toBeInTheDocument()
     expect(await screen.findByTestId('child-chapters')).toHaveTextContent('Procente și fracții')
     expect(screen.getByTestId('badge-grid')).toBeInTheDocument()
+  })
+
+  it("names the child at once from the parent's list the home already loaded, without asking for it again", async () => {
+    queryClient.setQueryData(queryKeys.parent.children(), [{ id: 4, fullName: 'Ana din Acasă', email: 'ana@x.ro' }])
+
+    renderPage()
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Ana din Acasă' })).toBeInTheDocument()
+    await screen.findByRole('heading', { name: 'Teme' })
+    expect(api.listMyChildren).not.toHaveBeenCalled()
   })
 })
