@@ -1,6 +1,7 @@
 import { Page } from '@/components/Page'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { cacheGeneration, readCached, writeCached } from '@/lib/useCached'
+import { cacheGeneration, readStored, writeStored } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { ArrowLeft, ImagePlus, MessageCircle, Send, X } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { MathContent } from '@/components/MathContent'
@@ -56,7 +57,7 @@ function QuickReplies({ onPick }: { onPick: (text: string) => void }) {
 
 function messageImageUrl(url: string) { return url }
 
-const listKey = (filter: string) => `conversations:${filter}`
+const listKey = queryKeys.messages.conversations
 
 export function MessagesPage() {
   usePageTitle('Mesaje')
@@ -66,9 +67,9 @@ export function MessagesPage() {
   const conversationId = id ? Number(id) : null
   const staff = isStaff(user?.role)
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['value'] | 'students' | 'parents'>('all')
-  // The conversation list is kept between visits, per filter (lib/useCached); the messages of a conversation are not:
+  // The conversation list is kept between visits, per filter (lib/queryClient readStored); the messages of a conversation are not:
   // those always come from the server.
-  const [conversations, setConversations] = useState<ConversationSummary[]>(() => readCached(listKey('all')) ?? [])
+  const [conversations, setConversations] = useState<ConversationSummary[]>(() => readStored(listKey('all')) ?? [])
   const [conversation, setConversation] = useState<ConversationSummary | null>(null)
   const [messages, setMessages] = useState<ThreadMessage[]>([])
   const [contacts, setContacts] = useState<MessageContact[]>([])
@@ -78,7 +79,7 @@ export function MessagesPage() {
   // The pictures of one message, shown large; null = closed.
   const [viewer, setViewer] = useState<{ urls: string[]; index: number } | null>(null)
   const [busy, setBusy] = useState(false)
-  const [loading, setLoading] = useState(() => readCached(listKey('all')) === undefined)
+  const [loading, setLoading] = useState(() => readStored(listKey('all')) === undefined)
   const [error, setError] = useState<string | null>(null)
   // Conversations ticked for one delete of several (teachers only).
   const [ticked, setTicked] = useState<Set<number>>(() => new Set())
@@ -97,7 +98,7 @@ export function MessagesPage() {
   const reloadList = useCallback(async () => {
     const since = cacheGeneration()
     const result = await listConversations(filter)
-    writeCached(listKey(filter), result, since)
+    writeStored(listKey(filter), result, since)
     if (shown.current.filter !== filter) return
     setConversations(result)
   }, [filter])
@@ -123,7 +124,7 @@ export function MessagesPage() {
   useEffect(() => {
     let cancelled = false
     // what this filter showed last time, at once; else an empty list while it loads (never the other filter's rows)
-    const kept = readCached<ConversationSummary[]>(listKey(filter))
+    const kept = readStored<ConversationSummary[]>(listKey(filter))
     setConversations(kept ?? [])
     setLoading(kept === undefined)
     reloadList().catch((e) => !cancelled && setError(errorMessage(e))).finally(() => !cancelled && setLoading(false))

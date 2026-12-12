@@ -68,7 +68,8 @@ import { gradedItem, hasParts, partsPayload } from '@/lib/grading'
 import { useCommentSnippets, type SnippetBank } from '@/lib/useCommentSnippets'
 import { cn } from '@/lib/utils'
 import { LoadingCards } from '@/components/LoadingCards'
-import { cacheGeneration, readCached, writeCached } from '@/lib/useCached'
+import { cacheGeneration, readStored, writeStored } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { selectClass } from '@/lib/formClasses'
 
 /** Same limit as the server (V20 columns). */
@@ -235,8 +236,11 @@ function groupByQuiz(attempts: AdminAttemptSummary[]): { quizId: number; quizTit
   return [...groups.values()]
 }
 
-/** Where the first page of one queue is kept between visits (lib/useCached). */
-const queueCacheKey = (status: QuizAttemptStatus) => `grading:${status}`
+/**
+ * Where the first page of one queue is kept between visits: the same entry the teacher's home and the menu's number
+ * read (useGradingQueue), so a paper graded here leaves both at once.
+ */
+const queueCacheKey = queryKeys.grading.queue
 
 /**
  * Teacher grading (Q10): the queue of submitted attempts, then one attempt at a time — with "Finalizează și treci la
@@ -245,8 +249,8 @@ const queueCacheKey = (status: QuizAttemptStatus) => `grading:${status}`
  */
 export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number } = {}) {
   const [filter, setFilter] = useState<QuizAttemptStatus>('SUBMITTED')
-  // The queue shows what it had at once on the way back to it, then refreshes (lib/useCached; first page only).
-  const [attempts, setAttempts] = useState<AdminAttemptSummary[]>(() => readCached(queueCacheKey('SUBMITTED')) ?? [])
+  // The queue shows what it had at once on the way back to it, then refreshes (lib/queryClient readStored; first page only).
+  const [attempts, setAttempts] = useState<AdminAttemptSummary[]>(() => readStored(queueCacheKey('SUBMITTED')) ?? [])
   const [query, setQuery] = useState('')
   const [classFilter, setClassFilter] = useState('')
   const [detail, setDetail] = useState<AdminAttemptDetail | null>(null)
@@ -255,7 +259,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
   // „Test asemănător”: the dialog open for this paper, and what was made from which paper (shown on that paper only).
   const [followUpOpen, setFollowUpOpen] = useState(false)
   const [followUpDone, setFollowUpDone] = useState<{ attemptId: number; text: string; quizId: number } | null>(null)
-  const [loading, setLoading] = useState(() => readCached(queueCacheKey('SUBMITTED')) === undefined)
+  const [loading, setLoading] = useState(() => readStored(queueCacheKey('SUBMITTED')) === undefined)
   const [finalizing, setFinalizing] = useState(false)
   // The paper finalised last: "Anulează" stays on screen while the teacher moves on, instead of a question per paper.
   const [undoable, setUndoable] = useState<{ attemptId: number; studentName: string } | null>(null)
@@ -345,7 +349,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
     const since = cacheGeneration()
     try {
       const list = await listAttemptsForGrading(status)
-      writeCached(queueCacheKey(status), list, since)
+      writeStored(queueCacheKey(status), list, since)
       setAttempts(list)
       setMore(status === 'GRADED' && list.length === GRADED_PAGE)
       return list
@@ -359,7 +363,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
 
   useEffect(() => {
     let cancelled = false
-    const seen = readCached<AdminAttemptSummary[]>(queueCacheKey(filter))
+    const seen = readStored<AdminAttemptSummary[]>(queueCacheKey(filter))
     if (seen) {
       setAttempts(seen)
       setMore(filter === 'GRADED' && seen.length === GRADED_PAGE)
@@ -368,7 +372,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
     const since = cacheGeneration()
     listAttemptsForGrading(filter)
       .then((list) => {
-        writeCached(queueCacheKey(filter), list, since)
+        writeStored(queueCacheKey(filter), list, since)
         if (cancelled) return
         setAttempts(list)
         setMore(filter === 'GRADED' && list.length === GRADED_PAGE)

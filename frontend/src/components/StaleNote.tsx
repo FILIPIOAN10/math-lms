@@ -1,5 +1,5 @@
 /**
- * Under a page title when a refresh failed and the page still shows what it loaded last time (useCached's `stale`):
+ * Under a page title when a refresh failed and the page still shows what it loaded last time (`error !== null && data !== undefined`):
  * says so, so nobody takes old data for current, and offers to try again.
  */
 export function StaleNote({ onRetry }: { onRetry: () => void }) {

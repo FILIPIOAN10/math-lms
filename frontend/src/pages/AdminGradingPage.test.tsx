@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminGradingPage } from '@/pages/AdminGradingPage'
 import { ApiError, type AdminAttemptDetail, type AdminAttemptSummary, type AiProposal } from '@/lib/api'
 import { NAV_COUNTS_CHANGED } from '@/lib/roles'
+import { queryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 
 const api = vi.hoisted(() => ({
   listAttemptsForGrading: vi.fn(),
@@ -569,6 +571,18 @@ describe('AdminGradingPage', () => {
       expect(screen.getByTestId('grading-progress')).toHaveTextContent('1 din 2 corectate')
       expect(screen.getByRole('progressbar', { name: 'Lucrări corectate' })).toHaveAttribute('aria-valuetext', '1 din 2')
     })
+  })
+
+  it('shows the queue the home already read at once, then stores the fresh one for the home and the menu', async () => {
+    queryClient.setQueryData(queryKeys.grading.queue('SUBMITTED'), [row({ studentName: 'Ana din Acasă' })])
+    let answer: (list: AdminAttemptSummary[]) => void = () => undefined
+    api.listAttemptsForGrading.mockReturnValue(new Promise((r) => { answer = r }))
+    renderPage()
+
+    expect(screen.getByText('Ana din Acasă — Simulare EN')).toBeInTheDocument() // no skeleton while the refresh is on its way
+    await act(async () => answer([row({ studentName: 'Bogdan' })]))
+    expect(await screen.findByText('Bogdan — Simulare EN')).toBeInTheDocument()
+    expect(queryClient.getQueryData(queryKeys.grading.queue('SUBMITTED'))).toEqual([row({ studentName: 'Bogdan' })])
   })
 
   it('offers to try again when the queue could not load', async () => {

@@ -2,12 +2,11 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { notifyManager } from '@tanstack/react-query'
 import { afterEach } from 'vitest'
-import { queryClient } from '@/lib/queryClient'
-import { clearCached } from '@/lib/useCached'
+import { clearCached, queryClient } from '@/lib/queryClient'
 import { loadKatex } from '@/lib/katex'
 
 // Unmount whatever a test rendered, so tests cannot leak DOM into each other.
-// Nor data: what one test loaded must not show up at once in the next (lib/useCached).
+// Nor data: what one test loaded must not show up at once in the next (lib/queryClient clearCached).
 afterEach(() => {
   cleanup()
   clearCached()

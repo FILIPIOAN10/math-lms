@@ -3,8 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { WeeklyDigestPage } from '@/pages/WeeklyDigestPage'
 import type { WeeklyDigest } from '@/lib/api'
-import { clearCached } from '@/lib/useCached'
-import { queryClient } from '@/lib/queryClient'
+import { clearCached, queryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
 
 const api = vi.hoisted(() => ({

@@ -42,7 +42,7 @@ export function TypicalMistakesList({ items, you, limit }: { items: StudentMisco
   )
 }
 
-/** One list, kept per key so coming back shows it at once (lib/useCached); `null` while loading. */
+/** One list, kept per key so coming back shows it at once (lib/queries useStudentMisconceptions); `undefined` while loading. */
 function useMistakes(whose: Whose) {
   const { data, error, refetch } = useStudentMisconceptions(whose)
   return { items: data, failed: error !== null && !data, retry: () => void refetch() }

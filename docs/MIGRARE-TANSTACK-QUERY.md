@@ -9,15 +9,15 @@ caietul de greșeli văzut de profesor și de părinte) `8bf7db8` (lotul 9: sec�
 pagina clasei, consumul AI, data EN) `d8a0194` (lotul 10: comutatoarele de pe test și patru dialoguri) `0e23b18` (lotul 11: ultimele componente) `1a8d4f9` (lotul 12: rezultatele și rapoartele, primele 6 fișiere de pe
 `useCached`) `6da38a3` (lotul 13: partea elevului: Progresul, Capitole EN, Caietul de greșeli, Raportul săptămânal,
 „La ce stau prost?”, estimarea EN) `8e50a63` (lotul 14: profesorul: Pe capitole, Statistici test, Vezi ca elev,
-Fișa elevului, Greșeli tipice) și lotul 15 (părintele, directorul, anunțurile, calendarul săptămânii, rapoartele
-trimise). Nicio pagină nu mai folosește `useCached()`; rămân Corectura și Mesaje, care își țin singure lista.
+Fișa elevului, Greșeli tipice) `cbe48a7` (lotul 15: părintele, directorul, anunțurile, calendarul săptămânii, rapoartele
+trimise) și lotul 16 (Corectura și Mesaje pe chei pe domenii; `lib/useCached.ts` șters). Migrarea e încheiată.
 
 ## Ce ai tu de făcut
 
 Nimic de scris în cod. Lista de mai jos e munca rămasă pentru Claude, în loturi de câte 5–6 pagini; fiecare lot
 iese ca un commit separat, cu testele lui. Tu decizi doar:
 
-- când continuăm cu lotul următor (spune „continuă cu lotul 16”: Corectura și Mesaje, apoi `useCached` se poate șterge);
+- nu mai e niciun lot de făcut; ce rămâne scris de mână are motivul la „Nu le mutăm”;
 - după fiecare deploy, te uiți în aplicație la paginile din lotul acela (se încarcă, iar la întoarcere apar imediat).
 
 ## Ce e gata
@@ -27,7 +27,7 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
   oprită răspunde la fel și a doua oară), reîmprospătare când revii în tab. Se golește la autentificare și la ieșirea din cont.
 - După orice salvare reușită (POST, PUT, PATCH, DELETE), tot ce e în cache se marchează „vechi” fără nicio cerere;
   pagina deschisă după aceea arată imediat ce avea, apoi cere din nou de la server.
-- `useCached` merge peste TanStack Query, deci toate paginile care îl foloseau sunt deja pe același cache.
+- `useCached` nu mai există (lotul 16): `clearCached` (la autentificare și ieșire) e în `lib/queryClient.ts`.
 - Cheile pe domenii: `frontend/src/lib/queryKeys.ts`. Hook-urile: `frontend/src/lib/queries.ts`.
 - Pagini mutate pe hook-uri: Acasă (profesor și elev), Teste (cu editorul de test), Teme, Testele elevului, Elevi,
   Banca de întrebări, Capitole EN, Clase; din lotul 3: Cont, Jurnal (cu „Mai vechi” prin `useInfiniteQuery`: toate
@@ -133,12 +133,16 @@ lotul 11, `QuizStudentsPanel`, `WrittenLessonSection`, `FormulaStarProvider` (î
 cu motivul la „Nu le mutăm”: `IdleSessionGuard`, `GradeByItem`, `BaremDialog`, `QuestionBaremReader`, căutarea din
 `QuestionBankBrowser` și `PushOptInCard`.
 
-### Pagini pe `useCached` de trecut pe cheile pe domenii (2 fișiere)
+### Corectura și Mesaje (lotul 16)
 
-Corectura (`AdminGradingPage`) și Mesaje (`MessagesPage`) își țin singure lista (pagini adăugate la coadă, rânduri
-schimbate pe loc) și o păstrează între vizite cu `readCached`/`writeCached`, sub chei de tip text. Lotul 16 le trece
-pe chei pe domenii (de preferat `useInfiniteQuery`, ca la Jurnal); după el `lib/useCached.ts` rămâne doar cu
-`clearCached` (sau se mută în `lib/queryClient`).
+Corectura (`AdminGradingPage`) și Mesaje (`MessagesPage`) își țin singure lista (pagini „Mai vechi” adăugate la coadă,
+rânduri schimbate pe loc după o corectare, Mesaje cerute din nou la 30 de secunde). Le-am lăsat starea proprie și am
+mutat doar locul unde lista se păstrează între vizite: `readStored`/`writeStored` din `lib/queryClient.ts`, pe cheile
+`grading.queue(status)` și `messages.conversations(filter)`. Coada „De corectat” e aceeași intrare pe care o citesc
+Acasă profesorului și cifra din meniu (`useGradingQueue`), deci o lucrare corectată dispare și de acolo imediat.
+`writeStored` nu scrie nimic dacă între timp s-a ieșit din cont (`cacheGeneration`). Nu le-am trecut pe
+`useInfiniteQuery`: ar însemna rescrierea paginilor cu cele mai multe stări (corectură cu salvări pe loc, anulare,
+treci la următoarea), pentru niciun câștig vizibil.
 
 ## Nu le mutăm
 

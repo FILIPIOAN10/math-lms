@@ -9,7 +9,7 @@ import {
   type User,
 } from '@/lib/api'
 import { clearAllAnswerQueues } from '@/lib/answerQueue'
-import { clearCached } from '@/lib/useCached'
+import { clearCached } from '@/lib/queryClient'
 import { forgetActivity } from '@/lib/idleSession'
 import { forgetReturnOnSignOut } from '@/lib/returnTo'
 import { unsubscribePush } from '@/lib/push'
@@ -95,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   function forgetThisPerson() {
     // Answers waiting for a connection belong to this person: the next one on this computer must not send them.
     clearAllAnswerQueues()
-    // Nor any page they loaded (lib/useCached).
+    // Nor any page they loaded (lib/queryClient).
     clearCached()
     // The page they leave is theirs: the next person signing in here must not be sent to it.
     forgetReturnOnSignOut()

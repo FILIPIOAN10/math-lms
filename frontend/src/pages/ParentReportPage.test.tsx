@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProgressReport } from '@/lib/api'
-import { clearCached } from '@/lib/useCached'
+import { clearCached } from '@/lib/queryClient'
 import { ParentReportPage } from '@/pages/ParentReportPage'
 
 const api = vi.hoisted(() => ({ getSentReport: vi.fn() }))
