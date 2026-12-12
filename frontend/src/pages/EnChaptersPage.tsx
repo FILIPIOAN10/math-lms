@@ -1,7 +1,6 @@
 import { Page } from '@/components/Page'
 import { useMemo } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { useCached } from '@/lib/useCached'
 import { EmptyState } from '@/components/EmptyState'
 import { Link } from 'react-router-dom'
 import { ListCard, ListRow } from '@/components/ListCard'
@@ -10,7 +9,8 @@ import { ErrorState } from '@/components/ErrorState'
 import { PageHeader } from '@/components/PageHeader'
 import { HomeSection } from '@/components/home/HomeBits'
 import { useAuth } from '@/context/AuthContext'
-import { getMyEnMastery, getWeakSpots, listEnChapters, type EnChapterMastery, type EnChapterSummary, type WeakSpot } from '@/lib/api'
+import { type EnChapterMastery } from '@/lib/api'
+import { useEnChapters, useMyEnMastery, useWeakSpots } from '@/lib/queries'
 import { EN_AREAS, enPageForStudents, hasEnContent, inArea, rootsOf } from '@/lib/enChapters'
 import { errorMessage } from '@/lib/errors'
 import { MASTERY_LABELS, masteryLevel, masteryTones } from '@/lib/mastery'
@@ -27,19 +27,20 @@ import { StaleNote } from '@/components/StaleNote'
 export function EnChaptersPage() {
   const { user } = useAuth()
   const isStudent = user?.role === 'STUDENT'
-  // shown at once on the way back, then refreshed (lib/useCached)
-  const cached = useCached<EnChapterSummary[]>('en-chapters', listEnChapters)
-  const chapters = cached.data
-  const error = cached.error && !chapters ? errorMessage(cached.error) : null
+  // shown at once on the way back, then refreshed (lib/queries); the same list as the teacher's pages
+  const chaptersQ = useEnChapters()
+  const chapters = chaptersQ.data
+  const error = chaptersQ.error && !chapters ? errorMessage(chaptersQ.error) : null
+  const stale = chaptersQ.error !== null && chapters !== undefined
   // The marks are a help, not the page: without them the list still works. Same cache entry as "Progresul meu".
-  const marks = useCached<EnChapterMastery[]>(isStudent ? 'my-en-mastery' : null, getMyEnMastery).data
+  const marks = useMyEnMastery(isStudent).data
   const mine = useMemo<ReadonlyMap<number, EnChapterMastery>>(
     () => new Map((marks ?? []).map((r) => [r.chapterId, r])),
     [marks],
   )
 
   // The box at the top is the app's one "start here" list („La ce stau prost?”, same cache entry), in its order.
-  const spots = useCached<WeakSpot[]>(isStudent ? 'my-weak-spots' : null, getWeakSpots).data ?? []
+  const spots = useWeakSpots(isStudent).data ?? []
 
   const roots = chapters ? rootsOf(chapters) : []
   const toRevise = roots.filter((c) => hasEnContent(c) && masteryLevel(mine.get(c.id)?.percent ?? null) === 'low')
@@ -53,7 +54,7 @@ export function EnChaptersPage() {
         description="Materia și modele rezolvate pentru fiecare tip de exercițiu de la Evaluarea Națională."
       />
       {error && <ErrorState message={error} />}
-      {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
+      {stale && <StaleNote onRetry={() => void chaptersQ.refetch()} />}
       {!chapters && !error && <LoadingCards />}
       {chapters && spots.length > 0 && (
         <section

@@ -1,4 +1,4 @@
-import type { AuditQuery, QuizAttemptStatus, Role } from '@/lib/api'
+import type { AuditQuery, MistakeStatus, QuizAttemptStatus, Role } from '@/lib/api'
 
 /**
  * The keys of the query cache (lib/queryClient), one group per domain. A key holds everything its answer depends on;
@@ -42,6 +42,8 @@ export const queryKeys = {
     all: ['studentProfile'] as const,
     weakSpots: (studentId: number) => ['studentProfile', 'weakSpots', studentId] as const,
     studyPlan: (studentId: number) => ['studentProfile', 'studyPlan', studentId] as const,
+    enPrediction: (studentId: number) => ['studentProfile', 'enPrediction', studentId] as const,
+    enGoal: (studentId: number) => ['studentProfile', 'enGoal', studentId] as const,
   },
   content: {
     all: ['content'] as const,
@@ -154,8 +156,18 @@ export const queryKeys = {
     gamification: () => ['student', 'gamification'] as const,
     enGoal: () => ['student', 'enGoal'] as const,
     studyPlan: () => ['student', 'studyPlan'] as const,
+    /** The mistake notebook, one entry per tab; the home's count reads the „open” one. */
+    mistakes: (status: MistakeStatus) => ['student', 'mistakes', status] as const,
     openMistakes: () => ['student', 'mistakes', 'open'] as const,
     digest: () => ['student', 'digest'] as const,
+    /** „Progresul meu”: the graded tests over time, the leaderboard and the levels per chapter. */
+    progress: () => ['student', 'progress'] as const,
+    leaderboard: () => ['student', 'leaderboard'] as const,
+    mastery: () => ['student', 'mastery'] as const,
+    enMastery: () => ['student', 'enMastery'] as const,
+    /** „La ce stau prost?”: the same list on the progress page and on the EN chapters. */
+    weakSpots: () => ['student', 'weakSpots'] as const,
+    enPrediction: () => ['student', 'enPrediction'] as const,
     /** The student's own result of one paper. */
     result: (attemptId: number) => ['student', 'result', attemptId] as const,
     simulationReport: (attemptId: number) => ['student', 'simulationReport', attemptId] as const,
@@ -167,6 +179,9 @@ export const queryKeys = {
     attemptResult: (childId: number, attemptId: number) => ['parent', 'attemptResult', childId, attemptId] as const,
     report: (childId: number, reportId: number) => ['parent', 'report', childId, reportId] as const,
     studyPlan: (childId: number) => ['parent', 'studyPlan', childId] as const,
+    digest: (childId: number) => ['parent', 'digest', childId] as const,
+    enPrediction: (childId: number) => ['parent', 'enPrediction', childId] as const,
+    enGoal: (childId: number) => ['parent', 'enGoal', childId] as const,
   },
   account: {
     all: ['account'] as const,

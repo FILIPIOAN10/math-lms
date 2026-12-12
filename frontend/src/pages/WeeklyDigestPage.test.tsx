@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { WeeklyDigestPage } from '@/pages/WeeklyDigestPage'
 import type { WeeklyDigest } from '@/lib/api'
 import { clearCached } from '@/lib/useCached'
+import { queryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 
 const api = vi.hoisted(() => ({
   getMyLatestDigest: vi.fn(),
@@ -128,5 +130,18 @@ describe('WeeklyDigestPage', () => {
     )
     expect(screen.getByText('Test fracții')).toBeInTheDocument()
     expect(screen.queryByTestId('skeleton-card')).not.toBeInTheDocument()
+  })
+
+  it("shows the week the student's home already loaded at once, and a child's never under it", async () => {
+    queryClient.setQueryData(queryKeys.student.digest(), digest)
+    api.getMyLatestDigest.mockReturnValue(new Promise(() => undefined))
+    api.getChildLatestDigest.mockReturnValue(new Promise(() => undefined))
+    const mine = at('/saptamana')
+    expect(screen.getByTestId('digest-stats')).toBeInTheDocument()
+    mine.unmount()
+
+    at('/parent/children/4/saptamana')
+    expect(screen.queryByTestId('digest-stats')).not.toBeInTheDocument()
+    expect(api.getChildLatestDigest).toHaveBeenCalledWith(4)
   })
 })

@@ -48,6 +48,16 @@ import {
   getMyEnGoal,
   getMyLatestDigest,
   getMyProgress,
+  getChildEnGoal,
+  getChildEnPrediction,
+  getChildLatestDigest,
+  getLeaderboard,
+  getMyEnMastery,
+  getMyEnPrediction,
+  getMyMastery,
+  getStudentEnGoal,
+  getStudentEnPrediction,
+  getWeakSpots,
   getMyStudyPlan,
   getMessagingSettings,
   getNotificationPreferences,
@@ -89,6 +99,7 @@ import {
   listStudentRows,
   type AiImport,
   type AuditQuery,
+  type MistakeStatus,
   type FollowUpProposal,
   type MyAttemptDto,
   type OfferedQuiz,
@@ -329,8 +340,44 @@ export const useMyEnGoal = () =>
   useQuery({ queryKey: queryKeys.student.enGoal(), queryFn: () => getMyEnGoal() }, useAppQueryClient())
 export const useMyStudyPlan = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.student.studyPlan(), queryFn: () => getMyStudyPlan(), enabled }, useAppQueryClient())
-export const useOpenMistakes = () =>
-  useQuery({ queryKey: queryKeys.student.openMistakes(), queryFn: () => getMistakeNotebook('open') }, useAppQueryClient())
+export const useOpenMistakes = () => useMistakeNotebook('open')
+/** One tab of the mistake notebook: switching tabs never shows the other tab's mistakes. */
+export const useMistakeNotebook = (status: MistakeStatus) =>
+  useQuery({ queryKey: queryKeys.student.mistakes(status), queryFn: () => getMistakeNotebook(status) }, useAppQueryClient())
+export const useMyProgress = () =>
+  useQuery({ queryKey: queryKeys.student.progress(), queryFn: () => getMyProgress() }, useAppQueryClient())
+export const useLeaderboard = () =>
+  useQuery({ queryKey: queryKeys.student.leaderboard(), queryFn: () => getLeaderboard() }, useAppQueryClient())
+export const useMyMastery = () =>
+  useQuery({ queryKey: queryKeys.student.mastery(), queryFn: () => getMyMastery() }, useAppQueryClient())
+export const useMyEnMastery = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.student.enMastery(), queryFn: () => getMyEnMastery(), enabled }, useAppQueryClient())
+export const useWeakSpots = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.student.weakSpots(), queryFn: () => getWeakSpots(), enabled }, useAppQueryClient())
+/** The weekly summary: the student's own (no childId) or a parent's child; null before the first Monday. */
+export const useLatestDigest = (childId?: number) =>
+  useQuery({
+    queryKey: childId === undefined ? queryKeys.student.digest() : queryKeys.parent.digest(childId),
+    queryFn: () => (childId === undefined ? getMyLatestDigest() : getChildLatestDigest(childId)),
+  }, useAppQueryClient())
+
+/** Whose EN estimate and target: the student's own (neither id), a parent's child or, for the teacher, any student. */
+export interface Whose { childId?: number; studentId?: number }
+export const useEnPrediction = ({ childId, studentId }: Whose) =>
+  useQuery({
+    queryKey: childId !== undefined ? queryKeys.parent.enPrediction(childId)
+      : studentId !== undefined ? queryKeys.studentProfile.enPrediction(studentId) : queryKeys.student.enPrediction(),
+    queryFn: () => (childId !== undefined ? getChildEnPrediction(childId)
+      : studentId !== undefined ? getStudentEnPrediction(studentId) : getMyEnPrediction()),
+  }, useAppQueryClient())
+/** The student's own target is the same entry as the home's (useMyEnGoal). */
+export const useEnGoal = ({ childId, studentId }: Whose) =>
+  useQuery({
+    queryKey: childId !== undefined ? queryKeys.parent.enGoal(childId)
+      : studentId !== undefined ? queryKeys.studentProfile.enGoal(studentId) : queryKeys.student.enGoal(),
+    queryFn: () => (childId !== undefined ? getChildEnGoal(childId)
+      : studentId !== undefined ? getStudentEnGoal(studentId) : getMyEnGoal()),
+  }, useAppQueryClient())
 export const useMyLatestDigest = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.student.digest(), queryFn: () => getMyLatestDigest(), enabled }, useAppQueryClient())
 

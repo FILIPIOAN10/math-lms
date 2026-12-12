@@ -3,18 +3,7 @@ import { LoadFailed } from '@/components/LoadFailed'
 import { Card, CardContent } from '@/components/ui/card'
 import { ErrorState } from '@/components/ErrorState'
 import { ProgressChart } from '@/components/ProgressChart'
-import {
-  getGamification,
-  getLeaderboard,
-  getMyEnMastery,
-  getMyMastery,
-  getMyProgress,
-  type ChapterMastery,
-  type EnChapterMastery,
-  type Gamification,
-  type Leaderboard,
-  type ProgressPointDto,
-} from '@/lib/api'
+import { type Gamification } from '@/lib/api'
 import { BadgeGrid, DailyGoalCard, LeaderboardCard } from '@/components/Gamification'
 import { errorMessage } from '@/lib/errors'
 import { PageHeader } from '@/components/PageHeader'
@@ -24,25 +13,29 @@ import { EnMasteryList } from '@/components/EnMasteryList'
 import { LoadingCards } from '@/components/LoadingCards'
 import { EnPredictionCard } from '@/components/EnPredictionCard'
 import { WeakSpotsSection } from '@/components/WeakSpotsSection'
-import { useCached } from '@/lib/useCached'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
+import { useGamification, useLeaderboard, useMyEnMastery, useMyMastery, useMyProgress } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
 
 /** The student's own progress: their level per chapter (tests and practice), and how every graded test went over time. */
 export function StudentProgressPage() {
-  // Each part is shown at once on the way back to the page, then refreshed (lib/useCached).
-  const progress = useCached<ProgressPointDto[]>('my-progress', getMyProgress)
+  const client = useAppQueryClient()
+  // Each part is shown at once on the way back to the page, then refreshed (lib/queries). The badges and the daily
+  // goal are the same entry as the home's.
+  const progress = useMyProgress()
   const points = progress.data
   const error = progress.error !== null && !points ? errorMessage(progress.error) : null
+  const stale = progress.error !== null && points !== undefined
   // B: extras - without them the page still shows the grades.
-  const gameC = useCached<Gamification>('my-gamification', getGamification)
-  const game = gameC.data
-  const board = useCached<Leaderboard | null>('my-leaderboard', getLeaderboard).data
+  const game = useGamification().data
+  const board = useLeaderboard().data
   // the chapter views are extras: a failure says so instead of looking like no data, and can be retried
-  const masteryC = useCached<ChapterMastery[]>('my-mastery', getMyMastery)
-  const mastery = masteryC.data
-  const enMasteryC = useCached<EnChapterMastery[]>('my-en-mastery', getMyEnMastery)
-  const enMastery = enMasteryC.data
-  const extrasFailed = (masteryC.error !== null && !mastery) || (enMasteryC.error !== null && !enMastery)
+  const masteryQ = useMyMastery()
+  const mastery = masteryQ.data
+  const enMasteryQ = useMyEnMastery()
+  const enMastery = enMasteryQ.data
+  const extrasFailed = (masteryQ.error !== null && !mastery) || (enMasteryQ.error !== null && !enMastery)
 
   return (
     <Page width="work">
@@ -54,7 +47,8 @@ export function StudentProgressPage() {
 
       {game && (
         <HomeSection title="Obiectivul zilnic">
-          <DailyGoalCard goal={game.dailyGoal} onChange={(dailyGoal) => gameC.update((g) => ({ ...g, dailyGoal }))} />
+          <DailyGoalCard goal={game.dailyGoal} onChange={(dailyGoal) => client.setQueryData<Gamification>(queryKeys.student.gamification(),
+            (g) => (g ? { ...g, dailyGoal } : g))} />
         </HomeSection>
       )}
       {game && (
@@ -68,7 +62,7 @@ export function StudentProgressPage() {
         </HomeSection>
       )}
 
-      {extrasFailed && <LoadFailed message="Statisticile pe capitole nu s-au încărcat." onRetry={() => { void masteryC.reload(); void enMasteryC.reload() }} />}
+      {extrasFailed && <LoadFailed message="Statisticile pe capitole nu s-au încărcat." onRetry={() => { void masteryQ.refetch(); void enMasteryQ.refetch() }} />}
       {mastery && (
         <HomeSection title="Pe capitole">
           <Card>
@@ -89,7 +83,7 @@ export function StudentProgressPage() {
         </HomeSection>
       )}
       {error && <ErrorState message={error} />}
-      {progress.stale && <StaleNote onRetry={() => void progress.reload()} />}
+      {stale && <StaleNote onRetry={() => void progress.refetch()} />}
       {!points && !error && <LoadingCards />}
       {points && (
         <HomeSection title="Testele notate">

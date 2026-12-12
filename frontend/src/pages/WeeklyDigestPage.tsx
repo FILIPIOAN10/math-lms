@@ -6,12 +6,11 @@ import { ErrorState } from '@/components/ErrorState'
 import { HomeEmpty, HomeSection } from '@/components/home/HomeBits'
 import { LoadingCards } from '@/components/LoadingCards'
 import { PageHeader } from '@/components/PageHeader'
-import { getChildLatestDigest, getMyLatestDigest, type WeeklyDigest } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
 import { digestWeekLabel } from '@/lib/gamification'
 import { scoreLine } from '@/lib/grades'
-import { useCached } from '@/lib/useCached'
+import { useLatestDigest } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
 
 function Stat({ value, label }: { value: number; label: string }) {
@@ -31,12 +30,12 @@ function Stat({ value, label }: { value: number; label: string }) {
  */
 export function WeeklyDigestPage() {
   const { childId } = useParams()
-  const cached = useCached<{ digest: WeeklyDigest | null }>(
-    `digest:${childId ?? 'me'}`,
-    async () => ({ digest: await (childId ? getChildLatestDigest(Number(childId)) : getMyLatestDigest()) }),
-  )
-  const digest = cached.data ? cached.data.digest : undefined
-  const error = cached.error && !cached.data ? errorMessage(cached.error) : null
+  // The student's own is the home's entry (its „Săptămâna ta” card); undefined until the first answer, null before
+  // the first Monday.
+  const digestQ = useLatestDigest(childId ? Number(childId) : undefined)
+  const digest = digestQ.data
+  const error = digestQ.error && digest === undefined ? errorMessage(digestQ.error) : null
+  const stale = digestQ.error !== null && digest !== undefined
 
   const parent = childId !== undefined
   const title = parent ? (digest ? `Săptămâna lui ${digest.studentName}` : 'Săptămâna copilului') : 'Săptămâna ta'
@@ -48,7 +47,7 @@ export function WeeklyDigestPage() {
         breadcrumbs={parent ? [{ label: 'Acasă', to: '/' }, { label: 'Copilul', to: `/parent/children/${childId}` }] : undefined}
       />
       {error && <ErrorState message={error} />}
-      {cached.stale && <StaleNote onRetry={() => void cached.reload()} />}
+      {stale && <StaleNote onRetry={() => void digestQ.refetch()} />}
       {digest === undefined && !error && <LoadingCards />}
       {digest === null && (
         <HomeEmpty>Primul rezumat vine luni dimineață, cu tot ce s-a lucrat în săptămâna dinainte.</HomeEmpty>

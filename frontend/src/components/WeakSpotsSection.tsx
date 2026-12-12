@@ -2,9 +2,8 @@ import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { HomeSection } from '@/components/home/HomeBits'
-import { getWeakSpots, type WeakSpot } from '@/lib/api'
 import { weakSpotGain, weakSpotReason } from '@/lib/weakSpots'
-import { useCached } from '@/lib/useCached'
+import { useWeakSpots } from '@/lib/queries'
 
 /**
  * „La ce stau prost?” on the student's progress page: the app's one "start here" list - the (at most three) weak EN
@@ -14,10 +13,10 @@ import { useCached } from '@/lib/useCached'
  * Nothing at all when the list cannot be read.
  */
 export function WeakSpotsSection() {
-  // Shown at once on the way back, then refreshed (lib/useCached); a box that cannot load is simply left out.
-  const spots = useCached<WeakSpot[]>('my-weak-spots', getWeakSpots).data
+  // Shown at once on the way back, then refreshed (lib/queries); a box that cannot load is simply left out.
+  const spots = useWeakSpots().data
 
-  if (spots === null) return null
+  if (spots === undefined) return null
   return (
     <HomeSection title="La ce stau prost?">
       <Card>

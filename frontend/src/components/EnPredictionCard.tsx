@@ -3,20 +3,10 @@ import { Link } from 'react-router-dom'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { HomeSection } from '@/components/home/HomeBits'
-import {
-  getChildEnGoal,
-  getChildEnPrediction,
-  getMyEnGoal,
-  getMyEnPrediction,
-  getStudentEnGoal,
-  getStudentEnPrediction,
-  type EnGoalSummary,
-  type EnPrediction,
-} from '@/lib/api'
 import { barPercent, formatRange } from '@/lib/enPrediction'
 import { roCount } from '@/lib/format'
 import { goalLine } from '@/lib/studyPlan'
-import { useCached } from '@/lib/useCached'
+import { useEnGoal, useEnPrediction } from '@/lib/queries'
 
 /**
  * „Ce notă iei la EN?": the estimated EN grade as a range on a 1 - 10 bar, and the chapters that would raise it most.
@@ -31,21 +21,14 @@ import { useCached } from '@/lib/useCached'
 export function EnPredictionCard({ childId, studentId, planTo }: { childId?: number; studentId?: number; planTo?: string }) {
   const own = childId === undefined && studentId === undefined
   const planLink = own ? '/plan' : planTo
-  // Whose estimate this is decides the key: a child's or a student's never shows under another (lib/useCached).
-  const whose = childId !== undefined ? `child:${childId}` : studentId !== undefined ? `student:${studentId}` : 'mine'
-  const predictionC = useCached<EnPrediction>(`en-prediction:${whose}`, () =>
-    childId !== undefined
-      ? getChildEnPrediction(childId)
-      : studentId !== undefined ? getStudentEnPrediction(studentId) : getMyEnPrediction())
-  const prediction = predictionC.data
-  // A target that cannot be read leaves the estimate as it was.
-  const goal = useCached<EnGoalSummary>(`en-goal:${whose}`, () =>
-    childId !== undefined
-      ? getChildEnGoal(childId)
-      : studentId !== undefined ? getStudentEnGoal(studentId) : getMyEnGoal()).data
+  // Whose estimate this is decides the key: a child's or a student's never shows under another (lib/queries).
+  const predictionQ = useEnPrediction({ childId, studentId })
+  const prediction = predictionQ.data
+  // A target that cannot be read leaves the estimate as it was. The student's own is the home's entry.
+  const goal = useEnGoal({ childId, studentId }).data
 
-  if (predictionC.error !== null && !prediction) {
-    return <LoadFailed message="Estimarea pentru EN nu s-a încărcat." onRetry={() => void predictionC.reload()} />
+  if (predictionQ.error !== null && !prediction) {
+    return <LoadFailed message="Estimarea pentru EN nu s-a încărcat." onRetry={() => void predictionQ.refetch()} />
   }
   if (!prediction) return null
 

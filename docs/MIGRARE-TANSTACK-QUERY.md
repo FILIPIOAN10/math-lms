@@ -6,15 +6,16 @@ clasa), `8b11b51` (lotul 5: Recapitularea zilnică, Simulările, Foile de formul
 foilor, „Din poze (AI)”, paginile de tipărit, editorul de clase, Planul EN), `f95c987` (lotul 7: meniul: contoarele
 de lângă linkuri, clopoțelul, căutarea Ctrl+K), `2a55098` (lotul 8: cardurile de pe Elevi, clasamentul clasei,
 caietul de greșeli văzut de profesor și de părinte) `8bf7db8` (lotul 9: secțiunile de pe Acasă profesor, pagina elevului și
-pagina clasei, consumul AI, data EN) `d8a0194` (lotul 10: comutatoarele de pe test și patru dialoguri) `0e23b18` (lotul 11: ultimele componente) și lotul 12 (rezultatele și rapoartele: primele 6 fișiere de pe
-`useCached`). Toate paginile și componentele au trecut; rămân 19 fișiere pe `useCached`.
+pagina clasei, consumul AI, data EN) `d8a0194` (lotul 10: comutatoarele de pe test și patru dialoguri) `0e23b18` (lotul 11: ultimele componente) `1a8d4f9` (lotul 12: rezultatele și rapoartele, primele 6 fișiere de pe
+`useCached`) și lotul 13 (partea elevului: Progresul, Capitole EN, Caietul de greșeli, Raportul săptămânal, „La ce
+stau prost?”, estimarea EN). Toate paginile și componentele au trecut; rămân 15 fișiere pe `useCached`.
 
 ## Ce ai tu de făcut
 
 Nimic de scris în cod. Lista de mai jos e munca rămasă pentru Claude, în loturi de câte 5–6 pagini; fiecare lot
 iese ca un commit separat, cu testele lui. Tu decizi doar:
 
-- când continuăm cu lotul următor (spune „continuă cu lotul 13”: următoarele fișiere pe `useCached` trecute pe cheile pe domenii);
+- când continuăm cu lotul următor (spune „continuă cu lotul 14”: următoarele fișiere pe `useCached` trecute pe cheile pe domenii);
 - după fiecare deploy, te uiți în aplicație la paginile din lotul acela (se încarcă, iar la întoarcere apar imediat).
 
 ## Ce e gata
@@ -56,7 +57,11 @@ iese ca un commit separat, cu testele lui. Tu decizi doar:
   caseta „Nu înțeleg…” a elevului (cerută o dată, nu la fiecare pagină; din nou când se deschide) și capitolele din
   filtrul băncii de întrebări; din lotul 12: rezultatul lucrării (al elevului și al copilului, văzut de părinte),
   raportul simulării, rezultatul temei diferențiate pe niveluri, raportul trimis părintelui și Planul EN al copilului
-  (numele copilului vine din lista părintelui deja încărcată pe Acasă).
+  (numele copilului vine din lista părintelui deja încărcată pe Acasă); din lotul 13: Progresul (insignele și
+  obiectivul zilnic sunt aceeași intrare ca pe Acasă), Capitole EN (aceeași listă de capitole ca la profesor),
+  „La ce stau prost?” (o singură intrare pentru Progres și Capitole EN), estimarea EN și ținta (ținta elevului e
+  aceeași intrare ca pe Acasă), Caietul de greșeli (taburile pe cheia lor; „Nerezolvate” e numărul de pe Acasă) și
+  Raportul săptămânal (al elevului e aceeași intrare ca cardul de pe Acasă).
 
 ## Reguli pentru paginile care urmează
 
@@ -119,13 +124,13 @@ lotul 11, `QuizStudentsPanel`, `WrittenLessonSection`, `FormulaStarProvider` (î
 cu motivul la „Nu le mutăm”: `IdleSessionGuard`, `GradeByItem`, `BaremDialog`, `QuestionBaremReader`, căutarea din
 `QuestionBankBrowser` și `PushOptInCard`.
 
-### Pagini pe `useCached` de trecut pe cheile pe domenii (19 fișiere)
+### Pagini pe `useCached` de trecut pe cheile pe domenii (15 fișiere)
 
 Merg deja pe TanStack Query, dar cu chei de tip text (`['cached', 'home:student']`), așa că o salvare din alt
 domeniu nu le poate reîmprospăta țintit. De trecut pe hook-uri din `lib/queries.ts`: Corectură, Pe capitole, Mesaje,
-Statistici test, Fișa elevului, Caietul de greșeli, Fișa copilului și Acasă părinte, Progresul, Greșeli tipice,
-Previzualizarea testului, Capitole EN, Raportul săptămânal și cardurile rămase (anunțuri, calendar, estimarea EN,
-rapoartele trimise, „La ce stau prost?”).
+Statistici test, Fișa elevului, Greșeli tipice (pagina profesorului, harta clasei și lista elevului), Previzualizarea
+testului (lotul 14, profesorul); Fișa copilului, Acasă părinte, Acasă director și cardurile rămase: anunțuri,
+calendar, rapoartele trimise (lotul 15). Corectura și Mesaje își țin singure lista (`readCached`/`writeCached`).
 
 ## Nu le mutăm
 

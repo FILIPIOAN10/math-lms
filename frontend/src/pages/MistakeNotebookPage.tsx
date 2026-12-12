@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { useCached } from '@/lib/useCached'
+import { useMistakeNotebook } from '@/lib/queries'
 import { Link, useSearchParams } from 'react-router-dom'
 import { EmptyArt } from '@/components/EmptyArt'
 import { ErrorState } from '@/components/ErrorState'
@@ -9,7 +9,7 @@ import { MyTypicalMistakes } from '@/components/misconceptions/TypicalMistakes'
 import { MistakeCard } from '@/components/mistakes/MistakeCard'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { getMistakeNotebook, type MistakeNotebook, type MistakeSourceName, type MistakeStatus } from '@/lib/api'
+import { type MistakeSourceName, type MistakeStatus } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { chapterHeading } from '@/lib/mistakeNotebook'
 import { usePageTitle } from '@/lib/usePageTitle'
@@ -38,12 +38,12 @@ export function MistakeNotebookPage() {
   const [params, setParams] = useSearchParams()
   const status = (params.get('status') as MistakeStatus | null) ?? 'open'
   const source = (params.get('source') ?? '') as MistakeSourceName | ''
-  // Shown at once on the way back, then refreshed (lib/useCached). One entry per tab: switching tabs never shows the
-  // other tab's mistakes, and a late answer for a tab left behind is dropped.
-  const cached = useCached<MistakeNotebook>(`mistakes:${status}`, () => getMistakeNotebook(status))
-  const notebook = cached.data
-  const error = cached.error && !notebook ? errorMessage(cached.error) : null
-  const load = () => void cached.reload()
+  // Shown at once on the way back, then refreshed (lib/queries). One entry per tab: switching tabs never shows the
+  // other tab's mistakes, and a late answer for a tab left behind is dropped. The „open” tab is the home's count.
+  const notebookQ = useMistakeNotebook(status)
+  const notebook = notebookQ.data
+  const error = notebookQ.error && !notebook ? errorMessage(notebookQ.error) : null
+  const load = () => void notebookQ.refetch()
 
   function setFilter(key: string, value: string) {
     const next = new URLSearchParams(params)

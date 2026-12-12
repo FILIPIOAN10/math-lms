@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearCached } from '@/lib/useCached'
+import { queryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 import { StudentProgressPage } from '@/pages/StudentProgressPage'
 
 const api = vi.hoisted(() => ({
@@ -77,5 +79,13 @@ describe('StudentProgressPage', () => {
     renderPage()
     expect(await screen.findByText('Serverul nu răspunde.')).toBeInTheDocument()
     expect(screen.queryByText(/grafic/)).not.toBeInTheDocument()
+  })
+
+  it('shows the badges the home already loaded at once, from the same entry', async () => {
+    queryClient.setQueryData(queryKeys.student.gamification(), { badges: [{}, {}, {}], dailyGoal: null })
+    api.getGamification.mockReturnValue(new Promise(() => undefined))
+    renderPage()
+    expect(screen.getByText('insigne 3')).toBeInTheDocument()
+    expect(await screen.findByText('grafic 1')).toBeInTheDocument()
   })
 })
