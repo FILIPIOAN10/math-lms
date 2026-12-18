@@ -39,6 +39,7 @@ const api = vi.hoisted(() => ({
   listPendingUsers: vi.fn(),
   listAssignments: vi.fn(),
   getAssignmentStatus: vi.fn(),
+  listDifferentiated: vi.fn(),
   listMyChildren: vi.fn(),
   listClasses: vi.fn(),
   listActiveUsers: vi.fn(),
@@ -106,6 +107,7 @@ beforeEach(() => {
   api.getMistakeNotebook.mockResolvedValue({ open: 0, learned: 0, chapters: [] })
   api.getMyAnnouncements.mockResolvedValue([])
   api.markAnnouncementRead.mockResolvedValue(undefined)
+  api.listDifferentiated.mockResolvedValue([])
 })
 
 describe('DashboardPage — student', () => {
@@ -586,6 +588,75 @@ describe('DashboardPage — teacher', () => {
     expect(within(rows[1]).getByRole('progressbar').firstElementChild).toHaveClass('bg-primary')
   })
 
+  it('puts homework everybody handed in last, with no "mâine" and no reminder: nothing is left to chase', async () => {
+    api.listAssignments.mockResolvedValue([
+      summary(1, 'Toți au predat', 1, { done: 20, inProgress: 0, notStarted: 0 }),
+      summary(2, 'Funcții', 5),
+    ])
+    renderHome()
+    const rows = await screen.findAllByTestId('deadline-row')
+    expect(rows.map((r) => within(r).getByTestId('deadline-title').textContent)).toEqual(['Funcții', 'Toți au predat'])
+    expect(rows[1]).toHaveTextContent('20 / 20 predate')
+    expect(within(rows[1]).queryByTestId('deadline-soon')).not.toBeInTheDocument()
+    expect(within(rows[1]).queryByTestId('send-reminder')).not.toBeInTheDocument()
+  })
+
+  describe('a differentiated homework (one homework per student)', () => {
+    afterEach(() => clearToasts())
+
+    const status = (studentId: number, fullName: string, state: AssignmentStudentStatus['state']): AssignmentStudentStatus => ({
+      studentId, fullName, state, submittedAt: null, late: false, score: null, attemptId: null, ownDueAt: null, excused: false,
+    })
+    const one = (over: Partial<AssignmentSummary>) => ({ enrolled: 1, done: 0, inProgress: 0, notStarted: 1, forStudents: 1, ...over })
+
+    beforeEach(() => {
+      api.listAssignments.mockResolvedValue([
+        summary(1, 'Funcții', 5),
+        summary(11, 'Temă pe A3', 1, one({ done: 1, notStarted: 0 })),
+        summary(12, 'Temă pe A3', 1, one({})),
+        summary(13, 'Temă pe A3', 1, one({ inProgress: 1, notStarted: 0 })),
+      ])
+      api.listDifferentiated.mockResolvedValue([{ id: 7, title: 'Temă pe A3', classId: 1, className: 'Clasa a 9-a',
+        dueAt: inDays(1), students: 3, handedIn: 1, assignmentIds: [11, 12, 13], quizIds: [21, 22, 23] }])
+      api.getAssignmentStatus.mockImplementation(async (id: number) =>
+        id === 11 ? [status(1, 'Ana', 'GRADED')] : id === 12 ? [status(2, 'Radu Marin', 'NOT_STARTED')] : [status(3, 'Ioana', 'IN_PROGRESS')])
+    })
+
+    it('is one deadline, which opens its results by level and names who is still missing', async () => {
+      renderHome()
+
+      const rows = await screen.findAllByTestId('deadline-row')
+      expect(rows.map((r) => within(r).getByTestId('deadline-title').textContent)).toEqual(['Temă pe A3', 'Funcții'])
+      expect(rows[0]).toHaveTextContent('1 / 3 predate')
+      expect(within(rows[0]).getByTestId('deadline-differentiated')).toHaveTextContent('Diferențiată · 3 elevi')
+      expect(within(rows[0]).getByRole('link', { name: 'Temă pe A3' })).toHaveAttribute('href', '/admin/teme-diferentiate/7')
+      await waitFor(() => expect(rows[0]).toHaveTextContent('Lipsesc: Radu Marin, Ioana'))
+      expect(screen.getByTestId('tile-assignments')).toHaveTextContent('2')
+    })
+
+    it('sends its reminder to each student still missing a paper', async () => {
+      api.sendAssignmentReminder.mockResolvedValue({ students: 1, parents: 0, sentAt: new Date().toISOString() })
+      renderHome()
+
+      const row = (await screen.findAllByTestId('deadline-row'))[0]
+      await userEvent.click(within(row).getByRole('button', { name: 'Trimite reminder' }))
+      const ask = await screen.findByRole('dialog', { name: 'Trimiți un reminder pentru „Temă pe A3”?' })
+      expect(ask).toHaveTextContent('2 elevi din Clasa a 9-a nu au predat încă.')
+      await userEvent.click(within(ask).getByRole('button', { name: 'Trimite' }))
+
+      await waitFor(() => expect(readToasts().map((t) => t.message)).toEqual(['Reminder trimis: 2 elevi.']))
+      expect(api.sendAssignmentReminder.mock.calls.map(([id]) => id)).toEqual([12, 13])
+      expect(await within(row).findByTestId('reminder-sent')).toHaveTextContent('Reminder trimis')
+    })
+
+    it('stays one row per student when the list of differentiated homework cannot be loaded', async () => {
+      api.listDifferentiated.mockRejectedValue(new Error('down'))
+      renderHome()
+
+      expect(await screen.findAllByTestId('deadline-row')).toHaveLength(4)
+    })
+  })
+
   describe('"Trimite reminder"', () => {
     afterEach(() => clearToasts())
 
@@ -768,8 +839,8 @@ describe('DashboardPage — parent', () => {
     renderHome()
 
     const cards = await screen.findAllByTestId('child-card')
-    expect(within(cards[0]).getByTestId('child-review')).toHaveTextContent('Recapitulare: făcută azi ✓ · seria 4 zile')
-    expect(within(cards[1]).getByTestId('child-review')).toHaveTextContent('Recapitulare: mai are 6 azi')
+    expect(within(cards[0]).getByTestId('child-review')).toHaveTextContent('Recapitularea de azi: făcută ✓ · seria 4 zile')
+    expect(within(cards[1]).getByTestId('child-review')).toHaveTextContent('Recapitularea de azi: mai are 6 întrebări')
   })
 
   it("says how much homework each child still has to hand in, and what is overdue", async () => {

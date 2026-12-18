@@ -225,7 +225,10 @@ function OverallComment({
 
 // ---------- The page ----------
 
-/** The quizzes in the queue with their waiting papers, in queue order — the way into "Corectează pe întrebare" (T4). */
+/**
+ * The quizzes in the queue with their waiting papers, in queue order — the way into "Corectează pe întrebare" (T4).
+ * Only those with two papers or more: with one, question by question is the same as opening the paper.
+ */
 function groupByQuiz(attempts: AdminAttemptSummary[]): { quizId: number; quizTitle: string; attemptIds: number[] }[] {
   const groups = new Map<number, { quizId: number; quizTitle: string; attemptIds: number[] }>()
   for (const a of attempts) {
@@ -233,7 +236,7 @@ function groupByQuiz(attempts: AdminAttemptSummary[]): { quizId: number; quizTit
     group.attemptIds.push(a.attemptId)
     groups.set(a.quizId, group)
   }
-  return [...groups.values()]
+  return [...groups.values()].filter((g) => g.attemptIds.length >= 2)
 }
 
 /**
@@ -527,6 +530,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
   const visibleAttempts = attempts.filter((a) =>
     matchesQuery(query, a.studentName, a.quizTitle, a.schoolClassName)
     && (classFilter === '' || a.schoolClassName === classFilter))
+  const byItemGroups = groupByQuiz(visibleAttempts)
   const clearFilters = () => {
     setQuery('')
     setClassFilter('')
@@ -1002,13 +1006,13 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
               </FilterBar>
             )}
             {!loading && attempts.length > 0 && visibleAttempts.length === 0 && <NoMatches onClear={clearFilters} />}
-            {!loading && filter === 'SUBMITTED' && visibleAttempts.length > 0 && (
+            {!loading && filter === 'SUBMITTED' && byItemGroups.length > 0 && (
               <section aria-label="Pe întrebare" className="space-y-2">
                 <p className="text-sm text-muted-foreground">
                   Mai repede și mai unitar: aceeași întrebare la toate lucrările unui test, una după alta.
                 </p>
                 <ListCard label="Teste cu lucrări de corectat">
-                  {groupByQuiz(visibleAttempts).map((g) => (
+                  {byItemGroups.map((g) => (
                     <ListRow key={g.quizId} data-testid="quiz-group">
                       <p className="min-w-0 font-medium">
                         {g.quizTitle}{' '}

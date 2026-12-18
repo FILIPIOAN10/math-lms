@@ -15,23 +15,29 @@ export function latestGrade(points: ProgressPointDto[]): ProgressPointDto | null
   )
 }
 
+/** Every student the homework counts for handed it in (excused ones are not counted): nothing is left to chase. */
+export function allHandedIn(a: AssignmentSummary): boolean {
+  return a.enrolled > 0 && a.done >= a.enrolled
+}
+
 /**
  * The deadlines a teacher should look at, soonest first: every open assignment, plus those overdue for at most
  * `recentDays` that some students still have not handed in. Older overdue ones are old news, and an overdue one
- * everybody handed in needs nothing.
+ * everybody handed in needs nothing. An open one everybody handed in comes after those still missing papers: it only
+ * fills a free row, so "mâine" on it never outranks homework that still needs a nudge.
  */
-export function upcomingDeadlines(
-  list: AssignmentSummary[],
+export function upcomingDeadlines<T extends AssignmentSummary>(
+  list: T[],
   nowMs: number,
   limit = 5,
   recentDays = 7,
-): AssignmentSummary[] {
+): T[] {
   return list
     .filter((a) => {
       if (!a.overdue) return true
       return a.done < a.enrolled && nowMs - Date.parse(a.dueAt) <= recentDays * DAY
     })
-    .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt))
+    .sort((a, b) => Number(allHandedIn(a)) - Number(allHandedIn(b)) || Date.parse(a.dueAt) - Date.parse(b.dueAt))
     .slice(0, limit)
 }
 

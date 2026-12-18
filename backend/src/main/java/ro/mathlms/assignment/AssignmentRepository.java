@@ -18,10 +18,11 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
 
     /**
      * Every assignment with its quiz, class and catch-up students loaded in this one query (open-in-view is off), the
-     * latest deadline first - the homework list reads all three for each row.
+     * latest deadline first - the homework list reads all three for each row. A Simulare EN's one-student homework
+     * (6.3) is left out: the teacher reads simulations on the student's page.
      */
     @Query("select a from Assignment a join fetch a.quiz join fetch a.schoolClass left join fetch a.studentIds"
-            + " order by a.dueAt desc")
+            + " where a.quiz.simulation = false order by a.dueAt desc")
     List<Assignment> findAllFetched();
 
     @Query("select a from Assignment a join fetch a.quiz join fetch a.schoolClass left join fetch a.studentIds"
@@ -30,7 +31,7 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
 
     /** The admin list for one teacher: only their classes' homework, with everything summarise needs in one query. */
     @Query("select distinct a from Assignment a join fetch a.quiz join fetch a.schoolClass left join fetch a.studentIds"
-            + " where a.schoolClass.id in :classIds order by a.dueAt desc")
+            + " where a.schoolClass.id in :classIds and a.quiz.simulation = false order by a.dueAt desc")
     List<Assignment> findAdminListByClassIdsFetched(@Param("classIds") Collection<Long> classIds);
 
     /** The assignments of the given classes, quiz and class loaded - what a student's homework list is built from. */

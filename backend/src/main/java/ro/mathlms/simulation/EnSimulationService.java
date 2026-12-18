@@ -62,7 +62,6 @@ import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -199,12 +198,12 @@ public class EnSimulationService {
                     + paper.missing().stream().map(Section::heading).collect(Collectors.joining(", "))
                     + ". Profesorul tău a fost anunțat să mai adauge.");
         }
-        Quiz quiz = quizAdminService.createQuiz(
-                "Simulare EN · " + DateTimeFormatter.ofPattern("d.MM.yyyy HH:mm", Locale.ROOT)
-                        .format(Instant.now(clock).atZone(ZONE)),
+        // Numbered per student ("Simularea 3"), not stamped with the hour: the simulation lists show the date already
+        Quiz quiz = quizAdminService.createQuiz("Simularea " + (doneEver(student.getId()) + 1),
                 "Simulare EN generată din bancă pentru " + student.getFullName() + ".",
                 schoolClass.getId(), MINUTES, false, null, 1);
         quiz.ownedBy(schoolClass.getTeacherId());
+        quiz.markSimulation();
         quizRepository.save(quiz);
         int position = 0;
         for (Section section : Section.values()) {
@@ -304,6 +303,13 @@ public class EnSimulationService {
                     student.getFullName() + " a cerut o simulare, dar lipsesc întrebări pentru " + sections
                             + " (câte 6 pe subiect, pe capitole diferite).", "/admin/question-bank");
         }
+    }
+
+    /** Every simulation the student started, to number the next one. */
+    private int doneEver(Long studentId) {
+        Integer count = jdbc.queryForObject("SELECT count(*) FROM quiz_attempts WHERE student_id = :student AND simulation",
+                new MapSqlParameterSource("student", studentId), Integer.class);
+        return count == null ? 0 : count;
     }
 
     private int doneThisWeek(Long studentId) {

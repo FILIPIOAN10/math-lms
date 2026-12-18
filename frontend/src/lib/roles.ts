@@ -132,11 +132,12 @@ export interface NavGroup {
  * long column. The tab bar and the search keep NAV's order.
  */
 const SIDE_GROUPS: Partial<Record<Role, { title: string | null; paths: string[]; collapsible?: boolean }[]>> = {
-  // The student's daily pages stay in view; the rest sit in two groups that open on a click.
+  // The student's daily pages stay in view, their progress too (it is about every test, not only the EN); the rest sit
+  // in two groups that open on a click.
   STUDENT: [
-    { title: null, paths: ['/', '/quizzes', '/review', '/mesaje', '/calendar'] },
+    { title: null, paths: ['/', '/quizzes', '/review', '/progress', '/mesaje', '/calendar'] },
     { title: 'Exersez', collapsible: true, paths: ['/caiet-greseli', '/fisa-formule', '/content'] },
-    { title: 'Examen EN', collapsible: true, paths: ['/simulare', '/plan', '/capitole', '/progress'] },
+    { title: 'Examen EN', collapsible: true, paths: ['/simulare', '/plan', '/capitole'] },
   ],
   ADMIN: [
     { title: 'Lucru', paths: ['/', '/admin/quizzes', '/admin/grading', '/mesaje', '/calendar'] },

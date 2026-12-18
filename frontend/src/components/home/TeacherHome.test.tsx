@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   listAttemptsForGrading: vi.fn(),
   listPendingUsers: vi.fn(),
   listAssignments: vi.fn(),
+  listDifferentiated: vi.fn(),
   getAssignmentStatus: vi.fn(),
   listClasses: vi.fn(),
   listActiveUsers: vi.fn(),
@@ -28,6 +29,7 @@ beforeEach(() => {
   api.listAttemptsForGrading.mockResolvedValue([paper(1, 'Ana'), paper(2, 'Radu')])
   api.listPendingUsers.mockResolvedValue([])
   api.listAssignments.mockResolvedValue([])
+  api.listDifferentiated.mockResolvedValue([])
   api.listClasses.mockResolvedValue([{ id: 1, name: 'Clasa a 8-a', description: null }])
   api.listActiveUsers.mockResolvedValue([{ id: 4 }])
   api.listQuizzes.mockResolvedValue([{ id: 1, title: 'Fracții' }])

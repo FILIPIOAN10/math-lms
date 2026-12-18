@@ -43,31 +43,36 @@ class QuizRepositoryBankQueriesTest {
     }
 
     @Test
-    void testsAndTemplatesAreSplitInTheDatabase() {
+    void testsTemplatesAndSimulationsAreSplitInTheDatabase() {
         User prof = users.save(new User("prof@scoala.ro", "Prof", Role.TEACHER));
         User other = users.save(new User("alt@scoala.ro", "Alt", Role.TEACHER));
         Quiz test = quiz("Test", prof.getId(), false);
         Quiz olderTemplate = quiz("Șablon vechi", prof.getId(), true);
         Quiz newerTemplate = quiz("Șablon nou", prof.getId(), true);
         Quiz othersTemplate = quiz("Șablonul altuia", other.getId(), true);
+        Quiz simulation = quiz("Simularea 1", prof.getId(), false); // 6.3: one student's paper, never on Teste
+        simulation.markSimulation();
+        quizzes.save(simulation);
 
-        assertThat(quizzes.findByTemplateFalse()).extracting(Quiz::getId).containsExactly(test.getId());
+        assertThat(quizzes.findByTemplateFalseAndSimulationFalse()).extracting(Quiz::getId).containsExactly(test.getId());
         assertThat(quizzes.findByTemplateTrueOrderByIdDesc()).extracting(Quiz::getId)
                 .containsExactly(othersTemplate.getId(), newerTemplate.getId(), olderTemplate.getId());
         assertThat(quizzes.findByTeacherIdAndTemplateTrueOrderByIdDesc(prof.getId())).extracting(Quiz::getId)
                 .containsExactly(newerTemplate.getId(), olderTemplate.getId());
         assertThat(quizzes.findIdsByTeacherId(prof.getId()))
-                .containsExactlyInAnyOrder(test.getId(), olderTemplate.getId(), newerTemplate.getId());
-        assertThat(quizzes.findAllIds()).hasSize(4);
+                .containsExactlyInAnyOrder(test.getId(), olderTemplate.getId(), newerTemplate.getId(), simulation.getId());
+        assertThat(quizzes.findAllIds()).hasSize(5);
     }
 
     @Test
-    void simulationBankIsTheOwnersTestsNeverUsedAsASimulation() {
+    void simulationBankIsTheOwnersTestsThatAreNoSimulationsPaper() {
         User prof = users.save(new User("prof@scoala.ro", "Prof", Role.TEACHER));
         User student = users.save(new User("elev@scoala.ro", "Elev", Role.STUDENT));
         Quiz own = quiz("Al profesorului", prof.getId(), false);
         Quiz ownTemplate = quiz("Șablonul profesorului", prof.getId(), true);
-        Quiz usedAsSimulation = quiz("Simulare generată", prof.getId(), false);
+        Quiz usedAsSimulation = quiz("Simularea 1", prof.getId(), false);
+        usedAsSimulation.markSimulation(); // as the simulation marks the paper it draws (V120 marked the earlier ones)
+        quizzes.save(usedAsSimulation);
         Quiz ownerless = quiz("Al nimănui", null, false);
         quiz("Al altcuiva", users.save(new User("alt@scoala.ro", "Alt", Role.TEACHER)).getId(), false);
 

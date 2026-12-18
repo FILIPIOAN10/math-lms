@@ -918,6 +918,15 @@ describe('AdminGradingPage', () => {
     })
   })
 
+  it('offers no question-by-question grading when every test has a single paper', async () => {
+    api.listAttemptsForGrading.mockResolvedValue([row({ attemptId: 50 }), row({ attemptId: 60, quizId: 2, quizTitle: 'Fracții' })])
+    renderPage()
+
+    expect(await screen.findAllByTestId('attempt-row')).toHaveLength(2)
+    expect(screen.queryByRole('region', { name: 'Pe întrebare' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Corectează pe întrebare' })).not.toBeInTheDocument()
+  })
+
   it('offers no "next" button on the last paper waiting', async () => {
     const d = detail()
     d.items[0] = { ...d.items[0], awardedPoints: 3 }
@@ -927,17 +936,15 @@ describe('AdminGradingPage', () => {
     expect(screen.queryByTestId('grade-finalize-next')).not.toBeInTheDocument()
   })
 
-  it('offers to grade each quiz question by question', async () => {
+  it('offers to grade each quiz question by question, where it has two papers or more', async () => {
     api.listAttemptsForGrading.mockResolvedValue([
       row({ attemptId: 50 }), row({ attemptId: 51, studentName: 'Radu' }), row({ attemptId: 60, quizId: 2, quizTitle: 'Fracții' }),
     ])
     renderPage()
 
+    // Fracții has one paper: question by question would be the same as opening it
     const groups = await screen.findAllByTestId('quiz-group')
-    expect(groups.map((g) => g.textContent)).toEqual([
-      expect.stringContaining('Simulare EN · 2 lucrări'),
-      expect.stringContaining('Fracții · 1 lucrare'),
-    ])
+    expect(groups.map((g) => g.textContent)).toEqual([expect.stringContaining('Simulare EN · 2 lucrări')])
     api.getAttemptForGrading.mockImplementation((id: number) => Promise.resolve(detail({ attemptId: id })))
     await userEvent.click(within(groups[0]).getByRole('button', { name: 'Corectează pe întrebare' }))
 

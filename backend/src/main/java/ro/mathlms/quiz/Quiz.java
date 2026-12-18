@@ -93,6 +93,13 @@ public class Quiz {
     @Column(name = "is_template", nullable = false)
     private boolean template;
 
+    /**
+     * 6.3 (V120): the paper of one student's Simulare EN - out of the teacher's Teste, Teme and calendar, read under
+     * „Simulări EN” on the student's page instead.
+     */
+    @Column(name = "simulation", nullable = false)
+    private boolean simulation;
+
     public static final int MAX_ATTEMPTS = 20;
 
     /** What a test made without the dialog starts with (from photos, from a chapter's exercises). */
@@ -199,5 +206,9 @@ public class Quiz {
 
     public void markTemplate(boolean template) {
         this.template = template;
+    }
+
+    public void markSimulation() {
+        this.simulation = true;
     }
 }

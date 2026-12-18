@@ -106,8 +106,8 @@ describe('AppShell', () => {
     auth.value.user = user({})
     renderShell('/quizzes')
 
-    expect(navLabels()).toEqual(['Acasă', 'Testele mele', 'Recapitulare', 'Mesaje', 'Calendar', 'Caiet de greșeli', 'Fișa de formule', 'Conținut', 'Simulare EN', 'Planul EN', 'Capitole EN', 'Progresul meu'])
-    // Five daily links in view; the rarer pages in two groups that open on a click.
+    expect(navLabels()).toEqual(['Acasă', 'Testele mele', 'Recapitulare', 'Progresul meu', 'Mesaje', 'Calendar', 'Caiet de greșeli', 'Fișa de formule', 'Conținut', 'Simulare EN', 'Planul EN', 'Capitole EN'])
+    // Six daily links in view, the student's progress among them; the rarer pages in two groups that open on a click.
     expect(within(nav()).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Exersez', 'Examen EN'])
     expect(within(nav()).getByRole('link', { name: 'Testele mele' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav()).getByRole('link', { name: 'Acasă' })).not.toHaveAttribute('aria-current')
@@ -288,7 +288,7 @@ describe('AppShell', () => {
       await userEvent.click(more)
       expect(more).toHaveAttribute('aria-expanded', 'true')
       const menu = screen.getByRole('list', { name: 'Mai mult' })
-      expect(within(menu).getAllByRole('link').map((l) => l.textContent)).toEqual(['Calendar', 'Caiet de greșeli', 'Fișa de formule', 'Conținut', 'Simulare EN', 'Planul EN', 'Capitole EN', 'Progresul meu'])
+      expect(within(menu).getAllByRole('link').map((l) => l.textContent)).toEqual(['Progresul meu', 'Calendar', 'Caiet de greșeli', 'Fișa de formule', 'Conținut', 'Simulare EN', 'Planul EN', 'Capitole EN'])
       // The same two groups as on a computer, as headings over their links.
       expect(within(menu).getByText('Exersez')).toBeInTheDocument()
       expect(within(menu).getByText('Examen EN')).toBeInTheDocument()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstRunSteps, parentFirstRunSteps, studentFirstRunSteps, latestGrade, todoAssignments, upcomingDeadlines, weekSummary } from '@/lib/home'
+import { allHandedIn, firstRunSteps, parentFirstRunSteps, studentFirstRunSteps, latestGrade, todoAssignments, upcomingDeadlines, weekSummary } from '@/lib/home'
 import type { AssignmentSummary, MyAttemptDto, ProgressPointDto, StudentAssignment } from '@/lib/api'
 
 const DAY = 86_400_000
@@ -53,6 +53,25 @@ describe('upcomingDeadlines', () => {
   it('shows at most `limit` rows', () => {
     const list = [1, 2, 3, 4, 5, 6, 7].map((d) => assignment(d, d))
     expect(upcomingDeadlines(list, NOW, 5)).toHaveLength(5)
+  })
+
+  it('puts open homework everybody handed in after the homework still missing papers, soonest first in each part', () => {
+    const list = [
+      assignment(1, 1, { done: 20, notStarted: 0 }), // due tomorrow but nothing left to chase
+      assignment(2, 4),
+      assignment(3, 2, { done: 20, notStarted: 0 }),
+      assignment(4, 6),
+    ]
+    expect(upcomingDeadlines(list, NOW).map((a) => a.id)).toEqual([2, 4, 1, 3])
+    expect(upcomingDeadlines(list, NOW, 2).map((a) => a.id)).toEqual([2, 4])
+  })
+})
+
+describe('allHandedIn', () => {
+  it('is true once every student it counts for handed it in, never for a class with no students', () => {
+    expect(allHandedIn(assignment(1, 1, { done: 20 }))).toBe(true)
+    expect(allHandedIn(assignment(2, 1, { done: 19 }))).toBe(false)
+    expect(allHandedIn(assignment(3, 1, { enrolled: 0, done: 0 }))).toBe(false)
   })
 })
 

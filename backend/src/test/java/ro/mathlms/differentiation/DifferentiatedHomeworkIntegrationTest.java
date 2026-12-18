@@ -40,6 +40,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -233,6 +235,10 @@ class DifferentiatedHomeworkIntegrationTest {
         Set<Long> visible = new HashSet<>();
         list.forEach(q -> visible.add(q.get("id").asLong()));
         assertThat(visible).contains(quizOf.get(ana.getId())).doesNotContain(quizOf.get(ion.getId()), quizOf.get(dan.getId()));
+        // ...under the homework's own title: never her name, which only told the teacher's rows apart
+        for (long quizId : quizOf.values()) {
+            assertThat(quizRepository.findById(quizId).orElseThrow().getTitle()).isEqualTo("Rapoarte " + stamp);
+        }
         mockMvc.perform(get("/api/quiz/quizzes/" + quizOf.get(ion.getId())).with(as(ana, "STUDENT")))
                 .andExpect(status().isNotFound());
         mockMvc.perform(post("/api/quiz/quizzes/" + quizOf.get(ion.getId()) + "/attempts").with(as(ana, "STUDENT"))
@@ -258,6 +264,25 @@ class DifferentiatedHomeworkIntegrationTest {
         }
         assertThat(mine).isNotNull();
         assertThat(mine.get("assignmentIds")).hasSize(3);
+        Set<Long> folded = new HashSet<>();
+        mine.get("quizIds").forEach(id -> folded.add(id.asLong()));
+        assertThat(folded).containsExactlyInAnyOrderElementsOf(quizOf.values()); // the Teste list folds them too
+
+        // ...and so does the teacher's calendar: one deadline for the homework, not one per student
+        LocalDate today = LocalDate.now(ZoneId.of("Europe/Bucharest"));
+        JsonNode events = json(mockMvc.perform(get("/api/calendar/events").param("from", today.toString())
+                .param("to", today.plusDays(7).toString()).with(as(prof, "TEACHER"))).andExpect(status().isOk()));
+        List<JsonNode> deadlines = new ArrayList<>();
+        events.forEach(e -> {
+            if (e.get("title").asString().contains("Rapoarte " + stamp)) {
+                deadlines.add(e);
+            }
+        });
+        assertThat(deadlines).singleElement().satisfies(e -> {
+            assertThat(e.get("title").asString()).isEqualTo("Predare: Rapoarte " + stamp);
+            assertThat(e.get("description").asString()).contains("0/3 au predat").contains("diferențiată");
+            assertThat(e.get("url").asString()).isEqualTo("/admin/teme-diferentiate/" + homeworkId);
+        });
     }
 
     @Test

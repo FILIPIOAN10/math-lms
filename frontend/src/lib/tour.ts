@@ -23,12 +23,12 @@ const TOURS: Record<Role, TourStep[]> = {
     {
       anchor: 'group:Examen EN',
       title: 'Examen EN',
-      body: 'Simularea, planul, capitolele și progresul tău. Apasă ca să le deschizi.',
+      body: 'Simularea, planul și capitolele EN. Apasă ca să le deschizi.',
       fallbacks: [
-        { anchor: '/plan', body: 'Planul tău până la EN. Lângă el: simularea, capitolele EN și progresul tău.' },
+        { anchor: '/plan', body: 'Planul tău până la EN. Lângă el: simularea și capitolele EN.' },
         {
           anchor: 'more',
-          body: 'Sub „Mai mult” e Examen EN: planul tău, simularea, capitolele și progresul. Tot acolo: calendarul și paginile de exersat.',
+          body: 'Sub „Mai mult”: progresul tău, calendarul, paginile de exersat și Examen EN (planul, simularea, capitolele).',
         },
       ],
     },

@@ -51,9 +51,12 @@ public final class DifferentiationDtos {
     public record CreatedDto(Long id, int students, int questions) {
     }
 
-    /** A differentiated homework in the teacher's homework list (its per-student homeworks are folded into it). */
+    /**
+     * A differentiated homework in the teacher's homework list: its per-student homeworks ({@code assignmentIds}) and
+     * tests ({@code quizIds}) are folded into it, on the Teme and the Teste lists and the teacher's home.
+     */
     public record HomeworkDto(Long id, String title, Long classId, String className, Instant dueAt, int students,
-                              int handedIn, List<Long> assignmentIds) {
+                              int handedIn, List<Long> assignmentIds, List<Long> quizIds) {
     }
 
     /** One student's result on their own set. */

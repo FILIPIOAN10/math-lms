@@ -178,11 +178,15 @@ public class CalendarService {
         if (classIds.isEmpty()) return;
         Instant fromInstant = from.atStartOfDay(ZONE).toInstant();
         Instant untilInstant = to.plusDays(1).atStartOfDay(ZONE).toInstant();
+        // The teacher's view leaves out each student's Simulare EN (6.3): those are read on the student's page
         String recipientFilter = filterStudents ? " AND (NOT EXISTS (SELECT 1 FROM assignment_students target"
                 + " WHERE target.assignment_id = a.id) OR EXISTS (SELECT 1 FROM assignment_students target"
-                + " WHERE target.assignment_id = a.id AND target.student_id IN (:studentIds)))" : "";
+                + " WHERE target.assignment_id = a.id AND target.student_id IN (:studentIds)))" : " AND NOT q.simulation";
         String sql = """
                 SELECT a.id, a.school_class_id, q.title, c.name AS class_name, a.due_at, a.available_from, a.created_at,
+                       (SELECT s.homework_id FROM assignment_student_quizzes s WHERE s.assignment_id = a.id LIMIT 1) AS homework_id,
+                       (SELECT h.title FROM assignment_student_quizzes s JOIN differentiated_homework h ON h.id = s.homework_id
+                         WHERE s.assignment_id = a.id LIMIT 1) AS homework_title,
                        array_remove(array_agg(ast.student_id), NULL) AS target_ids,""" + (filterStudents ? """
                        ARRAY(SELECT DISTINCT qt.student_id FROM quiz_attempts qt
                               WHERE qt.quiz_id = a.quiz_id AND qt.mode = 'TEST' AND qt.status <> 'IN_PROGRESS'
@@ -209,6 +213,8 @@ public class CalendarService {
                 .addValue("from", java.sql.Timestamp.from(fromInstant))
                 .addValue("until", java.sql.Timestamp.from(untilInstant));
         if (filterStudents) params.addValue("studentIds", studentIds);
+        // The teacher's view: a differentiated homework (7.2) is one homework for one student each; one deadline for it
+        Map<Long, DifferentiatedDeadline> differentiated = new LinkedHashMap<>();
         jdbc.query(sql, params, rs -> {
             Long id = rs.getLong("id");
             Long classId = rs.getLong("school_class_id");
@@ -216,6 +222,13 @@ public class CalendarService {
             String className = rs.getString("class_name");
             java.sql.Timestamp due = rs.getTimestamp("due_at");
             java.sql.Timestamp open = rs.getTimestamp("available_from");
+            long homeworkId = rs.getLong("homework_id");
+            if (!filterStudents && !rs.wasNull()) {
+                differentiated.computeIfAbsent(homeworkId, k -> new DifferentiatedDeadline(className))
+                        .add(rs.getString("homework_title"), due.toInstant(), rs.getInt("submitted_count"),
+                                rs.getInt("audience_count"));
+                return;
+            }
             Long[] targets = (Long[]) rs.getArray("target_ids").getArray();
             // Student and parent views: the students of this calendar the homework is for, minus the excused ones,
             // split into who still owes it and who already handed it in.
@@ -249,6 +262,32 @@ public class CalendarService {
                     personPrefix + (allHandedIn ? "Predat: " : "Predare: ") + title, details, allHandedIn ? "ASSIGNMENT_DONE" : "ASSIGNMENT_DUE",
                     dueAt, null, "/quizzes", className));
         });
+        differentiated.forEach((homeworkId, d) -> {
+            if (inside(d.dueAt, from, to)) events.add(new CalendarEventDto("differentiated-" + homeworkId + "-due",
+                    "Predare: " + d.title, "Clasa " + d.className + " · temă diferențiată · " + d.submitted + "/"
+                    + d.audience + " au predat", "ASSIGNMENT_DUE", d.dueAt, null,
+                    "/admin/teme-diferentiate/" + homeworkId, d.className));
+        });
+    }
+
+    /** One differentiated homework's per-student homeworks in the teacher's calendar, added up into one deadline. */
+    private static final class DifferentiatedDeadline {
+        private final String className;
+        private String title;
+        private Instant dueAt;
+        private int submitted;
+        private int audience;
+
+        private DifferentiatedDeadline(String className) {
+            this.className = className;
+        }
+
+        private void add(String homeworkTitle, Instant due, int handedIn, int students) {
+            title = homeworkTitle;
+            dueAt = dueAt == null || due.isBefore(dueAt) ? due : dueAt;
+            submitted += handedIn;
+            audience += students;
+        }
     }
 
     /** "Ana, Ion" for a parent's children; empty for a student's own calendar (no names map). */

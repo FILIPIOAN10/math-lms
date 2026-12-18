@@ -12,19 +12,20 @@ import { HomeColumns, HomeEmpty, HomeSection, HomeShortcut, StatTile } from '@/c
 import {
   sendAssignmentReminder,
   type AdminAttemptSummary,
-  type AssignmentSummary,
 } from '@/lib/api'
+import { foldDifferentiated, type DeadlineRow } from '@/lib/differentiation'
 import { dueCountdown, dueSoonLabel, reminderState } from '@/lib/assignments'
 import { toast } from '@/lib/toast'
 import { errorMessage } from '@/lib/errors'
 import { formatDate, roCount } from '@/lib/format'
-import { firstRunSteps, upcomingDeadlines, type FirstRunStep } from '@/lib/home'
+import { allHandedIn, firstRunSteps, upcomingDeadlines, type FirstRunStep } from '@/lib/home'
 import { LoadingCards } from '@/components/LoadingCards'
 import {
   useActiveUsers,
   useAssignmentStatuses,
   useAssignments,
   useClasses,
+  useDifferentiated,
   useGradingQueue,
   usePendingUsers,
   useQuizSummaries,
@@ -49,7 +50,8 @@ interface TeacherData {
   toGrade: AdminAttemptSummary[]
   /** null for a TEACHER: approving accounts is an admin's job. */
   pending: number | null
-  assignments: AssignmentSummary[]
+  /** With each differentiated homework (7.2) folded into one row. */
+  assignments: DeadlineRow[]
 }
 
 /**
@@ -68,7 +70,7 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
   const { confirm, dialog: confirmDialog } = useConfirm()
 
   /** Emails now the students who have not handed in, after a yes: it cannot be taken back, so it is asked first. */
-  async function remind(a: AssignmentSummary) {
+  async function remind(a: DeadlineRow) {
     const pending = a.enrolled - a.done
     const yes = await confirm({
       title: `Trimiți un reminder pentru „${a.quizTitle}”?`,
@@ -81,7 +83,15 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
     if (!yes) return
     setReminding(a.id)
     try {
-      const sent = await sendAssignmentReminder(a.id)
+      // A differentiated homework is one homework per student: each of them still missing a paper gets one
+      const results = await Promise.allSettled((a.members ?? [a.id]).map((id) => sendAssignmentReminder(id)))
+      const done = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+      if (done.length === 0) throw (results[0] as PromiseRejectedResult).reason
+      const sent = {
+        students: done.reduce((n, r) => n + r.students, 0),
+        parents: done.reduce((n, r) => n + r.parents, 0),
+        sentAt: done[0].sentAt,
+      }
       setRemindedAt((m) => ({ ...m, [a.id]: sent.sentAt }))
       toast({
         tone: 'success',
@@ -101,6 +111,10 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
   const toGradeQuery = useGradingQueue('SUBMITTED')
   const pendingQuery = usePendingUsers(canApprove)
   const assignmentsQuery = useAssignments()
+  // 7.2: a differentiated homework is one homework per student; folded into one deadline. Waited for, so the rows do
+  // not first show one per student; when the list fails they simply stay apart.
+  const differentiatedQuery = useDifferentiated()
+  const differentiated = differentiatedQuery.data ?? (differentiatedQuery.error ? [] : undefined)
   const toGrade = toGradeQuery.data
   const pendingUsers = pendingQuery.data
   const assignments = assignmentsQuery.data
@@ -108,16 +122,19 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
   const failed = main.find((q) => q.error !== null)
   const retry = () => main.forEach((q) => void q.refetch())
 
-  const namesFor = (assignments ? upcomingDeadlines(assignments, loadedAt) : [])
+  const namesFor = (assignments && differentiated ? upcomingDeadlines(foldDifferentiated(assignments, differentiated), loadedAt) : [])
     .filter((a) => a.enrolled > a.done && a.enrolled - a.done <= MISSING_NAMES_MAX)
-    .map((a) => a.id)
-  const statuses = useAssignmentStatuses(namesFor)
-  /** Assignment id -> who has not handed in yet, only for deadlines with a few students left. */
-  const missing: Record<number, string[]> = Object.fromEntries(namesFor.flatMap((id, i) => {
-    const list = statuses[i]?.data
+  // A homework's own list of who handed in; a differentiated one's from each student's homework still missing a paper
+  const statusIds = namesFor.flatMap((a) => a.members ?? [a.id])
+  const statuses = useAssignmentStatuses(statusIds)
+  const statusOf = new Map(statusIds.map((id, i) => [id, statuses[i]?.data]))
+  /** Deadline row id -> who has not handed in yet, only for deadlines with a few students left. */
+  const missing: Record<number, string[]> = Object.fromEntries(namesFor.flatMap((a) => {
+    const lists = (a.members ?? [a.id]).map((id) => statusOf.get(id))
     // An excused student has nothing to hand in, and the count beside the names leaves them out too
-    return list
-      ? [[id, list.filter((st) => !st.excused && (st.state === 'NOT_STARTED' || st.state === 'IN_PROGRESS')).map((st) => st.fullName)]]
+    return lists.every((list) => list !== undefined)
+      ? [[a.id, lists.flatMap((list) => list ?? [])
+        .filter((st) => !st.excused && (st.state === 'NOT_STARTED' || st.state === 'IN_PROGRESS')).map((st) => st.fullName)]]
       : []
   }))
 
@@ -135,11 +152,14 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
       .map((s) => ({ quizId: s.quizId, title: titles.get(s.quizId) ?? '', count: s.toCheck }))
     : []
 
-  const data: TeacherData | null = toGrade && assignments && (!canApprove || pendingUsers)
+  const data: TeacherData | null = toGrade && assignments && differentiated && (!canApprove || pendingUsers)
     ? {
       toGrade,
       pending: canApprove && pendingUsers ? pendingUsers.length : null,
-      assignments: assignments.map((x) => (remindedAt[x.id] ? { ...x, manualReminderAt: remindedAt[x.id] } : x)),
+      assignments: foldDifferentiated(
+        assignments.map((x) => (remindedAt[x.id] ? { ...x, manualReminderAt: remindedAt[x.id] } : x)),
+        differentiated,
+      ),
     }
     : null
   const error = failed && !data ? errorMessage(failed.error) : null
@@ -261,7 +281,8 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
                 </HomeEmpty>
               ) : (
                 deadlines.map((a) => {
-                  const soon = a.overdue ? null : dueSoonLabel(a.dueAt, loadedAt)
+                  // "mâine" only where papers are still missing: on homework everybody handed in it would only alarm.
+                  const soon = a.overdue || allHandedIn(a) ? null : dueSoonLabel(a.dueAt, loadedAt)
                   // Offered on the deadlines of today and tomorrow, where a nudge still helps.
                   const reminder = soon ? reminderState(a, loadedAt) : ({ kind: 'hidden' } as const)
                   return (
@@ -277,7 +298,8 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
                         <div className="min-w-0 space-y-1">
                           <p data-testid="deadline-title" className="truncate font-medium">
                             <Link
-                              to={`/admin/assignments?open=${a.id}`}
+                              // A differentiated homework opens its results by level, where each student's set is
+                              to={a.differentiatedId !== undefined ? `/admin/teme-diferentiate/${a.differentiatedId}` : `/admin/assignments?open=${a.id}`}
                               className="outline-none after:absolute after:inset-0 after:rounded-xl"
                             >
                               {a.quizTitle}
@@ -285,6 +307,11 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
                           </p>
                           <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                             {a.overdue && <Badge variant="destructive">Termen depășit</Badge>}
+                            {a.differentiatedId !== undefined && (
+                              <span data-testid="deadline-differentiated" className="rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">
+                                Diferențiată · {roCount(a.enrolled, 'elev', 'elevi')}
+                              </span>
+                            )}
                             {soon && <Badge variant="warning" data-testid="deadline-soon">{soon}</Badge>}
                             <span>{a.schoolClassName}</span>
                             <span>

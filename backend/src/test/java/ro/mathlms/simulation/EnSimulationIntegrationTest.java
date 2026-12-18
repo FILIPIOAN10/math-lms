@@ -37,6 +37,8 @@ import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -319,6 +321,38 @@ class EnSimulationIntegrationTest {
                 .andExpect(jsonPath("$[0].attemptId").value(attemptId));
         mockMvc.perform(get("/api/parent/children/{studentId}/simulations", ana.getId()).with(as(ion)))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void simulationsAreNumberedPerStudentAndKeptOffTheTeachersTestsHomeworkAndCalendar() throws Exception {
+        bank(6);
+        long first = start(ana);
+        attemptService.submit(first, ana.getEmail());
+        long second = start(ana);
+        long ionsFirst = start(ion);
+        Quiz firstQuiz = attemptRepository.findById(first).orElseThrow().getQuiz();
+        assertThat(firstQuiz.getTitle()).isEqualTo("Simularea 1");
+        assertThat(firstQuiz.isSimulation()).isTrue();
+        assertThat(attemptRepository.findById(second).orElseThrow().getQuiz().getTitle()).isEqualTo("Simularea 2");
+        assertThat(attemptRepository.findById(ionsFirst).orElseThrow().getQuiz().getTitle()).isEqualTo("Simularea 1");
+
+        // The teacher reads them under „Simulări EN” on the student's page: never one row each on Teste, Teme or the
+        // calendar, where a class doing two a week would bury the real homework
+        mockMvc.perform(get("/api/admin/quizzes").with(as(prof)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.title == 'Banca " + stamp + "')]").isNotEmpty())
+                .andExpect(jsonPath("$[?(@.id == " + firstQuiz.getId() + ")]").isEmpty());
+        mockMvc.perform(get("/api/admin/assignments").with(as(prof)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.quizId == " + firstQuiz.getId() + ")]").isEmpty());
+        LocalDate today = LocalDate.now(ZoneId.of("Europe/Bucharest"));
+        mockMvc.perform(get("/api/calendar/events").param("from", today.toString())
+                        .param("to", today.plusDays(8).toString()).with(as(prof)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.title =~ /.*Simularea.*/)]").isEmpty());
+        mockMvc.perform(get("/api/admin/students/{studentId}/simulations", ana.getId()).with(as(prof)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
     }
 
     @Test

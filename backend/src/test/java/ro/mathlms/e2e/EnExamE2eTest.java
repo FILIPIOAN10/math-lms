@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the teacher put in it, the lesson step ticked on the plan and gone from the Calendar, the same plan read by the
  * parent; and a whole Simulare EN - started, handed in, the problems graded by the student, the grade on the report.
  * Every account is new (Mailpit); the classes are "E2E invitatie …", the tests "E2E examen …" (a simulation's own paper
- * „Simulare EN · …” sits in the E2E class), which deploy/dev-cleanup-e2e.sql removes. „Data EN” is set back to what it
+ * „Simularea 1” sits in the E2E class), which deploy/dev-cleanup-e2e.sql removes. „Data EN” is set back to what it
  * was, and the EN chapter the plan test makes is removed, however the test ends.
  */
 class EnExamE2eTest extends E2eBase {

@@ -50,6 +50,8 @@ import {
 import { SchoolQuizzesDialog } from '@/components/SchoolQuizzesDialog'
 import { EnChapterSuggestionsDialog } from '@/components/EnChapterSuggestionsDialog'
 import { BaremDialog } from '@/components/BaremDialog'
+import { DifferentiatedQuizRow } from '@/components/DifferentiatedQuizRow'
+import { foldDifferentiatedQuizzes } from '@/lib/differentiation'
 import { FigureCropEditor } from '@/components/FigureCropEditor'
 import { boxToPhoto, photoToBox } from '@/lib/aiImport'
 import { attemptsLabel } from '@/lib/attempts'
@@ -68,6 +70,7 @@ import {
   useAiImportOn,
   useChapterOptions,
   useClasses,
+  useDifferentiated,
   useEnChapters,
   useQuiz,
   useQuizSummaries,
@@ -136,6 +139,10 @@ export function AdminQuizzesPage() {
   const refresh = useRefresh()
   const quizList = useQuizzes()
   const quizzes = quizList.data ?? []
+  // 7.2: the tests of a differentiated homework, one per student, are one row; waited for, so they never show apart
+  // first. Without the list they simply stay apart.
+  const differentiatedQuery = useDifferentiated()
+  const differentiated = differentiatedQuery.data ?? []
   const summaries: Record<number, QuizListSummary> = Object.fromEntries(
     (useQuizSummaries().data ?? []).map((row) => [row.quizId, row]),
   )
@@ -159,7 +166,7 @@ export function AdminQuizzesPage() {
   // Tests ticked on the left of the list, for one delete of several.
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [goingLive, setGoingLive] = useState<{ id: number; title: string; schoolClassId: number | null } | null>(null)
-  const loading = quizList.isPending
+  const loading = quizList.isPending || differentiatedQuery.isPending
   const [error, setError] = useState<string | null>(null)
   const listError = classesQuery.error
     ? errorMessage(classesQuery.error)
@@ -211,6 +218,16 @@ export function AdminQuizzesPage() {
     const next = new Set(old)
     if (next.has(id)) next.delete(id)
     else next.add(id)
+    return next
+  })
+  /** A differentiated homework's box: ticks all its tests, or clears them when all were ticked. */
+  const toggleGroup = (ids: number[]) => setSelected((old) => {
+    const next = new Set(old)
+    const all = ids.every((id) => next.has(id))
+    for (const id of ids) {
+      if (all) next.delete(id)
+      else next.add(id)
+    }
     return next
   })
   const clearFilters = () => {
@@ -606,78 +623,93 @@ export function AdminQuizzesPage() {
                 )}
               </div>
             )}
-            {visibleQuizzes.length > 0 && (
+            {!loading && visibleQuizzes.length > 0 && (
               <ListCard label="Teste">
-                {visibleQuizzes.map((q) => (
-                  <ListRow key={q.id} data-testid="quiz-row">
-                    <input
-                      type="checkbox"
-                      aria-label={`Selectează ${q.title}`}
-                      className="mt-1 size-4 shrink-0 self-start accent-primary"
-                      checked={selected.has(q.id)}
-                      onChange={() => toggleSelected(q.id)}
-                    />
-                    <div className="min-w-0 flex-1 basis-56 space-y-0.5">
-                      <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                        <Link to={`/admin/quizzes/${q.id}`} className="truncate font-medium hover:underline">
-                          {q.title}
-                        </Link>
-                        <span className={statusBadge(q.status)}>{q.status === 'PUBLISHED' ? 'Publicat' : 'Ciornă'}</span>
-                        {/* A wrong key marks every paper wrong: the warning sits on the row, not only on Statistici. */}
-                        {(summaries[q.id]?.toCheck ?? 0) > 0 && (
+                {foldDifferentiatedQuizzes(visibleQuizzes, differentiated).map((entry) => {
+                  if ('homework' in entry) {
+                    const ids = entry.quizzes.map((x) => x.id)
+                    return (
+                      <DifferentiatedQuizRow
+                        key={`homework-${entry.homework.id}`}
+                        homework={entry.homework}
+                        tests={ids.length}
+                        checked={ids.every((id) => selected.has(id))}
+                        onToggle={() => toggleGroup(ids)}
+                      />
+                    )
+                  }
+                  const q = entry.quiz
+                  return (
+                    <ListRow key={q.id} data-testid="quiz-row">
+                      <input
+                        type="checkbox"
+                        aria-label={`Selectează ${q.title}`}
+                        className="mt-1 size-4 shrink-0 self-start accent-primary"
+                        checked={selected.has(q.id)}
+                        onChange={() => toggleSelected(q.id)}
+                      />
+                      <div className="min-w-0 flex-1 basis-56 space-y-0.5">
+                        <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                          <Link to={`/admin/quizzes/${q.id}`} className="truncate font-medium hover:underline">
+                            {q.title}
+                          </Link>
+                          <span className={statusBadge(q.status)}>{q.status === 'PUBLISHED' ? 'Publicat' : 'Ciornă'}</span>
+                          {/* A wrong key marks every paper wrong: the warning sits on the row, not only on Statistici. */}
+                          {(summaries[q.id]?.toCheck ?? 0) > 0 && (
+                            <Link
+                              to={`/admin/quizzes/${q.id}/stats`}
+                              data-testid="quiz-to-check"
+                              className="rounded-md bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning-foreground hover:underline"
+                            >
+                              {roCount(summaries[q.id].toCheck, 'răspuns', 'răspunsuri')} de verificat
+                            </Link>
+                          )}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground" data-testid="quiz-audience">
+                          {q.schoolClassName ? `Clasa: ${q.schoolClassName}` : 'Toți elevii'}
+                          {q.timeLimitMinutes !== null && ` · ⏱ ${q.timeLimitMinutes} min`}
+                          {` · ${attemptsLabel(q.maxAttempts)}`}
+                          {q.practiceAllowed && ' · exersare permisă'}
+                        </p>
+                        {q.description && <p className="truncate text-sm text-muted-foreground">{q.description}</p>}
+                        {summaries[q.id] && <QuizRowNumbers summary={summaries[q.id]} />}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {(q.status === 'PUBLISHED' || (summaries[q.id]?.papers ?? 0) > 0) && (
                           <Link
                             to={`/admin/quizzes/${q.id}/stats`}
-                            data-testid="quiz-to-check"
-                            className="rounded-md bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning-foreground hover:underline"
+                            data-testid="quiz-stats"
+                            className={buttonVariants({ size: 'sm', variant: 'ghost' })}
                           >
-                            {roCount(summaries[q.id].toCheck, 'răspuns', 'răspunsuri')} de verificat
+                            Statistici
                           </Link>
                         )}
-                      </p>
-                      <p className="truncate text-xs text-muted-foreground" data-testid="quiz-audience">
-                        {q.schoolClassName ? `Clasa: ${q.schoolClassName}` : 'Toți elevii'}
-                        {q.timeLimitMinutes !== null && ` · ⏱ ${q.timeLimitMinutes} min`}
-                        {` · ${attemptsLabel(q.maxAttempts)}`}
-                        {q.practiceAllowed && ' · exersare permisă'}
-                      </p>
-                      {q.description && <p className="truncate text-sm text-muted-foreground">{q.description}</p>}
-                      {summaries[q.id] && <QuizRowNumbers summary={summaries[q.id]} />}
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      {(q.status === 'PUBLISHED' || (summaries[q.id]?.papers ?? 0) > 0) && (
-                        <Link
-                          to={`/admin/quizzes/${q.id}/stats`}
-                          data-testid="quiz-stats"
-                          className={buttonVariants({ size: 'sm', variant: 'ghost' })}
-                        >
-                          Statistici
-                        </Link>
-                      )}
-                      {q.status === 'PUBLISHED' ? (
-                        <Link to={`/admin/assignments?quizId=${q.id}`} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
-                          Dă ca temă
-                        </Link>
-                      ) : (
-                        <Button size="sm" variant="outline" onClick={() => setPublishing({ id: q.id, title: q.title, classId: q.schoolClassId })}>
-                          Publică
-                        </Button>
-                      )}
-                      <RowMenu
-                        label={`Mai multe acțiuni pentru ${q.title}`}
-                        items={[
-                          { label: 'Editează detaliile', onClick: () => setDialog({ kind: 'quiz', quiz: q }) },
-                          { label: 'Copiază', onClick: () => void duplicate(q) },
-                          { label: 'Salvează ca șablon', onClick: () => void keepAsTemplate(q) },
-                          { label: 'Tipărește', onClick: () => setPrinting({ id: q.id, title: q.title, schoolClassId: q.schoolClassId }) },
-                          { label: sharedIds.has(q.id) ? 'Nu mai partaja cu școala' : 'Partajează cu școala', onClick: () => void toggleSharing(q) },
-                          { label: 'Pornește la clasă', onClick: () => setGoingLive({ id: q.id, title: q.title, schoolClassId: q.schoolClassId }) },
-                          ...(q.status === 'PUBLISHED' ? [{ label: 'Depublică', onClick: () => void unpublish(q) }] : []),
-                          { label: 'Șterge', onClick: () => void removeQuiz(q), destructive: true },
-                        ]}
-                      />
-                    </div>
-                  </ListRow>
-                ))}
+                        {q.status === 'PUBLISHED' ? (
+                          <Link to={`/admin/assignments?quizId=${q.id}`} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+                            Dă ca temă
+                          </Link>
+                        ) : (
+                          <Button size="sm" variant="outline" onClick={() => setPublishing({ id: q.id, title: q.title, classId: q.schoolClassId })}>
+                            Publică
+                          </Button>
+                        )}
+                        <RowMenu
+                          label={`Mai multe acțiuni pentru ${q.title}`}
+                          items={[
+                            { label: 'Editează detaliile', onClick: () => setDialog({ kind: 'quiz', quiz: q }) },
+                            { label: 'Copiază', onClick: () => void duplicate(q) },
+                            { label: 'Salvează ca șablon', onClick: () => void keepAsTemplate(q) },
+                            { label: 'Tipărește', onClick: () => setPrinting({ id: q.id, title: q.title, schoolClassId: q.schoolClassId }) },
+                            { label: sharedIds.has(q.id) ? 'Nu mai partaja cu școala' : 'Partajează cu școala', onClick: () => void toggleSharing(q) },
+                            { label: 'Pornește la clasă', onClick: () => setGoingLive({ id: q.id, title: q.title, schoolClassId: q.schoolClassId }) },
+                            ...(q.status === 'PUBLISHED' ? [{ label: 'Depublică', onClick: () => void unpublish(q) }] : []),
+                            { label: 'Șterge', onClick: () => void removeQuiz(q), destructive: true },
+                          ]}
+                        />
+                      </div>
+                    </ListRow>
+                  )
+                })}
               </ListCard>
             )}
           </>

@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   listQuizzes: vi.fn(),
   listQuizSummaries: vi.fn(),
   listClasses: vi.fn(),
+  listDifferentiated: vi.fn(),
   listSharedQuizIds: vi.fn(),
   setQuizSharing: vi.fn(),
   getQuiz: vi.fn(),
@@ -76,6 +77,7 @@ describe('AdminQuizzesPage', () => {
     Object.values(api).forEach((fn) => fn.mockReset())
     api.listQuizzes.mockResolvedValue([summary(7, 'Simulare EN'), summary(8, 'Ciornă nouă', 'DRAFT')])
     api.listQuizSummaries.mockResolvedValue([])
+    api.listDifferentiated.mockResolvedValue([])
     api.listSharedQuizIds.mockResolvedValue([])
     api.listClasses.mockResolvedValue([
       { id: 8, name: 'Clasa a 8-a', description: null },
@@ -638,6 +640,30 @@ describe('AdminQuizzesPage', () => {
     await waitFor(() => expect(api.deleteQuiz).toHaveBeenCalledWith(8))
     expect(api.deleteQuiz).toHaveBeenCalledWith(7)
     await waitFor(() => expect(screen.queryByText(/selectat/)).not.toBeInTheDocument())
+  })
+
+  it("shows a differentiated homework's tests (one per student) as one row, whose box ticks them all", async () => {
+    api.deleteQuiz.mockResolvedValue(undefined)
+    api.listQuizzes.mockResolvedValue([summary(7, 'Simulare EN'), summary(21, 'Temă pe A3'), summary(22, 'Temă pe A3'),
+      summary(8, 'Ciornă nouă', 'DRAFT'), summary(23, 'Temă pe A3')])
+    api.listDifferentiated.mockResolvedValue([{ id: 5, title: 'Temă pe A3', classId: 8, className: 'Clasa a 8-a',
+      dueAt: '2026-12-20T18:00:00Z', students: 3, handedIn: 0, assignmentIds: [31, 32, 33], quizIds: [21, 22, 23] }])
+    renderAt('/admin/quizzes')
+
+    const group = await screen.findByTestId('quiz-group-row')
+    expect(screen.getAllByTestId('quiz-row')).toHaveLength(2)
+    expect(group).toHaveTextContent('Diferențiată · 3 elevi')
+    expect(within(group).getByRole('link', { name: 'Rezultate pe niveluri' })).toHaveAttribute('href', '/admin/teme-diferentiate/5')
+    // where its first test stood: after Simulare EN, before Ciornă nouă
+    const titles = screen.getAllByRole('listitem').map((r) => r.textContent ?? '')
+    expect(titles.findIndex((t) => t.includes('Temă pe A3'))).toBe(1)
+
+    await userEvent.click(within(group).getByRole('checkbox', { name: 'Selectează testele temei Temă pe A3' }))
+    expect(screen.getByText('3 teste selectate')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Șterge selectate' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Ștergi 3 teste?' })).getByRole('button', { name: 'Șterge' }))
+    await waitFor(() => expect(api.deleteQuiz).toHaveBeenCalledTimes(3))
+    expect(api.deleteQuiz.mock.calls.map(([id]) => id).sort()).toEqual([21, 22, 23])
   })
 
   it('in a bulk delete, tests students handed in lose their grades only after a second, explicit yes', async () => {

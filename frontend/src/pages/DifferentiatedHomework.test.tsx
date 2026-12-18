@@ -96,7 +96,8 @@ describe('7.2 Teme diferențiate', () => {
     api.listQuizzes.mockResolvedValue([])
     api.listClasses.mockResolvedValue([])
     api.listDifferentiated.mockResolvedValue([{ id: 3, title: 'Temă pe A2', classId: 1, className: '8A',
-      dueAt: new Date(Date.now() + 86_400_000).toISOString(), students: 2, handedIn: 1, assignmentIds: [21, 22] }])
+      dueAt: new Date(Date.now() + 86_400_000).toISOString(), students: 2, handedIn: 1, assignmentIds: [21, 22],
+      quizIds: [31, 32] }])
     renderWithQuery(
       <MemoryRouter initialEntries={['/admin/assignments']}>
         <Routes><Route path="/admin/assignments" element={<AdminAssignmentsPage />} /></Routes>
@@ -123,5 +124,7 @@ describe('7.2 Teme diferențiate', () => {
     const level = await screen.findByTestId('level-1')
     expect(level).toHaveTextContent('media 90%')
     expect(level).toHaveTextContent('Data viitoare: nivelul 2')
+    // each name opens that student's own test: on the Teste list they are one row under the homework's title
+    expect(within(level).getByRole('link', { name: 'Dan Ion' })).toHaveAttribute('href', '/admin/quizzes/9')
   })
 })

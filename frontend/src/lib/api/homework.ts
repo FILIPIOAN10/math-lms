@@ -199,7 +199,9 @@ export interface DifferentiatedHomework {
   dueAt: string
   students: number
   handedIn: number
+  /** Its per-student homeworks and tests, folded into this one row on Teme, Teste and the teacher's home. */
   assignmentIds: number[]
+  quizIds: number[]
 }
 
 export interface DifferentiatedLevels {

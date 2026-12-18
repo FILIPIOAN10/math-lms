@@ -381,8 +381,9 @@ public class DifferentiatedHomeworkService {
                 throw new InvalidAssignmentException("Pentru " + student.user().getFullName()
                         + " nu mai e nicio întrebare nevăzută pe capitolele alese.");
             }
-            String quizTitle = title + " · " + student.user().getFullName();
-            Quiz quiz = quizAdminService.createQuiz(quizTitle.length() > 200 ? quizTitle.substring(0, 200) : quizTitle,
+            // The homework's own title: the student reads it everywhere (their list, the bell, the reminder email), so
+            // never with their name in it. The teacher's pages fold the copies into one row per homework instead.
+            Quiz quiz = quizAdminService.createQuiz(title.length() > 200 ? title.substring(0, 200) : title,
                     "Temă pe " + codes + ".", classId, null, false, null, Quiz.DEFAULT_ATTEMPTS);
             int position = 0;
             for (Long itemId : picked) {
@@ -442,7 +443,9 @@ public class DifferentiatedHomeworkService {
                            select 1 from quiz_attempts a where a.quiz_id = q.quiz_id and a.student_id = q.student_id
                               and a.mode = 'TEST' and a.submitted_at is not null)) as handed_in,
                        coalesce(array_agg(q.assignment_id order by q.assignment_id)
-                                filter (where q.assignment_id is not null), '{}') as assignment_ids
+                                filter (where q.assignment_id is not null), '{}') as assignment_ids,
+                       coalesce(array_agg(q.quiz_id order by q.quiz_id)
+                                filter (where q.quiz_id is not null), '{}') as quiz_ids
                   from differentiated_homework h
                   join school_classes c on c.id = h.school_class_id
                   left join assignment_student_quizzes q on q.homework_id = h.id
@@ -452,7 +455,8 @@ public class DifferentiatedHomeworkService {
                 """, new MapSqlParameterSource("everyone", everyone).addValue("me", me == null ? -1L : me),
                 (rs, n) -> new HomeworkDto(rs.getLong("id"), rs.getString("title"), rs.getLong("school_class_id"),
                         rs.getString("class_name"), rs.getTimestamp("due_at").toInstant(), rs.getInt("students"),
-                        rs.getInt("handed_in"), List.of((Long[]) rs.getArray("assignment_ids").getArray())));
+                        rs.getInt("handed_in"), List.of((Long[]) rs.getArray("assignment_ids").getArray()),
+                        List.of((Long[]) rs.getArray("quiz_ids").getArray())));
     }
 
     /**

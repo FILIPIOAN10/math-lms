@@ -45,7 +45,10 @@ export function DifferentiatedLevelsPage() {
               {level.students.map((s) => (
                 <li key={s.studentId} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                   <span>
-                    {s.name}
+                    {/* Their own test: on the Teste list the students' tests are one row, all with the homework's title */}
+                    <Link to={`/admin/quizzes/${s.quizId}`} className="hover:underline" title="Testul elevului">
+                      {s.name}
+                    </Link>
                     {s.overridden && <span className="ml-1 text-xs text-muted-foreground">(mutat de tine)</span>}
                   </span>
                   <span className="flex items-center gap-2">

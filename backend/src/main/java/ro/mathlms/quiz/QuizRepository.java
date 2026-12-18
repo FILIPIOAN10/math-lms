@@ -60,9 +60,9 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
     @EntityGraph(attributePaths = "schoolClass")
     Optional<Quiz> findById(Long id);
 
-    /** Every test that is not a template (the list an ADMIN sees), filtered in the database. */
+    /** Every test that is not a template nor a student's simulation (the list an ADMIN sees), filtered in the database. */
     @EntityGraph(attributePaths = "schoolClass")
-    List<Quiz> findByTemplateFalse();
+    List<Quiz> findByTemplateFalseAndSimulationFalse();
 
     /** Every template, newest first (an ADMIN's "Șabloane"). */
     @EntityGraph(attributePaths = "schoolClass")
@@ -81,11 +81,11 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
     List<Long> findIdsByTeacherId(@Param("teacherId") Long teacherId);
 
     /**
-     * The ids of the tests of one owner (null = the tests nobody owns), templates too, that were never used as an EN
-     * simulation: the simulation's question bank.
+     * The ids of the tests of one owner (null = the tests nobody owns), templates too, that are not themselves an EN
+     * simulation's paper (V120): the simulation's question bank.
      */
     @Query("select q.id from Quiz q where (q.teacherId = :teacherId or (:teacherId is null and q.teacherId is null))"
-            + " and not exists (select 1 from QuizAttempt a where a.quiz = q and a.simulation = true)")
+            + " and q.simulation = false")
     List<Long> findSimulationBankIds(@Param("teacherId") Long teacherId);
 
     /** A teacher's own tests (the list a TEACHER who is not an ADMIN sees), without loading everyone else's. */
