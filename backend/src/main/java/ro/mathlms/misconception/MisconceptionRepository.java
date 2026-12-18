@@ -35,19 +35,27 @@ public interface MisconceptionRepository extends JpaRepository<Misconception, Lo
             + "where o.mistake is not null and o.misconceptionId is null and o.correct = false and i.deletedAt is null")
     List<QuizOption> findUntaggedExplained();
 
-    /** The tagged wrong options these students chose in a paper they handed in. */
+    /**
+     * The tagged wrong options these students chose in a test paper they handed in. Never a practice: it shows the right
+     * option at once and lets the student switch to it, so what it keeps is neither a mistake nor a fix.
+     */
     @Query("select new ro.mathlms.misconception.MisconceptionHit(a.student.id, o.misconceptionId, a.quiz.id, "
             + "a.submittedAt, true, r.confidence) "
             + "from ItemResponse r join r.attempt a join r.selectedOption o "
-            + "where o.misconceptionId is not null and a.submittedAt is not null and a.student.id in :studentIds")
+            + "where o.misconceptionId is not null and a.submittedAt is not null "
+            + "and a.mode = ro.mathlms.quiz.AttemptMode.TEST and a.student.id in :studentIds")
     List<MisconceptionHit> findWrongHits(@Param("studentIds") Collection<Long> studentIds);
 
-    /** The right answers these students handed in to questions that have a tagged wrong option: mistakes avoided. */
+    /**
+     * The right answers these students handed in, in a test (never a practice, as above), to questions that have a
+     * tagged wrong option: mistakes avoided.
+     */
     @Query("select distinct new ro.mathlms.misconception.MisconceptionHit(a.student.id, o.misconceptionId, a.quiz.id, "
             + "a.submittedAt, false, r.confidence) "
             + "from ItemResponse r join r.attempt a, QuizOption o "
             + "where o.item.id = r.item.id and o.misconceptionId is not null and r.correct = true "
-            + "and a.submittedAt is not null and a.student.id in :studentIds")
+            + "and a.submittedAt is not null and a.mode = ro.mathlms.quiz.AttemptMode.TEST "
+            + "and a.student.id in :studentIds")
     List<MisconceptionHit> findRightHits(@Param("studentIds") Collection<Long> studentIds);
 
     /** Which of these statements the students already met in a test (any attempt): a catch-up gives others first. */

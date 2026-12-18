@@ -43,10 +43,11 @@ import java.util.stream.Collectors;
 
 /**
  * What the tags of the catalogue tell (V118): the typical mistakes one student made (for them, their parent and their
- * teacher), the map of one class, and a catch-up homework aimed at one mistake. A mistake counts from handed-in papers
- * only; it is "fixed" once a question with the same trap was answered right after the last time it was made. The
- * student and the parent never see a mistake from a test whose answer key is still hidden from the student (a retake
- * left): it would tell which option was wrong. Nothing here calls a model.
+ * teacher), the map of one class, and a catch-up homework aimed at one mistake. A mistake counts from handed-in test
+ * papers only, never a practice (it shows the right option at once); it is "fixed" once a question with the same trap
+ * was answered right, in a test, after the last time it was made. The student and the parent never see a mistake from
+ * a test whose answer key is still hidden from the student (a retake left): it would tell which option was wrong.
+ * Nothing here calls a model.
  */
 @Service
 @Transactional(readOnly = true)

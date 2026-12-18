@@ -15,6 +15,7 @@ import ro.mathlms.content.Enrollment;
 import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.content.SchoolClass;
 import ro.mathlms.content.SchoolClassRepository;
+import ro.mathlms.quiz.AttemptMode;
 import ro.mathlms.quiz.Confidence;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAttemptService;
@@ -48,7 +49,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Greșeli tipice (V118) over HTTP: the shared catalogue (twins refused, only the author changes an entry), grouping the
  * explanations already written into it, tagging one option, what the student and the parent see (never from a test
- * whose key is still hidden), the class map, and a catch-up homework on one mistake whose right answer fixes it.
+ * whose key is still hidden), the class map, and a catch-up homework on one mistake whose right answer fixes it. A
+ * practice neither adds a mistake nor fixes one.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = {"app.quiz.expiry-job.initial-delay-ms=3600000", "app.quiz.expiry-job.interval-ms=3600000"})
@@ -168,6 +170,35 @@ class MisconceptionIntegrationTest {
                     1L, (Confidence) choicesAndConfidence[i + 1], student.getEmail());
         }
         attemptService.submit(attempt.attemptId(), student.getEmail());
+    }
+
+    /** A practice of {@code student} at {@code at}: each choice in turn (a later one replaces an earlier), then finished. */
+    private void practise(User student, Quiz at, QuizOption... choices) {
+        StartedAttemptDto attempt = attemptService.startAttempt(at.getId(), student.getEmail(), AttemptMode.PRACTICE);
+        for (QuizOption choice : choices) {
+            attemptService.saveResponse(attempt.attemptId(), choice.getItem().getId(), choice.getId(), student.getEmail());
+        }
+        attemptService.submit(attempt.attemptId(), student.getEmail());
+    }
+
+    @Test
+    void aPracticeNeitherAddsAMistakeNorFixesOne() throws Exception {
+        long id = create("Adună numitorii " + stamp, teacher);
+        tag(fractionsTrap, id);
+        tag(moreFractionsTrap, id);
+        quiz.allowPractice(true);
+        quizRepository.save(quiz);
+        handIn(ana, quiz, fractionsTrap, Confidence.SURE, moreFractionsRight, Confidence.THINK);
+
+        // A practice shows the right option at once and lets the student switch to it: that proves nothing yet
+        practise(ana, quiz, fractionsTrap, fractionsRight);
+        assertThat(json("/api/student/misconceptions", ana).get(0).get("rightSince").asBoolean()).isFalse();
+
+        // Nor is a trap left in a practice one more mistake, for the student or in the class map
+        practise(ana, quiz, moreFractionsTrap);
+        assertThat(json("/api/student/misconceptions", ana).get(0).get("times").asInt()).isEqualTo(1);
+        JsonNode map = json("/api/admin/classes/" + klass.getId() + "/misconceptions", teacher);
+        assertThat(map.get("misconceptions").get(0).get("times").asInt()).isEqualTo(1);
     }
 
     @Test
