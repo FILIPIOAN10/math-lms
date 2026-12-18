@@ -137,6 +137,11 @@ class EnSimulationIntegrationTest {
         }
     }
 
+    /** The test a simulation was drawn into, read whole: the attempt's own quiz is a lazy proxy outside a session. */
+    private Quiz paperOf(long attemptId) {
+        return quizRepository.findById(attemptRepository.findById(attemptId).orElseThrow().getQuiz().getId()).orElseThrow();
+    }
+
     private long start(User student) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/student/simulations").with(csrf()).with(as(student)))
                 .andExpect(status().isOk()).andReturn();
@@ -330,11 +335,11 @@ class EnSimulationIntegrationTest {
         attemptService.submit(first, ana.getEmail());
         long second = start(ana);
         long ionsFirst = start(ion);
-        Quiz firstQuiz = attemptRepository.findById(first).orElseThrow().getQuiz();
+        Quiz firstQuiz = paperOf(first);
         assertThat(firstQuiz.getTitle()).isEqualTo("Simularea 1");
         assertThat(firstQuiz.isSimulation()).isTrue();
-        assertThat(attemptRepository.findById(second).orElseThrow().getQuiz().getTitle()).isEqualTo("Simularea 2");
-        assertThat(attemptRepository.findById(ionsFirst).orElseThrow().getQuiz().getTitle()).isEqualTo("Simularea 1");
+        assertThat(paperOf(second).getTitle()).isEqualTo("Simularea 2");
+        assertThat(paperOf(ionsFirst).getTitle()).isEqualTo("Simularea 1");
 
         // The teacher reads them under „Simulări EN” on the student's page: never one row each on Teste, Teme or the
         // calendar, where a class doing two a week would bury the real homework
