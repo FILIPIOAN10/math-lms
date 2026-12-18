@@ -1,4 +1,4 @@
-import type { AdminItemReview } from '@/lib/api'
+import type { AdminAttemptSummary, AdminItemReview } from '@/lib/api'
 
 /**
  * The teacher's grade for one open answer while it is being edited: one score, or - for a problem with requirements
@@ -53,4 +53,18 @@ export function gradedItem(item: AdminItemReview, g: GradeValue): AdminItemRevie
 /** What the grade request carries for a problem with requirements. */
 export function partsPayload(item: AdminItemReview, g: GradeValue): { partId: number; points: number | null }[] {
   return (item.parts ?? []).map((p) => ({ partId: p.id, points: g.parts[p.id] ?? null }))
+}
+
+/**
+ * The quizzes in the queue with their waiting papers, in queue order — the way into "Corectează pe întrebare" (T4).
+ * Only those with two papers or more: with one, question by question is the same as opening the paper.
+ */
+export function groupByQuiz(attempts: AdminAttemptSummary[]): { quizId: number; quizTitle: string; attemptIds: number[] }[] {
+  const groups = new Map<number, { quizId: number; quizTitle: string; attemptIds: number[] }>()
+  for (const a of attempts) {
+    const group = groups.get(a.quizId) ?? { quizId: a.quizId, quizTitle: a.quizTitle, attemptIds: [] }
+    group.attemptIds.push(a.attemptId)
+    groups.set(a.quizId, group)
+  }
+  return [...groups.values()].filter((g) => g.attemptIds.length >= 2)
 }

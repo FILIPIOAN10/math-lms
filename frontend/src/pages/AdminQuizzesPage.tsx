@@ -59,10 +59,8 @@ import { formatDate, roCount } from '@/lib/format'
 import { errorMessage } from '@/lib/errors'
 import { undoToast } from '@/lib/undo'
 import { toast } from '@/lib/toast'
-import { formatGrade, GRADE_TEXT, gradeBand } from '@/lib/grades'
 import { FILTER_FROM, matchesQuery } from '@/lib/search'
 import { shrinkImage } from '@/lib/image'
-import { cn } from '@/lib/utils'
 import { LoadingCards } from '@/components/LoadingCards'
 import {
   quizQuery,
@@ -86,6 +84,10 @@ import { ATTEMPT_CHOICES, QuizDialog } from '@/components/quiz/QuizDialog'
 import { ItemDialog } from '@/components/quiz/ItemDialog'
 import { ItemCard } from '@/components/quiz/ItemCard'
 
+import { NewTestDialog } from '@/components/quiz/NewTestDialog'
+import { QuizRowNumbers } from '@/components/quiz/QuizRowNumbers'
+import { type Notice, PublishedNotice } from '@/components/quiz/PublishedNotice'
+
 // The question dialog lives in components/quiz; re-exported for the code that still imports it from here.
 export { ItemDialog } from '@/components/quiz/ItemDialog'
 export type { ImageChange } from '@/components/quiz/ItemDialog'
@@ -96,25 +98,6 @@ const sameSection = (a: QuizItemDto | undefined, b: QuizItemDto | undefined) =>
 
 /** The dialog open on the page: a test's details (`quiz` absent = a new test) or a question (`item` absent = a new one). */
 type Open = { kind: 'quiz'; quiz?: QuizSummary } | { kind: 'item'; item?: QuizItemDto } | null
-
-/** What just happened, said in words; `warn` = it only partly worked (amber, no tick). */
-interface Notice { text: string; homework: boolean; warn?: boolean }
-
-/** The confirmation after "Publică": what happened, and the way to the homework when one was given. */
-function PublishedNotice({ notice, onClose }: { notice: Notice; onClose: () => void }) {
-  return (
-    <div role="status" className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm ${
-      notice.warn
-        ? 'border-warning/40 bg-warning/10 text-warning-foreground'
-        : 'border-success/40 bg-success/10 text-success-foreground'}`}>
-      <span>{notice.warn ? '⚠' : '✓'} {notice.text}</span>
-      <span className="flex items-center gap-3">
-        {notice.homework && <Link to="/admin/assignments" className="font-medium underline-offset-4 hover:underline">Vezi tema</Link>}
-        <button type="button" onClick={onClose} aria-label="Închide mesajul" className="text-lg leading-none">×</button>
-      </span>
-    </div>
-  )
-}
 
 const statusBadge = (status: QuizSummary['status']) =>
   `rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap ${
@@ -895,64 +878,5 @@ export function AdminQuizzesPage() {
         />
       )}
     </>
-  )
-}
-
-/** How a test is doing at a glance: its size, the papers handed in, their mean grade and the homework deadline. */
-function QuizRowNumbers({ summary }: { summary: QuizListSummary }) {
-  return (
-    <p data-testid="quiz-numbers" className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
-      <span>{roCount(summary.questions, 'întrebare', 'întrebări')}</span>
-      <span>{roCount(summary.papers, 'lucrare', 'lucrări')}</span>
-      {summary.average !== null && (
-        <span>
-          media{' '}
-          <span className={cn('font-semibold tabular-nums', GRADE_TEXT[gradeBand(summary.average)])}>
-            {formatGrade(summary.average)}
-          </span>
-        </span>
-      )}
-      {summary.dueAt && <span>Termen: {formatDate(summary.dueAt)}</span>}
-    </p>
-  )
-}
-
-/** The ways to start a test, in one place; the photo import first, where the server reads photos. */
-function NewTestDialog({ open, onOpenChange, fromPhotos, onBlank, onTemplate, onSchool }: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  fromPhotos: boolean
-  onBlank: () => void
-  onTemplate: () => void
-  onSchool: () => void
-}) {
-  const choice = 'flex w-full flex-col items-start gap-0.5 rounded-lg border p-3 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
-  const pick = (then: () => void) => () => { onOpenChange(false); then() }
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Test nou" description="Cum vrei să-l începi?">
-      <div className="space-y-2">
-        {fromPhotos && (
-          <Link to="/admin/quizzes/ai-import" className={choice}>
-            <span className="font-medium">Din poze (AI)</span>
-            <span className="text-sm text-muted-foreground">Fotografiezi paginile din culegere; AI-ul scrie întrebările, tu le verifici.</span>
-          </Link>
-        )}
-        <button type="button" className={choice} onClick={pick(onBlank)}>
-          <span className="font-medium">Test gol</span>
-          <span className="text-sm text-muted-foreground">Scrii tu întrebările, una câte una.</span>
-        </button>
-        <button type="button" className={choice} onClick={pick(onTemplate)}>
-          <span className="font-medium">Din șablon</span>
-          <span className="text-sm text-muted-foreground">Pornești de la un test salvat ca șablon.</span>
-        </button>
-        <button type="button" className={choice} onClick={pick(onSchool)}>
-          <span className="font-medium">Ale școlii</span>
-          <span className="text-sm text-muted-foreground">Copiezi un test pus în comun de colegii din școală.</span>
-        </button>
-      </div>
-      <div className="flex justify-end pt-3">
-        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Anulează</Button>
-      </div>
-    </Dialog>
   )
 }

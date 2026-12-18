@@ -1,21 +1,18 @@
 import { Page } from '@/components/Page'
 import { ListCard, ListRow } from '@/components/ListCard'
 import { ResultMark } from '@/components/VerdictPanel'
-import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
-import { Dialog } from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/progress'
-import { activePicker, givePoints, GRADING_KEY_GROUPS, gradingKey, neighbourPaper, stepPicker } from '@/lib/gradingKeys'
+import { activePicker, givePoints, gradingKey, neighbourPaper, stepPicker } from '@/lib/gradingKeys'
 import { toast } from '@/lib/toast'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
 import { Card, CardContent } from '@/components/ui/card'
-import { Textarea } from '@/components/ui/textarea'
 import { AttemptStatusBadge } from '@/components/AttemptStatusBadge'
 import { MathContent } from '@/components/MathContent'
-import { PhotoPages } from '@/components/PhotoPages'
 import { QuestionImage } from '@/components/QuestionImage'
 import { FilterBar, FilterSelect, NoMatches } from '@/components/FilterBar'
 import { GradeByItem } from '@/components/GradeByItem'
@@ -24,37 +21,26 @@ import { FollowUpTestDialog } from '@/components/FollowUpTestDialog'
 import { AiAutoProposalsSwitch } from '@/components/grading/AiAutoProposalsSwitch'
 import { GradingMistake } from '@/components/grading/GradingMistake'
 import { useConfirm } from '@/components/useConfirm'
-import { ItemGradeForm } from '@/components/grading/ItemGradeForm'
-import { CommentPreview } from '@/components/grading/CommentPreview'
 import { SectionHeadingView } from '@/components/SectionHeadingView'
 import { numberItems } from '@/lib/sections'
 import { itemTypeLabel } from '@/lib/numericAnswer'
 import {
-  attemptPhotoUrl,
-  commentOnAttempt,
   createFollowUpTest,
   finalizeGrading,
-  getAiGradingSettings,
   getAiImportSettings,
   getTutorSettings,
-  getAiProposals,
   getAttemptForGrading,
   getFollowUpComparison,
   getFollowUpProposal,
   grantExtraAttempt,
-  gradeOpenItem,
-  gradeOpenItemParts,
   GRADED_PAGE,
   listAttemptsForGrading,
   reopenGrading,
-  requestAiProposal,
   type AdminAttemptDetail,
-  type AiProposal,
   type AdminAttemptSummary,
   type AdminItemReview,
   type TutorLessonLink,
   type QuizAttemptStatus,
-  ApiError,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { PageRetryContext } from '@/lib/pageRetry'
@@ -63,17 +49,21 @@ import { roCount } from '@/lib/format'
 import { FILTER_FROM, matchesQuery } from '@/lib/search'
 import { NAV_COUNTS_CHANGED } from '@/lib/roles'
 import { PageHeader } from '@/components/PageHeader'
-import { useAutosave, type SaveStatus } from '@/lib/useAutosave'
-import { gradedItem, hasParts, partsPayload } from '@/lib/grading'
-import { useCommentSnippets, type SnippetBank } from '@/lib/useCommentSnippets'
+import { type SaveStatus } from '@/lib/useAutosave'
+import { useCommentSnippets } from '@/lib/useCommentSnippets'
 import { cn } from '@/lib/utils'
 import { LoadingCards } from '@/components/LoadingCards'
 import { cacheGeneration, readStored, writeStored } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
 import { selectClass } from '@/lib/formClasses'
+import { groupByQuiz } from '@/lib/grading'
 
-/** Same limit as the server (V20 columns). */
-const MAX_COMMENT = 2000
+import { OverallComment } from '@/components/grading/OverallComment'
+
+import { OpenItemGrader } from '@/components/grading/OpenItemGrader'
+import { GradingKeysDialog } from '@/components/grading/GradingKeysDialog'
+import { useAiProposals } from '@/lib/useAiProposals'
+
 /** How often the AI's proposals are asked for while some are still being made. */
 const AI_POLL_MS = 5000
 
@@ -81,163 +71,7 @@ function formatDate(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString('ro-RO', { dateStyle: 'medium', timeStyle: 'short' }) : '—'
 }
 
-// ---------- One OPEN item: photo beside barem + points ----------
-
-/**
- * The student's photo on the left, barem and points on the right, on a wide screen: the teacher reads the solution and
- * scores it without scrolling between the two. The photo stays in view while the right column scrolls. On a phone
- * they stack, photo first.
- */
-function OpenItemGrader({
-  attempt,
-  item,
-  bank,
-  autoFocus,
-  onGraded,
-  registerFlush,
-  onStatus,
-  aiOn,
-  aiProposal,
-  onRequestAiProposal,
-}: {
-  attempt: AdminAttemptDetail
-  item: AdminItemReview
-  bank: SnippetBank
-  /** The first answer still without points: the keyboard starts here. */
-  autoFocus: boolean
-  aiOn: boolean
-  aiProposal: AiProposal | null
-  onRequestAiProposal: () => void
-  /** The answer as graded once the server accepted it, to update the page without fetching the paper again. */
-  onGraded: (item: AdminItemReview) => void
-  registerFlush: (flush: (() => Promise<boolean>) | null) => void
-  onStatus: (status: SaveStatus) => void
-}) {
-  const hasPhotos = item.photoIds.length > 0
-  return (
-    <div data-testid="grade-split" className={cn('space-y-3', hasPhotos && 'lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0')}>
-      <div className={cn(hasPhotos && 'lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto')}>
-        {hasPhotos ? (
-          <PhotoPages
-            stacked
-            urls={item.photoIds.map((photoId) => attemptPhotoUrl(attempt.attemptId, item.itemId, photoId))}
-            alt={(page) => `Rezolvarea trimisă de elev, pagina ${page} din ${item.photoIds.length}`}
-          />
-        ) : (
-          <p className="text-sm text-muted-foreground">Elevul nu a trimis nicio poză.</p>
-        )}
-      </div>
-
-      <div className="min-w-0 space-y-3">
-        {item.barem && (
-          <div className="rounded-lg bg-muted p-3 text-sm">
-            <p className="mb-1 font-medium">Barem</p>
-            <MathContent>{item.barem}</MathContent>
-          </div>
-        )}
-
-        <ItemGradeForm
-          item={item}
-          readOnly={attempt.status !== 'SUBMITTED'}
-          bank={bank}
-          autoFocus={autoFocus}
-          registerFlush={registerFlush}
-          onStatus={onStatus}
-          aiOn={aiOn}
-          aiProposal={aiProposal}
-          onRequestAiProposal={onRequestAiProposal}
-          save={async (grade) => {
-            const comment = grade.comment.trim() === '' ? null : grade.comment.trim()
-            if (hasParts(item)) {
-              await gradeOpenItemParts(attempt.attemptId, item.itemId, partsPayload(item, grade), comment)
-            } else {
-              await gradeOpenItem(attempt.attemptId, item.itemId, grade.points!, comment)
-            }
-            onGraded(gradedItem(item, grade))
-          }}
-        />
-      </div>
-    </div>
-  )
-}
-
-// ---------- The comment on the whole paper ----------
-
-/**
- * One comment for the whole paper, saved when the teacher leaves the box. Open while grading AND after: an all-grilă
- * test is graded the moment it is handed in, and the teacher may still want to say something about it.
- */
-function OverallComment({
-  attempt,
-  registerFlush,
-  onStatus,
-}: {
-  attempt: AdminAttemptDetail
-  registerFlush: (flush: (() => Promise<boolean>) | null) => void
-  onStatus: (status: SaveStatus) => void
-}) {
-  const id = useId()
-  const { value, setValue, status, error, flush } = useAutosave<string>(
-    attempt.teacherComment ?? '',
-    (comment) => commentOnAttempt(attempt.attemptId, comment.trim()),
-    { equals: (a, b) => a.trim() === b.trim(), isReady: () => true },
-  )
-  const register = useRef(registerFlush)
-  const report = useRef(onStatus)
-  useLayoutEffect(() => {
-    register.current = registerFlush
-    report.current = onStatus
-  })
-  useEffect(() => {
-    register.current(flush)
-    return () => register.current(null)
-  }, [flush])
-  useEffect(() => report.current(status), [status])
-
-  return (
-    <Card>
-      <CardContent className="space-y-2 py-4">
-        <label htmlFor={id} className="text-sm font-medium">Comentariu pentru toată lucrarea (opțional)</label>
-        <Textarea
-          id={id}
-          data-grading-comment
-          value={value}
-          maxLength={MAX_COMMENT}
-          onChange={(e) => setValue(e.target.value)}
-          onBlur={() => void flush()}
-          placeholder="Îl văd elevul și părintele, împreună cu rezultatul. Se salvează singur."
-        />
-        <CommentPreview text={value} />
-        <p role="status" className="text-sm">
-          {status === 'saving' && <span className="text-muted-foreground">Se salvează…</span>}
-          {status === 'saved' && <span className="text-success-foreground">✓ Comentariu salvat</span>}
-          {status === 'error' && (
-            <span className="text-destructive">
-              Nesalvat: {errorMessage(error)}{' '}
-              <Button type="button" size="xs" variant="outline" onClick={() => void flush()}>Reîncearcă</Button>
-            </span>
-          )}
-        </p>
-      </CardContent>
-    </Card>
-  )
-}
-
 // ---------- The page ----------
-
-/**
- * The quizzes in the queue with their waiting papers, in queue order — the way into "Corectează pe întrebare" (T4).
- * Only those with two papers or more: with one, question by question is the same as opening the paper.
- */
-function groupByQuiz(attempts: AdminAttemptSummary[]): { quizId: number; quizTitle: string; attemptIds: number[] }[] {
-  const groups = new Map<number, { quizId: number; quizTitle: string; attemptIds: number[] }>()
-  for (const a of attempts) {
-    const group = groups.get(a.quizId) ?? { quizId: a.quizId, quizTitle: a.quizTitle, attemptIds: [] }
-    group.attemptIds.push(a.attemptId)
-    groups.set(a.quizId, group)
-  }
-  return [...groups.values()].filter((g) => g.attemptIds.length >= 2)
-}
 
 /**
  * Where the first page of one queue is kept between visits: the same entry the teacher's home and the menu's number
@@ -598,14 +432,6 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
     window.addEventListener('keydown', listen)
     return () => window.removeEventListener('keydown', listen)
   }, [])
-  // The AI's proposals for the open paper (only when the server has them switched on), by question.
-  const [aiOn, setAiOn] = useState(false)
-  const [proposals, setProposals] = useState<Record<number, AiProposal>>({})
-  useEffect(() => {
-    getAiGradingSettings()
-      .then((s) => setAiOn(s.enabled))
-      .catch(() => undefined) // no proposals shown, grading works as before
-  }, [])
   // „De ce e greșit” from the paper: the same helpers as on Statistici, hidden where the server has them off.
   const [mistakeAiOn, setMistakeAiOn] = useState(false)
   const [tutorOn, setTutorOn] = useState(false)
@@ -638,66 +464,17 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
     })
   }
   const paperId = detail?.attemptId ?? null
-  // The paper on screen now, for an answer that comes back after the teacher moved on.
-  const openPaper = useRef<number | null>(null)
-  useLayoutEffect(() => {
-    openPaper.current = paperId
-  })
   // The test of the open paper (the detail itself does not name it; the list it was opened from does).
   const detailQuizId = attempts.find((a) => a.attemptId === paperId)?.quizId ?? null
-  // The open paper's AI proposals: loaded once, then again every aiPollMs while the AI is still working on some. A
-  // failed load says so and retries by itself (at most three times, never after a refusal); "Reîncearcă" and a new
-  // request start it again through pollTick.
-  const [proposalError, setProposalError] = useState<string | null>(null)
-  const [pollTick, setPollTick] = useState(0)
-  useEffect(() => {
-    setProposalError(null)
-    if (!aiOn || paperId === null) return
-    let cancelled = false
-    let timer: ReturnType<typeof setTimeout> | undefined
-    let failures = 0
-    async function load() {
-      try {
-        const list = await getAiProposals(paperId!)
-        if (cancelled) return
-        failures = 0
-        setProposalError(null)
-        setProposals(Object.fromEntries(list.map((p) => [p.itemId, p])))
-        if (list.some((p) => p.status === 'QUEUED' || p.status === 'RUNNING')) timer = setTimeout(() => void load(), aiPollMs)
-      } catch (e) {
-        if (cancelled) return
-        setProposalError(`Propunerile AI nu s-au încărcat. ${errorMessage(e)}`)
-        failures += 1
-        const refused = e instanceof ApiError && e.status >= 400 && e.status < 500
-        if (!refused && failures < 3) timer = setTimeout(() => void load(), aiPollMs)
-      }
-    }
-    void load()
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [aiOn, paperId, aiPollMs, pollTick])
-  async function askAi(itemId: number) {
-    if (paperId === null) return
-    const asked = paperId
-    try {
-      const queued = await requestAiProposal(asked, itemId)
-      // Two papers of a test share their questions: the answer must not land on the paper opened meanwhile.
-      if (openPaper.current !== asked) return
-      setProposals((all) => ({ ...all, [itemId]: queued }))
-      setPollTick((t) => t + 1) // follow it until the AI is done
-    } catch (e) {
-      if (openPaper.current === asked) setError(errorMessage(e))
-    }
-  }
+  // The AI's proposals for the open paper, by question, only when the server has them switched on.
+  const { aiOn, proposals, proposalError, askAi, refreshProposals, clearProposals } = useAiProposals(paperId, aiPollMs, setError)
 
   // Where the keyboard starts on a paper still to grade; fixed when the paper opens, not moved by each grade.
   const [firstUngraded, setFirstUngraded] = useState<number | null>(null)
   const [openedId, setOpenedId] = useState<number | null>(null)
   if (detail && detail.attemptId !== openedId) {
     setOpenedId(detail.attemptId)
-    setProposals({}) // the paper before's proposals are not this one's
+    clearProposals() // the paper before's proposals are not this one's
     setFirstUngraded(
       detail.status === 'SUBMITTED' ? detail.items.find((i) => i.type === 'OPEN' && i.awardedPoints === null)?.itemId ?? null : null,
     )
@@ -720,7 +497,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
 
         {loadError && <ErrorState message={loadError} />}
         {aiOn && proposalError && (
-          <PageRetryContext.Provider value={() => setPollTick((t) => t + 1)}>
+          <PageRetryContext.Provider value={refreshProposals}>
             <ErrorState message={proposalError} kind="server" />
           </PageRetryContext.Provider>
         )}
@@ -854,7 +631,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
                   <AiAutoProposalsSwitch
                     key={detailQuizId}
                     quizId={detailQuizId}
-                    onQueued={() => setPollTick((t) => t + 1)}
+                    onQueued={refreshProposals}
                   />
                 </CardContent>
               </Card>
@@ -1067,28 +844,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
         )}
       </Page>
       {confirmDialog}
-      <Dialog open={showKeys} onOpenChange={setShowKeys} title="Scurtături de tastatură">
-        <div data-testid="grading-keys" className="space-y-4 text-sm">
-          {GRADING_KEY_GROUPS.map((group) => (
-            <section key={group.title}>
-              <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{group.title}</h3>
-              <dl className="space-y-2">
-                {group.keys.filter((k) => !byItem || !k.paperOnly).map(({ keys, what }) => (
-                  <div key={what} className="flex items-baseline gap-3">
-                    <dt className="flex w-20 shrink-0 gap-1">
-                      {keys.map((k) => <kbd key={k} className="rounded border bg-muted px-1.5 font-mono text-xs">{k}</kbd>)}
-                    </dt>
-                    <dd className="text-muted-foreground">{what}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
-        </div>
-        <div className="mt-5 flex justify-end">
-          <Button variant="outline" onClick={() => setShowKeys(false)}>Închide</Button>
-        </div>
-      </Dialog>
+      <GradingKeysDialog open={showKeys} onOpenChange={setShowKeys} byItem={byItem !== null} />
     </>
   )
 }
