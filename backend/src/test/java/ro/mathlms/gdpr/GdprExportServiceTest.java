@@ -48,6 +48,7 @@ class GdprExportServiceTest {
     private final ro.mathlms.messaging.MessageRepository messages = mock(ro.mathlms.messaging.MessageRepository.class);
     private final ro.mathlms.mistakes.MistakeNotebookService mistakeNotebook =
             mock(ro.mathlms.mistakes.MistakeNotebookService.class);
+    private final ro.mathlms.review.ChapterPracticeLog practiceLog = mock(ro.mathlms.review.ChapterPracticeLog.class);
     private final GdprExportService service = new GdprExportService(
             userRepository, enrollmentRepository, attemptRepository, responseRepository,
             mock(ro.mathlms.review.ReviewAnswerRepository.class),
@@ -56,7 +57,7 @@ class GdprExportServiceTest {
             mock(ro.mathlms.gamification.BadgeService.class), mock(ro.mathlms.gamification.DailyGoalService.class),
             mock(ro.mathlms.digest.WeeklyDigestService.class), mock(ro.mathlms.push.PushSubscriptionRepository.class),
             mock(ro.mathlms.push.NotificationPreferenceRepository.class), conversations,
-            messages, mock(ro.mathlms.formulas.FormulaSheetService.class), mistakeNotebook);
+            messages, mock(ro.mathlms.formulas.FormulaSheetService.class), mistakeNotebook, practiceLog);
 
     private static <T> T withId(T entity, long id) {
         ReflectionTestUtils.setField(entity, "id", id);
@@ -165,6 +166,20 @@ class GdprExportServiceTest {
         assertThat(manifest)
                 .contains("\"studyPlanSteps\"").contains("\"A3\"").contains("MINI_TEST")
                 .contains("2026-12-08T10:00:00Z");
+    }
+
+    /** The practice page's answers kept for the plan's ticks (V121), while they are kept. */
+    @Test
+    void exportsThePracticeAnswersKeptForThePlan() throws Exception {
+        User student = withId(new User("elev@scoala.ro", "Elev Pop", Role.STUDENT), 1L);
+        when(userRepository.findByEmail("elev@scoala.ro")).thenReturn(Optional.of(student));
+        when(practiceLog.of(1L)).thenReturn(List.of(new ro.mathlms.review.ChapterPracticeLog.Kept(
+                "A3", true, java.time.Instant.parse("2026-12-18T09:00:00Z"))));
+
+        String manifest = new String(unzip(service.exportZip("elev@scoala.ro")).get("manifest.json"));
+
+        assertThat(manifest)
+                .contains("\"chapterPracticeAnswers\"").contains("\"A3\"").contains("2026-12-18T09:00:00Z");
     }
 
     /** The bell's notifications (V86) are the account's too: every one, with when it was read. */

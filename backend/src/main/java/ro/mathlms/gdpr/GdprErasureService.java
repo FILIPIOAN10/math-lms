@@ -88,6 +88,7 @@ public class GdprErasureService {
     private final ro.mathlms.formulas.FormulaSheetService formulaSheet;
     private final ro.mathlms.mistakes.MistakeNotebookService mistakeNotebook;
     private final NamedParameterJdbcTemplate jdbc;
+    private final ro.mathlms.review.ChapterPracticeLog practiceLog;
 
     public GdprErasureService(UserRepository userRepository, PasswordEncoder passwordEncoder,
                               VerificationTokenService tokenService, EmailService emailService,
@@ -105,8 +106,9 @@ public class GdprErasureService {
                               ConversationRepository conversations, MessageRepository messages,
                               ro.mathlms.formulas.FormulaSheetService formulaSheet,
                               ro.mathlms.mistakes.MistakeNotebookService mistakeNotebook,
-                              NamedParameterJdbcTemplate jdbc) {
+                              NamedParameterJdbcTemplate jdbc, ro.mathlms.review.ChapterPracticeLog practiceLog) {
         this.jdbc = jdbc;
+        this.practiceLog = practiceLog;
         this.formulaSheet = formulaSheet;
         this.mistakeNotebook = mistakeNotebook;
         this.userRepository = userRepository;
@@ -205,6 +207,7 @@ public class GdprErasureService {
         recoveryCodeRepository.deleteByUserId(userId); // a credential like the password (User.erase drops the secret)
         studentTutor.eraseStudent(userId); // the AI box's unanswered questions (their own words) and its day counters
         goalService.eraseStudent(userId); // the EN target, the estimate day by day, the pins (V84), the steps done (V116)
+        practiceLog.eraseStudent(userId); // the practice page's answers kept for the plan's ticks (V121)
         pushSubscriptions.deleteAllByUserId(userId);
         pushPreferences.deleteAllByUserId(userId);
         formulaSheet.eraseStudent(userId); // 6.5: their sheet, own formulas and notes

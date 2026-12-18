@@ -65,6 +65,7 @@ public class ChapterPracticeService {
     private final ReviewAnswerRepository reviewAnswerRepository;
     private final EnChapterLinks enChapterLinks;
     private final PracticePool practicePool;
+    private final ChapterPracticeLog practiceLog;
 
     public ChapterPracticeService(UserRepository userRepository, EnChapterRepository chapterRepository,
                                   QuizAttemptService quizAttemptService, QuizAttemptRepository attemptRepository,
@@ -72,8 +73,9 @@ public class ChapterPracticeService {
                                   ItemResponseRepository responseRepository, ReviewAnswerRepository reviewAnswerRepository,
                                   EnChapterLinks enChapterLinks, QuizRepository quizRepository,
                                   QuizItemHintRepository hintRepository,
-                                  ro.mathlms.mistakes.MistakeNotebookService mistakes) {
+                                  ro.mathlms.mistakes.MistakeNotebookService mistakes, ChapterPracticeLog practiceLog) {
         this.mistakes = mistakes;
+        this.practiceLog = practiceLog;
         this.practiceQuestions = new PracticeQuestions(optionRepository, hintRepository);
         this.userRepository = userRepository;
         this.chapterRepository = chapterRepository;
@@ -131,8 +133,31 @@ public class ChapterPracticeService {
         } else {
             mistakes.recordWrong(student.getId(), item.getId(), ro.mathlms.mistakes.MistakeSource.PRACTICE, null);
         }
+        // The study plan ticks a practice or a mini test on these (audit L5).
+        practiceLog.record(student.getId(), chapter.getId(), item.getId(), chosen.isCorrect());
         return new ChapterPracticeResultDto(chosen.isCorrect(), correctOptionId, item.getSolution(),
                 chosen.isCorrect() ? null : chosen.getMistake());
+    }
+
+    /**
+     * The study plan's practice step (audit L5): the rounds it asks were answered here during the last visit. The page
+     * counts them in the browser, so its tick stands only on answers the server checked.
+     */
+    @Transactional(readOnly = true)
+    public boolean practiceDone(User student, Long chapterId) {
+        return PracticeEvidence.practiceDone(available(student, chapterId), practiceLog.lately(student.getId(), chapterId));
+    }
+
+    /** The plan's mini test (audit L5): the last round answered here has at least 4 in 5 right. */
+    @Transactional(readOnly = true)
+    public boolean miniTestPassed(User student, Long chapterId) {
+        return PracticeEvidence.miniTestPassed(available(student, chapterId),
+                practiceLog.lately(student.getId(), chapterId));
+    }
+
+    /** The grile the chapter's rounds are drawn from for the student: how many sets a round's size. */
+    private int available(User student, Long chapterId) {
+        return practiceCounts(student).getOrDefault(chapterId, 0);
     }
 
     /** Wrong last time first (0), never answered (1), right last time (2). */

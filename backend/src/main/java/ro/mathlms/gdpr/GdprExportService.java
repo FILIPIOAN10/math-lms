@@ -71,6 +71,7 @@ public class GdprExportService {
     private final MessageRepository messages;
     private final ro.mathlms.formulas.FormulaSheetService formulaSheet;
     private final ro.mathlms.mistakes.MistakeNotebookService mistakeNotebook;
+    private final ro.mathlms.review.ChapterPracticeLog practiceLog;
 
     public GdprExportService(UserRepository userRepository, EnrollmentRepository enrollmentRepository,
                              QuizAttemptRepository attemptRepository, ItemResponseRepository responseRepository,
@@ -87,7 +88,9 @@ public class GdprExportService {
                              ConversationRepository conversations,
                              MessageRepository messages,
                              ro.mathlms.formulas.FormulaSheetService formulaSheet,
-                             ro.mathlms.mistakes.MistakeNotebookService mistakeNotebook) {
+                             ro.mathlms.mistakes.MistakeNotebookService mistakeNotebook,
+                             ro.mathlms.review.ChapterPracticeLog practiceLog) {
+        this.practiceLog = practiceLog;
         this.formulaSheet = formulaSheet;
         this.mistakeNotebook = mistakeNotebook;
         this.notifications = notifications;
@@ -166,6 +169,9 @@ public class GdprExportService {
         List<GdprExportData.StudyPlanStep> planSteps = goalService.stepsOf(user.getId()).stream()
                 .map(s -> new GdprExportData.StudyPlanStep(s.chapterCode(), s.step(), s.doneAt().toString()))
                 .toList();
+        List<GdprExportData.ChapterPracticeAnswer> practiceAnswers = practiceLog.of(user.getId()).stream()
+                .map(a -> new GdprExportData.ChapterPracticeAnswer(a.chapterCode(), a.correct(), a.answeredAt().toString()))
+                .toList();
 
         List<GdprExportData.Notification> bell = notifications.allOf(user.getId()).stream()
                 .map(n -> new GdprExportData.Notification(n.type(), n.title(), n.body(), n.createdAt().toString(),
@@ -193,7 +199,7 @@ public class GdprExportService {
                 .toList();
 
         return new GdprExportData.Archive(Instant.now().toString(), profile, enrollments, attempts, reviews, tutorQuestions,
-                explanationRequests, enGoal, estimates, planSteps, bell, earned, dailyGoal, weeks, devices, preferences,
+                explanationRequests, enGoal, estimates, planSteps, practiceAnswers, bell, earned, dailyGoal, weeks, devices, preferences,
                 user.getQuietFrom().toString(), user.getQuietTo().toString(), messagesData,
                 formulaSheet.export(user.getId()).stream()
                         .map(e -> new GdprExportData.FormulaEntry(e.chapterCode(), e.name(), e.latex(), e.note(), e.own(),

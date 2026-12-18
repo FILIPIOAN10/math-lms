@@ -1,7 +1,9 @@
 package ro.mathlms.studyplan;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import ro.mathlms.content.ContentNotFoundException;
 import ro.mathlms.content.Enrollment;
 import ro.mathlms.content.EnrollmentRepository;
@@ -141,7 +143,18 @@ public class StudyPlanService {
     public void markStepDone(User student, Long chapterId, String step) {
         ItemType type = CHAPTER_STEPS.stream().filter(t -> t.name().equals(step)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Se poate bifa doar lecția, exersarea sau mini-testul."));
-        goalService.markStepDone(student.getId(), chapter(chapterId).getId(), type);
+        long id = chapter(chapterId).getId();
+        // Audit L5: the practice page counts its right answers in the browser, so a practice or a mini test is ticked
+        // only on the answers checked there; the lesson's „Am citit” stays the student's word.
+        if (type == ItemType.PRACTICE && !chapterPractice.practiceDone(student, id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Exersarea nu e gata: răspunde întâi la întrebările rundelor.");
+        }
+        if (type == ItemType.MINI_TEST && !chapterPractice.miniTestPassed(student, id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Mini-testul nu e trecut: îți trebuie cel puțin 4 răspunsuri corecte din 5.");
+        }
+        goalService.markStepDone(student.getId(), id, type);
     }
 
     /** The student picks (or changes) their target; the answer is their new plan. */

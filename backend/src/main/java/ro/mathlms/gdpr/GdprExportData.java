@@ -71,6 +71,9 @@ public final class GdprExportData {
     /** A step of „Planul până la EN" the student did (V116): the chapter's code, the step, the last time. */
     public record StudyPlanStep(String chapterCode, String step, String doneAt) {}
 
+    /** An answer of the chapter practice page, kept a few hours for the plan's ticks (V121): chapter, right or not, when. */
+    public record ChapterPracticeAnswer(String chapterCode, boolean correct, String answeredAt) {}
+
     /** One notification of the in-app bell (V86); {@code readAt} null = never read. */
     public record Notification(String type, String title, String body, String createdAt, String readAt) {}
 
@@ -116,6 +119,7 @@ public final class GdprExportData {
             EnGoal enGoal, // null = no target set
             List<EnEstimate> enEstimateHistory,
             List<StudyPlanStep> studyPlanSteps,
+            List<ChapterPracticeAnswer> chapterPracticeAnswers,
             List<Notification> notifications,
             List<Badge> badges,
             DailyGoal dailyGoal, // null = none picked

@@ -61,6 +61,7 @@ class GdprErasureServiceTest {
     @Autowired private ro.mathlms.studyplan.EnGoalService goalService;
     @Autowired private ro.mathlms.enchapter.EnChapterRepository enChapterRepository;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired private ro.mathlms.review.ChapterPracticeLog practiceLog;
     @MockitoBean private EmailService emailService;
 
     private record Seed(Long userId, Long attemptId, Long responseId) {}
@@ -119,8 +120,8 @@ class GdprErasureServiceTest {
     }
 
     /**
-     * V84 + V116: the account row stays as a tombstone, so nothing cascades - the target, history, pins and the plan's
-     * steps done go explicitly.
+     * V84 + V116 + V121: the account row stays as a tombstone, so nothing cascades - the target, history, pins, the
+     * plan's steps done and the practice answers kept for them go explicitly.
      */
     @Test
     void erasingAStudentTakesTheirEnTargetTheirEstimateHistoryTheirPinsAndTheirPlanStepsWithThem() {
@@ -131,8 +132,13 @@ class GdprErasureServiceTest {
         var chapter = enChapterRepository.findAllByOrderByPositionAscIdAsc().getFirst();
         goalService.pin(student, chapter, null);
         goalService.markStepDone(student.getId(), chapter.getId(), ro.mathlms.studyplan.StudyPlanGenerator.ItemType.LESSON);
+        jdbc.update("""
+                insert into chapter_practice_answers (student_id, chapter_id, item_id, correct, answered_at)
+                values (?, ?, ?, true, now())""", student.getId(), chapter.getId(),
+                responseRepository.findById(seed.responseId()).orElseThrow().getItem().getId());
         assertThat(goalService.history(student.getId())).hasSize(1);
         assertThat(goalService.stepsOf(student.getId())).hasSize(1);
+        assertThat(practiceLog.of(student.getId())).hasSize(1);
 
         service.confirmErasure(tokenService.generate("elev-tinta@scoala.ro", TokenPurpose.ERASE_ACCOUNT));
 
@@ -140,6 +146,7 @@ class GdprErasureServiceTest {
         assertThat(goalService.history(student.getId())).isEmpty();
         assertThat(goalService.pins(student.getId())).isEmpty();
         assertThat(goalService.stepsOf(student.getId())).isEmpty();
+        assertThat(practiceLog.of(student.getId())).isEmpty();
     }
 
     @Test

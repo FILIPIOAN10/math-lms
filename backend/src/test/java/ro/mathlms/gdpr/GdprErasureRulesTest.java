@@ -58,6 +58,7 @@ class GdprErasureRulesTest {
     private final ro.mathlms.messaging.ConversationRepository conversations = mock(ro.mathlms.messaging.ConversationRepository.class);
     private final ro.mathlms.messaging.MessageRepository messages = mock(ro.mathlms.messaging.MessageRepository.class);
     private final NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
+    private final ro.mathlms.review.ChapterPracticeLog practiceLog = mock(ro.mathlms.review.ChapterPracticeLog.class);
 
     private final GdprErasureService service = new GdprErasureService(users, encoder, tokens, mock(EmailService.class),
             mock(EnrollmentRepository.class), mock(ItemResponseRepository.class), photos,
@@ -68,7 +69,7 @@ class GdprErasureRulesTest {
             mock(ro.mathlms.push.PushSubscriptionRepository.class), mock(ro.mathlms.push.NotificationPreferenceRepository.class),
             conversations, messages,
             mock(ro.mathlms.formulas.FormulaSheetService.class), mock(ro.mathlms.mistakes.MistakeNotebookService.class),
-            jdbc);
+            jdbc, practiceLog);
 
     @AfterEach
     void clearSynchronization() {
@@ -141,6 +142,17 @@ class GdprErasureRulesTest {
         // a rollback takes the list back with the erasure; after the commit GdprFileDeletionJob deletes them
         assertThat(listedForDeletion("quiz-photos")).containsExactly("a.jpg", "b.jpg");
         verify(files, never()).deleteImage(anyString(), anyString());
+    }
+
+    @Test
+    void thePracticeAnswersKeptForThePlanGoWithTheStudent() throws Exception {
+        User student = account(5, Role.STUDENT);
+        when(tokens.verify("t", TokenPurpose.ERASE_ACCOUNT)).thenReturn(student.getEmail());
+        when(links.findOpenForStudent(anyLong(), org.mockito.ArgumentMatchers.any())).thenReturn(List.of());
+
+        service.confirmErasure("t");
+
+        verify(practiceLog).eraseStudent(5L); // V121: kept a few hours, but an erasure does not wait for the purge
     }
 
     @Test

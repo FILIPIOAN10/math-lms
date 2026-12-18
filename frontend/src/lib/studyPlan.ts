@@ -31,13 +31,14 @@ const PRACTICE_ROUNDS = 2
 
 /**
  * Rounds the plan's practice step asks of a chapter with `available` grile: two, or one when they all fit in a round -
- * a second round would only bring the same questions again.
+ * a second round would only bring the same questions again. The server ticks the step by the same rule, on the answers
+ * it checked (PracticeEvidence).
  */
 export function practiceRounds(available: number): number {
   return available > PRACTICE_ROUND_SIZE ? PRACTICE_ROUNDS : 1
 }
 
-/** A mini test is passed with at least 4 in 5 right: 4 of 5, 3 of 3, 2 of 2. */
+/** A mini test is passed with at least 4 in 5 right: 4 of 5, 3 of 3, 2 of 2 (the server's PracticeEvidence too). */
 export function miniTestPass(questions: number): number {
   return Math.ceil((questions * 4) / 5)
 }

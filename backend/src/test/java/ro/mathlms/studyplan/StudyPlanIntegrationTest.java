@@ -19,6 +19,7 @@ import ro.mathlms.content.Enrollment;
 import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.content.SchoolClass;
 import ro.mathlms.content.SchoolClassRepository;
+import ro.mathlms.review.ChapterPracticeLog;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
@@ -60,6 +61,7 @@ class StudyPlanIntegrationTest {
     @Autowired private EnrollmentRepository enrollmentRepository;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private StudyPlanService studyPlanService;
+    @Autowired private ChapterPracticeLog practiceLog;
 
     private User student;
     private User parent;
@@ -293,7 +295,10 @@ class StudyPlanIntegrationTest {
         assertThat(stepsOf(json(mockMvc.perform(get("/api/quiz/study-plan").with(as(student)))), first)).containsExactly(
                 Map.entry("LESSON", true), Map.entry("PRACTICE", false), Map.entry("MINI_TEST", false));
 
-        // The mini test passed covers the practice before it; marking it again only moves its time.
+        // The mini test passed covers the practice before it; marking it again only moves its time. It is passed on the
+        // chapter's practice page, whose answers the server checked (audit L5).
+        openForPractice(first, 1);
+        practise(first, 0);
         markStep(first, "MINI_TEST").andExpect(status().isNoContent());
         markStep(first, "MINI_TEST").andExpect(status().isNoContent());
         assertThat(stepsOf(json(mockMvc.perform(get("/api/quiz/study-plan").with(as(student)))), first).values())
@@ -324,18 +329,64 @@ class StudyPlanIntegrationTest {
         return steps;
     }
 
-    /** A published test of the student's class, open for practice, with one grilă linked to the chapter. */
-    private void openForPractice(long chapterId) throws Exception {
+    /** A published test of the student's class, open for practice, with {@code grile} grile linked to the chapter. */
+    private void openForPractice(long chapterId, int grile) throws Exception {
         long quizId = json(send(post("/api/admin/quizzes"), ADMIN,
                 Map.of("title", "Exersare deschisă " + System.nanoTime(), "schoolClassId", classId))
                 .andExpect(status().isCreated())).get("id").asLong();
-        send(post("/api/admin/quizzes/" + quizId + "/items"), ADMIN, Map.of(
-                "type", "SINGLE_CHOICE", "position", 0, "points", 5, "statement", "Întrebarea de exersat",
-                "options", List.of(Map.of("position", 0, "text", "bun", "correct", true),
-                        Map.of("position", 1, "text", "greșit", "correct", false)),
-                "enChapterId", chapterId)).andExpect(status().isCreated());
+        for (int i = 0; i < grile; i++) {
+            send(post("/api/admin/quizzes/" + quizId + "/items"), ADMIN, Map.of(
+                    "type", "SINGLE_CHOICE", "position", i, "points", 5, "statement", "Întrebarea de exersat " + i,
+                    "options", List.of(Map.of("position", 0, "text", "bun", "correct", true),
+                            Map.of("position", 1, "text", "greșit", "correct", false)),
+                    "enChapterId", chapterId)).andExpect(status().isCreated());
+        }
         jdbc.update("update quizzes set practice_allowed = true where id = ?", quizId);
         send(post("/api/admin/quizzes/" + quizId + "/publish"), ADMIN, Map.of()).andExpect(status().isOk());
+    }
+
+    /** One round of the chapter's practice page, every question answered: the first {@code wrong} of them wrong. */
+    private void practise(long chapterId, int wrong) throws Exception {
+        JsonNode round = json(mockMvc.perform(get("/api/quiz/en-chapters/" + chapterId + "/practice").with(as(student)))
+                .andExpect(status().isOk()));
+        int asked = 0;
+        for (JsonNode question : round.get("questions")) {
+            String wanted = asked++ < wrong ? "greșit" : "bun";
+            for (JsonNode option : question.get("options")) {
+                if (option.get("text").asString().equals(wanted)) {
+                    send(post("/api/quiz/en-chapters/" + chapterId + "/practice/items/" + question.get("itemId").asLong()
+                            + "/answer"), as(student), Map.of("optionId", option.get("id").asLong()))
+                            .andExpect(status().isOk());
+                }
+            }
+        }
+    }
+
+    /** Audit L5: the practice page counts its right answers in the browser, so a tick stands on the answers checked here. */
+    @Test
+    void aPracticeOrAMiniTestIsTickedOnlyOnTheAnswersCheckedOnThePracticePage() throws Exception {
+        long chapter = chapters.get("A1");
+        openForPractice(chapter, 5); // one round holds them all
+
+        markStep(chapter, "PRACTICE").andExpect(status().isConflict());
+        markStep(chapter, "MINI_TEST").andExpect(status().isConflict());
+
+        practise(chapter, 2);
+        markStep(chapter, "PRACTICE").andExpect(status().isNoContent());
+        markStep(chapter, "MINI_TEST").andExpect(status().isConflict()); // 3 of 5 right
+
+        practise(chapter, 1);
+        markStep(chapter, "MINI_TEST").andExpect(status().isNoContent()); // 4 of 5
+        assertThat(jdbc.queryForList("select step from study_plan_steps where student_id = ? order by step",
+                String.class, student.getId())).containsExactly("MINI_TEST", "PRACTICE");
+
+        // An earlier visit's answers back no new tick, and a nightly run deletes them.
+        jdbc.update("update chapter_practice_answers set answered_at = now() - interval '4 hours' where student_id = ?",
+                student.getId());
+        markStep(chapter, "PRACTICE").andExpect(status().isConflict());
+        practiceLog.purge();
+        assertThat(jdbc.queryForObject("select count(*) from chapter_practice_answers where student_id = ?",
+                Integer.class, student.getId())).isZero();
     }
 
     @Test
@@ -348,7 +399,7 @@ class StudyPlanIntegrationTest {
         assertThat(availableOf(plan, unseen)).containsExactly(
                 Map.entry("LESSON", true), Map.entry("PRACTICE", false), Map.entry("MINI_TEST", false));
 
-        openForPractice(unseen);
+        openForPractice(unseen, 1);
 
         assertThat(availableOf(json(mockMvc.perform(get("/api/quiz/study-plan").with(as(student)))), unseen).values())
                 .containsOnly(true);
