@@ -362,6 +362,8 @@ export interface AdminItemReview {
   mistakeLesson?: TutorLessonLink | null
   /** Students of this test waiting for „De ce am greșit?" on that option; absent = 0. */
   explanationRequests?: number
+  /** The typical mistake of the catalogue that option is tagged with (V118); null/absent = none. */
+  misconceptionId?: number | null
 }
 
 export interface AdminAttemptDetail {

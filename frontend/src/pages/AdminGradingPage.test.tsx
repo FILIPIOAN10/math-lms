@@ -31,6 +31,9 @@ const api = vi.hoisted(() => ({
   getAiImportSettings: vi.fn(),
   getTutorSettings: vi.fn(),
   saveOptionMistake: vi.fn(),
+  listMisconceptions: vi.fn(),
+  createMisconception: vi.fn(),
+  tagOption: vi.fn(),
   getFollowUpProposal: vi.fn(),
   createFollowUpTest: vi.fn(),
   getFollowUpComparison: vi.fn(),
@@ -93,6 +96,8 @@ describe('AdminGradingPage', () => {
     api.getAiImportSettings.mockResolvedValue({ enabled: false })
     api.getTutorSettings.mockResolvedValue({ enabled: false })
     api.saveOptionMistake.mockResolvedValue(undefined)
+    api.listMisconceptions.mockResolvedValue([])
+    api.tagOption.mockResolvedValue(undefined)
     api.getFollowUpComparison.mockResolvedValue({ followsUp: null, followUps: [] })
   })
 
@@ -131,6 +136,51 @@ describe('AdminGradingPage', () => {
       expect(screen.getByTestId('grading-mistake-201')).toHaveTextContent('Ai adunat numitorii.')
       expect(screen.getByRole('button', { name: 'Schimbă explicația' })).toBeInTheDocument()
       expect(screen.queryByTestId('grading-mistake-202')).not.toBeInTheDocument()
+    })
+
+    const entry = (id: number, name: string) => ({ id, name, explanation: null, chapter: null, options: 1, editable: true })
+
+    it('tags the wrong option with a typical mistake of the catalogue (V118)', async () => {
+      api.listMisconceptions.mockResolvedValue([entry(4, 'Adună numitorii'), entry(5, 'Procent din alt total')])
+      await openAttempt(detail({ items: [grila({ misconceptionId: 4 })] }))
+
+      const select = await within(screen.getByTestId('grading-mistake-201')).findByLabelText('Greșeala tipică')
+      expect(select).toHaveValue('4')
+      await userEvent.selectOptions(select, '5')
+
+      expect(api.tagOption).toHaveBeenCalledWith(3003, 5)
+      await waitFor(() => expect(select).toHaveValue('5'))
+    })
+
+    it('adds a mistake to the catalogue, named after a short explanation, and tags the option with it', async () => {
+      api.createMisconception.mockResolvedValue(entry(9, 'Ai luat 10% din 2000.'))
+      await openAttempt(detail({ items: [grila({ mistake: 'Ai luat 10% din 2000.', explanationRequests: 0 })] }))
+
+      const box = screen.getByTestId('grading-mistake-201')
+      await userEvent.selectOptions(await within(box).findByLabelText('Greșeala tipică'), 'new')
+      expect(within(box).getByRole('textbox', { name: 'Numele greșelii noi pentru varianta c)' }))
+        .toHaveValue('Ai luat 10% din 2000.')
+      await userEvent.click(within(box).getByRole('button', { name: 'Adaugă și etichetează' }))
+
+      expect(api.createMisconception).toHaveBeenCalledWith({ name: 'Ai luat 10% din 2000.' })
+      await waitFor(() => expect(api.tagOption).toHaveBeenCalledWith(3003, 9))
+      await waitFor(() => expect(within(box).getByLabelText('Greșeala tipică')).toHaveValue('9'))
+      expect(within(box).getByRole('option', { name: 'Ai luat 10% din 2000.' })).toBeInTheDocument()
+    })
+
+    it('asks for the catalogue only when the paper has a wrong grilă', async () => {
+      await openAttempt() // one open answer
+
+      expect(api.listMisconceptions).not.toHaveBeenCalled()
+    })
+
+    it('leaves the select away when the catalogue does not load', async () => {
+      api.listMisconceptions.mockRejectedValue(new ApiError(403, 'refuzat'))
+      await openAttempt(detail({ items: [grila()] }))
+
+      await waitFor(() => expect(api.listMisconceptions).toHaveBeenCalled())
+      expect(screen.getByTestId('grading-mistake-201')).toHaveTextContent('De ce e greșit „c)”')
+      expect(screen.queryByLabelText('Greșeala tipică')).not.toBeInTheDocument()
     })
   })
 

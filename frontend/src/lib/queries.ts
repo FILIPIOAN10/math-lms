@@ -501,8 +501,9 @@ export const useChildMistakeSummary = (childId: number) =>
   useQuery({ queryKey: queryKeys.mistakes.child(childId), queryFn: () => getChildMistakeSummary(childId) }, useAppQueryClient())
 
 // --- Greșeli tipice ---
-export const useMisconceptionCatalogue = () =>
-  useQuery({ queryKey: queryKeys.misconceptions.catalogue(), queryFn: () => listMisconceptions() }, useAppQueryClient())
+export const useMisconceptionCatalogue = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.misconceptions.catalogue(), queryFn: () => listMisconceptions(), enabled },
+    useAppQueryClient())
 export const useUntaggedExplanations = () =>
   useQuery({ queryKey: queryKeys.misconceptions.untagged(), queryFn: () => listUntaggedExplanations() }, useAppQueryClient())
 /** A student's typical mistakes: their own (no ids), a parent's child or, for the teacher, any student. */

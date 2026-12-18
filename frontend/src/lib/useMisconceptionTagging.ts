@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import {
-  createMisconception,
-  getQuizMisconceptionTags,
-  listMisconceptions,
-  tagOption,
-  type Misconception,
-} from '@/lib/api'
+import { createMisconception, getQuizMisconceptionTags, tagOption, type Misconception } from '@/lib/api'
+import { useMisconceptionCatalogue } from '@/lib/queries'
+import { useAppQueryClient } from '@/lib/queryClient'
+import { queryKeys } from '@/lib/queryKeys'
 
-/** The catalogue and the tags of one test's options, for its statistics page. Empty (no error) when not loaded. */
+/** The catalogue, the tags of some wrong options and how to change them: on a test's statistics or a paper. */
 export interface MisconceptionTagging {
   catalogue: Misconception[]
   tags: Record<number, number>
@@ -17,18 +14,44 @@ export interface MisconceptionTagging {
   addAndTag: (optionId: number, name: string) => Promise<void>
 }
 
-/** Loads the catalogue and the test's tags once; the statistics work without them (the selects then stay away). */
+/**
+ * The catalogue (the cache the catalogue page shares) and how to tag a wrong option, around tags the caller keeps:
+ * `onTagged` puts a new tag where it shows. Null until the catalogue is there, so the selects stay away without it;
+ * `enabled` false does not ask for it.
+ */
+export function useOptionTagging(
+  tags: Record<number, number>,
+  onTagged: (optionId: number, misconceptionId: number | null) => void,
+  enabled = true,
+): MisconceptionTagging | null {
+  const catalogue = useMisconceptionCatalogue(enabled).data
+  const client = useAppQueryClient()
+
+  const tag = useCallback(async (optionId: number, misconceptionId: number | null) => {
+    await tagOption(optionId, misconceptionId)
+    onTagged(optionId, misconceptionId)
+  }, [onTagged])
+
+  const addAndTag = useCallback(async (optionId: number, name: string) => {
+    const created = await createMisconception({ name })
+    // in every select at once, before the catalogue is asked for again
+    client.setQueryData<Misconception[]>(queryKeys.misconceptions.catalogue(),
+      (prev) => [...(prev ?? []), created].sort((a, b) => a.name.localeCompare(b.name, 'ro')))
+    await tag(optionId, created.id)
+  }, [client, tag])
+
+  return catalogue === undefined ? null : { catalogue, tags, tag, addAndTag }
+}
+
+/** For a test's statistics: its options' tags, loaded once; null until they and the catalogue are there. */
 export function useMisconceptionTagging(quizId: number): MisconceptionTagging | null {
-  const [catalogue, setCatalogue] = useState<Misconception[] | null>(null)
-  const [tags, setTags] = useState<Record<number, number>>({})
+  const [tags, setTags] = useState<Record<number, number> | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([listMisconceptions(), getQuizMisconceptionTags(quizId)])
-      .then(([list, quizTags]) => {
-        if (cancelled) return
-        setCatalogue(list)
-        setTags(Object.fromEntries(quizTags.map((t) => [t.optionId, t.misconceptionId])))
+    getQuizMisconceptionTags(quizId)
+      .then((quizTags) => {
+        if (!cancelled) setTags(Object.fromEntries(quizTags.map((t) => [t.optionId, t.misconceptionId])))
       })
       .catch(() => undefined) // an extra: the page says nothing when it is missing
     return () => {
@@ -36,21 +59,14 @@ export function useMisconceptionTagging(quizId: number): MisconceptionTagging | 
     }
   }, [quizId])
 
-  const tag = useCallback(async (optionId: number, misconceptionId: number | null) => {
-    await tagOption(optionId, misconceptionId)
+  const tagged = useCallback((optionId: number, misconceptionId: number | null) => {
     setTags((prev) => {
-      const next = { ...prev }
+      const next = { ...(prev ?? {}) }
       if (misconceptionId === null) delete next[optionId]
       else next[optionId] = misconceptionId
       return next
     })
   }, [])
-
-  const addAndTag = useCallback(async (optionId: number, name: string) => {
-    const created = await createMisconception({ name })
-    setCatalogue((prev) => [...(prev ?? []), created].sort((a, b) => a.name.localeCompare(b.name, 'ro')))
-    await tag(optionId, created.id)
-  }, [tag])
-
-  return catalogue === null ? null : { catalogue, tags, tag, addAndTag }
+  const tagging = useOptionTagging(tags ?? {}, tagged)
+  return tags === null ? null : tagging
 }

@@ -79,7 +79,7 @@ export function AdminMisconceptionsPage() {
     <Page width="work">
       <PageHeader
         title="Greșeli tipice"
-        description="Catalogul comun al greșelilor pe care le ascund variantele greșite. Etichetezi o variantă cu o greșeală și o urmărești în toate testele: pe clasă, pe elev, cu o temă de recuperare țintită."
+        description="Catalogul comun al greșelilor pe care le ascund variantele greșite. Etichetezi o variantă cu o greșeală (la statisticile testului sau din corectură) și o urmărești în toate testele: pe clasă, pe elev, cu o temă de recuperare țintită."
         actions={<Button type="button" size="sm" onClick={() => setEditing(NEW)}>Adaugă o greșeală</Button>}
       />
       {confirmDialog}

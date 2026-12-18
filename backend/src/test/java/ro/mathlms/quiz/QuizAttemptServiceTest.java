@@ -1164,6 +1164,7 @@ class QuizAttemptServiceTest {
         QuizItem explained = singleChoice(102L, 5);
         QuizOption wrongExplained = option(explained, 1020L, false);
         wrongExplained.explainMistake("Ai adunat numitorii.");
+        wrongExplained.tagMisconception(7L);
         QuizOption rightExplained = withId(new QuizOption(explained, 1, "corect", true), 1021L);
         QuizItem good = singleChoice(103L, 5);
         QuizOption rightGood = withId(new QuizOption(good, 0, "corect", true), 1030L);
@@ -1190,13 +1191,16 @@ class QuizAttemptServiceTest {
         assertThat(detail.items().get(0).selectedOptionId()).isEqualTo(1000L);
         assertThat(detail.items().get(0).mistake()).isNull();
         assertThat(detail.items().get(0).explanationRequests()).isEqualTo(2);
-        // explained already: the teacher sees what the student sees
+        assertThat(detail.items().get(0).misconceptionId()).isNull();
+        // explained already: the teacher sees what the student sees, and the typical mistake it gives away (V118)
         assertThat(detail.items().get(1).selectedOptionId()).isEqualTo(1020L);
         assertThat(detail.items().get(1).mistake()).isEqualTo("Ai adunat numitorii.");
         assertThat(detail.items().get(1).explanationRequests()).isZero();
+        assertThat(detail.items().get(1).misconceptionId()).isEqualTo(7L);
         // a right answer has nothing to explain
         assertThat(detail.items().get(2).selectedOptionId()).isNull();
         assertThat(detail.items().get(2).mistake()).isNull();
+        assertThat(detail.items().get(2).misconceptionId()).isNull();
     }
 
     @Test

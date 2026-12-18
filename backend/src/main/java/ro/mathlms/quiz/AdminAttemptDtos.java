@@ -63,12 +63,13 @@ public final class AdminAttemptDtos {
             String selectedOptionLetter, // "a", "b"... as on the paper test; null = no answer / not a grilă
             String correctOptionLetter,
             // „De ce am greșit?" answered from the paper itself: the wrong option chosen (null = right, none, not a
-            // grilă), the teacher's explanation of it and its lesson (null = not written), and how many students of
-            // the test are waiting for one on that option.
+            // grilă), the teacher's explanation of it and its lesson (null = not written), how many students of the
+            // test are waiting for one on that option, and the typical mistake it is tagged with (V118; null = none).
             Long selectedOptionId,
             String mistake,
             ro.mathlms.enchapter.LessonLinks.LessonLinkDto mistakeLesson,
-            int explanationRequests
+            int explanationRequests,
+            Long misconceptionId
     ) {
     }
 

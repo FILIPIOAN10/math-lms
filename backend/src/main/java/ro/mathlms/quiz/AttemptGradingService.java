@@ -333,7 +333,8 @@ public class AttemptGradingService {
                     wrongChoice == null ? null : wrongChoice.getId(),
                     wrongChoice == null ? null : wrongChoice.getMistake(),
                     wrongChoice == null ? null : attemptService.mistakeLesson(response),
-                    wrongChoice == null ? 0 : waiting.getOrDefault(wrongChoice.getId(), 0)));
+                    wrongChoice == null ? 0 : waiting.getOrDefault(wrongChoice.getId(), 0),
+                    wrongChoice == null ? null : wrongChoice.getMisconceptionId()));
         }
         // Where the student stands against the limit: the grading page offers "+1 încercare" from here.
         AttemptAllowance allowance = attemptService.allowanceFor(attempt.getQuiz(), attempt.getStudent());
