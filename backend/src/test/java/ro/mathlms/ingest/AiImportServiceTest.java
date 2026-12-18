@@ -4,29 +4,45 @@ import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
 import org.springframework.web.server.ResponseStatusException;
 import ro.mathlms.audit.AuditLog;
 import ro.mathlms.content.ChapterRepository;
 import ro.mathlms.content.SchoolClassRepository;
+import ro.mathlms.ingest.AiImportDtos.AiImportDto;
+import ro.mathlms.ingest.TokenSavingProperties.TextLayerMode;
+import ro.mathlms.quiz.InvalidQuizException;
 import ro.mathlms.quiz.QuestionImageService;
 import ro.mathlms.quiz.QuizAdminService;
 import ro.mathlms.quiz.QuizItemService;
 import ro.mathlms.quiz.QuizItemRepository;
 import ro.mathlms.storage.FileService;
+import ro.mathlms.user.Role;
+import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** The worker step's failure paths: whatever goes wrong, the teacher gets a reason, never a stuck RUNNING row. */
@@ -38,14 +54,25 @@ class AiImportServiceTest {
     private final FileService fileService = mock(FileService.class);
     private final PageExtractor extractor = mock(PageExtractor.class);
     private final UserRepository users = mock(UserRepository.class);
+    private final PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
+    private final TextLayerShadow shadow = mock(TextLayerShadow.class);
     private AiImport queued;
 
     private AiImportService service(String provider, boolean enabled) {
+        return service(provider, enabled, TokenSavingProperties.none());
+    }
+
+    private AiImportService service(TextLayerMode textLayer) {
+        return service("openai", true,
+                new TokenSavingProperties(false, textLayer, TokenSavingProperties.ChapterMatchingMode.AI));
+    }
+
+    private AiImportService service(String provider, boolean enabled, TokenSavingProperties savings) {
         return new AiImportService(repository, users, mock(SchoolClassRepository.class),
                 mock(ChapterRepository.class), mock(QuizAdminService.class), mock(QuizItemService.class), fileService, mock(AuditLog.class),
                 List.of(extractor), new AiImportProperties(enabled, provider, 5, 50, "pages", 7, 3), new ObjectMapper(),
-                Clock.fixed(NOW, ZoneOffset.UTC), mock(PlatformTransactionManager.class),
-                mock(QuizItemRepository.class), mock(QuestionImageService.class), TokenSavingProperties.none());
+                Clock.fixed(NOW, ZoneOffset.UTC), transactionManager,
+                mock(QuizItemRepository.class), mock(QuestionImageService.class), savings, shadow);
     }
 
     @BeforeEach
@@ -243,5 +270,124 @@ class AiImportServiceTest {
         assertThat(off.settings("prof@scoala.ro").enabled()).isFalse();
         assertThatThrownBy(() -> off.list("prof@scoala.ro")).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(() -> off.get("prof@scoala.ro", 1L)).isInstanceOf(ResponseStatusException.class);
+    }
+
+    // --- upload (audit L2): the PDF work before the transaction, SHADOW's reading of the text layer after it ---
+
+    private static final String TEACHER = "prof@scoala.ro";
+
+    /** One page as a phone sends it. */
+    private static MockMultipartFile photo() throws Exception {
+        java.io.ByteArrayOutputStream jpeg = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(600, 800, java.awt.image.BufferedImage.TYPE_INT_RGB),
+                "jpg", jpeg);
+        return new MockMultipartFile("files", "pagina.jpg", "image/jpeg", jpeg.toByteArray());
+    }
+
+    private static MockMultipartFile pdf(String part, byte[] bytes) {
+        return new MockMultipartFile(part, "subiect.pdf", "application/pdf", bytes);
+    }
+
+    /** What the upload touches in the database, in order, each marked with whether a transaction was open then. */
+    private List<String> watchTheDatabase() throws Exception {
+        User teacher = new User(TEACHER, "Prof Ionescu", Role.TEACHER);
+        ReflectionTestUtils.setField(teacher, "id", 3L);
+        AtomicBoolean open = new AtomicBoolean();
+        List<String> seen = new ArrayList<>();
+        when(transactionManager.getTransaction(any())).thenAnswer(inv -> {
+            open.set(true);
+            return mock(TransactionStatus.class);
+        });
+        doAnswer(inv -> {
+            open.set(false);
+            seen.add("commit");
+            return null;
+        }).when(transactionManager).commit(any());
+        when(users.findByEmail(TEACHER)).thenAnswer(inv -> {
+            seen.add(open.get() ? "teacher in tx" : "teacher");
+            return Optional.of(teacher);
+        });
+        when(fileService.uploadImage(anyString(), any())).thenAnswer(inv -> {
+            seen.add(open.get() ? "page in tx" : "page");
+            return "p.jpg";
+        });
+        when(repository.save(any())).thenAnswer(inv -> {
+            seen.add(open.get() ? "row in tx" : "row");
+            return inv.getArgument(0);
+        });
+        when(shadow.read(any(), anyInt(), any())).thenAnswer(inv -> seen.add("text layer read"));
+        return seen;
+    }
+
+    @Test
+    void aPdfThatCannotBeOpenedIsRefusedBeforeTheDatabaseIsTouched() {
+        MockMultipartFile broken = pdf("files", "%PDF-1.7 doar inceputul".getBytes());
+
+        assertThatThrownBy(() -> service(TextLayerMode.SHADOW).create(TEACHER, List.of(broken), null, null, null))
+                .isInstanceOf(InvalidQuizException.class).hasMessageContaining("nu poate fi deschis");
+        verifyNoInteractions(transactionManager, users, fileService, shadow);
+    }
+
+    @Test
+    void theUploadIsWrittenInOneTransactionOpenedOnlyOnceItsPagesAreReady() throws Exception {
+        List<String> seen = watchTheDatabase();
+
+        service(TextLayerMode.OFF).create(TEACHER, List.of(photo()), null, null, null);
+
+        assertThat(seen).containsExactly("teacher in tx", "page in tx", "row in tx", "commit");
+    }
+
+    @Test
+    void inShadowModeThePdfTheBrowserDrewIsReadOnlyAfterTheUploadIsStored() throws Exception {
+        List<String> seen = watchTheDatabase();
+        byte[] source = PdfPagesTest.scannedPdf(1);
+
+        AiImportDto created = service(TextLayerMode.SHADOW).create(TEACHER, List.of(photo()), pdf("sourcePdf", source),
+                null, null);
+
+        assertThat(seen).containsExactly("teacher in tx", "page in tx", "row in tx", "commit", "text layer read");
+        verify(shadow).read(aryEq(source), eq(1), any());
+        assertThat(created.status()).isEqualTo(AiImportStatus.QUEUED); // SHADOW only measures: the AI reads it
+    }
+
+    @Test
+    void inShadowModeAPdfSentWholeIsAlsoReadAfterItsPagesAreStored() throws Exception {
+        List<String> seen = watchTheDatabase();
+        byte[] whole = PdfPagesTest.scannedPdf(2);
+
+        service(TextLayerMode.SHADOW).create(TEACHER, List.of(pdf("files", whole)), null, null, null);
+
+        assertThat(seen).containsExactly("teacher in tx", "page in tx", "page in tx", "row in tx", "commit",
+                "text layer read");
+        verify(shadow).read(aryEq(whole), eq(2), any());
+    }
+
+    @Test
+    void onAndOffLeaveNothingToReadLater() throws Exception {
+        watchTheDatabase();
+        MockMultipartFile source = pdf("sourcePdf", PdfPagesTest.scannedPdf(1));
+
+        assertThat(service(TextLayerMode.ON).create(TEACHER, List.of(photo()), source, null, null).status())
+                .isEqualTo(AiImportStatus.QUEUED); // a scan has no text of its own: the AI reads it
+        service(TextLayerMode.OFF).create(TEACHER, List.of(photo()), source, null, null);
+
+        verifyNoInteractions(shadow);
+    }
+
+    @Test
+    void pagesReadBeforeAreReusedAndNotMeasuredAgain() throws Exception {
+        watchTheDatabase();
+        AiImport earlier = new AiImport(3L, null, null, 1, "[{\"key\":\"p0.jpg\",\"type\":\"image/jpeg\"}]", NOW);
+        earlier.start(NOW);
+        earlier.succeed("[]", "openai", NOW);
+        ReflectionTestUtils.setField(earlier, "id", 5L);
+        when(repository.findFirstByTeacherIdAndPagesHashAndStatusOrderByIdDesc(eq(3L), anyString(),
+                eq(AiImportStatus.DONE))).thenReturn(Optional.of(earlier));
+
+        AiImportDto created = service(TextLayerMode.SHADOW).create(TEACHER, List.of(photo()),
+                pdf("sourcePdf", PdfPagesTest.scannedPdf(1)), null, null);
+
+        assertThat(created.reusedFrom()).isEqualTo(5L);
+        verifyNoInteractions(shadow);
     }
 }

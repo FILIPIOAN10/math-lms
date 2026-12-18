@@ -115,14 +115,7 @@ final class PdfPages {
         }
         Future<java.util.Optional<PdfTextLayer.Layer>> future;
         try {
-            future = RENDERERS.submit(() -> {
-                try (PDDocument document = Loader.loadPDF(pdf)) {
-                    if (document.getNumberOfPages() != pageCount) {
-                        return java.util.Optional.<PdfTextLayer.Layer>empty();
-                    }
-                    return PdfTextLayer.read(document);
-                }
-            });
+            future = RENDERERS.submit(() -> textLayerNow(pdf, pageCount));
         } catch (java.util.concurrent.RejectedExecutionException e) {
             return java.util.Optional.empty();
         }
@@ -135,6 +128,23 @@ final class PdfPages {
         } catch (TimeoutException | ExecutionException e) {
             future.cancel(true);
             if (future instanceof Runnable task) RENDERERS.remove(task);
+            org.slf4j.LoggerFactory.getLogger(PdfPages.class).info("PDF text layer not usable: {}", e.toString());
+            return java.util.Optional.empty();
+        }
+    }
+
+    /**
+     * As {@link #textLayer}, on the calling thread and with no time bound: for {@link TextLayerShadow}, whose own thread
+     * no request waits on. Never throws.
+     */
+    static java.util.Optional<PdfTextLayer.Layer> textLayerNow(byte[] pdf, int pageCount) {
+        if (pdf == null || pdf.length == 0 || pdf.length > AiImportService.MAX_PDF_BYTES
+                || !ImageUploadSanitizer.hasPdfSignature(pdf)) {
+            return java.util.Optional.empty();
+        }
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            return document.getNumberOfPages() == pageCount ? PdfTextLayer.read(document) : java.util.Optional.empty();
+        } catch (IOException | RuntimeException e) {
             org.slf4j.LoggerFactory.getLogger(PdfPages.class).info("PDF text layer not usable: {}", e.toString());
             return java.util.Optional.empty();
         }

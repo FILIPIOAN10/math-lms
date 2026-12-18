@@ -104,9 +104,12 @@ public class AiImportService implements AiQueue {
     private final ObjectMapper objectMapper;
     private final Clock clock;
     private final TransactionTemplate tx;
+    /** {@link #create}'s writes; the PDF work stays outside them (audit L2). */
+    private final TransactionTemplate uploadTx;
     private final QuizItemRepository itemRepository;
     private final QuestionImageService questionImages;
     private final TokenSavingProperties savings;
+    private final TextLayerShadow shadow;
 
     public AiImportService(AiImportRepository repository, UserRepository userRepository,
                            SchoolClassRepository schoolClassRepository, ChapterRepository chapterRepository,
@@ -114,8 +117,10 @@ public class AiImportService implements AiQueue {
                            List<PageExtractor> extractors, AiImportProperties properties, ObjectMapper objectMapper,
                            Clock clock, PlatformTransactionManager transactionManager,
                            QuizItemRepository itemRepository,
-                           QuestionImageService questionImages, TokenSavingProperties savings) {
+                           QuestionImageService questionImages, TokenSavingProperties savings,
+                           TextLayerShadow shadow) {
         this.savings = savings;
+        this.shadow = shadow;
         this.itemRepository = itemRepository;
         this.questionImages = questionImages;
         this.repository = repository;
@@ -132,6 +137,7 @@ public class AiImportService implements AiQueue {
         this.clock = clock;
         this.tx = new TransactionTemplate(transactionManager);
         this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.uploadTx = new TransactionTemplate(transactionManager);
     }
 
     // --- teacher ---
@@ -146,7 +152,6 @@ public class AiImportService implements AiQueue {
     }
 
     /** Stores the pages and queues them for reading; the worker picks them up within seconds. */
-    @Transactional
     public AiImportDto create(String email, List<MultipartFile> files, Long schoolClassId, Long chapterId) {
         return create(email, files, null, schoolClassId, chapterId);
     }
@@ -154,29 +159,24 @@ public class AiImportService implements AiQueue {
     /**
      * As above; {@code sourcePdf} is the PDF the browser drew {@code files} from, sent alongside only so its text layer
      * can be read (app.ai.savings.text-layer). It is never stored and never shown.
+     * <p>
+     * Audit L2: the pages are checked, and a PDF rendered or read, before the transaction opens, so no database
+     * connection waits on PDFBox (up to 30 s, and it cannot be interrupted). SHADOW, which only logs what the text layer
+     * would have spared, reads it once the upload is stored, on a thread of its own ({@link TextLayerShadow}).
      */
-    @Transactional
     public AiImportDto create(String email, List<MultipartFile> files, MultipartFile sourcePdf, Long schoolClassId,
                               Long chapterId) {
         requireEnabled();
-        User teacher = teacher(email);
         List<MultipartFile> uploads = files == null ? List.of() : files.stream().filter(f -> f != null && !f.isEmpty()).toList();
         if (uploads.isEmpty()) {
             throw new InvalidQuizException("Alege cel puțin o poză cu o pagină din manual.");
         }
-        // A single PDF also gives its text layer, from the same parse (app.ai.savings.text-layer).
+        TokenSavingProperties.TextLayerMode mode = savings.textLayer();
+        // ON reads the text layer now, since it decides whether the AI reads the pages at all: a PDF sent whole gives it
+        // from the same parse that renders it, else the PDF the browser drew the pages from is read for it.
         List<Optional<PdfTextLayer.Layer>> found = new ArrayList<>();
-        boolean wantText = uploads.size() == 1 && savings.textLayer() != TokenSavingProperties.TextLayerMode.OFF;
-        List<MultipartFile> pages = pagesOf(uploads, wantText ? found::add : null);
-        Optional<PdfTextLayer.Layer> textLayer = found.isEmpty() ? Optional.empty() : found.getFirst();
-        if (textLayer.isEmpty() && sourcePdf != null && !sourcePdf.isEmpty()
-                && savings.textLayer() != TokenSavingProperties.TextLayerMode.OFF && pages.size() <= properties.maxPages()) {
-            try {
-                textLayer = PdfPages.textLayer(sourcePdf.getBytes(), pages.size());
-            } catch (IOException e) {
-                textLayer = Optional.empty();
-            }
-        }
+        boolean whole = uploads.size() == 1;
+        List<MultipartFile> pages = pagesOf(uploads, whole && mode == TokenSavingProperties.TextLayerMode.ON ? found::add : null);
         if (pages.size() > properties.maxPages()) {
             throw new InvalidQuizException("Poți trimite cel mult " + properties.maxPages() + " pagini odată.");
         }
@@ -188,9 +188,47 @@ public class AiImportService implements AiQueue {
                 throw new InvalidQuizException("O poză e prea mare (maxim 4 MB).");
             }
         }
+        byte[] source = mode == TokenSavingProperties.TextLayerMode.OFF ? null : pdfBytes(sourcePdf);
+        Optional<PdfTextLayer.Layer> textLayer = found.isEmpty() ? Optional.empty() : found.getFirst();
+        if (textLayer.isEmpty() && source != null && mode == TokenSavingProperties.TextLayerMode.ON) {
+            textLayer = PdfPages.textLayer(source, pages.size());
+        }
+        String pagesHash = fingerprint(pages);
+        Optional<PdfTextLayer.Layer> layer = textLayer;
+        AiImportDto created = uploadTx.execute(status -> store(email, pages, pagesHash, layer, schoolClassId, chapterId));
+        // SHADOW: now that the upload is stored, on a thread of its own; pages already read before are not measured again.
+        if (mode == TokenSavingProperties.TextLayerMode.SHADOW && created.reusedFrom() == null) {
+            byte[] pdf = source != null ? source : whole ? pdfBytes(uploads.getFirst()) : null;
+            if (pdf != null) {
+                int pageCount = pages.size();
+                shadow.read(pdf, pageCount, later -> readTextLayer(later, pageCount));
+            }
+        }
+        return created;
+    }
+
+    /** The bytes of {@code file} when it is a PDF whose text layer may be read; null otherwise. */
+    private static byte[] pdfBytes(MultipartFile file) {
+        if (file == null || file.isEmpty() || file.getSize() > MAX_PDF_BYTES) {
+            return null;
+        }
+        try {
+            byte[] bytes = file.getBytes();
+            return ImageUploadSanitizer.hasPdfSignature(bytes) ? bytes : null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /**
+     * The upload's writes, in one transaction: the teacher's lock and daily count, the pages stored (deleted again if it
+     * rolls back) and the row the worker picks up.
+     */
+    private AiImportDto store(String email, List<MultipartFile> pages, String pagesHash,
+                              Optional<PdfTextLayer.Layer> textLayer, Long schoolClassId, Long chapterId) {
+        User teacher = teacher(email);
         // The same pages read before (re-importing a test, the same PDF again): reuse that reading, no AI call. With
         // share-readings on, a reading made for another teacher counts too (the same official paper, byte for byte).
-        String pagesHash = fingerprint(pages);
         Optional<AiImport> earlier = repository.findFirstByTeacherIdAndPagesHashAndStatusOrderByIdDesc(
                 teacher.getId(), pagesHash, AiImportStatus.DONE);
         if (earlier.isEmpty() && savings.shareReadings()) {

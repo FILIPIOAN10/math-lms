@@ -11,8 +11,9 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *                        per-teacher behaviour. A teacher can only hit the cache with byte-identical pages, so nothing
  *                        is learnt that the teacher does not already hold; turn it on once the school agrees.
  * @param textLayer       a born-digital PDF (an official EN paper) read from its own text, with no AI call: OFF; SHADOW
- *                        reads it and logs whether it would have been used, but still asks the AI; ON uses it when
- *                        every question passes the checks in {@link EnPaperParser}, the AI otherwise.
+ *                        reads it once the upload is stored ({@link TextLayerShadow}) and logs whether it would have
+ *                        been used, but still asks the AI; ON uses it when every question passes the checks in
+ *                        {@link EnPaperParser}, the AI otherwise.
  * @param chapterMatching EN chapter proposals: AI for every question (as before); HYBRID keyword rules first and the AI
  *                        only for the questions they cannot place with confidence; LOCAL never calls the AI.
  */
