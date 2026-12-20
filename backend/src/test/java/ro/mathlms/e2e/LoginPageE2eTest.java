@@ -110,7 +110,7 @@ class LoginPageE2eTest extends E2eBase {
         assertThat(topMenu(ADMIN)).containsExactly("Acasă", "Teste", "Corectură", "Mesaje", "Calendar", "Clase", "Elevi");
         assertThat(topMenu(TEACHER)).containsExactly("Acasă", "Teste", "Corectură", "Mesaje", "Calendar", "Clase", "Elevi");
         assertThat(topMenu(STUDENT))
-                .containsExactly("Acasă", "Testele mele", "Recapitulare", "Mesaje", "Calendar"); // Exersez + Examen EN closed
+                .containsExactly("Acasă", "Testele mele", "Recapitulare", "Progresul meu", "Mesaje", "Calendar"); // Exersez + Examen EN closed
         // A parent: Acasă plus the messages and calendar for their children
         assertThat(topMenu(PARENT)).containsExactly("Acasă", "Mesaje", "Calendar");
     }
@@ -126,7 +126,7 @@ class LoginPageE2eTest extends E2eBase {
         bar.findElement(By.xpath(".//button[normalize-space()='Mai mult']")).click();
         WebElement more = wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("ul[aria-label='Mai mult']")));
         assertThat(firstLines(more.findElements(By.tagName("a")))).containsExactly(
-                "Calendar", "Caiet de greșeli", "Fișa de formule", "Conținut", "Simulare EN", "Planul EN", "Capitole EN", "Progresul meu");
+                "Progresul meu", "Calendar", "Caiet de greșeli", "Fișa de formule", "Conținut", "Simulare EN", "Planul EN", "Capitole EN");
         // No sideways scrolling on a phone
         assertThat((Long) ((org.openqa.selenium.JavascriptExecutor) driver).executeScript(
                 "return document.documentElement.scrollWidth - document.documentElement.clientWidth")).isLessThanOrEqualTo(0L);
