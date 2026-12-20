@@ -3,12 +3,14 @@
 
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /build
-# Dependencies first: this layer is reused until pom.xml changes.
+# Dependencies first: this layer is reused until pom.xml changes. They live in the layer itself, not in a
+# --mount=type=cache: the GitHub Actions layer cache (type=gha) does not keep cache mounts, so every CI build
+# downloaded everything again and Maven Central answered 429. Only the build stage holds them; the image does not.
 COPY pom.xml .
-RUN --mount=type=cache,target=/root/.m2 mvn -B -q dependency:go-offline
+RUN mvn -B -q dependency:go-offline
 COPY src ./src
 # Tests run in CI (they need Docker for Testcontainers), not inside the image build.
-RUN --mount=type=cache,target=/root/.m2 mvn -B -q -DskipTests package && mv target/backend-*.jar /build/app.jar
+RUN mvn -B -q -DskipTests package && mv target/backend-*.jar /build/app.jar
 
 FROM eclipse-temurin:21-jre-alpine
 # OS security fixes published since the base image was built.
