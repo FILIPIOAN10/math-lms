@@ -1,0 +1,73 @@
+package ro.mathlms.e2e;
+
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.openqa.selenium.By;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.time.Duration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Lot 9 of the automated-tests plan: Monday's „Săptămâna lui …” email reaches the parent in Mailpit, with the link to
+ * the child's week, and a parent who switched „Rezumatul săptămânii pe email” off gets none (the bell still rings).
+ * The job only runs on Mondays at 08:00, so this needs a backend started with NOTIFY_WEEKLY_DIGEST=true and
+ * WEEKLY_DIGEST_CRON="0 * * * * *" (every minute) and runs only with -De2e.digest=true (docs/testing/e2e.md). Not
+ * part of the normal E2E stack: a digest every minute would add a bell to every other test's students.
+ */
+@Tag("slow")
+class WeeklyDigestE2eTest extends E2eBase {
+
+    private static final String STUDENT_PASSWORD = "TestRezumat1!";
+    private static final String PARENT_PASSWORD = "TestRezumat2!";
+
+    @BeforeEach
+    void needsTheDigestEveryMinute() {
+        assumeMailpit();
+        Assumptions.assumeTrue(Boolean.getBoolean("e2e.digest"),
+                "Digest test: start the backend with NOTIFY_WEEKLY_DIGEST=true WEEKLY_DIGEST_CRON='0 * * * * *', then -De2e.digest=true");
+    }
+
+    @Test
+    void theParentGetsTheWeekByEmailUnlessTheySwitchedItOff() throws InterruptedException {
+        // The job runs at second 0 of every minute and keeps a student's week once: everything below until the switch
+        // is off must happen between two runs, so it starts just after one.
+        Thread.sleep(((62 - java.time.LocalTime.now().getSecond()) % 60) * 1000L);
+        long stamp = System.nanoTime();
+        String child = "Elev Rezumat " + stamp;
+        String quietChild = "Elev Fara Email " + stamp;
+        String childEmail = freshEmail("rezelev");
+        String quietChildEmail = freshEmail("rezelev2");
+        String parentEmail = freshEmail("rezparinte");
+        String quietParentEmail = freshEmail("rezparinte2");
+        long classId = newStudent(child, childEmail, STUDENT_PASSWORD);
+        newClassmate(classId, quietChild, quietChildEmail, STUDENT_PASSWORD);
+        newParent(childEmail, "Parinte Rezumat " + stamp, parentEmail, PARENT_PASSWORD);
+        newParent(quietChildEmail, "Parinte Fara Email " + stamp, quietParentEmail, PARENT_PASSWORD);
+        signedIn(quietParentEmail, PARENT_PASSWORD).finishTour();
+
+        // The second parent switches the email off in Contul meu
+        login(quietParentEmail, PARENT_PASSWORD);
+        open("/account");
+        byTestId("digest-email-toggle").click();
+        wait.until(d -> !d.findElement(By.cssSelector("[data-testid='digest-email-toggle']")).isSelected());
+        logout();
+
+        // Within the next run of the job (every minute) + the outbox (5 s): the first parent's email
+        waitLong(() -> Mailbox.count(parentEmail, "/saptamana") > 0);
+        assertThat(Mailbox.linkTo(parentEmail, "/saptamana")).contains("/parent/children/");
+
+        // The bell rang for both parents, the email went to one
+        assertThat(signedIn(quietParentEmail, PARENT_PASSWORD).notificationTitles())
+                .anyMatch(t -> t.startsWith("Săptămâna lui " + quietChild));
+        assertThat(Mailbox.count(quietParentEmail, "/saptamana")).isZero();
+    }
+
+    /** Waits up to 2.5 minutes (two runs of the job) for {@code arrived}. */
+    private void waitLong(java.util.function.BooleanSupplier arrived) {
+        new WebDriverWait(driver, Duration.ofSeconds(150), Duration.ofSeconds(5)).until(d -> arrived.getAsBoolean());
+    }
+}

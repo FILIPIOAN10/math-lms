@@ -205,6 +205,16 @@ final class ApiSeeder {
         return attemptId;
     }
 
+    /** Student side: hands in an attempt started earlier (with {@link #startAttempt}). */
+    void submit(long attemptId) {
+        send("POST", "/api/quiz/attempts/" + attemptId + "/submit", Map.of());
+    }
+
+    /** The signed-in account's push preferences: {types: {RESULT_READY: true, ...}, quietFrom, quietTo}. */
+    JsonNode notificationPush() {
+        return send("GET", "/api/me/notification-push", null);
+    }
+
     /** A quiz for every student. */
     long createPublishedQuiz(String title) {
         return createPublishedQuiz(title, null);
