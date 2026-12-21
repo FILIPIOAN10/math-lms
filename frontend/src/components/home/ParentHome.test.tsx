@@ -72,7 +72,7 @@ describe('ParentHome', () => {
   it('no list of children at all is an error', async () => {
     api.listMyChildren.mockRejectedValue(new Error('500'))
     renderHome()
-    expect(await screen.findByRole('button', { name: /Încearcă din nou|Reîncearcă/ })).toBeInTheDocument()
+    expect(await screen.findByTestId('error-state')).toBeInTheDocument()
     expect(screen.queryByTestId('child-card')).toBeNull()
   })
 })

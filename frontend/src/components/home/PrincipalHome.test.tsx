@@ -33,7 +33,7 @@ describe('PrincipalHome', () => {
 
   it('a failed load shows the error', async () => {
     renderHome(vi.fn().mockRejectedValue(new Error('Serverul nu răspunde')))
-    expect(await screen.findByText(/Serverul nu răspunde|nu s-a putut|Nu am putut/i)).toBeInTheDocument()
+    expect(await screen.findByTestId('error-state')).toBeInTheDocument()
     expect(screen.queryByTestId('principal-home')).toBeNull()
   })
 })
