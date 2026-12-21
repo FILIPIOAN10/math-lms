@@ -2,7 +2,13 @@ package ro.mathlms.e2e;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.MultiFormatReader;
+import com.google.zxing.NotFoundException;
+import com.google.zxing.client.j2se.BufferedImageLuminanceSource;
+import com.google.zxing.common.HybridBinarizer;
 import org.openqa.selenium.By;
+import org.openqa.selenium.Keys;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chromium.ChromiumDriver;
@@ -10,7 +16,11 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.Select;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
+import javax.imageio.ImageIO;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -229,6 +239,222 @@ class ClassroomE2eTest extends E2eBase {
         assertThat(viaScan.getFirst().get("score").asInt() * 2).isEqualTo(max);
     }
 
+    @Test
+    void aLiveSessionSurvivesAReloadClosesWhenTheTimeIsUpReopensWithRAndEscCanBeTakenBack() {
+        long stamp = System.nanoTime();
+        String phone = "Elev Telefon " + stamp;
+        String silent = "Elev Tacut " + stamp;
+        String phoneEmail = freshEmail("livetel");
+        String silentEmail = freshEmail("livetacut");
+        String className = "E2E invitatie " + stamp;
+        long classId = signedIn(ADMIN, PASSWORD).createClass(className);
+        newClassmate(classId, phone, phoneEmail, STUDENT_PASSWORD);
+        newClassmate(classId, silent, silentEmail, STUDENT_PASSWORD);
+        String teacher = newTeacher(classId, "Profesor Live " + stamp, TEACHER_PASSWORD);
+        signedIn(phoneEmail, STUDENT_PASSWORD).finishTour();
+        ApiSeeder other = signedIn(silentEmail, STUDENT_PASSWORD);
+        other.finishTour();
+        String title = "E2E la clasa " + stamp + " · timp";
+        ApiSeeder author = signedIn(teacher, TEACHER_PASSWORD);
+        long quizId = author.createQuiz(title, classId, null, false, null);
+        author.addChoice(quizId, 0, "Cât face 4 + 4?", "8", "9", null);
+        author.addChoice(quizId, 1, "Cât face 5 + 5?", "10", "11", null);
+        author.publish(quizId);
+
+        // „Pornește la clasă” with 30 s per question; the projector's QR code is the join page with the code filled in
+        login(teacher, TEACHER_PASSWORD);
+        open("/admin/quizzes");
+        chooseFromMenu(title, "Pornește la clasă");
+        new Select(wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("live-class")))).selectByVisibleText(className);
+        driver.findElement(By.xpath("//label[normalize-space()='30 s']/input")).click();
+        clickText("Pornește");
+        String code = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.cssSelector("[data-testid='live-code']"))).getText().replaceAll("[^0-9]", "");
+        String joinLink = readQr(wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.cssSelector("img[alt='Cod QR pentru intrare']"))));
+        assertThat(joinLink).isEqualTo(BASE_URL + "/live?cod=" + code);
+
+        WebDriver phoneBrowser = createBrowser();
+        try {
+            // The phone follows the QR link: the code is already in the box
+            onPhone(phoneBrowser, () -> {
+                login(phoneEmail, STUDENT_PASSWORD);
+                driver.get(joinLink);
+                assertThat(wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("live-code")))
+                        .getAttribute("value")).isEqualTo(code);
+                clickText("Intră");
+                waitForText("Ai intrat. Așteaptă prima întrebare…");
+            });
+            other.joinLive(code);
+            wait.until(ExpectedConditions.textToBe(By.cssSelector("[data-testid='live-joined']"), "Au intrat: 2"));
+
+            // Space: the first question, with its countdown
+            pressKey(Keys.SPACE);
+            waitForText("Întrebarea 1 din 2");
+            wait.until(ExpectedConditions.textMatches(By.cssSelector("[data-testid='live-answered']"), java.util.regex.Pattern.compile("0/2 au răspuns\\s*\\d+ s")));
+
+            // The phone answers, then F5: still in the session, the answer kept, the buttons locked
+            onPhone(phoneBrowser, () -> {
+                wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                        "//*[@data-testid='live-player']//button[.//*[normalize-space()='8']]"))).click();
+                wait.until(ExpectedConditions.textToBe(By.cssSelector("[data-testid='live-feedback']"), "Răspuns trimis ✓"));
+                driver.navigate().refresh();
+                wait.until(ExpectedConditions.textToBe(By.cssSelector("[data-testid='live-feedback']"), "Răspuns trimis ✓"));
+                assertThat(bodyText()).contains("Cât face 4 + 4?", "întrebarea 1 din 2");
+                assertThat(driver.findElements(By.cssSelector("[data-testid='live-player'] button")))
+                        .allMatch(b -> !b.isEnabled());
+            });
+
+            // Only one of two answered: nothing moves until the 30 s are up, then the results go up by themselves
+            wait.until(ExpectedConditions.textToBePresentInElementLocated(
+                    By.cssSelector("[data-testid='live-answered']"), "1/2 au răspuns"));
+            new WebDriverWait(driver, Duration.ofSeconds(45)).until(ExpectedConditions.textToBePresentInElementLocated(
+                    By.cssSelector("[data-testid='live-answered']"), "1 corecte"));
+            onPhone(phoneBrowser, () -> wait.until(ExpectedConditions.textToBe(
+                    By.cssSelector("[data-testid='live-feedback']"), "Corect!")));
+
+            // R before the next question comes (5 s): „Mai discutăm” opens the same question again, the answers stay
+            pressKey("r");
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//button[normalize-space()='Arată rezultatele (Space)']")));
+            assertThat(driver.findElements(By.cssSelector("[data-testid='live-next']"))).isEmpty();
+            assertThat(bodyText()).contains("Întrebarea 1 din 2");
+            assertThat(byTestId("live-answered").getText()).startsWith("1/2 au răspuns");
+            onPhone(phoneBrowser, () -> wait.until(ExpectedConditions.textToBe(
+                    By.cssSelector("[data-testid='live-feedback']"), "Răspuns trimis ✓")));
+
+            // Esc asks first; „Anulează” leaves the session running, with the keys working again
+            pressKey(Keys.ESCAPE);
+            wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//button[normalize-space()='Anulează']"))).click();
+            wait.until(ExpectedConditions.invisibilityOfElementLocated(By.cssSelector("[data-testid='confirm-yes']")));
+            assertThat(driver.findElements(By.cssSelector("[data-testid='live-report']"))).isEmpty();
+            pressKey(Keys.SPACE);
+            wait.until(ExpectedConditions.textToBePresentInElementLocated(
+                    By.cssSelector("[data-testid='live-answered']"), "1 corecte"));
+
+            // Esc again, „Încheie” this time: the report, the silent student with nothing right
+            pressKey(Keys.ESCAPE);
+            wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("[data-testid='confirm-yes']"))).click();
+            WebElement report = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                    By.cssSelector("[data-testid='live-report']")));
+            wait.until(ExpectedConditions.textToBePresentInElement(report, "Pe elevi"));
+            assertThat(row(report, phone)).endsWith("1/2");
+            onPhone(phoneBrowser, () -> waitForText("Sesiunea s-a încheiat. Mulțumim!"));
+        } finally {
+            phoneBrowser.quit();
+        }
+    }
+
+    @Test
+    void aPaperWithAnOpenProblemTakesAPhotoFromThePhoneIsGradedFromTheScanPageAndAnotherClassesQrIsRefused()
+            throws IOException {
+        long stamp = System.nanoTime();
+        String student = "Elev Poza " + stamp;
+        String outsider = "Elev Alta Clasa " + stamp;
+        String studentEmail = freshEmail("hartiepoza");
+        String outsiderEmail = freshEmail("hartiealta");
+        String className = "E2E invitatie " + stamp;
+        ApiSeeder admin = signedIn(ADMIN, PASSWORD);
+        long classId = admin.createClass(className);
+        long otherClassId = admin.createClass("E2E invitatie " + (stamp + 1));
+        newClassmate(classId, student, studentEmail, STUDENT_PASSWORD);
+        newClassmate(otherClassId, outsider, outsiderEmail, STUDENT_PASSWORD);
+        String teacher = newTeacher(classId, "Profesor Poza " + stamp, TEACHER_PASSWORD);
+        signedIn(studentEmail, STUDENT_PASSWORD).finishTour();
+        signedIn(outsiderEmail, STUDENT_PASSWORD).finishTour();
+        String title = "E2E la clasa " + stamp + " · problema";
+        ApiSeeder author = signedIn(teacher, TEACHER_PASSWORD);
+        long quizId = author.createQuiz(title, classId, null, false, null);
+        author.addChoice(quizId, 0, "Cât face 9 + 1?", "10", "11", null);
+        author.addOpen(quizId, 1, "Rezolvă ecuația 2x = 8.", 5);
+        author.publish(quizId);
+
+        // One variant; the sheet's QR code is the hand-in link of this printing
+        login(teacher, TEACHER_PASSWORD);
+        noPrintDialog(driver);
+        open("/admin/quizzes");
+        chooseFromMenu(title, "Tipărește");
+        new Select(wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("print-class")))).selectByVisibleText(className);
+        clickText("Pregătește foile");
+        String sheets = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.xpath("//a[normalize-space()='Deschide foile pentru tipar']"))).getAttribute("href");
+        String baremPage = driver.findElement(By.xpath("//a[normalize-space()='Deschide baremul']")).getAttribute("href");
+        String scanPage = driver.findElement(By.xpath("//a[normalize-space()='Scanez lucrările clasei']")).getAttribute("href");
+        long printId = Long.parseLong(scanPage.replaceAll(".*/admin/tipar/(\\d+)/scanare$", "$1"));
+        driver.get(baremPage);
+        String rightLetter = wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector(
+                "[data-testid='variant-A'] [data-testid='barem-letter'] b"))).getText().replace(")", "").trim();
+        driver.get(sheets);
+        WebElement qr = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.cssSelector("[data-testid='variant-A'] img[alt='Cod QR pentru varianta A']")));
+        String qrLink = readQr(qr);
+        assertThat(qrLink).isEqualTo(BASE_URL + "/p/" + author.printToken(printId) + "/A");
+
+        WebDriver phoneBrowser = createBrowser();
+        try {
+            // A student of another class scans it: refused, nothing to fill in
+            onPhone(phoneBrowser, () -> {
+                login(outsiderEmail, STUDENT_PASSWORD);
+                driver.get(qrLink);
+                waitForText("Codul nu se potrivește cu un test al clasei tale.");
+                assertThat(driver.findElements(By.cssSelector("[data-testid='paper-photo-input']"))).isEmpty();
+                logout();
+            });
+
+            // The student: a photo of the page from the phone, the grilă letter, „Trimite lucrarea”
+            onPhone(phoneBrowser, () -> {
+                login(studentEmail, STUDENT_PASSWORD);
+                driver.get(qrLink);
+                wait.until(ExpectedConditions.textToBePresentInElementLocated(By.cssSelector("[data-testid='paper-title']"), title));
+                WebElement hand = driver.findElement(By.xpath("//button[normalize-space()='Trimite lucrarea']"));
+                assertThat(hand.isEnabled()).as("no page photographed yet").isFalse();
+                try {
+                    driver.findElement(By.cssSelector("[data-testid='paper-photo-input']"))
+                            .sendKeys(samplePng().toAbsolutePath().toString());
+                } catch (IOException e) {
+                    throw new IllegalStateException(e);
+                }
+                // the phone checks the photo first; a drawing this plain may be held back as unreadable
+                wait.until(d -> !d.findElements(By.cssSelector("[data-testid='paper-photo-problem']")).isEmpty()
+                        || byTestId("paper-pages").getText().equals("O pagină încărcată."));
+                if (!driver.findElements(By.cssSelector("[data-testid='paper-photo-problem']")).isEmpty()) {
+                    clickText("Trimite-o oricum");
+                }
+                wait.until(ExpectedConditions.textToBe(By.cssSelector("[data-testid='paper-pages']"), "O pagină încărcată."));
+                assertThat(driver.findElements(By.cssSelector("img[alt='Pagina 1']"))).hasSize(1);
+                WebElement right = wait.until(ExpectedConditions.numberOfElementsToBe(
+                        By.cssSelector("[data-testid='paper-choice'] [role='radio']"), 2)).stream()
+                        .filter(b -> b.getText().trim().equalsIgnoreCase(rightLetter))
+                        .findFirst().orElse(null);
+                assertThat(right).isNotNull();
+                right.click();
+                wait.until(ExpectedConditions.attributeToBe(right, "aria-checked", "true"));
+                clickText("Trimite lucrarea");
+                wait.until(ExpectedConditions.textToBe(By.cssSelector("[data-testid='paper-done']"),
+                        "Lucrarea a fost trimisă. Profesorul o corectează."));
+            });
+        } finally {
+            phoneBrowser.quit();
+        }
+
+        // The teacher: „Corectează” from the scanning page opens that paper, with the photo next to the problem
+        driver.get(scanPage);
+        waitForText("1 din 1 lucrări trimise");
+        driver.get(rosterRow(student).findElement(By.xpath(".//a[normalize-space()='Corectează']")).getAttribute("href"));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector(
+                "img[alt='Rezolvarea trimisă de elev, pagina 1 din 1']")));
+        GradingPage grading = new GradingPage(driver, wait);
+        grading.givePoints(3);
+        grading.finalizeGrade();
+
+        // The student's „Testele mele”: 5 + 3 of 10 p → nota 8,20
+        logout();
+        login(studentEmail, STUDENT_PASSWORD);
+        open("/quizzes");
+        WebElement grade = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
+                "//*[@data-testid='quiz-card'][contains(normalize-space(.), '" + title + "')]//*[@data-testid='quiz-grade']")));
+        assertThat(grade.getText()).contains("8,20");
+    }
+
     // --- data ---
 
     private static Map<String, Object> numeric(int position, String statement, String answer) {
@@ -254,6 +480,24 @@ class ClassroomE2eTest extends E2eBase {
         } finally {
             driver = projector;
             wait = projectorWait;
+        }
+    }
+
+    /** Sends a key to the page, as the teacher's keyboard does (the projector listens on the window). */
+    private void pressKey(CharSequence key) {
+        driver.findElement(By.tagName("body")).sendKeys(key);
+    }
+
+    /** The text of a QR code the page drew (a data: image). */
+    private static String readQr(WebElement image) {
+        String src = image.getAttribute("src");
+        assertThat(src).startsWith("data:image/png;base64,");
+        try {
+            var picture = ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(src.substring(src.indexOf(',') + 1))));
+            return new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(new BufferedImageLuminanceSource(picture))))
+                    .getText();
+        } catch (IOException | NotFoundException e) {
+            throw new AssertionError("not a readable QR code", e);
         }
     }
 

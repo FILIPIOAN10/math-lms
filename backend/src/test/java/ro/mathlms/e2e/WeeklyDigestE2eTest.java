@@ -34,8 +34,32 @@ class WeeklyDigestE2eTest extends E2eBase {
     @Test
     void theParentGetsTheWeekByEmailUnlessTheySwitchedItOff() throws InterruptedException {
         // The job runs at second 0 of every minute and keeps a student's week once: everything below until the switch
-        // is off must happen between two runs, so it starts just after one.
-        Thread.sleep(((62 - java.time.LocalTime.now().getSecond()) % 60) * 1000L);
+        // is off must happen between two runs. It starts just after one; if the setup still crossed the next run (a
+        // slow machine), that week was already sent with the email on, so it starts again with new accounts.
+        Setup s = null;
+        for (int tries = 0; tries < 3 && s == null; tries++) {
+            Thread.sleep(((62 - java.time.LocalTime.now().getSecond()) % 60) * 1000L);
+            long minute = java.time.Instant.now().getEpochSecond() / 60;
+            Setup attempt = setUp();
+            if (java.time.Instant.now().getEpochSecond() / 60 == minute) s = attempt;
+        }
+        assertThat(s).as("the setup never fit between two runs of the digest job").isNotNull();
+        String parentEmail = s.parentEmail(), quietParentEmail = s.quietParentEmail(), quietChild = s.quietChild();
+
+        // Within the next run of the job (every minute) + the outbox (5 s): the first parent's email
+        waitLong(() -> Mailbox.count(parentEmail, "/saptamana") > 0);
+        assertThat(Mailbox.linkTo(parentEmail, "/saptamana")).contains("/parent/children/");
+
+        // The bell rang for both parents, the email went to one
+        assertThat(signedIn(quietParentEmail, PARENT_PASSWORD).notificationTitles())
+                .anyMatch(t -> t.startsWith("Săptămâna lui " + quietChild));
+        assertThat(Mailbox.count(quietParentEmail, "/saptamana")).isZero();
+    }
+
+    private record Setup(String parentEmail, String quietParentEmail, String quietChild) {}
+
+    /** Two children with a parent each; the second parent switches „Rezumatul săptămânii pe email” off in Contul meu. */
+    private Setup setUp() {
         long stamp = System.nanoTime();
         String child = "Elev Rezumat " + stamp;
         String quietChild = "Elev Fara Email " + stamp;
@@ -49,21 +73,12 @@ class WeeklyDigestE2eTest extends E2eBase {
         newParent(quietChildEmail, "Parinte Fara Email " + stamp, quietParentEmail, PARENT_PASSWORD);
         signedIn(quietParentEmail, PARENT_PASSWORD).finishTour();
 
-        // The second parent switches the email off in Contul meu
         login(quietParentEmail, PARENT_PASSWORD);
         open("/account");
         byTestId("digest-email-toggle").click();
         wait.until(d -> !d.findElement(By.cssSelector("[data-testid='digest-email-toggle']")).isSelected());
         logout();
-
-        // Within the next run of the job (every minute) + the outbox (5 s): the first parent's email
-        waitLong(() -> Mailbox.count(parentEmail, "/saptamana") > 0);
-        assertThat(Mailbox.linkTo(parentEmail, "/saptamana")).contains("/parent/children/");
-
-        // The bell rang for both parents, the email went to one
-        assertThat(signedIn(quietParentEmail, PARENT_PASSWORD).notificationTitles())
-                .anyMatch(t -> t.startsWith("Săptămâna lui " + quietChild));
-        assertThat(Mailbox.count(quietParentEmail, "/saptamana")).isZero();
+        return new Setup(parentEmail, quietParentEmail, quietChild);
     }
 
     /** Waits up to 2.5 minutes (two runs of the job) for {@code arrived}. */

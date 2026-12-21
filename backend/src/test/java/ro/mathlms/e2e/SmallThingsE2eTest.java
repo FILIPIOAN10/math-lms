@@ -249,8 +249,9 @@ class SmallThingsE2eTest extends E2eBase {
         // A student's page, from the list
         driver.findElement(By.xpath("//a[normalize-space()='" + one + "']")).click();
         wait.until(ExpectedConditions.urlMatches("/admin/students/\\d+$"));
-        waitForText(one);
-        assertThat(bodyText()).contains(classA);
+        // The name is still on screen from the list until the page loads: wait for the page's own "Clase" box
+        wait.until(ExpectedConditions.textToBePresentInElementLocated(By.cssSelector("[data-testid='student-about']"), classA));
+        assertThat(bodyText()).contains(one);
 
         // Ctrl+K: the third student by name, Enter → their page
         driver.findElement(By.tagName("body")).sendKeys(Keys.chord(Keys.CONTROL, "k"));

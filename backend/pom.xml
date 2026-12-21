@@ -253,6 +253,13 @@
 			<artifactId>selenium-java</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- E2E: reads the QR codes the app draws (the paper sheets, the live projector) -->
+		<dependency>
+			<groupId>com.google.zxing</groupId>
+			<artifactId>javase</artifactId>
+			<version>3.5.3</version>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
 
 	<build>

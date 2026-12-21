@@ -7,7 +7,7 @@ Ce s-a adăugat după planul „Teste automate pentru math-lms, gata de pus în 
 Numărul de teste de mai jos = cazurile scrise în cod (`it`/`test`/`@Test`); un `it.each` se numără o dată, deși rulează
 de mai multe ori.
 
-## Commituri (pe `main`, local, **nepush-uite**)
+## Commituri (pe `main`, push-uite pe 2026-12-21)
 
 | Commit | Lot | Ce conține |
 |---|---|---|
@@ -21,6 +21,7 @@ de mai multe ori.
 | `4ce626f` | 8 | backend integrare: 5 clase (23) |
 | `812cd12` | 9 | Selenium: 5 scenarii |
 | `0fb303a` | 10 + 11 | tutor pytest (34) + workflow `e2e-smoke.yml` |
+| (runda 2) | review | E2E de noapte reparat, rapoarte la eșec, rezumat fără grabă, La clasă: 2 scenarii noi (vezi mai jos) |
 
 ## Ce verifică fiecare fișier și dacă a rulat
 
@@ -132,13 +133,46 @@ Datele E2E au fost șterse după rulare cu `deploy/dev-cleanup-e2e.sql` (titluri
 ### Lotul 11 – CI
 - `.github/workflows/e2e-smoke.yml` – la fiecare push pe `main`: același stack de producție ca `e2e.yml`, dar rulează
   doar `LoginE2eTest` + `QuizFlowE2eTest` (login; elevul dă testul cu poză, profesorul corectează, elevul vede nota).
-  **Nu a rulat încă** (rulează la primul push). Tot construiește imaginile, deci durează câteva minute; suita
-  completă rămâne în `e2e.yml` (noaptea și la tag-uri).
+  A trecut la primul push (`8048554`, 3 min 37 s). Tot construiește imaginile; suita completă rămâne în `e2e.yml`
+  (noaptea și la tag-uri).
+- Ambele workflow-uri E2E încarcă acum `backend/target/surefire-reports/` ca artefact (`e2e-surefire-reports`, 14
+  zile) când pică, ca să se vadă testul și mesajul fără drepturi de admin pe loguri.
+
+## Runda 2 (după review, 2026-12-21)
+
+**E2E-ul de noapte pica de 4 nopți, din două motive diferite:**
+- 18–20 dec: `LoginPageE2eTest` (meniul elevului). Era deja reparat de `6c958b7` (20 dec, după rularea din noaptea
+  aceea).
+- 21 dec: `SmallThingsE2eTest.theStudentListIsFiltered…:253`. Era o cursă: după click pe numele elevului din listă,
+  `waitForText(nume)` trecea imediat (numele era încă pe ecran din listă), iar pagina elevului nu se încărcase, deci
+  clasa lipsea. Testul așteaptă acum caseta „Clase” a paginii elevului (`student-about`). Nu e bug în aplicație.
+
+**`WeeklyDigestE2eTest`:** dacă pregătirea datelor trece de următoarea rulare a jobului (secunda 0), testul o ia de la
+capăt cu conturi noi (de cel mult 3 ori), în loc să pice la întâmplare.
+
+**`ClassroomE2eTest`, 2 scenarii noi (pașii lipsă din ghid):**
+- Live: QR-ul proiectorului, citit cu ZXing, e `/live?cod=<cod>`, iar pe telefon codul e deja completat. Telefonul
+  răspunde, dă F5 și rămâne în sesiune, cu răspunsul păstrat și butoanele blocate. Răspunde doar un elev din doi,
+  deci nimic nu se mișcă până expiră cele 30 s; apoi rezultatele apar singure și telefonul vede „Corect!”. R („Mai
+  discutăm”) redeschide aceeași întrebare și răspunsurile rămân. Esc → „Anulează” lasă sesiunea pornită și tastele
+  merg din nou. Esc → „Încheie” duce la raport.
+- Hârtie: QR-ul foii e linkul de predare al tipăririi. Un elev din altă clasă care îl scanează primește „Codul nu se
+  potrivește cu un test al clasei tale.” Elevul clasei face poza de pe telefon („Trimite lucrarea” e blocat până
+  atunci), bifează grila și trimite. Profesorul apasă „Corectează” din pagina de scanare, vede poza lângă problemă,
+  dă 3 p și finalizează. Elevul vede în „Testele mele” nota 8,20.
+- Dependență nouă, doar pentru teste: `com.google.zxing:javase` 3.5.3 (citește QR-urile).
+
+Rulate local, toate verzi: `ClassroomE2eTest` (4), `SmallThingsE2eTest` (5), `WeeklyDigestE2eTest` (1, opt-in).
+
+**Decizie deschisă, nu bug:** `GradingListenersIntegrationTest.aFailingGradedListenerRollsBack…` fixează
+comportamentul de acum. Listener-ii (clopoțelul, caietul de greșeli) rulează în tranzacția predării sau a notei, deci
+o eroare într-unul anulează predarea. E consecvent cu regula „în aceeași tranzacție” din proiect, dar dacă vrei ca un
+elev să nu-și piardă lucrarea din cauza unei notificări, aplicația trebuie schimbată (listener după commit sau prin
+outbox). Abia atunci testul s-ar inversa. N-am schimbat codul aplicației.
 
 ## Ce n-a rulat
 - Suita completă de backend: am rulat fiecare clasă nouă, nu toată suita (regula din AGENTS.md).
-- Suita completă E2E: am rulat doar cele 5 clase noi.
-- `e2e-smoke.yml` în GitHub Actions.
+- Suita completă E2E: am rulat doar clasele noi sau schimbate. Următoarea rulare de noapte o verifică.
 
 ## Buguri găsite
 Niciun bug real în aplicație. Diferențe față de ce presupunea planul (nu sunt buguri):
