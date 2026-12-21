@@ -63,7 +63,10 @@ Tailwind CSS 4 · KaTeX + MathLive · Python 3.13 (FastAPI, LangChain) · Gemini
 - Multiple-choice, numeric and open questions with points, marking schemes, up to 5 progressive hints,
   figures and tables. Shuffled questions and options, retakes, extra time for individual students.
 - EN exam format: *SUBIECTUL I / II / III*, requirements a)/b) with their own points, and each question linked to one
-  of the [25 EN chapters](docs/EN-capitole.md). Full EN mock papers can be generated from the question bank.
+  of the [25 EN chapters](docs/EN-capitole.md).
+- **Simulare EN:** one button gives the student a 120-minute mock paper drawn from the question bank, like the real
+  exam. It stays out of the class's tests and homework, and the teacher reads it on the student's page under
+  „Simulări EN”.
 - **Import with AI** (off by default): photograph textbook pages or upload an EN paper as a PDF. The pages are read in
   batches in the background, figures are cropped out as images, and the result is a **draft** the teacher reviews
   before anything is saved. The marking scheme can be read from a photo too.
@@ -83,6 +86,11 @@ Tailwind CSS 4 · KaTeX + MathLive · Python 3.13 (FastAPI, LangChain) · Gemini
   (Server-Sent Events).
 - Statistics per test and per student, option analysis that flags a suspect answer key, a class gradebook exported
   to Excel, CSV or PDF, and printable progress reports.
+- **Typical mistakes:** a catalogue of the misconceptions behind wrong options. The teacher tags a wrong answer with
+  one while grading, and sees a class map of who makes which mistake, with catch-up homework for them. Only test
+  papers count, never practice.
+- **„Cât de bine o știi?”:** on untimed tests the student taps how sure they are of each answer, and the teacher's
+  statistics show it per option (a confident wrong answer is the one to talk about).
 - **"Test asemănător":** from a graded paper, a follow-up test for that one student with a similar unseen question for
   each one they lost points on, then a question-by-question comparison of the two papers. Search, not AI.
 
@@ -91,7 +99,8 @@ Tailwind CSS 4 · KaTeX + MathLive · Python 3.13 (FastAPI, LangChain) · Gemini
   (Leitner boxes 1–5) with a streak.
 - **EN target and study plan:** the student picks a target grade, and a weekly plan is worked out from their own
   answers (chapters that raise the estimate most, then lesson → practice → mini test, then mock papers near the exam).
-  The estimate is tracked day by day against the target. No AI involved.
+  The estimate is tracked day by day against the target. A plan step is ticked only on answers the server checked.
+  No AI involved.
 - "La ce stau prost?": the three weakest chapters from their data. Badges, a daily goal and a class leaderboard.
 - An optional AI tutor ("Nu înțeleg…", "De ce am greșit?", "Dă-mi una asemănătoare") that answers from the
   teacher's lessons and textbooks, with daily limits. Explanations of wrong options are shown only once the teacher
@@ -118,7 +127,7 @@ flowchart LR
   B["Browser / PWA<br/>React 19 + Vite"] -->|"HTTPS"| C["TLS proxy<br/>(Caddy)"]
   C --> N["nginx<br/>SPA + /api proxy"]
   N --> S["Spring Boot 4.1<br/>REST API + SSE"]
-  S --> P[("PostgreSQL 16 + pgvector<br/>Flyway V1–V113")]
+  S --> P[("PostgreSQL 16 + pgvector<br/>Flyway V1–V121")]
   S --> R[("Redis 7<br/>refresh sessions · cache · rate limits")]
   S --> F[("Files<br/>local disk or S3")]
   S -->|"outbox"| M["Email (SMTP) · Web push"]
@@ -128,9 +137,11 @@ flowchart LR
 ```
 
 **Backend** (`backend/`, package `ro.mathlms`) is a modular monolith with one package per domain: `quiz`, `grading`,
-`assignment`, `mastery`, `review`, `studyplan`, `ingest`, `live`, `paper`, `messaging`, `gdpr`, `audit` and about 30 more.
-Controllers return DTOs, services own the transactions, and Spring Data repositories sit underneath. Flyway owns the
-schema (113 migrations); JPA only validates it.
+`assignment`, `mastery`, `review`, `studyplan`, `simulation`, `misconception`, `ingest`, `live`, `paper`, `messaging`,
+`gdpr`, `audit` and more (46 packages in all). Controllers return DTOs, services own the transactions, and Spring Data
+repositories sit underneath. Flyway owns the schema (121 migrations); JPA only validates it. Domain events (a paper
+handed in, a paper graded) reach their listeners inside the same transaction, so a failing side effect rolls the
+change back with it.
 
 **Authentication:** a JWT access token in an HttpOnly cookie, refresh tokens rotated and stored in Redis (one session
 per device), double-submit CSRF, BCrypt, Google OAuth2, TOTP two-factor, separate keys per token type, and
@@ -146,8 +157,9 @@ digest, daily EN estimates, notification clean-up) share one thread pool.
 switch and a daily per-teacher limit, and nothing an AI produces reaches a student before a teacher has reviewed it.
 The import has a fake reader, so development needs no API key.
 
-**Frontend** (`frontend/`): React 19 + TypeScript, react-router 7, Tailwind CSS 4 with Base UI components and one theme
-file (`src/index.css`), KaTeX, MathLive, pdf.js for PDF uploads, and a hand-written service worker that never caches
+**Frontend** (`frontend/`): React 19 + TypeScript (strict), react-router 7, TanStack Query for every server read (one
+cache with domain keys, invalidated after each change), Tailwind CSS 4 with Base UI components and one theme file
+(`src/index.css`), KaTeX, MathLive, pdf.js for PDF uploads, and a hand-written service worker that never caches
 `/api`. Server calls live in `src/lib/api/<domain>.ts`.
 
 **Tutor** (`tutor/`): a Python service (FastAPI, LangChain, Gemini) that indexes lessons and grades 5–8 textbooks into
@@ -193,10 +205,13 @@ by default; `backend/.env.example` explains each one.
 
 | Layer | Tools | Size |
 |---|---|---|
-| Backend unit + integration | JUnit 5, Mockito, AssertJ, Spring Boot Test, **Testcontainers** (real Postgres + Redis) | ~2,000 tests |
-| Frontend | Vitest, Testing Library | ~1,550 tests |
-| End to end | Selenium in Chrome against the production stack, Mailpit for emails (`@Tag("e2e")`) | ~60 tests |
-| Tutor | pytest, plus an answer-quality evaluation set | ~320 tests |
+| Backend unit + integration | JUnit 5, Mockito, AssertJ, Spring Boot Test, **Testcontainers** (real Postgres + Redis) | ~2,250 tests |
+| Frontend | Vitest, Testing Library, axe-core for accessibility | ~2,100 tests |
+| End to end | Selenium in Chrome against the production stack, Mailpit for emails (`@Tag("e2e")`) | ~100 tests in 42 classes |
+| Tutor | pytest, plus an answer-quality evaluation set | ~475 tests |
+
+Coverage gates: JaCoCo on the backend, and Vitest thresholds on the frontend (currently about 81 % of statements and
+83 % of branches).
 
 ```bash
 cd backend  && ./mvnw verify              # unit + integration, needs Docker; JaCoCo report
@@ -204,8 +219,11 @@ cd frontend && npm run lint && npm test
 cd tutor    && uv run pytest
 ```
 
-How to run the E2E suite: [`docs/testing/e2e.md`](docs/testing/e2e.md). A manual test script per feature:
-[`docs/testing/manual.md`](docs/testing/manual.md) (index: [`docs/TESTING.md`](docs/TESTING.md)).
+How to run the E2E suite: [`docs/testing/e2e.md`](docs/testing/e2e.md). Two E2E tests need extra server switches and
+run only on request: the AI grading proposal (`-De2e.aiGrading=true`, with the fake grader) and the weekly digest
+email (`-De2e.digest=true`). A manual test script per feature: [`docs/testing/manual.md`](docs/testing/manual.md)
+(index: [`docs/TESTING.md`](docs/TESTING.md)). The tests added in December 2026 are listed in
+[`TESTE-NOI.md`](TESTE-NOI.md).
 
 ---
 
@@ -217,15 +235,21 @@ GitHub Actions (`.github/workflows/`):
 |---|---|---|
 | `ci.yml` | every push and PR | backend `mvn verify` with Testcontainers + JaCoCo; frontend lint, Vitest, build; tutor pytest; gitleaks; Trivy + dependency review; Docker builds |
 | `codeql.yml` | push, PR, weekly | CodeQL static analysis |
-| `e2e.yml` | manual | builds the images and runs the Selenium suite against `docker-compose.prod.yml` |
+| `e2e-smoke.yml` | every push to `main` | the same stack as `e2e.yml`, running only sign-in and the core loop (take a test, grade it, see the grade) |
+| `e2e.yml` | nightly, `v*` tags, manual | builds the images and runs the whole Selenium suite against `docker-compose.prod.yml` + Mailpit |
+| `build-push.yml` | called by `deploy.yml`, manual | builds the images and pushes them to GHCR |
 | `deploy.yml` | a `v*` tag | builds the backend, frontend and tutor images, pushes them to GHCR, scans them with Trivy, deploys over SSH |
 | `trivy-production-weekly.yml` | weekly | scans the images running in production |
 | `restore-test.yml` | monthly | restores the latest encrypted off-server backup to prove it works |
 
 Production is one server running `docker-compose.prod.yml` (PostgreSQL, Redis, backend, tutor, nginx, Prometheus,
-Alertmanager, Grafana) behind a TLS proxy. Secrets come from a parameter store, uploads can live in S3, and backups
-are encrypted and copied off the server. [`docs/DEPLOY.md`](docs/DEPLOY.md) covers server setup, secrets, backups and
-rollback (`deploy/`).
+Alertmanager, Grafana) behind a TLS proxy. Secrets live in `.env.prod` on the server and in GitHub environment
+secrets, uploads can live in S3, and backups are encrypted with age and copied to S3-compatible storage off the
+server. [`docs/DEPLOY.md`](docs/DEPLOY.md) covers server setup, secrets, backups and rollback (`deploy/`).
+
+The app ran on AWS EC2 until December 2026 (last release `v0.30.11`). It is moving to a cheaper VPS:
+[`docs/MIGRARE-CONTABO.md`](docs/MIGRARE-CONTABO.md) has the steps (and
+[`docs/MIGRARE-DIGITALOCEAN.md`](docs/MIGRARE-DIGITALOCEAN.md) the DigitalOcean variant).
 
 ---
 
@@ -247,6 +271,9 @@ ROADMAP.md    backlog and history
 Most documents are in Romanian.
 
 - [docs/TESTING.md](docs/TESTING.md): running the stack, test accounts, automated tests, and a manual test per feature
+- [TESTE-NOI.md](TESTE-NOI.md): the automated tests added in December 2026, what each one checks
+- [docs/GHID-MODIFICARI.md](docs/GHID-MODIFICARI.md): from a change on your computer to the live site
+- [docs/MIGRARE-TANSTACK-QUERY.md](docs/MIGRARE-TANSTACK-QUERY.md): how the frontend moved to TanStack Query, and its rules
 - [docs/DEPLOY.md](docs/DEPLOY.md): production deployment, backups, S3, AI providers, the tutor
 - [docs/SECRETS.md](docs/SECRETS.md): which secrets exist and where they live
 - [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md): the security audit and its fixes
