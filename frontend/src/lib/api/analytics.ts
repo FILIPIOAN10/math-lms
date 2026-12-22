@@ -1,6 +1,8 @@
 import { type AccountStatus, apiFetch, postJson, putJson } from './client'
 import type { AttemptMode, OfferedQuiz, QuizDetail, QuizItemType, QuizSummary, RetakeBlock } from './quizzes'
-import type { AnswerFeedback, AttemptResultViewDto, Confidence, ChapterMastery, HintDto, MyAttemptDto, ProgressPointDto, ReviewStatus, StartedAttemptDto, SubmitResultDto } from './student'
+import type { AnswerFeedback, AttemptResultViewDto, HintDto, MyAttemptDto, ProgressPointDto, StartedAttemptDto, SubmitResultDto } from './attempts'
+import type { Confidence, ReviewStatus } from './review'
+import type { ChapterMastery } from './mastery'
 import type { StudentAssignment } from './homework'
 import type { TutorLessonLink } from './tutor'
 

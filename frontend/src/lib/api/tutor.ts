@@ -1,5 +1,5 @@
 import { apiFetch, postJson, putJson } from './client'
-import type { ChapterPracticeResult, ReviewQuestion } from './student'
+import type { ChapterPracticeResult, ReviewQuestion } from './review'
 
 // ---------- Tutor: hints written from the EN chapter pages ----------
 

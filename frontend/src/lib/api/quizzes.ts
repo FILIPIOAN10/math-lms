@@ -1,5 +1,5 @@
 import { apiFetch, del, postJson, putJson } from './client'
-import type { QuizAttemptStatus } from './student'
+import type { QuizAttemptStatus } from './attempts'
 import type { EnChapterLink } from './enChapters'
 import type { AnswerPhotos } from './analytics'
 
@@ -446,4 +446,48 @@ export async function choosePaperOptionAsTeacher(attemptId: number, itemId: numb
 
 export async function submitPaperAsTeacher(attemptId: number): Promise<void> {
   await apiFetch(`/admin/prints/attempts/${attemptId}/submit`, { method: 'POST' })
+}
+
+// ---------- The teacher's test list and editor actions ----------
+
+/** The numbers on a row of the teacher's test list; `average` and `dueAt` are null until there is one. */
+export interface QuizListSummary {
+  quizId: number
+  questions: number
+  papers: number
+  average: number | null
+  dueAt: string | null
+  /** Questions whose marked answer the strongest students disagree with (0 = nothing to check). */
+  toCheck: number
+}
+
+export async function listQuizSummaries(): Promise<QuizListSummary[]> {
+  const response = await apiFetch('/admin/quizzes/summary')
+  return response.json()
+}
+
+export async function listQuizzes(): Promise<QuizSummary[]> {
+  const response = await apiFetch('/admin/quizzes')
+  return response.json()
+}
+
+/** One place up or down, inside the question's section. */
+export async function moveQuizItem(itemId: number, up: boolean): Promise<void> {
+  await postJson(`/admin/quiz-items/${itemId}/move?up=${up}`, {})
+}
+
+/** A copy of the question, right under it. */
+export async function duplicateQuizItem(itemId: number): Promise<void> {
+  await postJson(`/admin/quiz-items/${itemId}/copy`, {})
+}
+
+/** What unpublishing a quiz would interrupt, counted now. */
+export interface QuizActivity {
+  studentsWriting: number
+  homeworkClasses: number
+}
+
+export async function getQuizActivity(quizId: number): Promise<QuizActivity> {
+  const response = await apiFetch(`/admin/quizzes/${quizId}/activity`)
+  return response.json()
 }

@@ -1,6 +1,6 @@
 import { apiFetch, del, postJson, putJson } from './client'
 import type { AiImportStatus, GradedPart, ItemInput, QuizItemDto, QuizItemType, QuizSummary } from './quizzes'
-import type { QuizAttemptStatus } from './student'
+import type { QuizAttemptStatus } from './attempts'
 import type { TutorLessonLink } from './tutor'
 import type { QuizInput } from './analytics'
 
