@@ -33,6 +33,7 @@ import ro.mathlms.quiz.ItemResponseRepository;
 import ro.mathlms.quiz.QuestionNumbers;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAdminService;
+import ro.mathlms.quiz.QuizSettings;
 import ro.mathlms.quiz.QuizAttempt;
 import ro.mathlms.quiz.QuizAttemptRepository;
 import ro.mathlms.quiz.QuizAttemptStatus;
@@ -436,10 +437,10 @@ public class FollowUpTestService {
         Long classId = classFor(attempt);
         String source = attempt.getQuiz().getTitle();
         List<String> numbers = chosen.keySet().stream().map(i -> plan.lost().get(i).number()).toList();
-        Quiz quiz = quizAdminService.createQuiz(request.title().strip(),
+        Quiz quiz = quizAdminService.createQuiz(QuizSettings.generated(request.title().strip(),
                 "Asemănător cu „" + source + "”: " + (numbers.size() == 1 ? "întrebarea " : "întrebările ")
                         + String.join(", ", numbers) + ".",
-                classId, null, false, null, Quiz.DEFAULT_ATTEMPTS);
+                classId));
         quiz.followUpOf(attempt.getId());
         quizRepository.save(quiz);
         int position = 0;

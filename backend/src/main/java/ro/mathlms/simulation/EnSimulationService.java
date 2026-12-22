@@ -21,6 +21,7 @@ import ro.mathlms.quiz.ItemResponseRepository;
 import ro.mathlms.quiz.QuestionNumbers;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAdminService;
+import ro.mathlms.quiz.QuizSettings;
 import ro.mathlms.quiz.QuizAttempt;
 import ro.mathlms.quiz.QuizAttemptRepository;
 import ro.mathlms.quiz.AttemptGradingService;
@@ -207,9 +208,9 @@ public class EnSimulationService {
                     + ". Profesorul tău a fost anunțat să mai adauge.");
         }
         // Numbered per student ("Simularea 3"), not stamped with the hour: the simulation lists show the date already
-        Quiz quiz = quizAdminService.createQuiz("Simularea " + (doneEver(student.getId()) + 1),
-                descriptionFor(student.getFullName()),
-                schoolClass.getId(), MINUTES, false, null, 1);
+        Quiz quiz = quizAdminService.createQuiz(new QuizSettings(
+                "Simularea " + (doneEver(student.getId()) + 1), descriptionFor(student.getFullName()),
+                schoolClass.getId(), MINUTES, false, null, 1));
         quiz.ownedBy(schoolClass.getTeacherId());
         quiz.markSimulation();
         quizRepository.save(quiz);

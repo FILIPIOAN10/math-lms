@@ -17,6 +17,7 @@ import ro.mathlms.quiz.OptionRequest;
 import ro.mathlms.quiz.PartDtos.PartRequest;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAdminService;
+import ro.mathlms.quiz.QuizSettings;
 import ro.mathlms.quiz.QuizItemService;
 import ro.mathlms.quiz.QuizAttemptService;
 import ro.mathlms.quiz.QuizItem;
@@ -86,7 +87,7 @@ class BaremIntegrationTest {
         while (service.processNext()) {
             // other tests' leftovers must not be read as ours
         }
-        quiz = quizAdminService.createQuiz("Simulare EN " + stamp, null, null, null, false);
+        quiz = quizAdminService.createQuiz(new QuizSettings("Simulare EN " + stamp, null, null, null, false, null, null));
         itemService.addItem(quiz.getId(), new ItemRequest(QuizItemType.SINGLE_CHOICE, 0, "Cât face $6 - 6 : 2$?", 5,
                 null, List.of(new OptionRequest(0, "0", true), new OptionRequest(1, "3", false),
                 new OptionRequest(2, "6", false)), null, null, "SUBIECTUL I"));
@@ -231,7 +232,7 @@ class BaremIntegrationTest {
         mockMvc.perform(multipart("/api/admin/quizzes/" + quiz.getId() + "/barem-reads")
                         .file(new MockMultipartFile("files", "barem.pdf", "application/pdf", "neither a PDF nor an image".getBytes())).with(as(teacher)).with(csrf()))
                 .andExpect(status().isBadRequest());
-        Quiz empty = quizAdminService.createQuiz("Gol " + System.nanoTime(), null, null, null, false);
+        Quiz empty = quizAdminService.createQuiz(new QuizSettings("Gol " + System.nanoTime(), null, null, null, false, null, null));
         mockMvc.perform(multipart("/api/admin/quizzes/" + empty.getId() + "/barem-reads")
                         .file(new MockMultipartFile("files", "barem.png", "image/png", PNG)).with(as(teacher)).with(csrf()))
                 .andExpect(status().isBadRequest());

@@ -23,6 +23,7 @@ import ro.mathlms.quiz.AnswerKeys;
 import ro.mathlms.quiz.Confidence;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAdminService;
+import ro.mathlms.quiz.QuizSettings;
 import ro.mathlms.quiz.QuizAttemptRepository;
 import ro.mathlms.quiz.QuizRepository;
 import ro.mathlms.teaching.TeacherScope;
@@ -194,9 +195,9 @@ public class MisconceptionInsightService {
                 .toList();
         String title = request.title() == null || request.title().isBlank()
                 ? "Recuperare: " + misconception.getName() : request.title().strip();
-        Quiz quiz = quizAdminService.createQuiz(title.length() > 200 ? title.substring(0, 200) : title,
-                "Întrebări cu greșeala tipică „" + misconception.getName() + "”.", request.schoolClassId(), null, false,
-                null, Quiz.DEFAULT_ATTEMPTS);
+        Quiz quiz = quizAdminService.createQuiz(QuizSettings.generated(
+                title.length() > 200 ? title.substring(0, 200) : title,
+                "Întrebări cu greșeala tipică „" + misconception.getName() + "”.", request.schoolClassId()));
         for (int i = 0; i < chosen.size(); i++) {
             quizAdminService.copyItemInto(chosen.get(i).itemId(), quiz.getId(), i);
         }

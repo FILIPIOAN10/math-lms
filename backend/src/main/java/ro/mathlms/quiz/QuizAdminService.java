@@ -172,8 +172,8 @@ public class QuizAdminService {
     /** "Test nou → Din șablon" with a built-in one: an empty draft with its settings. */
     @Transactional
     public Quiz createFromBuiltIn(BuiltInTemplate preset, String title, Long schoolClassId) {
-        Quiz quiz = createQuiz(title == null || title.isBlank() ? preset.title : title.strip(), null, schoolClassId,
-                preset.timeLimitMinutes, preset.timeLimitMinutes == null, null, preset.maxAttempts);
+        Quiz quiz = createQuiz(new QuizSettings(title == null || title.isBlank() ? preset.title : title.strip(), null,
+                schoolClassId, preset.timeLimitMinutes, preset.timeLimitMinutes == null, null, preset.maxAttempts));
         quiz.trackFocusLoss(preset.trackFocusLoss);
         return quizRepository.save(quiz);
     }
@@ -257,31 +257,16 @@ public class QuizAdminService {
         return quizRepository.save(quiz);
     }
 
-    /** {@code schoolClassId} {@code null} = a quiz for every student. */
     @Transactional
-    public Quiz createQuiz(String title, String description, Long schoolClassId, Integer timeLimitMinutes,
-                           boolean practiceAllowed) {
-        return createQuiz(title, description, schoolClassId, timeLimitMinutes, practiceAllowed, null);
-    }
-
-    /** ...tagged with the chapter its questions practise ({@code null} = untagged), which must fit the quiz's class. */
-    @Transactional
-    public Quiz createQuiz(String title, String description, Long schoolClassId, Integer timeLimitMinutes,
-                           boolean practiceAllowed, Long chapterId) {
-        return createQuiz(title, description, schoolClassId, timeLimitMinutes, practiceAllowed, chapterId, null);
-    }
-
-    /** ...and how many times a student may hand it in ({@code null} = no limit). */
-    @Transactional
-    public Quiz createQuiz(String title, String description, Long schoolClassId, Integer timeLimitMinutes,
-                           boolean practiceAllowed, Long chapterId, Integer maxAttempts) {
-        Quiz quiz = new Quiz(title, description);
-        SchoolClass target = findClass(schoolClassId);
+    public Quiz createQuiz(QuizSettings settings) {
+        Quiz quiz = new Quiz(settings.title(), settings.description());
+        SchoolClass target = findClass(settings.schoolClassId());
         quiz.assignToClass(target);
-        quiz.tagChapter(chapterFitting(chapterId, target));
-        quiz.changeTimeLimit(timeLimitMinutes);
-        quiz.allowPractice(practiceAllowed);
-        quiz.limitAttempts(maxAttempts);
+        // the chapter its questions practise must fit the test's class
+        quiz.tagChapter(chapterFitting(settings.chapterId(), target));
+        quiz.changeTimeLimit(settings.timeLimitMinutes());
+        quiz.allowPractice(settings.practiceAllowed());
+        quiz.limitAttempts(settings.maxAttempts());
         quiz.ownedBy(scope.currentUserId());
         Quiz saved = quizRepository.save(quiz);
         auditLog.record(AuditEvent.of(AuditAction.QUIZ_CREATED, saved.getId(), saved.getTitle())
@@ -305,21 +290,12 @@ public class QuizAdminService {
     }
 
     @Transactional
-    public Quiz updateQuiz(Long id, String title, String description, Long schoolClassId, Integer timeLimitMinutes,
-                           boolean practiceAllowed) {
-        return updateQuiz(id, title, description, schoolClassId, timeLimitMinutes, practiceAllowed, null);
-    }
-
-    @Transactional
-    public Quiz updateQuiz(Long id, String title, String description, Long schoolClassId, Integer timeLimitMinutes,
-                           boolean practiceAllowed, Long chapterId) {
-        return updateQuiz(id, title, description, schoolClassId, timeLimitMinutes, practiceAllowed, chapterId,
-                getQuiz(id).getMaxAttempts());
-    }
-
-    @Transactional
-    public Quiz updateQuiz(Long id, String title, String description, Long schoolClassId, Integer timeLimitMinutes,
-                           boolean practiceAllowed, Long chapterId, Integer maxAttempts) {
+    public Quiz updateQuiz(Long id, QuizSettings settings) {
+        Long schoolClassId = settings.schoolClassId();
+        Integer timeLimitMinutes = settings.timeLimitMinutes();
+        Integer maxAttempts = settings.maxAttempts();
+        Long chapterId = settings.chapterId();
+        boolean practiceAllowed = settings.practiceAllowed();
         Quiz quiz = getQuiz(id);
         SchoolClass target = findClass(schoolClassId);
         Chapter chapter = chapterFitting(chapterId, target);
@@ -333,7 +309,7 @@ public class QuizAdminService {
         }
         String oldTitle = quiz.getTitle();
         AuditText.Changes changes = new AuditText.Changes()
-                .addIfDifferent(quiz.getDescription(), description, "descriere")
+                .addIfDifferent(quiz.getDescription(), settings.description(), "descriere")
                 .addIfDifferent(classId(quiz.getSchoolClass()), schoolClassId, "elevi: " + audience(target))
                 .addIfDifferent(quiz.getTimeLimitMinutes(), timeLimitMinutes,
                         "timp " + minutes(quiz.getTimeLimitMinutes()) + " → " + minutes(timeLimitMinutes))
@@ -341,7 +317,7 @@ public class QuizAdminService {
                         "încercări " + attempts(quiz.getMaxAttempts()) + " → " + attempts(maxAttempts))
                 .addIf(quiz.isPracticeAllowed() != practiceAllowed, practiceAllowed ? "exersare permisă" : "exersare oprită")
                 .addIfDifferent(quiz.getChapter() == null ? null : quiz.getChapter().getId(), chapterId, "capitol");
-        quiz.update(title, description);
+        quiz.update(settings.title(), settings.description());
         quiz.assignToClass(target);
         quiz.changeTimeLimit(timeLimitMinutes); // attempts already running keep their own deadline
         quiz.allowPractice(practiceAllowed);    // practice already in progress simply finishes; no new one can start

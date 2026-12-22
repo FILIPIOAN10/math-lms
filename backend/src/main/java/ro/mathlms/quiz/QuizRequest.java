@@ -20,4 +20,9 @@ public record QuizRequest(
                        Boolean practiceAllowed) {
         this(title, description, schoolClassId, timeLimitMinutes, practiceAllowed, null, null);
     }
+
+    QuizSettings settings() {
+        return new QuizSettings(title, description, schoolClassId, timeLimitMinutes,
+                Boolean.TRUE.equals(practiceAllowed), chapterId, maxAttempts);
+    }
 }

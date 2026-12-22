@@ -16,6 +16,7 @@ import ro.mathlms.quiz.OptionRequest;
 import ro.mathlms.quiz.PartDtos.PartRequest;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAdminService;
+import ro.mathlms.quiz.QuizSettings;
 import ro.mathlms.quiz.QuizItemService;
 import ro.mathlms.quiz.QuizItem;
 import ro.mathlms.quiz.QuizItemHintRepository;
@@ -83,7 +84,7 @@ class TutorHintIntegrationTest {
     }
 
     private List<QuizItem> quiz(ItemRequest... items) {
-        Quiz quiz = quizAdminService.createQuiz("Simulare EN " + System.nanoTime(), null, null, null, false);
+        Quiz quiz = quizAdminService.createQuiz(new QuizSettings("Simulare EN " + System.nanoTime(), null, null, null, false, null, null));
         for (ItemRequest item : items) {
             itemService.addItem(quiz.getId(), item);
         }

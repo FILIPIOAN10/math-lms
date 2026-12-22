@@ -19,6 +19,7 @@ import ro.mathlms.quiz.PartDtos.PartRequest;
 import ro.mathlms.quiz.QuestionImageService;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAdminService;
+import ro.mathlms.quiz.QuizSettings;
 import ro.mathlms.quiz.QuizItemService;
 import ro.mathlms.quiz.QuizItem;
 import ro.mathlms.quiz.QuizItemRepository;
@@ -287,8 +288,7 @@ public class RecapService {
     }
 
     private Quiz build(String title, Long schoolClassId, List<RecapExercise> chosen) {
-        Quiz quiz = quizAdminService.createQuiz(title, DESCRIPTION, schoolClassId, null, false, null,
-                Quiz.DEFAULT_ATTEMPTS);
+        Quiz quiz = quizAdminService.createQuiz(QuizSettings.generated(title, DESCRIPTION, schoolClassId));
         List<ItemRequest> items = new ArrayList<>();
         for (int i = 0; i < chosen.size(); i++) {
             items.add(item(chosen.get(i), i));

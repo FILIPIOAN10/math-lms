@@ -53,6 +53,12 @@ class QuizAdminServiceTest {
             java.time.Clock.fixed(java.time.Instant.parse("2026-12-03T10:00:00Z"), java.time.ZoneOffset.UTC), service);
 
     private final Quiz quiz = new Quiz("Simulare EN", null);
+
+    /** A test without a chapter tag or a limit on attempts. */
+    private static QuizSettings settings(String title, String description, Long classId, Integer minutes,
+                                         boolean practice) {
+        return new QuizSettings(title, description, classId, minutes, practice, null, null);
+    }
     private final SchoolClass ninth = new SchoolClass("Clasa a 9-a", null);
 
     @Test
@@ -70,7 +76,7 @@ class QuizAdminServiceTest {
     void createQuizWithoutClassIsForEveryone() {
         when(quizRepository.save(any(Quiz.class))).thenAnswer(i -> i.getArgument(0));
 
-        Quiz created = service.createQuiz("Simulare EN", "d", null, null, false);
+        Quiz created = service.createQuiz(settings("Simulare EN", "d", null, null, false));
 
         assertThat(created.getSchoolClass()).isNull();
         verify(schoolClassRepository, never()).findById(any());
@@ -81,7 +87,7 @@ class QuizAdminServiceTest {
         when(schoolClassRepository.findById(5L)).thenReturn(Optional.of(ninth));
         when(quizRepository.save(any(Quiz.class))).thenAnswer(i -> i.getArgument(0));
 
-        Quiz created = service.createQuiz("Simulare EN", "d", 5L, null, false);
+        Quiz created = service.createQuiz(settings("Simulare EN", "d", 5L, null, false));
 
         assertThat(created.getSchoolClass()).isSameAs(ninth);
     }
@@ -90,7 +96,7 @@ class QuizAdminServiceTest {
     void createQuizRejectsAnUnknownClass() {
         when(schoolClassRepository.findById(404L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.createQuiz("Simulare EN", "d", 404L, null, false))
+        assertThatThrownBy(() -> service.createQuiz(settings("Simulare EN", "d", 404L, null, false)))
                 .isInstanceOf(QuizNotFoundException.class);
         verify(quizRepository, never()).save(any());
     }
@@ -101,8 +107,8 @@ class QuizAdminServiceTest {
         when(schoolClassRepository.findById(5L)).thenReturn(Optional.of(ninth));
         when(quizRepository.save(any(Quiz.class))).thenAnswer(i -> i.getArgument(0));
 
-        assertThat(service.updateQuiz(1L, "Nou", "d", 5L, null, false).getSchoolClass()).isSameAs(ninth);
-        assertThat(service.updateQuiz(1L, "Nou", "d", null, null, false).getSchoolClass()).isNull();
+        assertThat(service.updateQuiz(1L, settings("Nou", "d", 5L, null, false)).getSchoolClass()).isSameAs(ninth);
+        assertThat(service.updateQuiz(1L, settings("Nou", "d", null, null, false)).getSchoolClass()).isNull();
     }
 
     @Test
@@ -360,7 +366,7 @@ class QuizAdminServiceTest {
     void createQuizStoresTheTimeLimit() {
         when(quizRepository.save(any(Quiz.class))).thenAnswer(i -> i.getArgument(0));
 
-        Quiz created = service.createQuiz("Simulare EN", "d", null, 45, false);
+        Quiz created = service.createQuiz(settings("Simulare EN", "d", null, 45, false));
 
         assertThat(created.getTimeLimitMinutes()).isEqualTo(45);
     }
@@ -370,13 +376,13 @@ class QuizAdminServiceTest {
         when(quizRepository.findById(1L)).thenReturn(Optional.of(quiz));
         when(quizRepository.save(any(Quiz.class))).thenAnswer(i -> i.getArgument(0));
 
-        assertThat(service.updateQuiz(1L, "Nou", "d", null, 30, false).getTimeLimitMinutes()).isEqualTo(30);
-        assertThat(service.updateQuiz(1L, "Nou", "d", null, null, false).getTimeLimitMinutes()).isNull();
+        assertThat(service.updateQuiz(1L, settings("Nou", "d", null, 30, false)).getTimeLimitMinutes()).isEqualTo(30);
+        assertThat(service.updateQuiz(1L, settings("Nou", "d", null, null, false)).getTimeLimitMinutes()).isNull();
     }
 
     @Test
     void anOutOfRangeTimeLimitIsRejectedAndNothingIsSaved() {
-        assertThatThrownBy(() -> service.createQuiz("Simulare EN", "d", null, 0, false))
+        assertThatThrownBy(() -> service.createQuiz(settings("Simulare EN", "d", null, 0, false)))
                 .isInstanceOf(IllegalArgumentException.class);
 
         verify(quizRepository, never()).save(any());
@@ -386,8 +392,8 @@ class QuizAdminServiceTest {
     void aNewQuizDoesNotAllowPracticeUnlessTheTeacherTicksIt() {
         when(quizRepository.save(any(Quiz.class))).thenAnswer(i -> i.getArgument(0));
 
-        assertThat(service.createQuiz("Simulare EN", "d", null, null, false).isPracticeAllowed()).isFalse();
-        assertThat(service.createQuiz("Simulare EN", "d", null, null, true).isPracticeAllowed()).isTrue();
+        assertThat(service.createQuiz(settings("Simulare EN", "d", null, null, false)).isPracticeAllowed()).isFalse();
+        assertThat(service.createQuiz(settings("Simulare EN", "d", null, null, true)).isPracticeAllowed()).isTrue();
     }
 
     @Test
@@ -395,8 +401,8 @@ class QuizAdminServiceTest {
         when(quizRepository.findById(1L)).thenReturn(Optional.of(quiz));
         when(quizRepository.save(any(Quiz.class))).thenAnswer(i -> i.getArgument(0));
 
-        assertThat(service.updateQuiz(1L, "Nou", "d", null, null, true).isPracticeAllowed()).isTrue();
-        assertThat(service.updateQuiz(1L, "Nou", "d", null, null, false).isPracticeAllowed()).isFalse();
+        assertThat(service.updateQuiz(1L, settings("Nou", "d", null, null, true)).isPracticeAllowed()).isTrue();
+        assertThat(service.updateQuiz(1L, settings("Nou", "d", null, null, false)).isPracticeAllowed()).isFalse();
     }
 
     // --- E3 hints ---
@@ -540,7 +546,7 @@ class QuizAdminServiceTest {
         when(schoolClassRepository.findById(6L)).thenReturn(Optional.of(tenth));
         when(quizRepository.findAssignedClassNamesOtherThan(1L, 6L)).thenReturn(List.of("Clasa a 9-a"));
 
-        assertThatThrownBy(() -> service.updateQuiz(1L, "Simulare EN", null, 6L, null, false))
+        assertThatThrownBy(() -> service.updateQuiz(1L, settings("Simulare EN", null, 6L, null, false)))
                 .isInstanceOf(QuizInUseException.class)
                 .hasMessageContaining("temă pentru Clasa a 9-a")
                 .hasMessageContaining("Clasa a 10-a");
@@ -553,8 +559,8 @@ class QuizAdminServiceTest {
         when(schoolClassRepository.findById(5L)).thenReturn(Optional.of(ninth));
         when(quizRepository.findAssignedClassNamesOtherThan(1L, 5L)).thenReturn(List.of());
 
-        service.updateQuiz(1L, "Simulare EN", null, null, null, false);
-        service.updateQuiz(1L, "Simulare EN", null, 5L, null, false);
+        service.updateQuiz(1L, settings("Simulare EN", null, null, null, false));
+        service.updateQuiz(1L, settings("Simulare EN", null, 5L, null, false));
 
         verify(quizRepository, org.mockito.Mockito.times(2)).save(quiz);
     }
@@ -696,7 +702,7 @@ class QuizAdminServiceTest {
         ReflectionTestUtils.setField(quiz, "id", 1L);
         when(quizRepository.findById(1L)).thenReturn(Optional.of(quiz));
 
-        service.updateQuiz(1L, "Teză", null, null, 50, true);
+        service.updateQuiz(1L, settings("Teză", null, null, 50, true));
 
         verify(auditLog).record(new AuditEvent(AuditAction.QUIZ_UPDATED, 1L, "Teză",
                 "fost „Simulare EN”; timp fără limită → 50 min, exersare permisă", null, null));
@@ -804,7 +810,7 @@ class QuizAdminServiceTest {
         when(schoolClassRepository.findById(5L)).thenReturn(Optional.of(ninth));
         when(quizRepository.save(any(Quiz.class))).thenAnswer(i -> i.getArgument(0));
 
-        Quiz created = service.createQuiz("Fracții", null, 5L, null, false, 30L);
+        Quiz created = service.createQuiz(new QuizSettings("Fracții", null, 5L, null, false, 30L, null));
 
         assertThat(created.getChapter()).isSameAs(fractii);
     }
@@ -817,7 +823,7 @@ class QuizAdminServiceTest {
         chapterOf(tenth, 31L);
         when(schoolClassRepository.findById(5L)).thenReturn(Optional.of(ninth));
 
-        assertThatThrownBy(() -> service.createQuiz("Fracții", null, 5L, null, false, 31L))
+        assertThatThrownBy(() -> service.createQuiz(new QuizSettings("Fracții", null, 5L, null, false, 31L, null)))
                 .isInstanceOf(InvalidQuizException.class)
                 .hasMessageContaining("capitol");
         verify(quizRepository, never()).save(any());
@@ -830,9 +836,9 @@ class QuizAdminServiceTest {
         chapterOf(tenth, 31L);
         when(quizRepository.save(any(Quiz.class))).thenAnswer(i -> i.getArgument(0));
 
-        assertThat(service.createQuiz("Fracții", null, null, null, false, 31L).getChapter()).isNotNull();
+        assertThat(service.createQuiz(new QuizSettings("Fracții", null, null, null, false, 31L, null)).getChapter()).isNotNull();
         when(chapterRepository.findById(404L)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.createQuiz("Fracții", null, null, null, false, 404L))
+        assertThatThrownBy(() -> service.createQuiz(new QuizSettings("Fracții", null, null, null, false, 404L, null)))
                 .isInstanceOf(QuizNotFoundException.class);
     }
 

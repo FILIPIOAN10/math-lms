@@ -35,6 +35,7 @@ import ro.mathlms.mastery.EnMasteryService.EnChapterMasteryDto;
 import ro.mathlms.quiz.EnChapterLinks;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAdminService;
+import ro.mathlms.quiz.QuizSettings;
 import ro.mathlms.quiz.QuizItem;
 import ro.mathlms.quiz.QuizItemPart;
 import ro.mathlms.quiz.QuizItemPartRepository;
@@ -383,8 +384,8 @@ public class DifferentiatedHomeworkService {
             }
             // The homework's own title: the student reads it everywhere (their list, the bell, the reminder email), so
             // never with their name in it. The teacher's pages fold the copies into one row per homework instead.
-            Quiz quiz = quizAdminService.createQuiz(title.length() > 200 ? title.substring(0, 200) : title,
-                    "Temă pe " + codes + ".", classId, null, false, null, Quiz.DEFAULT_ATTEMPTS);
+            Quiz quiz = quizAdminService.createQuiz(QuizSettings.generated(
+                    title.length() > 200 ? title.substring(0, 200) : title, "Temă pe " + codes + ".", classId));
             int position = 0;
             for (Long itemId : picked) {
                 QuizItem copy = quizAdminService.copyItemInto(itemId, quiz.getId(), position++);

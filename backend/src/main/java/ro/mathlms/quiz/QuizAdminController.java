@@ -100,19 +100,14 @@ public class QuizAdminController {
 
     @PostMapping("/api/admin/quizzes")
     public ResponseEntity<QuizSummaryDto> create(@Valid @RequestBody QuizRequest request) {
-        Quiz created = service.createQuiz(request.title(), request.description(), request.schoolClassId(),
-                request.timeLimitMinutes(), Boolean.TRUE.equals(request.practiceAllowed()), request.chapterId(),
-                request.maxAttempts());
+        Quiz created = service.createQuiz(request.settings());
         return ResponseEntity.status(HttpStatus.CREATED).body(QuizSummaryDto.from(created));
     }
 
     @PutMapping("/api/admin/quizzes/{id}")
     public QuizSummaryDto update(@PathVariable Long id, @Valid @RequestBody QuizRequest request) {
         scope.requireQuiz(id);
-        return QuizSummaryDto.from(
-                service.updateQuiz(id, request.title(), request.description(), request.schoolClassId(),
-                        request.timeLimitMinutes(), Boolean.TRUE.equals(request.practiceAllowed()), request.chapterId(),
-                        request.maxAttempts()));
+        return QuizSummaryDto.from(service.updateQuiz(id, request.settings()));
     }
 
     // --- 4.1 templates ---

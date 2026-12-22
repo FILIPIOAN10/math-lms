@@ -33,6 +33,7 @@ import ro.mathlms.quiz.QuestionImageService;
 import ro.mathlms.quiz.ItemRequest;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAdminService;
+import ro.mathlms.quiz.QuizSettings;
 import ro.mathlms.quiz.QuizItemService;
 import ro.mathlms.quiz.QuizItem;
 import ro.mathlms.quiz.QuizItemRepository;
@@ -436,8 +437,8 @@ public class AiImportService implements AiQueue {
         List<StoredPage> pages = pages(ai);
         List<FigureCrop> figures = request.figures() == null ? List.of() : request.figures();
         checkFigures(figures, request.items().size(), pages.size());
-        Quiz quiz = quizAdminService.createQuiz(request.title(), null, request.schoolClassId(), null, false,
-                request.chapterId(), Quiz.DEFAULT_ATTEMPTS);
+        Quiz quiz = quizAdminService.createQuiz(new QuizSettings(request.title(), null, request.schoolClassId(), null,
+                false, request.chapterId(), Quiz.DEFAULT_ATTEMPTS));
         List<ItemRequest> items = new ArrayList<>();
         int position = 0;
         for (ItemRequest item : request.items()) {
