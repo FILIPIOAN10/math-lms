@@ -5,6 +5,7 @@ import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import ro.mathlms.common.ClientIp;
 
 import java.time.Duration;
 import java.util.List;
@@ -31,7 +32,7 @@ class RateLimitFilterTest {
             new RateLimitRule("photo", "POST", "/api/quiz/attempts/*/responses/*/photo", 20, Duration.ofMinutes(1), RateLimitKeyType.USER);
 
     private RateLimitFilter filter(boolean trustForwardedFor, RateLimitPrincipalResolver resolver) {
-        return new RateLimitFilter(service, List.of(login, upload), resolver, trustForwardedFor, meters);
+        return new RateLimitFilter(service, List.of(login, upload), resolver, new ClientIp(trustForwardedFor), meters);
     }
 
     private MockHttpServletRequest post(String path) {

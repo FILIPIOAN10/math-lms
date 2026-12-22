@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
+import ro.mathlms.common.ClientIp;
 import ro.mathlms.content.RoCount;
 
 import java.io.IOException;
@@ -30,17 +31,17 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final RedisRateLimitService service;
     private final List<RateLimitRule> rules;
     private final RateLimitPrincipalResolver principalResolver;
-    private final boolean trustForwardedFor;
+    private final ClientIp clientIp;
     private final MeterRegistry meterRegistry;
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
 
     public RateLimitFilter(RedisRateLimitService service, List<RateLimitRule> rules,
-                           RateLimitPrincipalResolver principalResolver, boolean trustForwardedFor,
+                           RateLimitPrincipalResolver principalResolver, ClientIp clientIp,
                            MeterRegistry meterRegistry) {
         this.service = service;
         this.rules = rules;
         this.principalResolver = principalResolver;
-        this.trustForwardedFor = trustForwardedFor;
+        this.clientIp = clientIp;
         this.meterRegistry = meterRegistry;
     }
 
@@ -103,7 +104,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     private String redisKey(HttpServletRequest request, RateLimitRule rule) {
-        String identity = "ip:" + clientIp(request);
+        String identity = "ip:" + clientIp.of(request);
         if (rule.keyType() == RateLimitKeyType.USER) {
             String user = principalResolver.resolveUser(request);
             if (user != null && !user.isBlank()) {
@@ -124,14 +125,5 @@ public class RateLimitFilter extends OncePerRequestFilter {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 unavailable", e);
         }
-    }
-
-    /** X-Forwarded-For is honoured only when told to: otherwise any client could pick its own bucket. */
-    private String clientIp(HttpServletRequest request) {
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (trustForwardedFor && forwardedFor != null && !forwardedFor.isBlank()) {
-            return forwardedFor.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 }

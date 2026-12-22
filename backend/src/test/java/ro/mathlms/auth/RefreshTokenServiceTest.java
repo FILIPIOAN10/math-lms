@@ -5,7 +5,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import ro.mathlms.TestcontainersConfiguration;
+import ro.mathlms.common.ClientIp;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
@@ -115,6 +119,24 @@ class RefreshTokenServiceTest {
     void rotateRejectsUnknownToken() {
         assertThatThrownBy(() -> service.rotate("not-a-real-token"))
                 .isInstanceOf(InvalidRefreshTokenException.class);
+    }
+
+    /** „Dispozitive conectate” must show where a session really came from, not what its owner wrote in a header. */
+    @Test
+    void aForgedForwardedAddressIsNotRemembered() {
+        String email = createAccount("adresa");
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr("10.0.0.7");
+        request.addHeader("X-Forwarded-For", "6.6.6.6");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try {
+            String token = service.createSession(email);
+
+            assertThat(service.listSessions(email, token)).extracting(DeviceSessionResponse::ipAddress)
+                    .containsExactly("10.0.0.7");
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
     }
 
     // --- a session nobody uses for an hour closes itself ---
@@ -237,7 +259,7 @@ class RefreshTokenServiceTest {
     }
 
     private RefreshTokenService withClock(Duration absoluteLifetime, Duration idleTimeout) {
-        return new RefreshTokenService(redis, userRepository, clock, false, absoluteLifetime, idleTimeout);
+        return new RefreshTokenService(redis, userRepository, clock, new ClientIp(false), false, absoluteLifetime, idleTimeout);
     }
 
     /** A clock the test moves by hand: an hour of idleness without waiting an hour. */

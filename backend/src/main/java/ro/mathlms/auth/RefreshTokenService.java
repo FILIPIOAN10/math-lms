@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.util.WebUtils;
+import ro.mathlms.common.ClientIp;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 
@@ -58,6 +59,7 @@ public class RefreshTokenService {
     private final StringRedisTemplate redis;
     private final UserRepository userRepository;
     private final Clock clock;
+    private final ClientIp clientIp;
     private final boolean cookieSecure;
     /** However busy, a session ends this long after the sign-in (and so does the refresh cookie). */
     private final Duration absoluteLifetime;
@@ -65,25 +67,26 @@ public class RefreshTokenService {
     private final Duration idleTimeout;
 
     @Autowired
-    public RefreshTokenService(StringRedisTemplate redis, UserRepository userRepository, Clock clock,
+    public RefreshTokenService(StringRedisTemplate redis, UserRepository userRepository, Clock clock, ClientIp clientIp,
                                @Value("${app.auth.cookie-secure:true}") boolean cookieSecure,
                                @Value("${app.auth.refresh-expiration-days:7}") long refreshExpirationDays,
                                @Value("${app.auth.idle-timeout-minutes:60}") long idleTimeoutMinutes,
                                @Value("${app.auth.jwt-expiration-minutes:15}") long accessMinutes) {
-        this(redis, userRepository, clock, cookieSecure,
+        this(redis, userRepository, clock, clientIp, cookieSecure,
                 Duration.ofDays(refreshExpirationDays), Duration.ofMinutes(idleTimeoutMinutes));
         requireAccessWithinIdle(Duration.ofMinutes(accessMinutes), idleTimeout);
     }
 
     /** For tests that move the clock by hand. */
-    RefreshTokenService(StringRedisTemplate redis, UserRepository userRepository, Clock clock, boolean cookieSecure,
-                        Duration absoluteLifetime, Duration idleTimeout) {
+    RefreshTokenService(StringRedisTemplate redis, UserRepository userRepository, Clock clock, ClientIp clientIp,
+                        boolean cookieSecure, Duration absoluteLifetime, Duration idleTimeout) {
         if (idleTimeout.isNegative() || idleTimeout.isZero()) {
             throw new IllegalStateException("app.auth.idle-timeout-minutes (IDLE_TIMEOUT_MINUTES) must be positive");
         }
         this.redis = redis;
         this.userRepository = userRepository;
         this.clock = clock;
+        this.clientIp = clientIp;
         this.cookieSecure = cookieSecure;
         this.absoluteLifetime = absoluteLifetime;
         this.idleTimeout = idleTimeout;
@@ -333,10 +336,7 @@ public class RefreshTokenService {
             return new RequestInfo("Unknown device", "unknown");
         }
         HttpServletRequest request = attrs.getRequest();
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        String ip = forwardedFor != null && !forwardedFor.isBlank()
-                ? forwardedFor.split(",")[0].trim()
-                : request.getRemoteAddr();
+        String ip = clientIp.of(request);
         return new RequestInfo(deviceOf(request.getHeader("User-Agent")), ip == null ? "unknown" : ip);
     }
 

@@ -309,6 +309,7 @@ rate:
     enabled: ${RATE_LIMIT_ENABLED:true}
     # true ONLY behind a reverse proxy you control that sets X-Forwarded-For (nginx in the prod compose);
     # otherwise every client could forge its own bucket. Behind nginx with this false, everyone shares one bucket.
+    # The address shown for a session in "Dispozitive conectate" follows it too (ClientIp).
     trust-x-forwarded-for: ${RATE_LIMIT_TRUST_XFF:false}
 
 # Storage provider selector for the FileService seam (local | s3). Local is the default.

@@ -6,6 +6,7 @@ import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
+import ro.mathlms.common.ClientIp;
 
 import java.time.Duration;
 import java.util.Collections;
@@ -78,10 +79,9 @@ public class RateLimitConfig {
     @Bean
     public FilterRegistrationBean<RateLimitFilter> rateLimitFilterRegistration(
             RedisRateLimitService service, List<RateLimitRule> rules, RateLimitPrincipalResolver principalResolver,
-            @Value("${rate.limit.trust-x-forwarded-for:false}") boolean trustForwardedFor,
-            MeterRegistry meterRegistry) {
+            ClientIp clientIp, MeterRegistry meterRegistry) {
         FilterRegistrationBean<RateLimitFilter> registration = new FilterRegistrationBean<>(
-                new RateLimitFilter(service, rules, principalResolver, trustForwardedFor, meterRegistry));
+                new RateLimitFilter(service, rules, principalResolver, clientIp, meterRegistry));
         registration.setOrder(Ordered.LOWEST_PRECEDENCE);
         return registration;
     }
