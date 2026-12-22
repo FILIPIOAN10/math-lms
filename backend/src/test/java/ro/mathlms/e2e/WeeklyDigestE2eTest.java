@@ -54,6 +54,16 @@ class WeeklyDigestE2eTest extends E2eBase {
         assertThat(signedIn(quietParentEmail, PARENT_PASSWORD).notificationTitles())
                 .anyMatch(t -> t.startsWith("Săptămâna lui " + quietChild));
         assertThat(Mailbox.count(quietParentEmail, "/saptamana")).isZero();
+
+        // „Nu mai vrei aceste emailuri?” in the email, without signing in: opening it asks, the button stops them
+        driver.get(BASE_URL + pathOf(Mailbox.linkTo(parentEmail, "/dezabonare")));
+        waitForText("Oprești emailul de luni?");
+        clickText("Oprește emailul");
+        waitForText("Gata, nu mai primești emailul");
+        signedIn(parentEmail, PARENT_PASSWORD).finishTour();
+        login(parentEmail, PARENT_PASSWORD);
+        open("/account");
+        assertThat(byTestId("digest-email-toggle").isSelected()).isFalse();
     }
 
     private record Setup(String parentEmail, String quietParentEmail, String quietChild) {}

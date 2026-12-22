@@ -55,8 +55,6 @@ export interface QuizItemStat {
   averagePoints: number | null
   /** The heading it sits under (EN style: "SUBIECTUL I" + optional instruction lines); null/absent = none. */
   section?: string | null
-  /** The picture under the statement: a version token for questionImageUrl(), or null/absent = none. */
-  image?: string | null
   /** The options of a grilă with how many chose each; empty for an open question. */
   options: OptionStat[]
   suspect: SuspectAnswer | null

@@ -28,6 +28,25 @@ Frontend: **Vitest + Testing Library** (`npm test`, 356 de teste în 49 de fiși
 - `SessionLifecycleIntegrationTest`: sesiunea prin HTTP: reînnoirea, tokenul vechi refuzat, deconectarea de peste tot,
   linkul de parolă folosit o singură dată, ora fără activitate pe server.
 
+**Frontendul și backendul vorbesc la fel**:
+- `ApiContractTest` (backend) scrie ce primește și ce răspunde fiecare adresă în `frontend/src/test/api-contract.json`;
+  `apiContract.test.ts` (frontend) compară cu el fiecare apel din `src/lib/api`: adresa, câmpurile, valorile de enum. Nu
+  verifică dacă un câmp poate fi `null`.
+- După ce schimbi un DTO sau o adresă, rescrie fișierul și urmează ce spune testul din frontend:
+  `./mvnw test -Dtest=ApiContractTest -Dcontract.update=true`, apoi `npx vitest run src/test/apiContract.test.ts`.
+
+**Migrările peste o bază plină**: `FilledDatabaseMigrationTest` pune datele din
+`backend/src/test/resources/migration/filled-v<N>.sql.gz` (ce lasă o rulare E2E completă, doar conturi de test) la
+versiunea N și rulează migrările de după. Pică dacă o migrare nu se potrivește cu datele sau pierde rânduri. O tabelă
+nouă intră în test abia cu un fișier nou; din când în când, după o rulare E2E completă pe stack-ul de producție local:
+
+```bash
+docker compose … exec -T postgres pg_dump -U mathlms -d mathlms --data-only --no-owner \
+  --exclude-table=flyway_schema_history | gzip -9 > backend/src/test/resources/migration/filled-v<N>.sql.gz
+```
+
+(șterge fișierul vechi; N = ultima migrare din acel stack; **niciodată** din baza de producție: ar avea datele elevilor).
+
 O rulare izolată poate pica rar în `VerificationTokenServiceTest.rejectsTamperedToken` (test instabil, cunoscut: modifică
 ultimele 2 caractere ale semnăturii, care uneori nu schimbă semnătura decodată) — rerulează; fixul e în așteptare.
 

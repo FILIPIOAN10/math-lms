@@ -160,8 +160,6 @@ export interface ItemInput {
   chapterId?: number | null
   /** The heading it sits under (EN style: "SUBIECTUL I" + optional instruction lines); null/absent = none. */
   section?: string | null
-  /** The picture under the statement: a version token for questionImageUrl(), or null/absent = none. */
-  image?: string | null
   /** Imported with "[imagine]": the question still needs its picture (only read when it is created). */
   imageRequired?: boolean
   /** OPEN only: requirements a), b)... with their own points; the item's points become their sum. */

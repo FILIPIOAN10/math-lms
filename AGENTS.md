@@ -11,6 +11,8 @@ tutor/     Python (uv). The AI service that answers from the lessons.
 backend:   cd backend && ./mvnw -q test -Dtest=<Class>Test
 frontend:  cd frontend && npx vitest run src/<path>.test.tsx
 tutor:     cd tutor && uv run pytest tests/<file>.py
+After changing a DTO or an endpoint: cd backend && ./mvnw -q test -Dtest=ApiContractTest -Dcontract.update=true,
+then cd frontend && npx vitest run src/test/apiContract.test.ts.
 Run the whole suite only when asked.
 
 ## How to work

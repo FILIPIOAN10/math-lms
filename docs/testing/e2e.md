@@ -185,8 +185,16 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   sesiunea e închisă și pe server.
 - Rezumatul săptămânal: `WeeklyDigestE2eTest` (1 test, **cere** `-De2e.digest=true`, Mailpit și un backend cu
   `NOTIFY_WEEKLY_DIGEST=true WEEKLY_DIGEST_CRON="0 * * * * *"`). Emailul ajunge la părinte; cel care l-a oprit din cont nu
-  primește. În CI rulează ultimul, singur, după ce `e2e.yml` repornește backendul cu jobul la fiecare minut. Fără E2E
-  rămâne linkul de dezabonare (`/dezabonare`): îl acoperă testele de integrare (`WeeklyDigest*Test`).
+  primește. În CI rulează ultimul, singur, după ce `e2e.yml` repornește backendul cu jobul la fiecare minut. Tot el
+  urmează linkul de dezabonare din email (`/dezabonare`), fără conectare.
+- Banca și greșelile tipice: `BankAndTypicalMistakesE2eTest` (2 teste, Mailpit). Din pagina **Banca de întrebări**: o
+  întrebare copiată într-o ciornă, ștearsă și adusă înapoi. **Greșeli tipice** cap-coadă: catalogul, eticheta pe varianta
+  greșită, cine o face în clasă, tema pe ea, ce citește elevul.
+- Pe hârtie și în calendar: `PrintAndCalendarLinkE2eTest` (2 teste, Mailpit). Citește PDF-ul tipărit chiar de Chrome din
+  caietul de greșeli și din fișa de formule; linkul de calendar (`.ics`) dă tema până e înlocuit sau revocat.
+- Fără E2E: „Dă-mi una asemănătoare”, care are nevoie de indexul făcut de serviciul tutor (nu e în stack-ul E2E). O
+  acoperă `SimilarPracticeIntegrationTest`.
+- Un test picat lasă o poză a paginii în `backend/target/surefire-reports/screenshots/` (în CI, în `e2e-surefire-reports`).
 - Rămân de mână din capitolele 1–2: serverul oprit (1.5–1.6) și Google (2.20).
 
 - `QuizFlowE2eTest`: quiz creat prin REST (`ApiSeeder`) → elevul îl dă (grilă + poză) → profesorul

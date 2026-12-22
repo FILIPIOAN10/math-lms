@@ -4,7 +4,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.extension.AfterTestExecutionCallback;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.openqa.selenium.By;
+import org.openqa.selenium.OutputType;
+import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.chrome.ChromeDriver;
@@ -45,6 +49,22 @@ abstract class E2eBase {
 
     protected WebDriver driver;
     protected WebDriverWait wait;
+
+    /** What the browser showed when a test failed: target/surefire-reports/screenshots, with the reports CI keeps. */
+    @RegisterExtension
+    final AfterTestExecutionCallback screenshotOnFailure = context -> {
+        if (context.getExecutionException().isEmpty() || !(driver instanceof TakesScreenshot camera)) {
+            return;
+        }
+        String test = context.getRequiredTestClass().getSimpleName() + "." + context.getRequiredTestMethod().getName();
+        try {
+            Path folder = Files.createDirectories(Path.of("target", "surefire-reports", "screenshots"));
+            Files.write(folder.resolve(test + ".png"), camera.getScreenshotAs(OutputType.BYTES));
+            System.out.println("Screenshot of the failure: " + folder.resolve(test + ".png") + " at " + driver.getCurrentUrl());
+        } catch (Exception e) { // the test's own failure is the one to report
+            System.out.println("No screenshot of " + test + ": " + e.getMessage());
+        }
+    };
 
     @BeforeEach
     void startBrowser() {

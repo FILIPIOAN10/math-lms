@@ -207,7 +207,7 @@ by default; `backend/.env.example` explains each one.
 |---|---|---|
 | Backend unit + integration | JUnit 5, Mockito, AssertJ, Spring Boot Test, **Testcontainers** (real Postgres + Redis) | ~2,250 tests |
 | Frontend | Vitest, Testing Library, axe-core for accessibility | ~2,100 tests |
-| End to end | Selenium in Chrome against the production stack, Mailpit for emails (`@Tag("e2e")`) | ~100 tests in 46 classes |
+| End to end | Selenium in Chrome against the production stack, Mailpit for emails (`@Tag("e2e")`) | ~100 tests in 48 classes |
 | Tutor | pytest, plus an answer-quality evaluation set | ~475 tests |
 
 Coverage gates: JaCoCo on the backend, and Vitest thresholds on the frontend (currently about 81 % of statements and
