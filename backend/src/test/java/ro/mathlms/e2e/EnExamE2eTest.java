@@ -76,10 +76,10 @@ class EnExamE2eTest extends E2eBase {
                     By.cssSelector("button[aria-label='Scoate " + code + " din plan']")));
             logout();
 
-            // The student: the menu's „Examen EN” → „Planul EN”, no target yet → 8,00; the plan counts down to the exam,
+            // The student: the menu's „Progresul meu” → „Planul EN”, no target yet → 8,00; the plan counts down to the exam,
             // the teacher's chapter first
             login(studentEmail, STUDENT_PASSWORD);
-            menuLink("Examen EN", "my-plan").click();
+            pageIn("my-progress", "my-plan").click();
             wait.until(ExpectedConditions.urlToBe(BASE_URL + "/plan"));
             wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
                     "//*[@role='group' and @aria-label='Alege ținta']//button[normalize-space()='8,00']"))).click();
@@ -201,15 +201,11 @@ class EnExamE2eTest extends E2eBase {
 
     // --- the pages ---
 
-    /** A link of the side menu, its group opened first when it is folded. */
-    private WebElement menuLink(String group, String testId) {
-        By link = By.cssSelector("[data-testid='" + testId + "']");
-        wait.until(ExpectedConditions.presenceOfElementLocated(link));
-        if (driver.findElements(link).stream().noneMatch(WebElement::isDisplayed)) {
-            wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
-                    "//*[@role='group' and @aria-label='" + group + "']/button[@aria-expanded='false']"))).click();
-        }
-        return wait.until(d -> d.findElements(link).stream().filter(WebElement::isDisplayed).findFirst().orElse(null));
+    /** A page inside a link of the side menu: the link first, then the page's row or tab. */
+    private WebElement pageIn(String menuTestId, String testId) {
+        wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector(
+                "nav[aria-label='Navigare principală'] [data-testid='" + menuTestId + "']"))).click();
+        return wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("[data-testid='" + testId + "']")));
     }
 
     /** The plan's „Citește lecția” step of the test's chapter: a link to its page, with the way back to the plan. */

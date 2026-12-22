@@ -7,6 +7,7 @@ import { type Gamification } from '@/lib/api'
 import { BadgeGrid, DailyGoalCard, LeaderboardCard } from '@/components/Gamification'
 import { errorMessage } from '@/lib/errors'
 import { PageHeader } from '@/components/PageHeader'
+import { StudentProgressTabs } from '@/components/StudentTabs'
 import { HomeSection } from '@/components/home/HomeBits'
 import { MasteryList } from '@/components/MasteryList'
 import { EnMasteryList } from '@/components/EnMasteryList'
@@ -40,6 +41,7 @@ export function StudentProgressPage() {
   return (
     <Page width="work">
       <PageHeader title="Progresul meu" description="Cât de bine stăpânești fiecare capitol și cum au mers testele notate." />
+      <StudentProgressTabs current="/progress" />
 
       {/* Moved here from Acasă: the EN estimate and the three weakest chapters (each loads its own data). */}
       <EnPredictionCard />

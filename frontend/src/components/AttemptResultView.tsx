@@ -24,7 +24,7 @@ import { MistakeNote } from '@/components/MistakeNote'
 import { WhyWrongButton } from '@/components/WhyWrongButton'
 import { SimilarPractice } from '@/components/SimilarPractice'
 import { RevisionNote } from '@/components/RevisionNote'
-import { missedChapters, revisionLinks, withReturn } from '@/lib/enChapters'
+import { missedChaptersByLoss, revisionLinks, withReturn } from '@/lib/enChapters'
 
 /** The teacher's words, set apart from the app's own text so they read as a note from a person. */
 /** The teacher's words, with their maths set like the statements' (a comment often names the formula to revise). */
@@ -37,11 +37,7 @@ function TeacherNote({ text, testId, title }: { text: string; testId: string; ti
   )
 }
 
-/**
- * S4, on the student's own graded test: which questions to go back to, that the wrong grile come back in the daily
- * review, and - when the teacher opened the quiz for practice - a practice of just those questions.
- */
-/** Where a question's card starts: the mistakes card links there, focus lands on its title. */
+/** Where a question's card starts: the map above links there, focus lands on its title. */
 const itemTitleId = (itemId: number) => `result-item-${itemId}`
 
 /** Scrolls to a question and puts focus on its title, so keyboard and screen-reader users land there too. */
@@ -122,84 +118,69 @@ function ResultMap({ items }: { items: ItemResultDto[] }) {
   )
 }
 
+/** How many chapters the mistakes card names before "Vezi toate capitolele". */
+const CHAPTERS_SHOWN = 3
+
+/**
+ * What to do after the mistakes: one main button and the few chapters that cost the most points, the rest folded. The
+ * questions themselves are one tap away in the map above and in full below, so they are only counted here.
+ */
 function PracticeMistakes({ result }: { result: AttemptResultViewDto }) {
   const here = useLocation()
+  const [allChapters, setAllChapters] = useState(false)
   const mistakes = mistakesOf(result.items)
-  if (mistakes.labels.length === 0) return null
-  const many = mistakes.labels.length > 1
-  const chapters = missedChapters(result.items)
+  const count = mistakes.itemIds.length
+  if (count === 0) return null
+  const chapters = missedChaptersByLoss(result.items)
+  const shown = allChapters ? chapters : chapters.slice(0, CHAPTERS_SHOWN)
+  // While a retake is left nothing here may show an answer: a practice would, so the chapters lead to their lessons
+  // and the mistake notebook waits for the last attempt.
+  const keyHidden = result.answerKeyHidden ?? false
+  const practice = result.practiceAllowed
+    ? practiceMistakesHref(result.quizId, mistakes.itemIds)
+    : keyHidden ? null : '/caiet-greseli'
   return (
     <Card data-testid="practice-mistakes">
-      <CardContent className="space-y-2 py-4 text-sm">
-        <p className="font-medium">Exersează ce ai greșit</p>
+      <CardContent className="space-y-3 py-4 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-56 space-y-1">
+            <p className="font-medium">
+              {roCount(count, 'întrebare nu a ieșit complet', 'întrebări nu au ieșit complet')}
+            </p>
+            {mistakes.wrongChoices > 0 && (
+              <p className="text-muted-foreground">
+                {roCount(mistakes.wrongChoices, 'grilă greșită revine', 'grile greșite revin')} în{' '}
+                <Link to="/review" className="text-primary hover:underline">recapitularea zilnică</Link>
+                {keyHidden ? ' după ultima ta încercare.' : ', începând de mâine.'}
+              </p>
+            )}
+          </div>
+          {practice && (
+            <Link to={practice} className={buttonVariants()} data-testid="practice-mistakes-link">
+              Exersează greșelile
+            </Link>
+          )}
+        </div>
         {chapters.length > 0 && (
-          <div data-testid="missed-chapters" className="flex flex-wrap items-center gap-1.5">
-            <span>Ai greșit la:</span>
-            {chapters.map((chapter) => (
+          <div data-testid="missed-chapters" className="flex flex-wrap items-center gap-1.5 border-t pt-3">
+            <span>{keyHidden ? 'De recitit:' : 'De exersat mai întâi:'}</span>
+            {shown.map((chapter) => (
               <Link
                 key={chapter.id}
                 // The lesson keeps the way back to this result, for its "Înapoi la test".
-                to={withReturn(`/capitole/${chapter.id}`, here.pathname + here.search)}
+                to={keyHidden
+                  ? withReturn(`/capitole/${chapter.id}`, here.pathname + here.search)
+                  : `/capitole/${chapter.id}/exersare`}
                 className="inline-flex min-h-8 items-center rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary outline-none hover:bg-primary/15 focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:min-h-11"
               >
                 {chapter.title}
               </Link>
             ))}
-          </div>
-        )}
-        <p>
-          {many ? 'Întrebările ' : 'Întrebarea '}
-          {mistakes.labels.map((label, i) => (
-            <Fragment key={mistakes.itemIds[i]}>
-              {i > 0 && ', '}
-              <a
-                href={`#${itemTitleId(mistakes.itemIds[i])}`}
-                aria-label={`Întrebarea ${label}`}
-                className="font-medium text-primary underline underline-offset-2"
-                onClick={(e) => {
-                  e.preventDefault()
-                  goToQuestion(mistakes.itemIds[i])
-                }}
-              >
-                {label}
-              </a>
-            </Fragment>
-          ))}
-          {many ? ' nu au ieșit complet' : ' nu a ieșit complet'}
-          {/* While a retake is left there is no key below to look at (see the note above). */}
-          {result.answerKeyHidden ? '.' : ': uită-te mai jos la răspunsul corect și la barem.'}
-        </p>
-        {mistakes.wrongChoices > 0 && (
-          <p className="text-muted-foreground">
-            {roCount(mistakes.wrongChoices, 'grilă greșită revine', 'grile greșite revin')} în{' '}
-            <Link to="/review" className="text-primary hover:underline">recapitularea zilnică</Link>
-            {result.answerKeyHidden ? ' după ultima ta încercare.' : ', începând de mâine.'}
-          </p>
-        )}
-        {/* What to do now, not only what to read: the test's own practice when the teacher opened it, and always (the
-            student starts it) a practice of each missed chapter - wrong-last questions first. Not while a retake is
-            left: a practice shows the answers, and the same questions may be on it. */}
-        {(result.practiceAllowed || (!result.answerKeyHidden && chapters.length > 0)) && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {result.practiceAllowed && (
-              <Link
-                to={practiceMistakesHref(result.quizId, mistakes.itemIds)}
-                className={buttonVariants({ size: 'sm' })}
-                data-testid="practice-mistakes-link"
-              >
-                Exersează doar ce ai greșit
-              </Link>
+            {chapters.length > CHAPTERS_SHOWN && (
+              <Button size="sm" variant="ghost" aria-expanded={allChapters} onClick={() => setAllChapters((v) => !v)}>
+                {allChapters ? 'Arată mai puține' : `Vezi toate capitolele (${chapters.length})`}
+              </Button>
             )}
-            {!result.answerKeyHidden && chapters.map((chapter, i) => (
-              <Link
-                key={chapter.id}
-                to={`/capitole/${chapter.id}/exersare`}
-                className={buttonVariants({ size: 'sm', variant: i === 0 && !result.practiceAllowed ? 'default' : 'outline' })}
-                data-testid="practice-chapter-link"
-              >
-                Exersează: {chapter.title}
-              </Link>
-            ))}
           </div>
         )}
       </CardContent>

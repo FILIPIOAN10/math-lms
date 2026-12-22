@@ -100,9 +100,9 @@ describe('tourAllowedOn', () => {
 })
 
 describe("the student's tour", () => {
-  it('finds Examen EN on every screen: the menu group, the tablet rail\'s plan link, the phone\'s "Mai mult"', () => {
-    const en = tourSteps('STUDENT').find((s) => s.title === 'Examen EN')!
-    expect([en.anchor, ...(en.fallbacks ?? []).map((f) => f.anchor)]).toEqual(['group:Examen EN', '/plan', 'more'])
-    expect(en.fallbacks?.find((f) => f.anchor === 'more')?.body).toMatch(/Mai mult/)
+  it('stops only at links that every screen shows: the student has nothing under "Mai mult"', () => {
+    const steps = tourSteps('STUDENT')
+    expect(steps.map((s) => s.anchor)).toEqual(['/quizzes', '/exersez', '/progress', 'bell'])
+    expect(steps.some((s) => s.fallbacks)).toBe(false)
   })
 })

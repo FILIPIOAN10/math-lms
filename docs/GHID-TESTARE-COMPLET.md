@@ -255,7 +255,7 @@ Pregătire: profesor2 din C1, cu 2FA dacă e cerut. Adminul are clasa „7A” �
 - [ ] **G8** Mod practică: indiciile se deschid pe rând; nota nu intră în progres ca test.
 - [ ] **G9** 🤖 Rezultat: nota 1–10, punctaj pe întrebare, comentariul profesorului, pozele tale.
 - [ ] **G10** 🤖 „Ai o notă nouă” pe Acasă + numărul de lângă Testele mele → deschizi rezultatul → **Aștepți:** dispare „Nou”.
-- [ ] **G11** 🤖 „Exersează ce ai greșit” → practică doar cu întrebările greșite.
+- [ ] **G11** 🤖 „Exersează greșelile” → practică doar cu întrebările greșite.
 
 ---
 

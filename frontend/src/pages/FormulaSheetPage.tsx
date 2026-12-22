@@ -104,6 +104,7 @@ export function FormulaSheetPage() {
   return (
     <Page width="read">
       <PageHeader title="Fișa mea de formule"
+        breadcrumbs={[{ label: 'Exersez', to: '/exersez' }, { label: 'Fișa de formule' }]}
         description="Formulele salvate din lecții (☆) și cele scrise de tine, pe capitole." />
       <div className="flex flex-wrap gap-2">
         <Link to="/fisa-formule/repeta" className={buttonVariants()} data-testid="formula-drill-link">

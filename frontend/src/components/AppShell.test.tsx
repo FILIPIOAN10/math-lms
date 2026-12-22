@@ -37,6 +37,7 @@ function renderShell(path = '/') {
         <Route element={<AppShell />}>
           <Route path="/" element={<p>pagina acasă</p>} />
           <Route path="/quizzes" element={<p>pagina teste</p>} />
+          <Route path="/admin/students" element={<p>pagina elevi</p>} />
           <Route path="/admin/grading" element={<p>pagina corectură</p>} />
           <Route path="/admin/assignments" element={<p>pagina teme</p>} />
           <Route path="/admin/students/:id" element={<p>pagina elev</p>} />
@@ -106,39 +107,17 @@ describe('AppShell', () => {
     auth.value.user = user({})
     renderShell('/quizzes')
 
-    expect(navLabels()).toEqual(['Acasă', 'Testele mele', 'Recapitulare', 'Progresul meu', 'Mesaje', 'Calendar', 'Caiet de greșeli', 'Fișa de formule', 'Conținut', 'Simulare EN', 'Planul EN', 'Capitole EN'])
-    // Six daily links in view, the student's progress among them; the rarer pages in two groups that open on a click.
-    expect(within(nav()).getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Exersez', 'Examen EN'])
+    expect(navLabels()).toEqual(['Acasă', 'Testele mele', 'Exersez', 'Progresul meu', 'Mesaje'])
     expect(within(nav()).getByRole('link', { name: 'Testele mele' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav()).getByRole('link', { name: 'Acasă' })).not.toHaveAttribute('aria-current')
     expect(screen.getByText('pagina teste')).toBeInTheDocument()
   })
 
-  it("opens a student's group on a click, remembers it, and keeps the current page's group open", async () => {
-    localStorage.clear()
+  it('keeps Exersez lit on the pages inside it', () => {
     auth.value.user = user({})
-    const first = renderShell('/')
-    const exam = within(nav()).getByRole('button', { name: 'Examen EN' })
-    expect(exam).toHaveAttribute('aria-expanded', 'false')
-    expect(document.getElementById(exam.getAttribute('aria-controls')!)).toHaveClass('lg:hidden')
-    await userEvent.click(exam)
-    expect(exam).toHaveAttribute('aria-expanded', 'true')
-    expect(document.getElementById(exam.getAttribute('aria-controls')!)).not.toHaveClass('lg:hidden')
-    first.unmount()
-
-    renderShell('/') // after a reload the group is still open
-    expect(within(nav()).getByRole('button', { name: 'Examen EN' })).toHaveAttribute('aria-expanded', 'true')
-    expect(within(nav()).getByRole('button', { name: 'Exersez' })).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  it("keeps a student's group open while one of its pages is shown", async () => {
-    localStorage.clear()
-    auth.value.user = user({})
-    renderShell('/content')
-    const practice = within(nav()).getByRole('button', { name: 'Exersez' })
-    expect(practice).toHaveAttribute('aria-expanded', 'true')
-    await userEvent.click(practice)
-    expect(practice).toHaveAttribute('aria-expanded', 'true')
+    renderShell('/capitole')
+    expect(within(nav()).getByRole('link', { name: 'Exersez' })).toHaveAttribute('aria-current', 'page')
+    expect(within(tabBar()).getByRole('link', { name: 'Exersez' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('gives a parent links to Acasă, Mesaje and Calendar', () => {
@@ -276,26 +255,15 @@ describe('AppShell', () => {
   })
 
   describe('on a phone: the tab bar at the bottom', () => {
-    it("keeps the student's main pages one tap away and the rest under \"Mai mult\"", async () => {
+    it("shows all of the student's links, with no \"Mai mult\"", () => {
       auth.value.user = user({})
       renderShell()
-
-      expect(tabLabels()).toEqual(['Acasă', 'Teste', 'Recap.', 'Mesaje'])
-      const more = within(tabBar()).getByRole('button', { name: 'Mai mult' })
-      expect(more).toHaveAttribute('aria-expanded', 'false')
-      expect(within(tabBar()).queryByRole('link', { name: 'Capitole EN' })).not.toBeInTheDocument()
-
-      await userEvent.click(more)
-      expect(more).toHaveAttribute('aria-expanded', 'true')
-      const menu = screen.getByRole('list', { name: 'Mai mult' })
-      expect(within(menu).getAllByRole('link').map((l) => l.textContent)).toEqual(['Progresul meu', 'Calendar', 'Caiet de greșeli', 'Fișa de formule', 'Conținut', 'Simulare EN', 'Planul EN', 'Capitole EN'])
-      // The same two groups as on a computer, as headings over their links.
-      expect(within(menu).getByText('Exersez')).toBeInTheDocument()
-      expect(within(menu).getByText('Examen EN')).toBeInTheDocument()
+      expect(tabLabels()).toEqual(['Acasă', 'Teste', 'Exersez', 'Progres', 'Mesaje'])
+      expect(within(tabBar()).queryByRole('button', { name: 'Mai mult' })).not.toBeInTheDocument()
     })
 
     it('closes "Mai mult" on Escape and after a page is picked from it', async () => {
-      auth.value.user = user({})
+      auth.value.user = user({ role: 'ADMIN' })
       renderShell()
       const more = within(tabBar()).getByRole('button', { name: 'Mai mult' })
 
@@ -305,27 +273,18 @@ describe('AppShell', () => {
       expect(screen.queryByRole('list', { name: 'Mai mult' })).not.toBeInTheDocument()
 
       await userEvent.click(more)
-      await userEvent.click(within(screen.getByRole('list', { name: 'Mai mult' })).getByRole('link', { name: 'Conținut' }))
-      expect(screen.getByText('pagina conținut')).toBeInTheDocument()
+      await userEvent.click(within(screen.getByRole('list', { name: 'Mai mult' })).getByRole('link', { name: 'Elevi' }))
       expect(more).toHaveAttribute('aria-expanded', 'false')
-    })
-
-    it('marks the current page, and "Mai mult" when that page is inside it', async () => {
-      auth.value.user = user({})
-      renderShell('/capitole')
-
-      const more = within(tabBar()).getByRole('button', { name: 'Mai mult' })
-      expect(more).toHaveAttribute('data-current', 'true')
+      expect(more).toHaveAttribute('data-current', 'true') // the page picked is inside it
       await userEvent.click(more)
-      const menu = screen.getByRole('list', { name: 'Mai mult' })
-      expect(within(menu).getByRole('link', { name: 'Capitole EN' })).toHaveAttribute('aria-current', 'page')
+      expect(within(screen.getByRole('list', { name: 'Mai mult' })).getByRole('link', { name: 'Elevi' }))
+        .toHaveAttribute('aria-current', 'page')
     })
 
     it('marks the tab of the page the student is on', () => {
       auth.value.user = user({})
       renderShell('/quizzes')
       expect(within(tabBar()).getByRole('link', { name: 'Teste' })).toHaveAttribute('aria-current', 'page')
-      expect(within(tabBar()).getByRole('button', { name: 'Mai mult' })).not.toHaveAttribute('data-current')
     })
 
     it('puts staff links beyond the first four under "Mai mult"', async () => {

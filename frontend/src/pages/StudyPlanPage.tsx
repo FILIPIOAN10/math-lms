@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
 import { PageHeader } from '@/components/PageHeader'
+import { StudentProgressTabs } from '@/components/StudentTabs'
 import { HomeSection } from '@/components/home/HomeBits'
 import { StudyPlanView } from '@/components/StudyPlanView'
 import { setMyEnGoal, type StudyPlan } from '@/lib/api'
@@ -37,6 +38,7 @@ export function StudyPlanPage() {
   return (
     <Page width="read">
       <PageHeader title="Planul până la EN" description="Nota pe care o vrei și ce ai de lucrat, săptămână de săptămână." />
+      <StudentProgressTabs current="/plan" />
       {loadError && <ErrorState message={loadError} />}
       {!plan && !loadError && <LoadingCards />}
       {plan && (

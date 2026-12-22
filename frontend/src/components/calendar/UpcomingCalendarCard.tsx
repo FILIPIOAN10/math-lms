@@ -18,7 +18,11 @@ function localEventDate(event: CalendarEvent): Date {
 }
 
 /** A compact preview of the next seven days, shared by student and parent home pages. */
-export function UpcomingCalendarCard({ studentId }: { studentId?: number }) {
+export function UpcomingCalendarCard({ studentId, always = false }: {
+  studentId?: number
+  /** Shown with nothing this week too: on the student's home it is the way to the calendar, which has no menu link. */
+  always?: boolean
+}) {
   const today = new Date()
   const from = key(today)
   const to = key(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 6))
@@ -28,7 +32,7 @@ export function UpcomingCalendarCard({ studentId }: { studentId?: number }) {
   // Homework already handed in stays in the full calendar (ticked) but is not something to do this week.
   const events = loaded?.filter((event) => event.type !== 'ASSIGNMENT_DONE')
 
-  if (!events || events.length === 0) return null
+  if (!always && (!events || events.length === 0)) return null
   return (
     <Card data-testid="home-calendar-week">
       <CardContent className="space-y-2 py-3">
@@ -36,7 +40,8 @@ export function UpcomingCalendarCard({ studentId }: { studentId?: number }) {
           <h2 className="font-medium">Săptămâna asta</h2>
           <Link to="/calendar" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Deschide calendarul</Link>
         </div>
-        <ul className="space-y-1">
+        {events?.length === 0 && <p className="text-sm text-muted-foreground">Nimic în calendar săptămâna asta.</p>}
+        {events && events.length > 0 && <ul className="space-y-1">
           {events.slice(0, 3).map((event) => {
             const date = localEventDate(event)
             return <li key={event.id}>
@@ -49,7 +54,7 @@ export function UpcomingCalendarCard({ studentId }: { studentId?: number }) {
               </Link>
             </li>
           })}
-        </ul>
+        </ul>}
       </CardContent>
     </Card>
   )

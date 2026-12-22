@@ -60,6 +60,7 @@ export function MistakeNotebookPage() {
     <Page width="work">
       <PageHeader
         title="Caietul meu de greșeli"
+        breadcrumbs={[{ label: 'Exersez', to: '/exersez' }, { label: 'Caiet de greșeli' }]}
         description="Greșelile din teste, recapitulare și exersare, pe capitole EN. Rezolv-o corect de 2 ori, în zile diferite, și trece la „Învățate”."
         actions={
           <Link to="/caiet-greseli/tipar" className={buttonVariants({ variant: 'outline', size: 'sm' })}>

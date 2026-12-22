@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The student's side of a graded EN-style test: a section heading ("SUBIECTUL I"), a figure under a statement, the
- * "Ai o notă nouă" notice (S3) that goes away once the result is opened, and "Exersează ce ai greșit" (S4) opening a
+ * "Ai o notă nouă" notice (S3) that goes away once the result is opened, and "Exersează greșelile" (S4) opening a
  * practice of just the question got wrong - with its heading, its number and its figure.
  */
 class NewGradeAndMistakesE2eTest extends E2eBase {
@@ -47,7 +47,7 @@ class NewGradeAndMistakesE2eTest extends E2eBase {
 
         // S4 on the result: question 1 to go back to, the wrong grilă comes back in the review, a practice of just it
         WebElement card = byTestId("practice-mistakes");
-        assertThat(card.getText()).contains("Întrebarea I.1 nu a ieșit complet").contains("1 grilă greșită revine");
+        assertThat(card.getText()).contains("1 întrebare nu a ieșit complet").contains("1 grilă greșită revine");
         assertThat(driver.getCurrentUrl()).endsWith("/quizzes/attempts/" + attemptId + "/result");
         byTestId("practice-mistakes-link").click();
 

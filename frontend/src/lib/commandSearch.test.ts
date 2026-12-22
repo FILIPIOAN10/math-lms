@@ -18,6 +18,11 @@ describe('commandSearch', () => {
     expect(pageEntries('PARENT').map((e) => e.to)).toEqual(['/', '/mesaje', '/calendar', '/account'])
   })
 
+  it("still lists every page of a student, those inside a menu link too", () => {
+    expect(pageEntries('STUDENT').map((e) => e.to)).toEqual(['/', '/quizzes', '/exersez', '/progress', '/mesaje',
+      '/review', '/caiet-greseli', '/capitole', '/fisa-formule', '/content', '/simulare', '/plan', '/calendar', '/account'])
+  })
+
   it('shows the pages while nothing is typed, never the long lists', () => {
     const entries = [...pageEntries('ADMIN'), ...quizEntries([quiz(1, 'Simulare EN')])]
     const sections = searchCommands(entries, '  ')

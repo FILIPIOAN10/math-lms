@@ -22,6 +22,7 @@ import { elapsedClock, formatTimeLeft, runningClock } from '@/lib/countdown'
 import { useNow } from '@/lib/useNow'
 import { useStudentQuizList } from '@/lib/queries'
 import { PageHeader } from '@/components/PageHeader'
+import { StudentTestTabs } from '@/components/StudentTabs'
 import { ListCard, ListRow } from '@/components/ListCard'
 import { ClockLine } from '@/components/TestClock'
 import { FilterBar, FilterSelect, NoMatches } from '@/components/FilterBar'
@@ -235,6 +236,7 @@ export function StudentQuizListPage() {
   return (
     <Page width="work">
       <PageHeader title="Testele mele" description="Ce ai de făcut și ce ai dat până acum." />
+      <StudentTestTabs current="/quizzes" />
 
       {savedQuizTitle && (
         <p

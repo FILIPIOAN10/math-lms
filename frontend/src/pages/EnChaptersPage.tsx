@@ -51,6 +51,7 @@ export function EnChaptersPage() {
     <Page width="work">
       <PageHeader
         title="Capitole EN"
+        breadcrumbs={isStudent ? [{ label: 'Exersez', to: '/exersez' }, { label: 'Capitole EN' }] : undefined}
         description="Materia și modele rezolvate pentru fiecare tip de exercițiu de la Evaluarea Națională."
       />
       {error && <ErrorState message={error} />}

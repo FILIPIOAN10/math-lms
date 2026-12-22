@@ -50,7 +50,7 @@ Tutorul (Python): `cd tutor && uv run pytest` (un singur fișier: `uv run pytest
 - 19. Quiz din capitol (T2)
 - 21. Imagine sub enunț (figuri EN, V25)
 - 22. Jurnal (F1, V26) — `/admin/journal`, ca admin
-- 23. „Ai o notă nouă” (S3, V27) și „Exersează ce ai greșit” (S4) — ca elev
+- 23. „Ai o notă nouă” (S3, V27) și „Exersează greșelile” (S4) — ca elev
 - 24. Mai multe poze per subiect + „Fă o poză” (S2, V28) — ca elev, apoi profesor
 - 25. Aplicația pe telefon (PWA, E11)
 - 20. Pagina unui elev (T5) — `/admin/students/:id`, ca admin

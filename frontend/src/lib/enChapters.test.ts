@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  baremLessons, missedChapters, nextEnChapter, previousEnChapter, returnLabel, returnPathOf, revisionLinks, revisionSentence, enPageForStudents,
+  baremLessons, missedChaptersByLoss, nextEnChapter, previousEnChapter, returnLabel, returnPathOf, revisionLinks, revisionSentence, enPageForStudents,
   withReturn, withoutRepeatedTitle,
 } from '@/lib/enChapters'
 import type { EnChapterLink, EnChapterSummary, GradedPart, ItemResultDto } from '@/lib/api'
@@ -91,16 +91,27 @@ describe('baremLessons', () => {
   })
 })
 
-describe('missedChapters', () => {
+describe('missedChaptersByLoss', () => {
   const chapter = (id: number, ready = true) => ({ id, code: `A${id}`, title: `C${id}`, ready, revisionTopic: null })
   const item = (enChapter: ReturnType<typeof chapter>, correct: boolean) =>
     ({ type: 'SINGLE_CHOICE', correct, points: 1, awardedPoints: correct ? 1 : 0, enChapter }) as ItemResultDto
 
   it('names each chapter that lost points once, in paper order, leaving out those without a page', () => {
-    const list = missedChapters([
+    const list = missedChaptersByLoss([
       item(chapter(2), false), item(chapter(1), true), item(chapter(2), false), item(chapter(3, false), false), item(chapter(4), false),
     ])
     expect(list.map((c) => c.id)).toEqual([2, 4])
+  })
+
+  it('puts the chapter that cost the most points first, counting only the requirements that are about it', () => {
+    const problem = {
+      type: 'OPEN', points: 5, awardedPoints: 1, parts: [
+        { label: 'a', points: 2, awardedPoints: 1, enChapter: chapter(5) },
+        { label: 'b', points: 3, awardedPoints: 0, enChapter: chapter(6) },
+      ],
+    } as unknown as ItemResultDto
+    const list = missedChaptersByLoss([item(chapter(2), false), problem, item(chapter(2), false)])
+    expect(list.map((c) => c.id)).toEqual([6, 2, 5]) // 3 p, 2 p, 1 p
   })
 })
 

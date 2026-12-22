@@ -447,7 +447,7 @@ export interface AttemptResultViewDto {
   /** The teacher's comment on the whole paper, or null. */
   teacherComment: string | null
   quizId: number
-  /** S4: the quiz is published and open for practice, so "Exersează doar ce ai greșit" can start one. */
+  /** S4: the quiz is published and open for practice, so "Exersează greșelile" can start one. */
   practiceAllowed: boolean
   /**
    * A retake is still left: the items say only right or wrong - no right option, numeric answer, barem nor note on a

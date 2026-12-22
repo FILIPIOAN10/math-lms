@@ -1,4 +1,4 @@
-import { BookOpen, Building2, NotebookPen, Sigma, CalendarCheck, CalendarDays, ClipboardList, History, House, Library, MessageCircle, PenLine, RotateCcw, School, Tags, Timer, TrendingUp, Users, type LucideIcon } from 'lucide-react'
+import { BookOpen, Building2, Dumbbell, NotebookPen, Sigma, CalendarDays, ClipboardList, History, House, Library, MessageCircle, PenLine, RotateCcw, School, Tags, TrendingUp, Users, type LucideIcon } from 'lucide-react'
 import { type Role } from '@/lib/api'
 
 const LABELS: Record<Role, string> = { ADMIN: 'Administrator', TEACHER: 'Profesor', STUDENT: 'Elev', PARENT: 'Părinte', PRINCIPAL: 'Director' }
@@ -33,18 +33,13 @@ export interface NavItem {
 
 const NAV: Record<Role, NavItem[]> = {
   STUDENT: [
-    { to: '/', label: 'Acasă', icon: House },
-    { to: '/quizzes', label: 'Testele mele', short: 'Teste', icon: ClipboardList, count: 'newResults' },
-    { to: '/review', label: 'Recapitulare', short: 'Recap.', icon: RotateCcw },
+    // Five links, the same on a computer and in the phone's tab bar; every other page is inside one of them.
+    { to: '/', label: 'Acasă', icon: House, also: ['/calendar'] },
+    { to: '/quizzes', label: 'Testele mele', short: 'Teste', icon: ClipboardList, count: 'newResults', also: ['/simulare'] },
+    { to: '/exersez', label: 'Exersez', icon: Dumbbell, testId: 'my-practice',
+      also: ['/review', '/caiet-greseli', '/capitole', '/fisa-formule', '/content'] },
+    { to: '/progress', label: 'Progresul meu', short: 'Progres', icon: TrendingUp, testId: 'my-progress', also: ['/plan', '/saptamana'] },
     { to: '/mesaje', label: 'Mesaje', short: 'Mesaje', icon: MessageCircle, count: 'messages' },
-    { to: '/calendar', label: 'Calendar', icon: CalendarDays },
-    { to: '/caiet-greseli', label: 'Caiet de greșeli', short: 'Greșeli', icon: NotebookPen, testId: 'my-mistakes' },
-    { to: '/fisa-formule', label: 'Fișa de formule', short: 'Formule', icon: Sigma, testId: 'my-formulas' },
-    { to: '/content', label: 'Conținut', icon: Library },
-    { to: '/simulare', label: 'Simulare EN', short: 'Simulare', icon: Timer, testId: 'my-simulations' },
-    { to: '/plan', label: 'Planul EN', short: 'Plan', icon: CalendarCheck, testId: 'my-plan' },
-    { to: '/capitole', label: 'Capitole EN', icon: BookOpen, testId: 'en-chapters' },
-    { to: '/progress', label: 'Progresul meu', short: 'Progres', icon: TrendingUp, testId: 'my-progress' },
   ],
   // Parents have their own start page plus private messages and a calendar for their children.
   PARENT: [
@@ -108,10 +103,37 @@ export function secondaryNavItems(role: Role): NavItem[] {
   return MORE[role]
 }
 
+/** One page of the student's "Exersez" area: a row of its page, with a line saying when to use it. */
+export interface PracticePage {
+  to: string
+  label: string
+  text: string
+  icon: LucideIcon
+  testId: string
+}
+
+/** What "Exersez" holds, the daily one first. */
+export const PRACTICE_PAGES: PracticePage[] = [
+  { to: '/review', label: 'Recapitulare', text: 'Câteva întrebări pe zi din ce ai greșit, ca să nu uiți.', icon: RotateCcw, testId: 'my-review' },
+  { to: '/caiet-greseli', label: 'Caiet de greșeli', text: 'Toate greșelile tale, cu rezolvarea, de reluat până le știi.', icon: NotebookPen, testId: 'my-mistakes' },
+  { to: '/capitole', label: 'Capitole EN', text: 'Lecții, modele rezolvate și exerciții pe capitole.', icon: BookOpen, testId: 'en-chapters' },
+  { to: '/fisa-formule', label: 'Fișa de formule', text: 'Formulele salvate de tine, de citit sau de repetat.', icon: Sigma, testId: 'my-formulas' },
+  { to: '/content', label: 'Conținut', text: 'Cărțile și exercițiile puse de profesor pentru clasa ta.', icon: Library, testId: 'my-content' },
+]
+
+/** The student's pages that are inside a menu link, not links themselves: the search (Ctrl+K) still finds each. */
+export const STUDENT_INNER_PAGES: { to: string; label: string }[] = [
+  ...PRACTICE_PAGES.map(({ to, label }) => ({ to, label })),
+  { to: '/simulare', label: 'Simulare EN' },
+  { to: '/plan', label: 'Planul EN' },
+  { to: '/calendar', label: 'Calendar' },
+]
+
 /** Whether `item` is the link of the page at `pathname` (its own address, a sub-page, or one it groups). */
 export function isNavActive(item: NavItem, pathname: string): boolean {
-  if (item.to === '/') return pathname === '/'
-  return [item.to, ...(item.also ?? [])].some((p) => pathname === p || pathname.startsWith(`${p}/`))
+  if (pathname === item.to) return true
+  // Every address starts with "/", so Acasă matches only itself and the pages it names.
+  return [...(item.to === '/' ? [] : [item.to]), ...(item.also ?? [])].some((p) => pathname === p || pathname.startsWith(`${p}/`))
 }
 
 /** The main navigation of one role, in the order it is shown. */
@@ -123,22 +145,13 @@ export function navItems(role: Role): NavItem[] {
 export interface NavGroup {
   title: string | null
   items: NavItem[]
-  /** The heading is a button that shows or hides the links (the student's rarer pages). */
-  collapsible?: boolean
 }
 
 /**
  * How the side menu groups a role's links, by address: short groups (at most 7) with a heading read faster than one
  * long column. The tab bar and the search keep NAV's order.
  */
-const SIDE_GROUPS: Partial<Record<Role, { title: string | null; paths: string[]; collapsible?: boolean }[]>> = {
-  // The student's daily pages stay in view, their progress too (it is about every test, not only the EN); the rest sit
-  // in two groups that open on a click.
-  STUDENT: [
-    { title: null, paths: ['/', '/quizzes', '/review', '/progress', '/mesaje', '/calendar'] },
-    { title: 'Exersez', collapsible: true, paths: ['/caiet-greseli', '/fisa-formule', '/content'] },
-    { title: 'Examen EN', collapsible: true, paths: ['/simulare', '/plan', '/capitole'] },
-  ],
+const SIDE_GROUPS: Partial<Record<Role, { title: string | null; paths: string[] }[]>> = {
   ADMIN: [
     { title: 'Lucru', paths: ['/', '/admin/quizzes', '/admin/grading', '/mesaje', '/calendar'] },
     { title: 'Clasă', paths: ['/admin/content', '/admin/students'] },
@@ -158,7 +171,6 @@ export function sideNavGroups(role: Role): NavGroup[] {
   const result: NavGroup[] = groups.map((g) => ({
     title: g.title,
     items: g.paths.map((p) => byPath.get(p)).filter((item): item is NavItem => item !== undefined),
-    ...(g.collapsible ? { collapsible: true } : {}),
   }))
   const placed = new Set(groups.flatMap((g) => g.paths))
   result[result.length - 1].items.push(...items.filter((item) => !placed.has(item.to)))
@@ -174,8 +186,8 @@ export function hasNavigation(role: Role): boolean {
 const TAB_BAR_SIZE = 5
 
 /**
- * The phone's tab bar: every link when they all fit, otherwise the first four plus a "Mai mult" menu with the rest
- * (for the student: Calendar and the pages of the Exersez and Examen EN groups).
+ * The phone's tab bar: every link when they all fit (the student's five do), otherwise the first four plus a
+ * "Mai mult" menu with the rest.
  */
 export function tabBarItems(role: Role): { main: NavItem[]; more: NavItem[] } {
   const items = NAV[role]

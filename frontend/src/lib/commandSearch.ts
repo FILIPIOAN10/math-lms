@@ -1,5 +1,5 @@
 import { type AdminUserSummary, type EnChapterSummary, type QuizSummary, type Role } from '@/lib/api'
-import { isStaff, navItems, secondaryNavItems } from '@/lib/roles'
+import { isStaff, navItems, secondaryNavItems, STUDENT_INNER_PAGES } from '@/lib/roles'
 import { matchesQuery } from '@/lib/search'
 
 /**
@@ -34,6 +34,9 @@ const PAGE_KEYWORDS: Record<string, string> = {
   '/caiet-greseli': 'greseli gresite caiet reincearca invatat',
   '/simulare': 'simulare examen evaluare nationala en subiect nota cronometru',
   '/fisa-formule': 'fisa formule formula teorema repeta tipareste',
+  '/exersez': 'exersare practica exercitii',
+  '/content': 'carti lectii materie',
+  '/capitole': 'lectii teorie modele rezolvate',
   '/progress': 'note grafic evolutie',
   '/plan': 'tinta nota evaluare nationala saptamani program',
   '/quizzes': 'note rezultate',
@@ -54,6 +57,7 @@ export function pageEntries(role: Role): CommandEntry[] {
     // Reached from a page's tabs or buttons rather than the side menu, but still a search away.
     ...(isStaff(role) ? [{ to: '/admin/quizzes/ai-import', label: 'Import din poze' }, { to: '/admin/assignments', label: 'Teme' },
       { to: '/admin/culegere', label: 'Culegere' }] : []),
+    ...(role === 'STUDENT' ? STUDENT_INNER_PAGES : []),
     { to: '/account', label: 'Contul meu' },
   ]
   const seen = new Set<string>()

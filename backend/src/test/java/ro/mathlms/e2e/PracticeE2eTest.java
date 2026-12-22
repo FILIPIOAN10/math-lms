@@ -46,7 +46,7 @@ class PracticeE2eTest extends E2eBase {
 
         // Caietul de greșeli, from the menu's „Exersez”: only the wrong one, with the right answer beside the student's
         login(email, STUDENT_PASSWORD);
-        menuLink("Exersez", "my-mistakes").click();
+        pageIn("my-practice", "my-mistakes").click();
         wait.until(ExpectedConditions.urlToBe(BASE_URL + "/caiet-greseli"));
         WebElement card = onlyMistake();
         assertThat(card.getText()).contains("Cât face 3 · 3?", "răspunsul tău", "corect",
@@ -117,7 +117,7 @@ class PracticeE2eTest extends E2eBase {
         String square = "Aria pătratului " + stamp;
 
         login(email, STUDENT_PASSWORD);
-        menuLink("Exersez", "my-formulas").click();
+        pageIn("my-practice", "my-formulas").click();
         wait.until(ExpectedConditions.urlToBe(BASE_URL + "/fisa-formule"));
         waitForText("Fișa e goală.");
 
@@ -222,7 +222,7 @@ class PracticeE2eTest extends E2eBase {
         wait.until(d -> doneTitles().size() == 5);
 
         // Progresul meu: the four graded tests, not the one still waiting
-        menuLink("Examen EN", "my-progress").click();
+        byTestId("my-progress").click();
         wait.until(ExpectedConditions.urlToBe(BASE_URL + "/progress"));
         WebElement chart = wait.until(ExpectedConditions.visibilityOfElementLocated(
                 By.cssSelector("[data-testid='progress-chart']")));
@@ -232,15 +232,11 @@ class PracticeE2eTest extends E2eBase {
 
     // --- the pages ---
 
-    /** A link of the side menu, its group opened first when it is folded. */
-    private WebElement menuLink(String group, String testId) {
-        By link = By.cssSelector("[data-testid='" + testId + "']");
-        wait.until(ExpectedConditions.presenceOfElementLocated(link));
-        if (driver.findElements(link).stream().noneMatch(WebElement::isDisplayed)) {
-            wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
-                    "//*[@role='group' and @aria-label='" + group + "']/button[@aria-expanded='false']"))).click();
-        }
-        return wait.until(d -> d.findElements(link).stream().filter(WebElement::isDisplayed).findFirst().orElse(null));
+    /** A page inside a link of the side menu: the link first, then the page's row or tab. */
+    private WebElement pageIn(String menuTestId, String testId) {
+        wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector(
+                "nav[aria-label='Navigare principală'] [data-testid='" + menuTestId + "']"))).click();
+        return wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("[data-testid='" + testId + "']")));
     }
 
     /** The notebook's one mistake card. */

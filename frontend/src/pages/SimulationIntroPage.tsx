@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
 import { PageHeader } from '@/components/PageHeader'
+import { StudentTestTabs } from '@/components/StudentTabs'
 import { SimulationList } from '@/components/SimulationsSection'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -47,6 +48,7 @@ export function SimulationIntroPage() {
   return (
     <Page width="read">
       <PageHeader title="Simulare EN" description="Un subiect întreg, ca la examen, cu ceasul pornit." />
+      <StudentTestTabs current="/simulare" />
       <Card>
         <CardContent className="space-y-3 py-4">
           <ul className="list-disc space-y-1 pl-5 text-sm">

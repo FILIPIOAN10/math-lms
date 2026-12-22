@@ -62,6 +62,7 @@ const AdminQuestionBankPage = lazy(() => import('@/pages/AdminQuestionBankPage')
 const AdminMisconceptionsPage = lazy(() => import('@/pages/AdminMisconceptionsPage').then((m) => ({ default: m.AdminMisconceptionsPage })))
 const AdminAiImportPage = lazy(() => import('@/pages/AdminAiImportPage').then((m) => ({ default: m.AdminAiImportPage })))
 const MessagesPage = lazy(() => import('@/pages/MessagesPage').then((m) => ({ default: m.MessagesPage })))
+const PracticeHubPage = lazy(() => import('@/pages/PracticeHubPage').then((m) => ({ default: m.PracticeHubPage })))
 const MistakeNotebookPage = lazy(() => import('@/pages/MistakeNotebookPage').then((m) => ({ default: m.MistakeNotebookPage })))
 const SimulationIntroPage = lazy(() => import('@/pages/SimulationIntroPage').then((m) => ({ default: m.SimulationIntroPage })))
 const SimulationReportPage = lazy(() => import('@/pages/SimulationReportPage').then((m) => ({ default: m.SimulationReportPage })))
@@ -316,6 +317,14 @@ function App() {
               element={
                 <RoleRoute role="STUDENT">
                   <ReviewPage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/exersez"
+              element={
+                <RoleRoute role="STUDENT">
+                  <PracticeHubPage />
                 </RoleRoute>
               }
             />

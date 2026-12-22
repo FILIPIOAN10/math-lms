@@ -265,13 +265,28 @@ export function revisionLinks(item: ItemResultDto): RevisionLink[] {
   return lost ? byChapter([{ chapter: item.enChapter, part: null }]) : []
 }
 
-/** Every EN chapter (with a page) where a graded test lost points, once each, in paper order: "Ai greșit la: …". */
-export function missedChapters(items: ItemResultDto[]): EnChapterLink[] {
-  const seen = new Map<number, EnChapterLink>()
+/** The points a question lost for one lesson: those of the requirements it is for, or the whole question's. */
+function pointsLost(item: ItemResultDto, link: RevisionLink): number {
+  if (link.parts.length === 0) return item.points - (item.awardedPoints ?? 0)
+  return (item.parts ?? [])
+    .filter((p) => link.parts.includes(p.label))
+    .reduce((sum, p) => sum + p.points - (p.awardedPoints ?? 0), 0)
+}
+
+/**
+ * Every EN chapter (with a page) where a graded test lost points, once each, the one that cost the most points first
+ * (paper order when they cost the same).
+ */
+export function missedChaptersByLoss(items: ItemResultDto[]): EnChapterLink[] {
+  const seen = new Map<number, { chapter: EnChapterLink; lost: number }>()
   for (const item of items) {
-    for (const { chapter } of revisionLinks(item)) if (!seen.has(chapter.id)) seen.set(chapter.id, chapter)
+    for (const link of revisionLinks(item)) {
+      const entry = seen.get(link.chapter.id) ?? { chapter: link.chapter, lost: 0 }
+      entry.lost += pointsLost(item, link)
+      seen.set(link.chapter.id, entry)
+    }
   }
-  return [...seen.values()]
+  return [...seen.values()].sort((a, b) => b.lost - a.lost).map((e) => e.chapter)
 }
 
 /**

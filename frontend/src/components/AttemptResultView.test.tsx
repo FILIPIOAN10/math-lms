@@ -220,7 +220,7 @@ describe('AttemptResultView', () => {
     expect(screen.getByTestId('result-practice')).not.toHaveTextContent('Indicii')
   })
 
-  // --- S4: "Exersează ce ai greșit" ---
+  // --- S4: "Exersează greșelile" ---
 
   const withMistakes: AttemptResultViewDto = {
     ...graded,
@@ -232,18 +232,17 @@ describe('AttemptResultView', () => {
     render(<AttemptResultView result={withMistakes} />, { wrapper: MemoryRouter })
 
     const card = screen.getByTestId('practice-mistakes')
-    expect(card).toHaveTextContent('Întrebările 1, 2 nu au ieșit complet')
+    expect(card).toHaveTextContent('2 întrebări nu au ieșit complet')
     expect(card).toHaveTextContent('1 grilă greșită revine în recapitularea zilnică, începând de mâine.')
     expect(screen.getByRole('link', { name: 'recapitularea zilnică' })).toHaveAttribute('href', '/review')
     expect(screen.getByTestId('practice-mistakes-link')).toHaveAttribute('href', '/quizzes/10/take?mode=practice&only=100,101')
   })
 
-  it('makes each question number in the mistakes card a link to that question', async () => {
+  it('jumps to a question from its tile in the map', async () => {
     Element.prototype.scrollIntoView = vi.fn()
     render(<AttemptResultView result={withMistakes} />, { wrapper: MemoryRouter })
 
-    const card = screen.getByTestId('practice-mistakes')
-    await userEvent.click(within(card).getByRole('link', { name: 'Întrebarea 2' }))
+    await userEvent.click(within(screen.getByTestId('result-map')).getByRole('button', { name: /^Întrebarea 2:/ }))
 
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
     expect(document.activeElement).toHaveTextContent('Întrebarea 2')
@@ -308,12 +307,12 @@ describe('AttemptResultView', () => {
       expect(screen.queryByRole('button', { name: 'Arată baremul' })).not.toBeInTheDocument()
     })
 
-    it('does not point to a key that is not there, and says when the grile come to the review', () => {
+    it('offers no practice that would show the answers, and says when the grile come to the review', () => {
       render(<AttemptResultView result={keyHidden} />, { wrapper: MemoryRouter })
 
       const card = screen.getByTestId('practice-mistakes')
-      expect(card).toHaveTextContent('Întrebările 1, 2 nu au ieșit complet.')
-      expect(card).not.toHaveTextContent('uită-te mai jos la răspunsul corect')
+      expect(card).toHaveTextContent('2 întrebări nu au ieșit complet')
+      expect(screen.queryByTestId('practice-mistakes-link')).not.toBeInTheDocument()
       expect(card).toHaveTextContent('1 grilă greșită revine în recapitularea zilnică după ultima ta încercare.')
     })
 
@@ -331,11 +330,10 @@ describe('AttemptResultView', () => {
     })
   })
 
-  it('offers no practice link when the teacher did not open the quiz for practice', () => {
+  it('sends the student to the mistake notebook when the teacher did not open the quiz for practice', () => {
     render(<AttemptResultView result={{ ...withMistakes, practiceAllowed: false }} />, { wrapper: MemoryRouter })
 
-    expect(screen.getByTestId('practice-mistakes')).toBeInTheDocument()
-    expect(screen.queryByTestId('practice-mistakes-link')).not.toBeInTheDocument()
+    expect(screen.getByTestId('practice-mistakes-link')).toHaveAttribute('href', '/caiet-greseli')
   })
 
   describe("practising the chapters of the mistakes (always the student's to start)", () => {
@@ -349,29 +347,32 @@ describe('AttemptResultView', () => {
       ],
     }
 
-    it('gives one practice button per missed chapter, the first one primary', () => {
+    const links = () => within(screen.getByTestId('missed-chapters')).getAllByRole('link')
+      .map((a) => [a.textContent, a.getAttribute('href')])
+
+    it('links each missed chapter to its practice, the one that cost the most points first', () => {
       render(<AttemptResultView result={missedTwo} />, { wrapper: MemoryRouter })
 
-      const links = within(screen.getByTestId('practice-mistakes')).getAllByTestId('practice-chapter-link')
-      expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-        ['Exersează: Procente', '/capitole/3/exersare'],
-        ['Exersează: Radicali', '/capitole/6/exersare'],
-      ])
-      expect(links[0].className).toContain('bg-primary')
-      expect(links[1].className).toContain('bg-background')
+      expect(links()).toEqual([['Procente', '/capitole/3/exersare'], ['Radicali', '/capitole/6/exersare']]) // 5 p, 2 p
     })
 
-    it("keeps the test's own practice first when the teacher opened it", () => {
-      render(<AttemptResultView result={{ ...missedTwo, practiceAllowed: true }} />, { wrapper: MemoryRouter })
+    it('names three chapters and keeps the others behind "Vezi toate capitolele"', async () => {
+      const items = [1, 2, 3, 4, 5].map((n) => ({
+        ...withMistakes.items[0], itemId: 200 + n, position: n, enChapter: chapter(n, `Capitol ${n}`),
+      }))
+      render(<AttemptResultView result={{ ...missedTwo, items }} />, { wrapper: MemoryRouter })
+      expect(links().map(([title]) => title)).toEqual(['Capitol 1', 'Capitol 2', 'Capitol 3'])
 
-      expect(screen.getByTestId('practice-mistakes-link')).toBeInTheDocument()
-      expect(screen.getAllByTestId('practice-chapter-link')[0].className).toContain('bg-background')
+      await userEvent.click(screen.getByRole('button', { name: 'Vezi toate capitolele (5)' }))
+      expect(links()).toHaveLength(5)
+      await userEvent.click(screen.getByRole('button', { name: 'Arată mai puține' }))
+      expect(links()).toHaveLength(3)
     })
 
-    it('offers none while a retake is left: practice would show the answers before it', () => {
+    it('leads to the lessons while a retake is left: practice would show the answers before it', () => {
       render(<AttemptResultView result={{ ...missedTwo, answerKeyHidden: true }} />, { wrapper: MemoryRouter })
 
-      expect(screen.queryByTestId('practice-chapter-link')).not.toBeInTheDocument()
+      expect(links()[0][1]).toMatch(/^\/capitole\/3\?test=/)
     })
   })
 
@@ -406,10 +407,10 @@ describe('AttemptResultView', () => {
     expect(lesson).not.toHaveAttribute('target')
     expect(screen.queryByRole('link', { name: /A1/ })).not.toBeInTheDocument()
 
-    // ...and names those chapters at the top, next to "Exersează ce ai greșit"
+    // ...and names those chapters at the top, next to "Exersează greșelile"
     const missed = screen.getByTestId('missed-chapters')
-    expect(missed).toHaveTextContent('Ai greșit la:Cercul')
-    expect(within(missed).getByRole('link', { name: 'Cercul' }).getAttribute('href')).toMatch(/^\/capitole\/17\?test=/)
+    expect(missed).toHaveTextContent('De exersat mai întâi:Cercul')
+    expect(within(missed).getByRole('link', { name: 'Cercul' })).toHaveAttribute('href', '/capitole/17/exersare')
   })
 
   it('tells the student what the final result they typed for each requirement was worth (V72)', () => {

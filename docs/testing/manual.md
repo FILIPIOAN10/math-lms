@@ -444,7 +444,7 @@ de oprire/expirare își termină intrarea. Linkurile vechi „pe rol” (§4a) 
   `{entries:[…], nextBefore}`; elev/părinte → 403; categorie necunoscută → 400
 - Teste: `AuditLogIntegrationTest`, `QuestionNumbersTest`, testele de serviciu (`*ServiceTest`), `AdminAuditPage.test.tsx`, `audit.test.ts`
 
-### 23. „Ai o notă nouă” (S3, V27) și „Exersează ce ai greșit” (S4) — ca elev
+### 23. „Ai o notă nouă” (S3, V27) și „Exersează greșelile” (S4) — ca elev
 **De ce:** elevul află singur că i-ai pus nota și trece direct la ce a greșit, fără să caute.
 - **S3:** un test notat pe care elevul nu i-a deschis încă rezultatul e **„Nou”**: secțiunea **Ai o notă nouă** sus pe Acasă (cu nota și
   **Vezi rezultatul**), insigna **Nou** în **Testele mele → Încercările mele** (butonul rezultatului devine plin) și un număr lângă linkul
@@ -452,10 +452,11 @@ de oprire/expirare își termină intrarea. Linkurile vechi „pe rol” (§4a) 
 - un **comentariu nou** al profesorului pe toată lucrarea, după notare, o face din nou „Nou”; ștergerea comentariului nu
 - nu contează: un rezultat deschis cât încă aștepta corectura (rămâne „Nou” când e notat), practica, notele date înainte de V27
   (migrarea le consideră văzute)
-- **S4:** pe rezultatul unui test notat, cardul **Exersează ce ai greșit**: subiectele care n-au ieșit complet (grilă greșită sau goală,
-  subiect deschis sub punctajul maxim), numerotate ca pe ecran („I.3”); câte grile greșite **revin în recapitularea zilnică** de mâine
-  (cele goale nu, n-au răspuns de reluat); dacă testul e publicat și are **practica permisă**, butonul **Exersează doar ce ai greșit** →
-  practica arată doar acele subiecte, cu numerele din test, plus „Exersează tot testul”. Lucrare perfectă / părinte / test în corectare →
+- **S4:** pe rezultatul unui test notat, cardul cu greșelile: câte întrebări n-au ieșit complet (grilă greșită sau goală,
+  subiect deschis sub punctajul maxim), cele 3 capitole care au costat cele mai multe puncte („Vezi toate capitolele” le arată pe
+  toate; fiecare deschide exersarea capitolului); câte grile greșite **revin în recapitularea zilnică** de mâine
+  (cele goale nu, n-au răspuns de reluat); dacă testul e publicat și are **practica permisă**, butonul **Exersează greșelile** →
+  practica arată doar acele subiecte, cu numerele din test, plus „Exersează tot testul”; altfel butonul duce în Caietul de greșeli. Lucrare perfectă / părinte / test în corectare →
   fără card
 - Verificare rapidă: ca profesor, un test cu 2 grile, exersare permisă, publicat; ca elev îl dai cu una greșită → pe Acasă „Ai o notă
   nouă” + numărul de lângă Testele mele → deschizi rezultatul → numărul dispare, cardul arată „Subiectul 2…” și butonul de practică
@@ -852,7 +853,7 @@ pentru exersare le arată oricum (exersarea le dă la fiecare răspuns).
 | # | Ce faci | Ce trebuie să vezi |
 |---|---|---|
 | 1 | Profesor: test cu **Încercări: 2**, fără exersare. Elev: dă testul, greșește o grilă, predă | ✓/✗ la fiecare întrebare; nici „Răspuns corect”, nici **Arată baremul**, nici „De ce e greșit”; sus: „Răspunsurile corecte și baremul apar după ultima ta încercare la acest test.” |
-| 2 | Cardul „Exersează ce ai greșit” pe același rezultat | „…nu a ieșit complet.” (fără „uită-te mai jos”); „1 grilă greșită revine în recapitularea zilnică după ultima ta încercare.” |
+| 2 | Cardul cu greșelile pe același rezultat | „1 întrebare nu a ieșit complet”, fără butonul „Exersează greșelile”; capitolele duc la lecții; „1 grilă greșită revine în recapitularea zilnică după ultima ta încercare.” |
 | 3 | Dă testul a doua oară (ultima încercare) | Ambele rezultate arată acum răspunsul corect, baremul și „De ce e greșit” |
 | 4 | Profesor: **+1 încercare** din lucrare (sau o temă de recuperare cu același test) | Cheia dispare din nou până se predă și încercarea în plus |
 | 5 | Test fără limită de încercări | Cheia nu apare niciodată; pune o limită ca să apară |
@@ -1389,19 +1390,20 @@ Cine corectează SUBIECTUL al III-lea la simulări și câte simulări poate por
 **Teste automate:** `SimulationSettingsDialog.test.tsx`; backend: `EnSimulationIntegrationTest`.
 
 ### 81. Meniul și pagina de start a elevului, simplificate — ca elev (laptop, tabletă, telefon)
-Meniul lateral arată cinci legături zilnice (Acasă, Testele mele, Recapitulare, Mesaje, Calendar) și două grupe care se
-deschid la clic: **Exersez** (Caiet de greșeli, Fișa de formule, Conținut) și **Examen EN** (Simulare EN, Planul EN,
-Capitole EN, Progresul meu). Pagina de start păstrează cardul mare și „De făcut”; restul apare doar când are ceva de spus.
+Meniul are cinci legături, aceleași pe laptop și pe telefon: Acasă, Testele mele, Exersez, Progresul meu, Mesaje.
+Celelalte pagini sunt în ele: **Exersez** (Recapitulare, Caiet de greșeli, Capitole EN, Fișa de formule, Conținut),
+**Testele mele** (tabul Simulare EN), **Progresul meu** (tabul Planul EN), iar calendarul se deschide de pe Acasă.
+Pagina de start păstrează cardul mare și „De făcut”; restul apare doar când are ceva de spus.
 
 | # | Ce faci | Ce trebuie să vezi |
 |---|---|---|
-| 1 | Laptop, elev, prima dată | Meniul: cele 5 legături, apoi **EXERSEZ ⌄** și **EXAMEN EN ⌄** închise |
-| 2 | Clic pe **Examen EN**, apoi reîncarcă pagina | Grupa se deschide și rămâne deschisă după reîncărcare; **Exersez** rămâne închisă |
-| 3 | Închide **Examen EN**, apoi deschide `/plan` | **Examen EN** e deschisă singură, cu **Planul EN** marcat; clic pe titlu nu o închide cât timp ești pe o pagină din ea |
-| 4 | Tabletă (~800 px) | Doar iconițe; toate cele 12 vizibile, fără titluri de grupă |
-| 5 | Telefon: bara de jos | Acasă, Teste, Recap., Mesaje, **Mai mult**; în **Mai mult**: Calendar, apoi titlurile EXERSEZ și EXAMEN EN cu legăturile lor; lista se derulează pe un ecran mic |
-| 6 | `Ctrl+K` → „plan”, „formule” | Găsește paginile chiar dacă grupele sunt închise |
-| 7 | Turul ghidat (elev nou, laptop) | Al treilea pas arată spre **Examen EN**; pe telefon pasul e sărit |
+| 1 | Laptop, elev | Meniul: cele 5 legături, fără grupe |
+| 2 | Clic pe **Exersez** | Cinci rânduri; la Recapitulare scrie câte întrebări sunt azi, la Caiet câte sunt de lucrat |
+| 3 | Deschide `/capitole`, apoi `/plan` | În meniu e marcat **Exersez**, apoi **Progresul meu** |
+| 4 | Tabletă (~800 px) | Doar 5 iconițe |
+| 5 | Telefon: bara de jos | Acasă, Teste, Exersez, Progres, Mesaje; fără „Mai mult” |
+| 6 | `Ctrl+K` → „plan”, „formule”, „calendar” | Găsește paginile, chiar dacă nu sunt în meniu |
+| 7 | Turul ghidat (elev nou) | Testele mele → Exersez → Progresul meu → Notificări, la fel pe telefon |
 | 8 | Acasă, elev nou | Cardul mare; „Primii pași · 1 din 4 · <pasul următor>” pe un rând, cu **Vezi toți** (lista întreagă + Ascunde) și **Începe** |
 | 9 | Acasă, „Pentru tine” | Cel mult două rânduri (notă nouă, caietul de greșeli, săptămâna ta); fără rândul fix „Simulare EN”; dispare când n-are nimic |
 | 10 | Acasă, dreapta | Calendarul; rândul „Obiectivul zilnic: 3 din 10 întrebări azi” (sau „Obiectivul de azi e atins 🎉”) → duce la Progresul meu |

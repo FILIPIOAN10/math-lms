@@ -61,7 +61,7 @@ export function TakeQuizPage() {
   const [searchParams] = useSearchParams()
   const mode: AttemptMode = searchParams.get('mode') === 'practice' ? 'PRACTICE' : 'TEST'
   const practice = mode === 'PRACTICE'
-  // S4 "Exersează doar ce ai greșit": a practice may show just some questions (never a test, which is graded whole).
+  // S4 "Exersează greșelile": a practice may show just some questions (never a test, which is graded whole).
   const only = practice ? parseOnly(searchParams.get('only')) : null
   // 6.3 Simulare EN: time per question is counted, and handing in leads to the simulation's report.
   const simulation = !practice && searchParams.get('simulare') === '1'

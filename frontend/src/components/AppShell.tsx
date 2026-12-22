@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
-import { ChevronDown, ChevronsUpDown, Ellipsis, LogOut, Moon, Search, Sun, UserRound } from 'lucide-react'
+import { ChevronsUpDown, Ellipsis, LogOut, Moon, Search, Sun, UserRound } from 'lucide-react'
 import { Menu } from '@base-ui/react/menu'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -106,13 +106,6 @@ function TabIcon({ icon: Icon, current }: { icon: NavItem['icon']; current: bool
  */
 function TabBar({ role, counts, pathname }: { role: Role; counts: Counts; pathname: string }) {
   const { main, more } = tabBarItems(role)
-  const groups = sideNavGroups(role)
-  // Only a role with collapsible groups (the student) gets headings; staff keep their plain list and order.
-  const sections = groups.some((g) => g.collapsible)
-    ? groups
-        .map((g) => ({ title: g.collapsible ? g.title : null, items: g.items.filter((i) => more.includes(i)) }))
-        .filter((g) => g.items.length > 0)
-    : [{ title: null as string | null, items: more }]
   const [open, setOpen] = useState(false)
   const menuId = useId()
   const bar = useRef<HTMLDivElement>(null)
@@ -186,14 +179,7 @@ function TabBar({ role, counts, pathname }: { role: Role; counts: Counts; pathna
                 aria-label="Mai mult"
                 className="absolute right-2 bottom-full mb-2 max-h-[70vh] min-w-48 overflow-y-auto rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg"
               >
-                {sections.flatMap((section) => [
-                  section.title && (
-                    <li key={`title-${section.title}`} role="presentation"
-                        className="px-3 pt-2 pb-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                      {section.title}
-                    </li>
-                  ),
-                  ...section.items.map((item) => {
+                {more.map((item) => {
                   const current = isNavActive(item, pathname)
                   return (
                     <li key={item.to}>
@@ -211,8 +197,7 @@ function TabBar({ role, counts, pathname }: { role: Role; counts: Counts; pathna
                       </Link>
                     </li>
                   )
-                }),
-                ])}
+                })}
               </ul>
             )}
           </>
@@ -234,31 +219,7 @@ const GROUP_TITLE = 'hidden px-3 pb-1 text-xs font-semibold tracking-wider text-
 const SIDE_LABEL = 'md:max-lg:sr-only'
 /** A count on the rail sits on the icon's corner; beside a name it goes to the right edge. */
 const SIDE_COUNT = 'absolute top-0.5 right-1 ml-0 min-w-4 px-1 text-center text-[10px] leading-4 lg:static lg:ml-auto lg:min-w-0 lg:px-1.5 lg:text-xs'
-/** A collapsible group's heading: a button on a computer; on the tablet's rail there is none and the links stay. */
-const GROUP_TOGGLE =
-  'hidden w-full items-center justify-between rounded-lg px-3 py-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 lg:flex'
-const NAV_OPEN_KEY = 'mathlms:nav-open:'
-
-function readOpen(title: string): boolean {
-  try {
-    return localStorage.getItem(NAV_OPEN_KEY + title) === '1'
-  } catch {
-    return false
-  }
-}
-
-function writeOpen(title: string, open: boolean) {
-  try {
-    localStorage.setItem(NAV_OPEN_KEY + title, open ? '1' : '0')
-  } catch {
-    // no storage: the group is simply closed again next time
-  }
-}
-
-/**
- * One group of the side menu. A collapsible one is closed until opened (remembered in this browser), and always
- * open around the current page, so the link of the page you are on never hides.
- */
+/** One group of the side menu: its heading, if it has one, over its links. */
 function SideGroup({ group, first, pathname, counts, moreActive }: {
   group: NavGroup
   first: boolean
@@ -266,56 +227,32 @@ function SideGroup({ group, first, pathname, counts, moreActive }: {
   counts: Counts
   moreActive: boolean
 }) {
-  const listId = useId()
   const title = group.title
-  const collapsible = group.collapsible === true && title !== null
-  const [chosen, setChosen] = useState(() => (collapsible ? readOpen(title) : true))
-  const holdsCurrent = !moreActive && group.items.some((item) => isNavActive(item, pathname))
-  const open = !collapsible || chosen || holdsCurrent
   return (
     <div
       role={title ? 'group' : undefined}
       aria-label={title ?? undefined}
       className={cn('flex flex-col gap-0.5', !first && 'mt-2 border-t pt-2 lg:mt-4 lg:border-t-0 lg:pt-0')}
     >
-      {title && !collapsible && <p aria-hidden="true" className={GROUP_TITLE}>{title}</p>}
-      {collapsible && (
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={listId}
-          data-tour={`group:${title}`}
-          onClick={() => {
-            const next = !open
-            setChosen(next)
-            writeOpen(title, next)
-          }}
-          className={GROUP_TOGGLE}
-        >
-          {title}
-          <ChevronDown aria-hidden="true" className={cn('size-4 transition-transform', open && 'rotate-180')} />
-        </button>
-      )}
-      <div id={listId} className={cn('flex flex-col gap-0.5', !open && 'lg:hidden')}>
-        {group.items.map((item) => {
-          const active = !moreActive && isNavActive(item, pathname)
-          return (
-            <Link
-              key={item.to}
-              to={item.to}
-              data-testid={item.testId}
-              data-tour={item.to}
-              aria-current={active ? 'page' : undefined}
-              title={item.label}
-              className={cn(SIDE_LINK, active ? SIDE_ACTIVE : SIDE_IDLE)}
-            >
-              <item.icon aria-hidden="true" className={SIDE_ICON} />
-              <span className={SIDE_LABEL}>{item.label}</span>
-              {item.count && <CountBadge kind={item.count} n={counts[item.count]} className={SIDE_COUNT} />}
-            </Link>
-          )
-        })}
-      </div>
+      {title && <p aria-hidden="true" className={GROUP_TITLE}>{title}</p>}
+      {group.items.map((item) => {
+        const active = !moreActive && isNavActive(item, pathname)
+        return (
+          <Link
+            key={item.to}
+            to={item.to}
+            data-testid={item.testId}
+            data-tour={item.to}
+            aria-current={active ? 'page' : undefined}
+            title={item.label}
+            className={cn(SIDE_LINK, active ? SIDE_ACTIVE : SIDE_IDLE)}
+          >
+            <item.icon aria-hidden="true" className={SIDE_ICON} />
+            <span className={SIDE_LABEL}>{item.label}</span>
+            {item.count && <CountBadge kind={item.count} n={counts[item.count]} className={SIDE_COUNT} />}
+          </Link>
+        )
+      })}
     </div>
   )
 }

@@ -156,6 +156,7 @@ export function ReviewPage() {
     <Page width="read">
       <PageHeader
         title="Recapitulare"
+        breadcrumbs={[{ label: 'Exersez', to: '/exersez' }, { label: 'Recapitulare' }]}
         description="Câte puțin în fiecare zi: întrebările greșite revin a doua zi, cele știute tot mai rar (după 3, 7, 14, 30 de zile)."
       />
       {loadError && !today && (

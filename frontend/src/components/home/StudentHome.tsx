@@ -424,7 +424,7 @@ export function StudentHome() {
       }
       side={
         <>
-      <UpcomingCalendarCard />
+      <UpcomingCalendarCard always />
       {game?.dailyGoal && <TodayCard goal={game.dailyGoal} streak={review?.streak ?? 0} badges={game.badges.length} />}
       {review && review.remainingToday > 0 && hero !== 'review' && (
         <HomeSection title="Recapitulare">

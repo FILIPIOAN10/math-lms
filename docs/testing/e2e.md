@@ -96,7 +96,7 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   „E2E urmarire …” (cele diferențiate „E2E urmarire … · <elev>”).
 - Lotul 4, Examen EN: `EnExamE2eTest` (2 teste, conturi noi prin Mailpit, ~35 s). Adminul pune „Data EN” (azi + 70 de
   zile) pe pagina capitolelor EN („Salvat.”); profesorul pune un capitol EN de test în planul elevului, din pagina
-  elevului („Pune în plan”); elevul intră din meniu („Examen EN” → „Planul EN”), alege ținta „8,00”, iar planul arată
+  elevului („Pune în plan”); elevul intră din meniu („Progresul meu” → „Planul EN”), alege ținta „8,00”, iar planul arată
   „Ținta 8,00 · mai ai 70 de zile” și capitolul primul, „pus de profesor”. Lecția e pasul de mâine în Calendar („Plan EN:
   Lecție · …”); „Citește lecția” → „← Am citit, înapoi la plan” o bifează, iar din Calendar dispare. Părintele deschide
   planul din cardul copilului („Vezi planul”): același plan, fără niciun link. Simulare EN: banca profesorului (6 grile,
@@ -187,7 +187,7 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
 - `PublishAndAssignE2eTest` (T3): pe o ciornă, **Publică** → dialogul cu „Dă-l și ca temă” → **Publică și dă tema** → elevul înscris o
   vede la „De făcut” pe Acasă.
 - `NewGradeAndMistakesE2eTest` (secțiuni EN, imagine, S3, S4): test cu „SUBIECTUL I” și o figură, predat prin REST cu o grilă greșită →
-  elevul vede „Ai o notă nouă” + numărul de lângă Testele mele → rezultatul → cardul „Exersează ce ai greșit” → practica doar cu
+  elevul vede „Ai o notă nouă” + numărul de lângă Testele mele → rezultatul → butonul „Exersează greșelile” → practica doar cu
   subiectul I.1, sub titlul secțiunii, cu figura încărcată → înapoi pe Acasă nota nu mai e „Nou”.
 - `GradeByItemAndJournalE2eTest` (T4 + F1): doi elevi predau același test → **Corectează pe întrebare** (7 și 9 puncte, „Salvează și
   următoarea”) → **Finalizează lucrările complete (2)** → **Jurnal** filtrat pe Corectură arată ambele punctaje și ambele lucrări, cu

@@ -103,11 +103,12 @@ export function ContentBrowserPage() {
         title={chapter?.title ?? book?.title ?? cls?.name ?? 'Conținut'}
         description={chapter ? 'Exercițiile capitolului.' : book ? 'Capitolele cărții.' : cls ? 'Cărțile clasei.' : 'Clasele tale.'}
         breadcrumbs={cls ? [
+          ...(user?.role === 'STUDENT' ? [{ label: 'Exersez', to: '/exersez' }] : []),
           { label: 'Clase', onClick: goRoot },
           { label: cls.name, onClick: goClass },
           ...(book ? [{ label: book.title, onClick: goBook }] : []),
           ...(chapter ? [{ label: chapter.title }] : []),
-        ] : undefined}
+        ] : user?.role === 'STUDENT' ? [{ label: 'Exersez', to: '/exersez' }, { label: 'Conținut' }] : undefined}
       />
 
       {loading && <LoadingCards />}

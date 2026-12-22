@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Role } from '@/lib/api'
-import { navItems, sideNavGroups } from '@/lib/roles'
+import { isNavActive, navItems, PRACTICE_PAGES, sideNavGroups, STUDENT_INNER_PAGES, tabBarItems } from '@/lib/roles'
 
 const ROLES: Role[] = ['STUDENT', 'PARENT', 'PRINCIPAL', 'ADMIN', 'TEACHER']
 
@@ -17,14 +17,17 @@ describe('sideNavGroups', () => {
     expect(sideNavGroups('PARENT')).toEqual([{ title: null, items: navItems('PARENT') }])
   })
 
-  it('gives a student six plain links, their progress among them, and two collapsible groups', () => {
-    const groups = sideNavGroups('STUDENT')
-    expect(groups.map((g) => [g.title, g.collapsible === true, g.items.length]))
-      .toEqual([[null, false, 6], ['Exersez', true, 3], ['Examen EN', true, 3]])
-    expect(groups[0].items.map((i) => i.to)).toContain('/progress')
-  })
+  it('gives a student five links that all fit the tab bar, with every other page inside one of them', () => {
+    const links = navItems('STUDENT')
+    expect(links.map((i) => i.to)).toEqual(['/', '/quizzes', '/exersez', '/progress', '/mesaje'])
+    expect(tabBarItems('STUDENT')).toEqual({ main: links, more: [] })
 
-  it('keeps the staff groups fixed (never collapsible)', () => {
-    expect(sideNavGroups('TEACHER').some((g) => g.collapsible)).toBe(false)
+    const parentOf = (pathname: string) => links.filter((i) => isNavActive(i, pathname)).map((i) => i.to)
+    for (const { to } of PRACTICE_PAGES) expect(parentOf(to)).toEqual(['/exersez'])
+    // Exactly one link is lit on each inner page: none is left without a place in the menu.
+    for (const { to } of STUDENT_INNER_PAGES) expect(parentOf(to)).toHaveLength(1)
+    expect(parentOf('/calendar')).toEqual(['/'])
+    expect(parentOf('/capitole/3/exersare')).toEqual(['/exersez'])
+    expect(parentOf('/account')).toEqual([])
   })
 })
