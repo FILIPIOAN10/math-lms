@@ -38,9 +38,10 @@ Reguli:
    docker compose -f docker-compose.prod.yml --env-file .env.prod logs backend | grep "TOTP key migration"
    ```
    Te aștepți la „N secret(s) re-encrypted with TOTP_ENC_KEY, 0 unreadable”. Un admin intră cu codul din aplicație, ca de obicei.
-4. **La 7 zile după deploy** pui `ACCEPT_LEGACY_LINK_TOKENS=false` și repornești backendul. Până atunci, linkurile trimise
-   înainte de deploy, semnate cu `JWT_SECRET`, încă merg; toate expiră în maximum 7 zile.
-5. Abia de acum se poate roti `JWT_SECRET` fără să strice 2FA-ul cuiva.
+4. Abia de acum se poate roti `JWT_SECRET` fără să strice 2FA-ul cuiva.
+
+Faza 2 e pe server din 27 noiembrie 2026. Linkurile semnate înainte cu `JWT_SECRET` au expirat toate până pe 4 decembrie,
+iar aplicația nu le mai citește. Dacă în `.env.prod` a rămas linia `ACCEPT_LEGACY_LINK_TOKENS`, o poți șterge: nu mai face nimic.
 
 ## 3. Mutarea secretelor în AWS SSM Parameter Store
 
@@ -84,7 +85,6 @@ secretele din §1, apoi „Deconectează-mă peste tot” pentru conturile de st
 
 ## 5. Calendar
 
-- **La 7 zile după deploy-ul fazei 2:** `ACCEPT_LEGACY_LINK_TOKENS=false`.
 - **Anual (de exemplu, în ianuarie):** `JWT_SECRET`, `EMAIL_TOKEN_SECRET`, `TOTP_ENC_KEY`, parolele Postgres și Redis,
   `TUTOR_SERVICE_TOKEN`, `METRICS_TOKEN`, JSON-ul Gemini.
 - **După orice incident sau om plecat din proiect:** toate.

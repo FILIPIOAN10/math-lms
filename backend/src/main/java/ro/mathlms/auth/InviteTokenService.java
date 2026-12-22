@@ -59,7 +59,6 @@ public class InviteTokenService {
      *                      purpose, or carries an unknown role
      */
     public Role verify(String token) {
-        // EMAIL_TOKEN_SECRET (phase 2); invites shared before it are still read with JWT_SECRET until they expire.
         Claims claims = keys.parseLinkToken(token);
 
         String purpose = claims.get(PURPOSE_CLAIM, String.class);

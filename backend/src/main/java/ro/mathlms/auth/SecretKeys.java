@@ -3,7 +3,6 @@ package ro.mathlms.auth;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import io.jsonwebtoken.security.SignatureException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,8 +35,6 @@ public class SecretKeys {
 
     private final SecretKey accessTokens;
     private final SecretKey linkTokens;
-    /** The pre-phase-2 link key (JWT_SECRET), still accepted for links already sent; null once turned off. */
-    private final SecretKey legacyLinkTokens;
     private final SecretKeySpec totp;
     private final SecretKeySpec totpPrevious;
     /** The pre-phase-2 TOTP key, derived from JWT_SECRET: reads the secrets stored before ciphertexts had a version. */
@@ -60,7 +57,6 @@ public class SecretKeys {
         } else {
             this.linkTokens = Keys.hmacShaKeyFor(email.getBytes(StandardCharsets.UTF_8));
         }
-        this.legacyLinkTokens = keys.acceptsLegacyLinkTokens() ? accessTokens : null;
 
         if (totpKey == null) {
             log.warn("TOTP_ENC_KEY is not set: authenticator secrets use a key derived from JWT_SECRET (dev only)");
@@ -73,7 +69,7 @@ public class SecretKeys {
         this.loginPseudonyms = derive(jwtSecret, "mathlms-login-pseudonyms-v1");
     }
 
-    /** Every key derived from JWT_SECRET, legacy links accepted: for tests that build services by hand. */
+    /** Every key derived from JWT_SECRET: for tests that build services by hand. */
     public static SecretKeys derivedFrom(AuthProperties auth) {
         return new SecretKeys(auth, KeyProperties.derived());
     }
@@ -103,21 +99,9 @@ public class SecretKeys {
         return totpLegacy;
     }
 
-    /**
-     * The claims of an emailed/shared link token: signed with the link key, or - while legacy links are accepted - with
-     * JWT_SECRET (links sent before phase 2). The caller still checks purpose, expiry and single use.
-     */
+    /** The claims of an emailed/shared link token. The caller still checks its purpose and single use. */
     Claims parseLinkToken(String token) {
-        try {
-            return Jwts.parser().verifyWith(linkTokens).build().parseSignedClaims(token).getPayload();
-        } catch (SignatureException e) {
-            if (legacyLinkTokens == null) {
-                throw e;
-            }
-            Claims claims = Jwts.parser().verifyWith(legacyLinkTokens).build().parseSignedClaims(token).getPayload();
-            log.info("Accepted a link token signed with the legacy key (purpose {})", claims.get("purpose"));
-            return claims;
-        }
+        return Jwts.parser().verifyWith(linkTokens).build().parseSignedClaims(token).getPayload();
     }
 
     private static void validate(String jwtSecret, String email, String totpKey, String totpPreviousKey) {

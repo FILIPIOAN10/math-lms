@@ -25,7 +25,7 @@ class TotpSecretCipherTest {
 
     static TotpSecretCipher cipher(String key, String previous) {
         AuthProperties auth = new AuthProperties(List.of(), List.of(), JWT, 15);
-        return new TotpSecretCipher(new SecretKeys(auth, new KeyProperties(EMAIL, key, previous, true)));
+        return new TotpSecretCipher(new SecretKeys(auth, new KeyProperties(EMAIL, key, previous)));
     }
 
     @Test

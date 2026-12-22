@@ -23,7 +23,7 @@ class SecretKeysTest {
 
     @Test
     void everyJobHasItsOwnKey() {
-        SecretKeys keys = new SecretKeys(auth, new KeyProperties(EMAIL, TOTP, null, true));
+        SecretKeys keys = new SecretKeys(auth, new KeyProperties(EMAIL, TOTP, null));
 
         assertThat(keys.linkTokens().getEncoded()).isNotEqualTo(keys.accessTokens().getEncoded());
         assertThat(keys.totp().getEncoded()).isNotEqualTo(keys.totpLegacy().getEncoded());
@@ -40,45 +40,44 @@ class SecretKeysTest {
 
     @Test
     void rejectsShortKeys() {
-        assertThatThrownBy(() -> new SecretKeys(auth, new KeyProperties("too-short", TOTP, null, true)))
+        assertThatThrownBy(() -> new SecretKeys(auth, new KeyProperties("too-short", TOTP, null)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("EMAIL_TOKEN_SECRET");
-        assertThatThrownBy(() -> new SecretKeys(auth, new KeyProperties(EMAIL, "too-short", null, true)))
+        assertThatThrownBy(() -> new SecretKeys(auth, new KeyProperties(EMAIL, "too-short", null)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("TOTP_ENC_KEY");
     }
 
     @Test
     void rejectsReusedKeys() {
-        assertThatThrownBy(() -> new SecretKeys(auth, new KeyProperties(JWT, TOTP, null, true)))
+        assertThatThrownBy(() -> new SecretKeys(auth, new KeyProperties(JWT, TOTP, null)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("JWT_SECRET");
-        assertThatThrownBy(() -> new SecretKeys(auth, new KeyProperties(EMAIL, JWT, null, true)))
+        assertThatThrownBy(() -> new SecretKeys(auth, new KeyProperties(EMAIL, JWT, null)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("JWT_SECRET");
-        assertThatThrownBy(() -> new SecretKeys(auth, new KeyProperties(EMAIL, EMAIL, null, true)))
+        assertThatThrownBy(() -> new SecretKeys(auth, new KeyProperties(EMAIL, EMAIL, null)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("EMAIL_TOKEN_SECRET");
-        assertThatThrownBy(() -> new SecretKeys(auth, new KeyProperties(EMAIL, TOTP, TOTP, true)))
+        assertThatThrownBy(() -> new SecretKeys(auth, new KeyProperties(EMAIL, TOTP, TOTP)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("TOTP_ENC_KEY_PREVIOUS");
     }
 
     @Test
     void rejectsAPreviousTotpKeyWithoutANewOne() {
-        assertThatThrownBy(() -> new SecretKeys(auth, new KeyProperties(EMAIL, null, TOTP, true)))
+        assertThatThrownBy(() -> new SecretKeys(auth, new KeyProperties(EMAIL, null, TOTP)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("TOTP_ENC_KEY_PREVIOUS");
     }
 
+    /** JWT_SECRET opens sessions and nothing else: whoever has it still cannot write a password reset link. */
     @Test
-    void readsLegacyLinksOnlyWhileAllowed() {
-        // A link mailed before phase 2: signed with JWT_SECRET.
-        String legacyLink = link(SecretKeys.derivedFrom(auth).accessTokens());
+    void aLinkSignedWithJwtSecretIsRefused() {
+        SecretKeys explicit = new SecretKeys(auth, new KeyProperties(EMAIL, TOTP, null));
+        assertThat(explicit.parseLinkToken(link(explicit.linkTokens())).getSubject()).isEqualTo("ana@scoala.ro");
 
-        SecretKeys allowing = new SecretKeys(auth, new KeyProperties(EMAIL, TOTP, null, true));
-        assertThat(allowing.parseLinkToken(legacyLink).getSubject()).isEqualTo("ana@scoala.ro");
-
-        SecretKeys strict = new SecretKeys(auth, new KeyProperties(EMAIL, TOTP, null, false));
-        assertThatThrownBy(() -> strict.parseLinkToken(legacyLink)).isInstanceOf(SignatureException.class);
+        for (SecretKeys keys : List.of(explicit, SecretKeys.derivedFrom(auth))) {
+            assertThatThrownBy(() -> keys.parseLinkToken(link(keys.accessTokens()))).isInstanceOf(SignatureException.class);
+        }
     }
 
     @Test
     void aNewLinkIsNotAnAccessToken() {
-        SecretKeys keys = new SecretKeys(auth, new KeyProperties(EMAIL, TOTP, null, true));
+        SecretKeys keys = new SecretKeys(auth, new KeyProperties(EMAIL, TOTP, null));
 
         assertThatThrownBy(() -> new JwtService(auth).extractEmail(link(keys.linkTokens())))
                 .isInstanceOf(JwtException.class);

@@ -72,7 +72,6 @@ public class VerificationTokenService {
      * @throws JwtException if the token is tampered, expired, issued for another purpose, or already used
      */
     public String verify(String token, TokenPurpose expectedPurpose) {
-        // EMAIL_TOKEN_SECRET (phase 2); links mailed before it are still read with JWT_SECRET for their last days.
         Claims claims = keys.parseLinkToken(token);
 
         String purpose = claims.get(PURPOSE_CLAIM, String.class);
