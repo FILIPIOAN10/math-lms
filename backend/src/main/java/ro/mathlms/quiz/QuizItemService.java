@@ -95,7 +95,7 @@ public class QuizItemService {
         QuizItem fresh = new QuizItem(
                 quiz, request.position(), request.type(), request.statement(),
                 pointsOf(request), request.solution());
-        fresh.tagChapter(admin.chapterFitting(request.chapterId(), quiz.getSchoolClass()));
+        fresh.tagChapter(admin.chapterFitting(request.chapterId(), quiz.getSchoolClass(), null));
         fresh.pointToEnChapter(enChapter(request.enChapterId()));
         fresh.placeInSection(request.section());
         fresh.requireImage(Boolean.TRUE.equals(request.imageRequired()));
@@ -148,7 +148,7 @@ public class QuizItemService {
         boolean journalled = admin.seenByStudents(item.getQuiz());
         ItemSnapshot before = journalled ? snapshot(item) : null;
         // The chapter tag is bookkeeping for the mastery map, not part of the grade: it may change even once taken.
-        item.tagChapter(admin.chapterFitting(request.chapterId(), item.getQuiz().getSchoolClass()));
+        item.tagChapter(admin.chapterFitting(request.chapterId(), item.getQuiz().getSchoolClass(), item.getChapter()));
         item.pointToEnChapter(enChapter(request.enChapterId())); // where to revise: allowed even once taken
         item.placeInSection(request.section()); // layout only, like the chapter tag: allowed even once taken
         List<QuizOption> options;

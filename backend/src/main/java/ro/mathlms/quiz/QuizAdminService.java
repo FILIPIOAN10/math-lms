@@ -263,7 +263,7 @@ public class QuizAdminService {
         SchoolClass target = findClass(settings.schoolClassId());
         quiz.assignToClass(target);
         // the chapter its questions practise must fit the test's class
-        quiz.tagChapter(chapterFitting(settings.chapterId(), target));
+        quiz.tagChapter(chapterFitting(settings.chapterId(), target, null));
         quiz.changeTimeLimit(settings.timeLimitMinutes());
         quiz.allowPractice(settings.practiceAllowed());
         quiz.limitAttempts(settings.maxAttempts());
@@ -298,7 +298,7 @@ public class QuizAdminService {
         boolean practiceAllowed = settings.practiceAllowed();
         Quiz quiz = getQuiz(id);
         SchoolClass target = findClass(schoolClassId);
-        Chapter chapter = chapterFitting(chapterId, target);
+        Chapter chapter = chapterFitting(chapterId, target, quiz.getChapter());
         if (target != null) {
             List<String> stranded = quizRepository.findAssignedClassNamesOtherThan(id, schoolClassId);
             if (!stranded.isEmpty()) {
@@ -350,15 +350,25 @@ public class QuizAdminService {
     /**
      * The chapter to tag with, or {@code null}. A quiz for one class may only use that class's chapters (a quiz for
      * every student may use any): otherwise its answers would colour a class map it does not belong to.
+     *
+     * <p>Whoever may edit the test may keep the chapter it already has ({@code current}). Another one must be of a class
+     * they teach, or it is a missing one (404): the refusal below would tell a stranger its title and its class.
      */
-    Chapter chapterFitting(Long chapterId, SchoolClass quizClass) {
+    Chapter chapterFitting(Long chapterId, SchoolClass quizClass, Chapter current) {
         if (chapterId == null) {
             return null;
         }
         Chapter chapter = chapterRepository.findById(chapterId)
                 .orElseThrow(() -> new QuizNotFoundException("Chapter", chapterId));
         SchoolClass chapterClass = chapter.getBook().getSchoolClass();
-        if (quizClass != null && !chapterClass.getId().equals(quizClass.getId())) {
+        boolean fits = quizClass == null
+                ? current != null && chapterId.equals(current.getId())
+                : chapterClass.getId().equals(quizClass.getId());
+        if (fits) {
+            return chapter;
+        }
+        scope.requireVisibleChapter(chapterId);
+        if (quizClass != null) {
             throw new InvalidQuizException("Testul e pentru " + quizClass.getName() + ", dar capitolul „"
                     + chapter.getTitle() + "” e din " + chapterClass.getName() + ".");
         }
@@ -444,27 +454,33 @@ public class QuizAdminService {
     private Quiz copyOf(Quiz source, String title, boolean template) {
         Long id = source.getId();
         Quiz copy = new Quiz(title, source.getDescription());
-        // 7.5: a colleague copying a test shared with the school gets it without the author's class
-        boolean ownClass = source.getSchoolClass() != null
-                && (!scope.restricted() || scope.myClassIds().contains(source.getSchoolClass().getId()));
-        copy.assignToClass(ownClass ? source.getSchoolClass() : null);
+        // 7.5: a colleague copying a test shared with the school gets it without the author's class and its chapters
+        Set<Long> myClasses = scope.restricted() ? scope.myClassIds() : null;
+        SchoolClass schoolClass = source.getSchoolClass();
+        copy.assignToClass(schoolClass != null && teaches(myClasses, schoolClass) ? schoolClass : null);
         copy.changeTimeLimit(source.getTimeLimitMinutes());
         copy.allowPractice(source.isPracticeAllowed());
         copy.limitAttempts(source.getMaxAttempts());
         copy.shuffle(source.isShuffleItems(), source.isShuffleOptions());
         copy.trackFocusLoss(source.isTrackFocusLoss());
-        // the chapter lives in a class's book: kept only when the copier teaches that class
-        Chapter chapter = source.getChapter();
-        boolean ownChapter = chapter == null || !scope.restricted() || chapter.getBook().getSchoolClass() == null
-                || scope.myClassIds().contains(chapter.getBook().getSchoolClass().getId());
-        copy.tagChapter(ownChapter ? chapter : null);
+        copy.tagChapter(ownChapter(myClasses, source.getChapter()));
         copy.ownedBy(scope.currentUserId()); // the copy belongs to whoever made it
         copy.markTemplate(template);
         Quiz saved = quizRepository.save(copy);
         for (QuizItem item : itemRepository.findByQuizIdOrderByPosition(id)) {
-            copyItem(item, saved, item.getPosition());
+            copyItem(item, saved, item.getPosition()).tagChapter(ownChapter(myClasses, item.getChapter()));
         }
         return saved;
+    }
+
+    /** {@code myClasses}: null = every class (an ADMIN). */
+    private static boolean teaches(Set<Long> myClasses, SchoolClass schoolClass) {
+        return myClasses == null || myClasses.contains(schoolClass.getId());
+    }
+
+    /** A chapter lives in a class's book: a copy keeps it only when the copier teaches that class. */
+    private static Chapter ownChapter(Set<Long> myClasses, Chapter chapter) {
+        return chapter != null && teaches(myClasses, chapter.getBook().getSchoolClass()) ? chapter : null;
     }
 
     /**

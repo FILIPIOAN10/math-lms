@@ -10,10 +10,15 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import ro.mathlms.TestcontainersConfiguration;
 import ro.mathlms.assignment.Assignment;
 import ro.mathlms.assignment.AssignmentRepository;
+import ro.mathlms.content.Book;
+import ro.mathlms.content.BookRepository;
+import ro.mathlms.content.Chapter;
+import ro.mathlms.content.ChapterRepository;
 import ro.mathlms.content.Enrollment;
 import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.content.SchoolClass;
@@ -58,6 +63,8 @@ class SchoolAccessIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private UserRepository userRepository;
     @Autowired private SchoolClassRepository classRepository;
+    @Autowired private BookRepository bookRepository;
+    @Autowired private ChapterRepository chapterRepository;
     @Autowired private EnrollmentRepository enrollmentRepository;
     @Autowired private QuizRepository quizRepository;
     @Autowired private QuizItemRepository itemRepository;
@@ -279,6 +286,74 @@ class SchoolAccessIntegrationTest {
                 .andExpect(status().isNotFound());
         mockMvc.perform(post("/api/admin/quizzes/" + quiz.getId() + "/copy").with(teacher(stranger)).with(csrf()))
                 .andExpect(status().isNotFound());
+    }
+
+    /** A chapter lives in one class's book: a colleague's copy starts without it, on the test and on its questions. */
+    @Test
+    void aColleaguesCopyLeavesTheAuthorsChaptersBehind() throws Exception {
+        Book book = bookRepository.saveAndFlush(new Book(schoolClass, "Culegere", null));
+        Chapter chapter = chapterRepository.saveAndFlush(new Chapter(book, "Fracții", null));
+        jdbc.update("update quizzes set shared_with_school = true, chapter_id = ? where id = ?",
+                chapter.getId(), quiz.getId());
+        jdbc.update("update quiz_items set chapter_id = ? where quiz_id = ?", chapter.getId(), quiz.getId());
+
+        long authors = copyBy(owner);
+        mockMvc.perform(get("/api/admin/quizzes/" + authors).with(teacher(owner)))
+                .andExpect(jsonPath("$.chapterId").value(chapter.getId().intValue()))
+                .andExpect(jsonPath("$.items[0].chapterId").value(chapter.getId().intValue()));
+
+        long colleagues = copyBy(colleague);
+        mockMvc.perform(get("/api/admin/quizzes/" + colleagues).with(teacher(colleague)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.chapterId").doesNotExist())
+                .andExpect(jsonPath("$.items[0].chapterId").doesNotExist());
+
+        // Their copy has no class yet; the author's chapter is still not theirs to use
+        saveQuestion(colleague, colleagues, chapter.getId()).andExpect(status().isNotFound());
+        saveQuestion(colleague, colleagues, null).andExpect(status().isOk());
+    }
+
+    /** An administrator's test for every student, given to the class: its questions practise another class's chapter. */
+    @Test
+    void aCoTeacherSavesAQuestionWithTheChapterItAlreadyHas() throws Exception {
+        Book elsewhere = bookRepository.saveAndFlush(new Book(classB, "Culegere", null));
+        Chapter already = chapterRepository.saveAndFlush(new Chapter(elsewhere, "Rapoarte", null));
+        Chapter another = chapterRepository.saveAndFlush(new Chapter(elsewhere, "Procente", null));
+        jdbc.update("update quizzes set school_class_id = null, teacher_id = null where id = ?", quiz.getId());
+        jdbc.update("update quiz_items set chapter_id = ? where quiz_id = ?", already.getId(), quiz.getId());
+
+        saveQuestion(full, quiz.getId(), already.getId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.chapterId").value(already.getId().intValue()));
+        saveQuestion(full, quiz.getId(), another.getId()).andExpect(status().isNotFound());
+    }
+
+    /** What the editor's list offers is accepted: a teacher also sees the chapters of a class they only grade. */
+    @Test
+    void aGradingCoTeacherMayTagTheirOwnCopyWithTheClassesChapters() throws Exception {
+        Book book = bookRepository.saveAndFlush(new Book(schoolClass, "Culegere", null));
+        Chapter chapter = chapterRepository.saveAndFlush(new Chapter(book, "Fracții", null));
+        jdbc.update("update quizzes set shared_with_school = true, school_class_id = null where id = ?", quiz.getId());
+
+        mockMvc.perform(get("/api/admin/chapters").with(teacher(grader)))
+                .andExpect(jsonPath("$[*].id", hasItem(chapter.getId().intValue())));
+        saveQuestion(grader, copyBy(grader), chapter.getId()).andExpect(status().isOk());
+    }
+
+    /** Sends the test's first question as the editor does, with this chapter ({@code null}: none). */
+    private ResultActions saveQuestion(User who, long testId, Long chapterId) throws Exception {
+        long question = itemRepository.findByQuizIdOrderByPosition(testId).getFirst().getId();
+        return mockMvc.perform(put("/api/admin/quiz-items/" + question).with(teacher(who)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"type\":\"OPEN\",\"position\":0,\"statement\":\"Explică\",\"points\":2,\"chapterId\":"
+                        + chapterId + "}"));
+    }
+
+    private long copyBy(User who) throws Exception {
+        String copy = mockMvc.perform(post("/api/admin/quizzes/" + quiz.getId() + "/copy").with(teacher(who)).with(csrf()))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return Long.parseLong(copy.replaceAll(".*\"id\":(\\d+).*", "$1"));
     }
 
     @Test

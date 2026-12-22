@@ -304,6 +304,39 @@ class OwnershipTest {
         assertThat(problems).as("requests with somebody else's id that went through").isEmpty();
     }
 
+    /**
+     * A refusal must not say what it hides: another teacher's chapter, sent as a tag, reads like one that does not
+     * exist. It used to answer with the chapter's title and its class.
+     */
+    @Test
+    void anotherTeachersChapterIsAMissingOneWhereverATestIsTagged() {
+        ApiSeeder teacher = strangers.get("TEACHER");
+        long draft = teacher.createQuiz("Ciorna lor", strangersClass, null, false, null);
+        long question = teacher.addOpen(draft, 0, "Explică.", 5);
+        Map<String, Object> test = Map.of("title", "Ciorna lor", "schoolClassId", strangersClass);
+        Map<String, Object> item = Map.of("type", "OPEN", "position", 0, "statement", "Explică.", "points", 5);
+        Map<String, Map<String, Object>> requests = Map.of(
+                "POST /api/admin/quizzes", test,
+                "PUT /api/admin/quizzes/" + draft, test,
+                "POST /api/admin/quizzes/" + draft + "/items", item,
+                "PUT /api/admin/quiz-items/" + question, item);
+        requests.forEach((request, body) -> {
+            assertThat(tagged(teacher, request, body, null).statusCode()).as(request + " untagged").isLessThan(300);
+            for (String chapter : List.of(ids.get("chapters"), "999999999")) {
+                HttpResponse<String> refused = tagged(teacher, request, body, chapter);
+                assertThat(refused.statusCode()).as(request).isEqualTo(404);
+                assertThat(refused.body()).as(request).isEqualTo("No Chapter with id " + chapter);
+            }
+        });
+    }
+
+    private static HttpResponse<String> tagged(ApiSeeder who, String request, Map<String, Object> body, String chapterId) {
+        Map<String, Object> sent = new HashMap<>(body);
+        sent.put("chapterId", chapterId == null ? null : Long.valueOf(chapterId));
+        String[] address = request.split(" ");
+        return who.raw(address[0], address[1], "application/json", JSON.writeValueAsBytes(sent));
+    }
+
     /** Any 4xx is a refusal here: which one depends on what the request was for. */
     private void accepted(List<String> problems, String role, String method, String path, Map<String, ?> body) {
         HttpResponse<String> answer = strangers.get(role).raw(method, path, "application/json", JSON.writeValueAsBytes(body));

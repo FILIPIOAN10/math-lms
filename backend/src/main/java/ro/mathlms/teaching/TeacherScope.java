@@ -105,6 +105,19 @@ public class TeacherScope {
         requireClassOf("Chapter", chapterId, "select c.book.schoolClass.id from Chapter c where c.id = :id");
     }
 
+    /** Any right on the chapter's class, whatever the HTTP method: enough to tag a question with it. */
+    public void requireVisibleChapter(Long chapterId) {
+        if (!restricted()) {
+            return;
+        }
+        List<Long> classId = em.createQuery("select c.book.schoolClass.id from Chapter c where c.id = :id", Long.class)
+                .setParameter("id", chapterId).getResultList();
+        if (classId.isEmpty() || level(classId.getFirst(), currentUserId()) == Level.NONE) {
+            denied("Chapter", chapterId);
+            throw new ContentNotFoundException("Chapter", chapterId);
+        }
+    }
+
     public void requireExercise(Long exerciseId) {
         requireClassOf("Exercise", exerciseId, "select e.chapter.book.schoolClass.id from Exercise e where e.id = :id");
     }
