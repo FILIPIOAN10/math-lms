@@ -21,7 +21,7 @@ import numpy as np  # noqa: E402
 import sympy  # noqa: E402
 from matplotlib.mathtext import MathTextParser  # noqa: E402
 
-from tutor.safe_math import parse_tame  # noqa: E402
+from tutor import safe_math  # noqa: E402
 
 _STR = {"type": "string"}
 _BOOL = {"type": "boolean"}
@@ -78,29 +78,12 @@ FIGURE_SCHEMA["properties"]["venn"] = {"type": "object", "properties": {
     "required": ["sets", "shade"]}
 
 _NAMES = ("sqrt", "Rational", "pi", "sin", "cos", "tan", "Abs", "oo")
-_SAFE = re.compile(r"^[0-9A-Za-z_+\-*/^().,\s]+$")
 _VIEWS = [(40, 0.5), (30, 0.5), (50, 0.5), (35, 0.6), (45, 0.4), (25, 0.45), (55, 0.55), (20, 0.6)]  # (angle, depth)
 
 
 def parse(text, allow_x: bool = False):
     """An exact SymPy value from a short string, or None. Only numbers, + - * / ** and the listed names are allowed."""
-    text = str(text).strip() if text is not None else ""
-    if not text or not _SAFE.match(text) or "__" in text:
-        return None
-    allowed = set(_NAMES) | ({"x"} if allow_x else set())
-    if any(name not in allowed for name in re.findall(r"[A-Za-z_]\w*", text)):
-        return None
-    local = {n: getattr(sympy, n) for n in _NAMES}
-    if allow_x:
-        local["x"] = sympy.Symbol("x")
-    scope: dict = {}
-    exec("from sympy import Integer, Float, Rational, Symbol", scope)  # what parse_expr's number handling needs
-    scope.update(local)
-    try:
-        # read unevaluated first: a power tower ("9^9^9") is refused before SymPy computes it (audit 2026-11-19 M1)
-        return parse_tame(text.replace("^", "**"), local, scope)
-    except Exception:  # noqa: BLE001 - anything unparsable is "not a value"
-        return None
+    return safe_math.parse(text, _NAMES, lambda name: allow_x and name == "x")
 
 
 def latex_value(text: str):

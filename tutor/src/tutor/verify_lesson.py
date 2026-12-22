@@ -22,8 +22,8 @@ import multiprocessing
 import re
 from collections.abc import Callable
 
+from tutor import safe_math
 from tutor.config import Settings, get_settings
-from tutor.safe_math import parse_tame
 from tutor.solver import Ask, AskRequest, strong_cost_usd
 from tutor.synthesize import LESSONS, ask_strong, claims, decisions_block, draft_fingerprint, lesson_ask, lesson_markdown
 
@@ -34,29 +34,12 @@ STARTUP_SECONDS = 120.0
 
 # --- 1. the computations ---
 
-_SAFE = re.compile(r"^[0-9A-Za-z+\-*/^().,\s]+$")
 _FUNCTIONS = ("sqrt", "Abs", "Rational", "pi")
 _SYMBOL = re.compile(r"^[A-Za-z]\d?$")  # x, a, m, x1: one letter, maybe one digit
 def parse(text: str):
     """The SymPy expression, or None: only numbers, operators, the listed functions and one-letter variables (with
-    an optional digit), and no power that could take forever. Read unevaluated first, so a huge power is refused
-    before anything computes it."""
-    import sympy
-
-    text = (text or "").replace("^", "**").strip()
-    if not text or len(text) > 300 or not _SAFE.match(text) or "__" in text:
-        return None
-    names = re.findall(r"[A-Za-z_]\w*", text)
-    if any(n not in _FUNCTIONS and not _SYMBOL.match(n) for n in names):
-        return None
-    local = {n: getattr(sympy, n) for n in _FUNCTIONS}
-    local.update({n: sympy.Symbol(n) for n in names if n not in _FUNCTIONS})
-    scope: dict = {}
-    exec("from sympy import Integer, Float, Rational, Symbol, Add, Mul, Pow", scope)  # what parse_expr needs
-    try:
-        return parse_tame(text, local, scope)  # the shared rule: no power that could take forever
-    except Exception:  # noqa: BLE001 - any parse problem means "cannot be checked"
-        return None
+    an optional digit), and no power that could take forever."""
+    return safe_math.parse(text, _FUNCTIONS, _SYMBOL.match, max_length=300)
 
 
 def equal(lhs: str, rhs: str) -> str:

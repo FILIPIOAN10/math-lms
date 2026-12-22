@@ -13,11 +13,10 @@ import re
 
 import sympy
 
-from tutor.safe_math import parse_tame
+from tutor import safe_math
 
 STATUSES = ("AGREE", "PARTIAL", "PROOF", "NEEDS_FIGURE", "UNPARSED", "DISAGREE", "ERROR")
 
-_SAFE = re.compile(r"^[0-9A-Za-z_+\-*/^().,\s]+$")
 _ALLOWED = ("sqrt", "Abs", "pi", "oo", "Rational", "Interval", "FiniteSet", "Union")
 PROOF_WORDS = re.compile(r"demonstr|arăt|arat|verific|adevărat|adevarat|q\.?e\.?d|proof")
 
@@ -92,19 +91,7 @@ def clean_statement(text: str) -> str:
 
 def to_expr(text: str | None):
     """The SymPy value of an answer, or None when it is not one. Only numbers, operators and the listed names."""
-    if not text or not _SAFE.match(text) or "__" in text:
-        return None
-    if any(name not in _ALLOWED for name in re.findall(r"[A-Za-z_]\w*", text)):
-        return None  # only the listed names: the string is evaluated, so nothing else may be named
-    names = {n: getattr(sympy, n) for n in _ALLOWED}
-    scope: dict = {}
-    exec("from sympy import Integer, Float, Rational, Symbol", scope)  # what the number transformations need
-    scope.update(names)
-    try:
-        # read unevaluated first: a power tower ("9^9^9") is refused before SymPy computes it (audit 2026-11-19 M1)
-        return parse_tame(text.replace("^", "**"), names, scope)
-    except Exception:  # noqa: BLE001 - any parse problem means "not comparable"
-        return None
+    return safe_math.parse(text, _ALLOWED)
 
 
 def exact(value):

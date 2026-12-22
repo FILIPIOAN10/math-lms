@@ -7,7 +7,7 @@ import pytest
 import sympy
 
 from tutor import answer_check, figures, verify_lesson
-from tutor.safe_math import MAX_EXPONENT, parse_tame, tame
+from tutor.safe_math import MAX_EXPONENT, parse, parse_tame, tame
 
 
 def scope() -> dict:
@@ -82,6 +82,26 @@ def test_an_expression_without_powers_is_tame():
 def test_a_parse_error_propagates_to_the_caller():
     with pytest.raises(Exception):
         read("2 +* 3")
+
+
+# --- parse: the one way in ---
+
+
+def test_only_the_names_a_caller_lists_are_read():
+    assert parse("sqrt(4)", ["sqrt"]) == 2
+    assert parse("sqrt(4)", ["Abs"]) is None
+    assert parse("x + 1", ["sqrt"]) is None
+    assert parse("x + 1", ["sqrt"], lambda name: name == "x") == sympy.Symbol("x") + 1
+
+
+def test_a_variable_may_be_named_like_a_sympy_constant():
+    # in an exercise E and I are points or unknowns, not Euler's number and the imaginary unit
+    assert parse("E + I", [], str.isalpha) == sympy.Symbol("E") + sympy.Symbol("I")
+
+
+def test_a_string_over_the_limit_is_not_read():
+    assert parse("1 + 1", [], max_length=5) == 2
+    assert parse("1 + 1", [], max_length=4) is None
 
 
 # --- the readers built on it: what reaches the parser ---
