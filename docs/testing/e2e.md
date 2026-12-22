@@ -165,6 +165,16 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
 - O a doua rulare nu are nevoie de curățenie: `TwoFactorE2eTest` pornește 2FA pe un cont de profesor făcut atunci (nu
   pe `admin2fa@mathlms.local`, care rămânea cu 2FA pornit după orice rulare), iar testele care aleg un om după nume
   (`ClassTeacherE2eTest`, `ParentInviteE2eTest`) îi dau un nume unic, ca să nu prindă unul rămas de la rularea trecută.
+- Toate paginile: `PageCrawlE2eTest` (6 teste, câte unul pe fel de utilizator, Mailpit). Deschide fiecare pagină din
+  `App.tsx`, pe calculator (1280 px) și pe telefon (375 px), fără să apese nimic. Pică dacă pagina duce în altă parte, nu
+  termină de încărcat, arată o eroare, scrie o eroare în consola browserului (crash, cerere refuzată sau eșuată, ceva blocat
+  de CSP) sau, pe telefon, se derulează lateral (foile de tipărit sunt scutite). Toate problemele apar într-o singură listă.
+  **O pagină nouă** se adaugă în `CrawledRoutes.java` (iar dacă are `:id`, adresa ei în `makeOneOfEverything`): până atunci
+  pică `CrawledRoutesTest`, care rulează la fiecare push, fără browser. Rulează și în `e2e-smoke.yml`.
+- Test din poze: `AiImportE2eTest` (1 test, **cere** `-De2e.aiImport=true` și un backend cu `AI_IMPORT_ENABLED=true
+  AI_PROVIDER=fake`; `.claude/run-backend-e2e.cmd` și CI le au). Două pagini → „Am găsit 4 exerciții.”, răspunsul corect
+  marcat, un enunț corectat, o grilă lăsată afară, modificările păstrate după reîncărcare, „Creează testul (3 întrebări)” →
+  ciornă cu răspunsul și desenele ei, iar citirea duce la „Testul creat”. **Nu-l porni pe un backend cu Gemini**: costă.
 - Nu are E2E rezumatul săptămânal (`/saptamana`, `/parent/children/<id>/saptamana`, `/dezabonare`): rezumatul îl face
   doar jobul de luni, ora 8 (`NOTIFY_WEEKLY_DIGEST=true`), iar linkul de dezabonare e doar în emailul lui, deci un test
   ar avea nevoie de un declanșator pe care aplicația nu-l are. Le acoperă testele de integrare (`WeeklyDigest*Test`).
@@ -197,7 +207,8 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
 - Confirmările sunt dialogul aplicației (`ConfirmDialog`), nu `window.confirm`: `Page.acceptConfirm()` apasă `[data-testid=confirm-yes]`.
   Fluxul așteaptă și textul „Poză încărcată” după upload — nu-l scoate din UI fără să schimbi `TakeQuizPage.java`.
 - În CI suita are workflow-ul ei, `.github/workflows/e2e.yml` („E2E (Selenium)”), pe stack-ul de producție
-  (`docker-compose.prod.yml`) cu Mailpit: **în fiecare noapte** pe `main` (02:00 UTC), la fiecare tag `v*` și de mână
+  (`docker-compose.prod.yml`) cu Mailpit: **în fiecare noapte** pe `main` (02:00 UTC), la fiecare release (chemat de `deploy.yml`, care nu publică
+  imaginile până nu trece) și de mână
   (Actions → „E2E (Selenium)” → Run workflow). Rulează toate testele, și pe cele `slow`.
 - Logout-ul se face prin butonul din UI, nu `deleteAllCookies()`: cookie-ul de refresh e limitat la
   o cale sub `/api/auth`, iar SPA-ul ar reloga silențios utilizatorul.

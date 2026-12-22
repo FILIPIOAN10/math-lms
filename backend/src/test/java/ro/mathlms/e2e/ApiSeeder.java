@@ -527,9 +527,14 @@ final class ApiSeeder {
 
     /** One file as the multipart field "file", the way the app's upload buttons send it. */
     private HttpResponse<String> multipart(String method, String path, java.nio.file.Path file, String contentType) {
+        return multipart(method, path, "file", file, contentType);
+    }
+
+    private HttpResponse<String> multipart(String method, String path, String field, java.nio.file.Path file,
+                                           String contentType) {
         try {
             String boundary = "----e2e" + System.nanoTime();
-            byte[] head = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\""
+            byte[] head = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + field + "\"; filename=\""
                     + file.getFileName() + "\"\r\nContent-Type: " + contentType + "\r\n\r\n")
                     .getBytes(java.nio.charset.StandardCharsets.UTF_8);
             byte[] tail = ("\r\n--" + boundary + "--\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8);
@@ -549,6 +554,72 @@ final class ApiSeeder {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(method + " " + path + " interrupted", e);
         }
+    }
+
+    // --- one of everything, for the page crawl (PageCrawlE2eTest) ---
+
+    /** Teacher: a test with its questions, as the editor reads it. */
+    JsonNode quiz(long quizId) {
+        return send("GET", "/api/admin/quizzes/" + quizId, null);
+    }
+
+    /** Teacher: prints the test for a class. Returns {printId, token, letters...}. */
+    JsonNode print(long quizId, long classId) {
+        return send("POST", "/api/admin/quizzes/" + quizId + "/prints", Map.of("classId", classId, "variants", 1));
+    }
+
+    /** Teacher: opens a live session, still waiting for its first question. Returns {sessionId, code}. */
+    JsonNode startLive(long quizId, long classId) {
+        return send("POST", "/api/admin/live", Map.of("quizId", quizId, "classId", classId, "timerSeconds", 60));
+    }
+
+    /** Teacher: ends a live session. */
+    void endLive(long sessionId) {
+        send("POST", "/api/admin/live/" + sessionId + "/end", Map.of());
+    }
+
+    /** Teacher: one question a student on this EN chapter, a test for each. Returns the homework's id. */
+    long differentiatedHomework(String title, long classId, long enChapterId, java.time.Instant dueAt) {
+        return send("POST", "/api/admin/classes/" + classId + "/differentiated", Map.of("title", title,
+                "chapterIds", List.of(enChapterId), "count", 1, "dueAt", dueAt.toString())).get("id").asLong();
+    }
+
+    /** Teacher: sends the class's meeting reports to the parents. */
+    void shareReports(long classId, java.time.LocalDate from, java.time.LocalDate to) {
+        send("POST", "/api/admin/classes/" + classId + "/reports/share", Map.of("from", from.toString(), "to", to.toString()));
+    }
+
+    /** Parent: the newest meeting report sent about the child. */
+    long newestReport(long childId) {
+        return send("GET", "/api/parent/children/" + childId + "/reports", null).get(0).get("id").asLong();
+    }
+
+    /** Student: starts a Simulare EN from the teacher's bank. Returns its attempt id. */
+    long startSimulation() {
+        return send("POST", "/api/student/simulations", Map.of()).get("attemptId").asLong();
+    }
+
+    /** Student: opens a conversation with their teacher about a question of a paper („Întreabă profesorul”). Returns its id. */
+    long askAbout(long attemptId, long itemId) {
+        return send("POST", "/api/messages/conversations", Map.of("attemptId", attemptId, "itemId", itemId,
+                "subject", "Întrebare")).get("id").asLong();
+    }
+
+    /** Admin: a school with these accounts in it, {email, TEACHER or PRINCIPAL} each. */
+    void createSchool(String name, String[]... members) {
+        long id = send("POST", "/api/admin/schools", Map.of("name", name, "city", "Cluj")).get("id").asLong();
+        for (String[] member : members) {
+            send("PUT", "/api/admin/schools/" + id + "/members", Map.of("email", member[0], "role", member[1]));
+        }
+    }
+
+    /** Teacher: sends one page to be read by the AI („Din poze”). Returns the import's id. */
+    long startAiImport(java.nio.file.Path png) {
+        HttpResponse<String> response = multipart("POST", "/api/admin/ai-imports", "files", png, "image/png");
+        if (response.statusCode() >= 300) {
+            throw new IllegalStateException("POST ai-imports -> " + response.statusCode() + " " + response.body());
+        }
+        return JSON.readTree(response.body()).get("id").asLong();
     }
 
     private JsonNode send(String method, String path, Object body) {

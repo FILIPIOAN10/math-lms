@@ -2,7 +2,6 @@ package ro.mathlms.e2e;
 
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
-import org.openqa.selenium.Dimension;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.Keys;
 import org.openqa.selenium.WebElement;
@@ -223,7 +222,7 @@ class ClassesAndContentE2eTest extends E2eBase {
         admin.createExercise(admin.createChapter(admin.createBook(classId, book), "Capitol pe telefon"),
                 "Un enunț mai lung, ca pe un telefon să se rupă pe mai multe rânduri: $\\frac{1}{2}+\\frac{1}{3}+\\frac{1}{4}$");
 
-        driver.manage().window().setSize(new Dimension(375, 812));
+        usePhoneScreen();
         login(ADMIN, PASSWORD);
         open("/admin/content");
         wait.until(ExpectedConditions.visibilityOfElementLocated(classCard(className)));

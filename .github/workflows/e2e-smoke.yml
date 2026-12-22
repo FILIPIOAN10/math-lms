@@ -1,8 +1,9 @@
 name: E2E smoke (Selenium)
 
 # A fast subset of the Selenium suite on every push to main: logging in (LoginE2eTest) and the core loop - a student
-# takes a test with a photographed answer, the teacher grades it, the student sees the score (QuizFlowE2eTest). Same
-# production stack as e2e.yml (docker-compose.prod.yml + Mailpit); the whole suite still runs there, nightly and on tags.
+# takes a test with a photographed answer, the teacher grades it, the student sees the score (QuizFlowE2eTest); plus
+# every page opened once per role, on a computer and on a phone (PageCrawlE2eTest). Same production stack as e2e.yml
+# (docker-compose.prod.yml + Mailpit); the whole suite still runs there, nightly and for every release.
 on:
   push:
     branches: [main]
@@ -51,6 +52,8 @@ jobs:
           SMTP_PORT=1025
           SMTP_USER=e2e@mathlms.test
           SMTP_PASS=e2e
+          AI_IMPORT_ENABLED=true
+          AI_PROVIDER=fake
           EOF
 
       - name: Check the compose configuration (a missing variable fails here, without printing any value)
@@ -64,7 +67,7 @@ jobs:
 
       - name: Run the smoke subset
         working-directory: backend
-        run: bash mvnw -B test -Dgroups=e2e -DexcludedGroups= -Dtest=LoginE2eTest,QuizFlowE2eTest -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true -De2e.baseUrl=http://localhost:8088 -De2e.apiUrl=http://localhost:8088
+        run: bash mvnw -B test -Dgroups=e2e -DexcludedGroups= -Dtest=LoginE2eTest,QuizFlowE2eTest,PageCrawlE2eTest -De2e.aiImport=true -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true -De2e.baseUrl=http://localhost:8088 -De2e.apiUrl=http://localhost:8088
 
       - name: Test reports on failure
         if: failure()

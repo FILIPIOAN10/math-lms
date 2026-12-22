@@ -1,6 +1,9 @@
 name: Deploy to Production
 
-# Push a version tag (git tag v1.0.0 && git push origin v1.0.0) -> build + push images -> deploy over SSH.
+# Push a version tag (git tag v1.0.0 && git push origin v1.0.0) -> CI green on that commit + the whole E2E suite ->
+# build + push images -> deploy over SSH. The images wait too, not only the SSH step: a server updated by hand pulls
+# them, so an image with a version number is always one that passed. A flaky test: "Re-run failed jobs" goes on from
+# there. An emergency: Actions -> "Build & Push Docker Images" -> Run workflow on the tag publishes without the gate.
 on:
   push:
     tags:
@@ -14,8 +17,46 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
+  ci-green:
+    name: CI is green on this commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      # The commit went to main before (or together with) the tag, so ci.yml has a run for it: wait for that one
+      # instead of running the same tests again.
+      - name: Wait for the CI run of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          for i in $(seq 1 70); do
+            RUN=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$SHA" --event push --limit 1 \
+              --json status,conclusion,url -q '.[0] // empty | "\(.status) \(.conclusion) \(.url)"' || true)
+            case "$RUN" in
+              "completed success "*) echo "CI passed: $RUN"; exit 0 ;;
+              completed*) echo "::error::CI did not pass on $SHA: $RUN - fix it, or re-run it there, then re-run this job"; exit 1 ;;
+              "") echo "no CI run for $SHA yet"
+                  if [ "$i" -ge 10 ]; then
+                    echo "::error::No CI run for $SHA. Push the commit to main first, then the tag."; exit 1
+                  fi ;;
+              *) echo "CI is still running: $RUN" ;;
+            esac
+            sleep 30
+          done
+          echo "::error::CI did not finish in time"; exit 1
+
+  e2e:
+    name: E2E
+    uses: ./.github/workflows/e2e.yml
+    permissions:
+      contents: read
+
   build-and-push:
     name: Build & push images
+    needs: [ci-green, e2e]
     uses: ./.github/workflows/build-push.yml
 
   deploy:

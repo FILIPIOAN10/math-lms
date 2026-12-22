@@ -51,6 +51,10 @@ se loghează cu Google și primește automat rolul ADMIN. Verifică: `curl -i ht
 ## 3. Release-uri automate (GitHub Actions)
 
 `git tag v1.2.0 && git push origin v1.2.0` pornește `deploy.yml`:
+0. **verificarea dinainte:** `ci-green` (rularea CI de pe `main` a aceluiași commit trebuie să fie verde; o așteaptă dacă încă merge)
+   și toată suita E2E (`e2e.yml`, ~17 min). Pică una → **nicio imagine nu se publică**, deci nici un deploy de mână nu are ce trage.
+   Dacă a picat un test la întâmplare: Actions → rularea → „Re-run failed jobs”. Urgență, fără verificare: Actions → „Build & Push
+   Docker Images” → Run workflow, cu tag-ul ales la „Use workflow from”. Pune întâi commit-ul pe `main`, apoi tag-ul;
 1. **build-push.yml**: construiește imaginile `ghcr.io/<owner>/math-lms-backend` și `-frontend` (taguri `1.2.0`, `1.2`, `latest`, sha),
    le scanează cu Trivy (CRITICAL/HIGH cu fix disponibil blochează) și le publică în GHCR;
 2. **deploy** (mediul `production`): prin SSH, în `DEPLOY_PATH`: salvează `.env.prod` ca `.env.prod.previous`, pune noile imagini

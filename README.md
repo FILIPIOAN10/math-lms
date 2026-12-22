@@ -219,8 +219,9 @@ cd frontend && npm run lint && npm test
 cd tutor    && uv run pytest
 ```
 
-How to run the E2E suite: [`docs/testing/e2e.md`](docs/testing/e2e.md). Two E2E tests need extra server switches and
-run only on request: the AI grading proposal (`-De2e.aiGrading=true`, with the fake grader) and the weekly digest
+How to run the E2E suite: [`docs/testing/e2e.md`](docs/testing/e2e.md). Three E2E classes need extra server
+switches: the import from photos (`-De2e.aiImport=true`, with the fake reader; CI runs it), and, only on request, the
+AI grading proposal (`-De2e.aiGrading=true`, with the fake grader) and the weekly digest
 email (`-De2e.digest=true`). A manual test script per feature: [`docs/testing/manual.md`](docs/testing/manual.md)
 (index: [`docs/TESTING.md`](docs/TESTING.md)). The tests added in December 2026 are listed in
 [`TESTE-NOI.md`](TESTE-NOI.md).
@@ -235,10 +236,10 @@ GitHub Actions (`.github/workflows/`):
 |---|---|---|
 | `ci.yml` | every push and PR | backend `mvn verify` with Testcontainers + JaCoCo; frontend lint, Vitest, build; tutor pytest; gitleaks; Trivy + dependency review; Docker builds |
 | `codeql.yml` | push, PR, weekly | CodeQL static analysis |
-| `e2e-smoke.yml` | every push to `main` | the same stack as `e2e.yml`, running only sign-in and the core loop (take a test, grade it, see the grade) |
-| `e2e.yml` | nightly, `v*` tags, manual | builds the images and runs the whole Selenium suite against `docker-compose.prod.yml` + Mailpit |
+| `e2e-smoke.yml` | every push to `main` | the same stack as `e2e.yml`, running only sign-in, the core loop (take a test, grade it, see the grade) and the page crawl (every page, every role, computer and phone) |
+| `e2e.yml` | nightly, called by `deploy.yml`, manual | builds the images and runs the whole Selenium suite against `docker-compose.prod.yml` + Mailpit |
 | `build-push.yml` | called by `deploy.yml`, manual | builds the images and pushes them to GHCR |
-| `deploy.yml` | a `v*` tag | builds the backend, frontend and tutor images, pushes them to GHCR, scans them with Trivy, deploys over SSH |
+| `deploy.yml` | a `v*` tag | waits for a green CI on the commit and the whole E2E suite, then builds the backend, frontend and tutor images, pushes them to GHCR, scans them with Trivy, deploys over SSH |
 | `trivy-production-weekly.yml` | weekly | scans the images running in production |
 | `restore-test.yml` | monthly | restores the latest encrypted off-server backup to prove it works |
 

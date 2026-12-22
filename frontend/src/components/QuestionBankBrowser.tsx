@@ -95,7 +95,7 @@ export function QuestionBankBrowser({ selected, onSelectedChange, searchQuestion
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [&_select]:max-w-full">
         <div className="space-y-1 sm:col-span-2 lg:col-span-3">
           <Label htmlFor="bank-q">Caută în enunț</Label>
           <Input id="bank-q" type="search" placeholder="ex. ecuație, arie, fracție" value={filter.q}

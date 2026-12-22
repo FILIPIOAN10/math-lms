@@ -2,7 +2,6 @@ package ro.mathlms.e2e;
 
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
-import org.openqa.selenium.Dimension;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 
@@ -117,7 +116,7 @@ class LoginPageE2eTest extends E2eBase {
 
     @Test
     void onAPhoneTheStudentGetsTheSameFiveLinksAsTabs() {
-        driver.manage().window().setSize(new Dimension(375, 812));
+        usePhoneScreen();
         login(STUDENT, PASSWORD);
 
         WebElement bar = wait.until(ExpectedConditions.visibilityOfElementLocated(

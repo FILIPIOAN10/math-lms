@@ -70,6 +70,10 @@ abstract class E2eBase {
             options.addArguments("--headless=new");
         }
         options.addArguments("--window-size=1280,900");
+        // The page's console, for PageCrawlE2eTest
+        org.openqa.selenium.logging.LoggingPreferences console = new org.openqa.selenium.logging.LoggingPreferences();
+        console.enable(org.openqa.selenium.logging.LogType.BROWSER, java.util.logging.Level.ALL);
+        options.setCapability("goog:loggingPrefs", console);
         return new ChromeDriver(options);
     }
 
@@ -95,6 +99,15 @@ abstract class E2eBase {
                 && !Files.exists(downloads().resolve(fileName + ".crdownload")));
         file.toFile().deleteOnExit();
         return file;
+    }
+
+    /**
+     * A phone's screen, 375 x 812, for the pages opened after this. Not the window's size: headless Chrome makes no
+     * window narrower than 500 px, so a page too wide for a phone would still fit.
+     */
+    protected void usePhoneScreen() {
+        ((ChromeDriver) driver).executeCdpCommand("Emulation.setDeviceMetricsOverride",
+                java.util.Map.of("width", 375, "height", 812, "deviceScaleFactor", 1, "mobile", false));
     }
 
     protected void open(String path) {
