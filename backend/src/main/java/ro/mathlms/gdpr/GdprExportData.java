@@ -1,5 +1,7 @@
 package ro.mathlms.gdpr;
 
+import tools.jackson.databind.JsonNode;
+
 import java.util.List;
 
 /**
@@ -108,6 +110,13 @@ public final class GdprExportData {
                                String lastWrongAt, int correctStreak, String lastCorrectOn, String learnedAt,
                                String studentNote) {}
 
+    /**
+     * A progress report for the parents (7.4): the teacher's comment and, once sent, the report as the parent got it;
+     * {@code sharedAt} and {@code report} null = not sent yet.
+     */
+    public record ProgressReport(String className, String from, String to, String teacherComment, String sharedAt,
+                                 JsonNode report) {}
+
     public record Archive(
             String exportedAt,
             Profile profile,
@@ -130,6 +139,7 @@ public final class GdprExportData {
             String pushQuietTo,
             List<Conversation> conversations,
             List<FormulaEntry> formulaSheet,
-            List<MistakeEntry> mistakeNotebook
+            List<MistakeEntry> mistakeNotebook,
+            List<ProgressReport> progressReports
     ) {}
 }

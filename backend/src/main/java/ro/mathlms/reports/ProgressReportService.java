@@ -22,6 +22,7 @@ import ro.mathlms.reports.ProgressReportDtos.ReportRowDto;
 import ro.mathlms.reports.ProgressReportDtos.SentReportDto;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.sql.Timestamp;
@@ -176,6 +177,30 @@ public class ProgressReportService {
             throw new ContentNotFoundException("ProgressReport", reportId);
         }
         return json.readValue(data.getFirst(), ProgressReportDto.class);
+    }
+
+    // --- the student's own data ---
+
+    /** One report as it is stored; {@code sharedAt} and {@code report} null = not sent yet, only the comment. */
+    public record StoredReport(String className, LocalDate from, LocalDate to, String teacherComment, Instant sharedAt,
+                               JsonNode report) {
+    }
+
+    /** GDPR Art. 15: every report about the student, sent or not, oldest period first. */
+    @Transactional(readOnly = true)
+    public List<StoredReport> storedFor(Long studentId) {
+        return jdbc.query("""
+                select c.name, r.period_from, r.period_to, r.teacher_comment, r.shared_at, r.data::text as data
+                  from progress_reports r join school_classes c on c.id = r.school_class_id
+                 where r.student_id = :student
+                 order by r.period_from, r.id
+                """, new MapSqlParameterSource("student", studentId), (rs, n) -> {
+            Timestamp shared = rs.getTimestamp("shared_at");
+            String data = rs.getString("data");
+            return new StoredReport(rs.getString("name"), rs.getObject("period_from", LocalDate.class),
+                    rs.getObject("period_to", LocalDate.class), rs.getString("teacher_comment"),
+                    shared == null ? null : shared.toInstant(), data == null ? null : json.readTree(data));
+        });
     }
 
     // --- helpers ---

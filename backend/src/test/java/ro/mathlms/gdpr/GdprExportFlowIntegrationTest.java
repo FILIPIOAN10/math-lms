@@ -18,6 +18,8 @@ import ro.mathlms.auth.VerificationTokenService;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.ByteArrayInputStream;
 import java.util.zip.ZipInputStream;
@@ -52,6 +54,9 @@ class GdprExportFlowIntegrationTest {
     @Autowired private GdprExportRequests requests;
     @Autowired private GdprErasureService erasureService;
     @Autowired private VerificationTokenService tokenService;
+    @Autowired private GdprExportService exportService;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired private ObjectMapper json;
     @MockitoBean private EmailService emailService;
 
     private User student;
@@ -109,6 +114,42 @@ class GdprExportFlowIntegrationTest {
     @Test
     void aForgedLinkIsRefused() throws Exception {
         mockMvc.perform(get("/api/public/gdpr/export/download").param("token", "a.b.c")).andExpect(status().isGone());
+    }
+
+    /**
+     * The progress reports for the parents (7.4) are about the student too: the ones sent, as the parent got them, and
+     * the teacher's comment on one not sent yet. Another student's report stays out.
+     */
+    @Test
+    void theArchiveHoldsTheStudentsProgressReportsSentAndNotYetSent() throws Exception {
+        Long classId = jdbc.queryForObject("insert into school_classes (name) values (?) returning id", Long.class,
+                "Clasa raport " + student.getId());
+        User other = userRepository.save(new User("alt." + System.nanoTime() + "@scoala.ro", "Alt Elev", Role.STUDENT));
+        jdbc.update("""
+                insert into progress_reports (student_id, school_class_id, period_from, period_to, teacher_comment, data, shared_at)
+                values (?, ?, '2026-10-01', '2026-10-31', 'Lucrează constant.', cast('{"average":8.5}' as jsonb),
+                        '2026-11-01T10:00:00Z'),
+                       (?, ?, '2026-11-01', '2026-11-30', 'Ciornă netrimisă.', null, null),
+                       (?, ?, '2026-10-01', '2026-10-31', 'Despre alt elev.', null, null)""",
+                student.getId(), classId, student.getId(), classId, other.getId(), classId);
+
+        JsonNode reports;
+        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(exportService.exportZip(student.getEmail())))) {
+            assertThat(zip.getNextEntry().getName()).isEqualTo("manifest.json");
+            reports = json.readTree(zip.readAllBytes()).get("progressReports");
+        }
+
+        assertThat(reports).isNotNull();
+        assertThat(reports.size()).isEqualTo(2);
+        JsonNode sent = reports.get(0);
+        assertThat(sent.get("className").asString()).isEqualTo("Clasa raport " + student.getId());
+        assertThat(sent.get("from").asString()).isEqualTo("2026-10-01");
+        assertThat(sent.get("teacherComment").asString()).isEqualTo("Lucrează constant.");
+        assertThat(sent.get("sharedAt").asString()).isEqualTo("2026-11-01T10:00:00Z");
+        assertThat(sent.get("report").get("average").asDouble()).isEqualTo(8.5);
+        JsonNode draft = reports.get(1);
+        assertThat(draft.get("teacherComment").asString()).isEqualTo("Ciornă netrimisă.");
+        assertThat(draft.get("sharedAt").isNull()).isTrue();
     }
 
     @Test

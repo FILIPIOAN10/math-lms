@@ -72,6 +72,7 @@ public class GdprExportService {
     private final ro.mathlms.formulas.FormulaSheetService formulaSheet;
     private final ro.mathlms.mistakes.MistakeNotebookService mistakeNotebook;
     private final ro.mathlms.review.ChapterPracticeLog practiceLog;
+    private final ro.mathlms.reports.ProgressReportService progressReports;
 
     public GdprExportService(UserRepository userRepository, EnrollmentRepository enrollmentRepository,
                              QuizAttemptRepository attemptRepository, ItemResponseRepository responseRepository,
@@ -89,7 +90,9 @@ public class GdprExportService {
                              MessageRepository messages,
                              ro.mathlms.formulas.FormulaSheetService formulaSheet,
                              ro.mathlms.mistakes.MistakeNotebookService mistakeNotebook,
-                             ro.mathlms.review.ChapterPracticeLog practiceLog) {
+                             ro.mathlms.review.ChapterPracticeLog practiceLog,
+                             ro.mathlms.reports.ProgressReportService progressReports) {
+        this.progressReports = progressReports;
         this.practiceLog = practiceLog;
         this.formulaSheet = formulaSheet;
         this.mistakeNotebook = mistakeNotebook;
@@ -210,6 +213,10 @@ public class GdprExportService {
                                 e.firstWrongAt().toString(), e.lastWrongAt().toString(), e.correctStreak(),
                                 Objects.toString(e.lastCorrectOn(), null), Objects.toString(e.learnedAt(), null),
                                 e.studentNote()))
+                        .toList(),
+                progressReports.storedFor(user.getId()).stream()
+                        .map(r -> new GdprExportData.ProgressReport(r.className(), r.from().toString(), r.to().toString(),
+                                r.teacherComment(), Objects.toString(r.sharedAt(), null), r.report()))
                         .toList());
     }
 

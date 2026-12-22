@@ -57,7 +57,8 @@ class GdprExportServiceTest {
             mock(ro.mathlms.gamification.BadgeService.class), mock(ro.mathlms.gamification.DailyGoalService.class),
             mock(ro.mathlms.digest.WeeklyDigestService.class), mock(ro.mathlms.push.PushSubscriptionRepository.class),
             mock(ro.mathlms.push.NotificationPreferenceRepository.class), conversations,
-            messages, mock(ro.mathlms.formulas.FormulaSheetService.class), mistakeNotebook, practiceLog);
+            messages, mock(ro.mathlms.formulas.FormulaSheetService.class), mistakeNotebook, practiceLog,
+            mock(ro.mathlms.reports.ProgressReportService.class));
 
     private static <T> T withId(T entity, long id) {
         ReflectionTestUtils.setField(entity, "id", id);
