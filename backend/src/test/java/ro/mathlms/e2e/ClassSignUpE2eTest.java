@@ -38,7 +38,9 @@ class ClassSignUpE2eTest extends E2eBase {
         fillSignUp("Elev Invitat", ADMIN, "TestElev1!", "TestElev1!");
         refused("Există deja un cont cu acest email.");
         fillSignUp("Elev Invitat", "abc", "TestElev1!", "TestElev1!");
-        // The browser stops an address without @ before anything is sent
+        // The server refuses an address without @. Its answer first: arriving while the next address is being typed, it
+        // would put "abc" back in front of it.
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[role='alert']")));
         assertThat((Boolean) ((JavascriptExecutor) driver).executeScript(
                 "return document.getElementById('email').validity.valid")).isFalse();
         assertThat(driver.getCurrentUrl()).contains("/register");

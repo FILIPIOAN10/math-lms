@@ -15,8 +15,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Lot 9 of the automated-tests plan: Monday's „Săptămâna lui …” email reaches the parent in Mailpit, with the link to
  * the child's week, and a parent who switched „Rezumatul săptămânii pe email” off gets none (the bell still rings).
  * The job only runs on Mondays at 08:00, so this needs a backend started with NOTIFY_WEEKLY_DIGEST=true and
- * WEEKLY_DIGEST_CRON="0 * * * * *" (every minute) and runs only with -De2e.digest=true (docs/testing/e2e.md). Not
- * part of the normal E2E stack: a digest every minute would add a bell to every other test's students.
+ * WEEKLY_DIGEST_CRON="0 * * * * *" (every minute) and runs only with -De2e.digest=true (docs/testing/e2e.md). In
+ * CI it runs by itself after the others (e2e.yml): a digest every minute would add a bell to every other test's students.
  */
 @Tag("slow")
 class WeeklyDigestE2eTest extends E2eBase {

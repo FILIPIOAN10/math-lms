@@ -207,7 +207,7 @@ by default; `backend/.env.example` explains each one.
 |---|---|---|
 | Backend unit + integration | JUnit 5, Mockito, AssertJ, Spring Boot Test, **Testcontainers** (real Postgres + Redis) | ~2,250 tests |
 | Frontend | Vitest, Testing Library, axe-core for accessibility | ~2,100 tests |
-| End to end | Selenium in Chrome against the production stack, Mailpit for emails (`@Tag("e2e")`) | ~100 tests in 42 classes |
+| End to end | Selenium in Chrome against the production stack, Mailpit for emails (`@Tag("e2e")`) | ~100 tests in 46 classes |
 | Tutor | pytest, plus an answer-quality evaluation set | ~475 tests |
 
 Coverage gates: JaCoCo on the backend, and Vitest thresholds on the frontend (currently about 81 % of statements and
@@ -220,9 +220,10 @@ cd tutor    && uv run pytest
 ```
 
 How to run the E2E suite: [`docs/testing/e2e.md`](docs/testing/e2e.md). Some E2E classes need extra server
-switches: the import from photos (`-De2e.aiImport=true`) and the barem from photos + AI grading proposals
-(`-De2e.aiGrading=true`), both with the fake AI and both run in CI, and, only on request, the weekly digest email
-(`-De2e.digest=true`). A manual test script per feature: [`docs/testing/manual.md`](docs/testing/manual.md)
+switches, all set in CI: the import from photos (`-De2e.aiImport=true`) and the barem from photos + AI grading
+proposals (`-De2e.aiGrading=true`), both with the fake AI, and the weekly digest email (`-De2e.digest=true`), which runs
+last because it needs the digest job every minute. Who may call each endpoint is written down in
+[`endpoint-permissions.txt`](backend/src/test/resources/endpoint-permissions.txt); a new endpoint needs a line there. A manual test script per feature: [`docs/testing/manual.md`](docs/testing/manual.md)
 (index: [`docs/TESTING.md`](docs/TESTING.md)). The tests added in December 2026 are listed in
 [`TESTE-NOI.md`](TESTE-NOI.md).
 

@@ -1,6 +1,10 @@
 # Only for the E2E workflow (.github/workflows/e2e.yml), on top of docker-compose.prod.yml: the fake inbox the email
-# tests read (Mailpit), on the stack's network, so the backend sends to SMTP_HOST=mailpit. Never on a real server.
+# tests read (Mailpit), on the stack's network, so the backend sends to SMTP_HOST=mailpit; and the weekly digest's cron,
+# which its test needs every minute. Never on a real server.
 services:
+  backend:
+    environment:
+      WEEKLY_DIGEST_CRON: ${WEEKLY_DIGEST_CRON:-0 0 8 * * MON}
   mailpit:
     image: axllent/mailpit:v1.31.0
     environment:

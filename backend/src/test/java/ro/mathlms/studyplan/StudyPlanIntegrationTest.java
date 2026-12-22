@@ -92,6 +92,9 @@ class StudyPlanIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         String stamp = String.valueOf(System.nanoTime());
+        // The database is shared with other test classes: a test of theirs open to every student would add its grile
+        // to the practice counted here.
+        jdbc.update("update quizzes set practice_allowed = false where practice_allowed");
         parent = userRepository.save(new User("parinte-" + stamp + "@scoala.ro", "Maria", Role.PARENT));
         User s = new User("elev-" + stamp + "@scoala.ro", "Ana", Role.STUDENT);
         s.verifyEmail();

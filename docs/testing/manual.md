@@ -10,6 +10,7 @@ Conturile și setul de date: `setup.md` (§A, §B, §B2). Trimiterile „§N” 
 - admin corect → dashboard
 
 ### 1a. Sesiunea se închide după o oră fără activitate
+(Automat: `IdleSessionE2eTest` și `SessionLifecycleIntegrationTest`.)
 - Ca să nu aștepți o oră: pornește backendul cu `IDLE_TIMEOUT_MINUTES=6` și `JWT_EXPIRATION_MINUTES=6` (variabile de mediu;
   backendul refuză să pornească dacă JWT_EXPIRATION_MINUTES e mai mare decât IDLE_TIMEOUT_MINUTES).
 - conectează-te și nu atinge nimic → după 1 minut (5 minute înainte de final) apare „Mai ești aici?” cu numărătoare inversă

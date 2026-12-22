@@ -180,9 +180,13 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   test întreg: grila fără răspuns primește b), o cerință e corectată, o întrebare debifată rămâne neatinsă, iar până la
   „Aplică baremul” testul nu se schimbă. Baremul unei singure probleme, încadrat în timpul unui import, ajunge în testul
   creat. **Nu-l porni pe un backend cu Gemini**: costă.
-- Nu are E2E rezumatul săptămânal (`/saptamana`, `/parent/children/<id>/saptamana`, `/dezabonare`): rezumatul îl face
-  doar jobul de luni, ora 8 (`NOTIFY_WEEKLY_DIGEST=true`), iar linkul de dezabonare e doar în emailul lui, deci un test
-  ar avea nevoie de un declanșator pe care aplicația nu-l are. Le acoperă testele de integrare (`WeeklyDigest*Test`).
+- Ora fără activitate: `IdleSessionE2eTest` (2 teste, pe stack-ul normal). Nu așteaptă: mută înainte ceasul paginii.
+  „Rămân conectat” într-un tab îl ține conectat și pe celălalt; după o oră apare pagina de conectare cu motivul, iar
+  sesiunea e închisă și pe server.
+- Rezumatul săptămânal: `WeeklyDigestE2eTest` (1 test, **cere** `-De2e.digest=true`, Mailpit și un backend cu
+  `NOTIFY_WEEKLY_DIGEST=true WEEKLY_DIGEST_CRON="0 * * * * *"`). Emailul ajunge la părinte; cel care l-a oprit din cont nu
+  primește. În CI rulează ultimul, singur, după ce `e2e.yml` repornește backendul cu jobul la fiecare minut. Fără E2E
+  rămâne linkul de dezabonare (`/dezabonare`): îl acoperă testele de integrare (`WeeklyDigest*Test`).
 - Rămân de mână din capitolele 1–2: serverul oprit (1.5–1.6) și Google (2.20).
 
 - `QuizFlowE2eTest`: quiz creat prin REST (`ApiSeeder`) → elevul îl dă (grilă + poză) → profesorul
