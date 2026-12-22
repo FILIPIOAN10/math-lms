@@ -48,14 +48,6 @@ public class JwtService {
         return parse(token).getSubject();
     }
 
-    public String extractRole(String token) {
-        return parse(token).get("role", String.class);
-    }
-
-    public String extractStatus(String token) {
-        return parse(token).get("status", String.class);
-    }
-
     public Integer extractTokenVersion(String token) {
         return parse(token).get("token_version", Integer.class);
     }

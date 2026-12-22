@@ -26,35 +26,24 @@ class JwtServiceTest {
     }
 
     @Test
-    void generatesTokenWithEmailAndRole() {
+    void aTokenNamesItsAccountAndTheVersionItWasIssuedFor() {
         User user = new User("profesor@gmail.com", "Prof Ion", Role.ADMIN);
+        user.invalidateAccessTokens();
 
         String token = jwtService.generateToken(user);
 
         assertThat(jwtService.extractEmail(token)).isEqualTo("profesor@gmail.com");
-        assertThat(jwtService.extractRole(token)).isEqualTo("ADMIN");
+        assertThat(jwtService.extractTokenVersion(token)).isEqualTo(user.getTokenVersion()).isNotZero();
     }
 
     @Test
-    void includesStatusClaimForActiveAccount() {
-        User user = User.registerGoogle("google-123", "ana@scoala.ro", "Ana Pop", Role.STUDENT);
-
-        String token = jwtService.generateToken(user);
-
-        assertThat(jwtService.extractStatus(token)).isEqualTo("ACTIVE");
-        assertThat(jwtService.extractRole(token)).isEqualTo("STUDENT");
-    }
-
-    @Test
-    void omitsRoleForNotYetApprovedAccountButKeepsStatus() {
+    void anAccountNotApprovedYetGetsATokenToo() {
         // A local signup awaiting approval has no role yet — token must still mint.
         User pending = User.registerLocal("ana@scoala.ro", "Ana Pop", "HASH", Role.STUDENT);
 
         String token = jwtService.generateToken(pending);
 
         assertThat(jwtService.extractEmail(token)).isEqualTo("ana@scoala.ro");
-        assertThat(jwtService.extractStatus(token)).isEqualTo("PENDING_VERIFICATION");
-        assertThat(jwtService.extractRole(token)).isNull();
     }
 
     @Test

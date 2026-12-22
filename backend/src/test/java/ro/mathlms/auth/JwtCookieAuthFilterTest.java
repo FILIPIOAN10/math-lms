@@ -12,13 +12,18 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
+import ro.mathlms.user.UserRepository;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class JwtCookieAuthFilterTest {
 
+    private final UserRepository userRepository = mock(UserRepository.class);
     private JwtService jwtService;
     private JwtCookieAuthFilter filter;
 
@@ -30,7 +35,7 @@ class JwtCookieAuthFilterTest {
                 "test-secret-at-least-32-characters-long!!",
                 60);
         jwtService = new JwtService(properties);
-        filter = new JwtCookieAuthFilter(jwtService);
+        filter = new JwtCookieAuthFilter(jwtService, userRepository);
     }
 
     @AfterEach
@@ -70,8 +75,43 @@ class JwtCookieAuthFilterTest {
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 
-    private Authentication authenticateWithTokenFor(User user) throws Exception {
+    /** The cookie says who signed in; what they may do is read from their account at every request. */
+    @Test
+    void theRoleComesFromTheAccountNotFromTheToken() throws Exception {
+        User user = User.registerGoogle("google-123", "ana@scoala.ro", "Ana Pop", Role.STUDENT);
         String token = jwtService.generateToken(user);
+        User nowATeacher = User.registerGoogle("google-123", "ana@scoala.ro", "Ana Pop", Role.TEACHER);
+
+        assertThat(authorityNames(authenticate(token, nowATeacher)))
+                .containsExactlyInAnyOrder("ROLE_TEACHER", "STATUS_ACTIVE");
+    }
+
+    @Test
+    void aTokenFromBeforeSigningOutEverywhereIsRefused() throws Exception {
+        User user = User.registerGoogle("google-123", "ana@scoala.ro", "Ana Pop", Role.STUDENT);
+        String token = jwtService.generateToken(user);
+        user.invalidateAccessTokens();
+
+        assertThat(authenticate(token, user)).isNull();
+    }
+
+    @Test
+    void aTokenOfAnErasedOrMissingAccountIsRefused() throws Exception {
+        User user = User.registerGoogle("google-123", "ana@scoala.ro", "Ana Pop", Role.STUDENT);
+        String token = jwtService.generateToken(user);
+        assertThat(authenticate(token, null)).isNull();
+
+        user.erase("sters@exemplu.invalid", "Cont șters");
+        assertThat(authenticate(token, user)).isNull();
+    }
+
+    private Authentication authenticateWithTokenFor(User user) throws Exception {
+        return authenticate(jwtService.generateToken(user), user);
+    }
+
+    /** What a request with this cookie is signed in as, when {@code account} is what the database holds now. */
+    private Authentication authenticate(String token, User account) throws Exception {
+        when(userRepository.findByEmail("ana@scoala.ro")).thenReturn(Optional.ofNullable(account));
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setCookies(new Cookie(JwtCookieSuccessHandler.COOKIE_NAME, token));
 
