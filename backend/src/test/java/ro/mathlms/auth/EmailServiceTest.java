@@ -1,5 +1,6 @@
 package ro.mathlms.auth;
 
+import ro.mathlms.common.FrontendProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -21,7 +22,7 @@ class EmailServiceTest {
     @BeforeEach
     void setUp() {
         mailSender = mock(JavaMailSender.class);
-        service = new EmailService(mailSender, FRONTEND, FROM, "", "", "profesor@gmail.com");
+        service = new EmailService(mailSender, new FrontendProperties(FRONTEND), FROM, "", "", "profesor@gmail.com");
     }
 
     private SimpleMailMessage captureSentMessage() {
@@ -32,7 +33,7 @@ class EmailServiceTest {
 
     @Test
     void sendsUnderTheAppsNameFromTheRelayAddressNotTheSmtpLogin() {
-        new EmailService(mailSender, FRONTEND, "no-reply@mathlms.ro", "Math LMS", "", "relay-login-123")
+        new EmailService(mailSender, new FrontendProperties(FRONTEND), "no-reply@mathlms.ro", "Math LMS", "", "relay-login-123")
                 .sendVerificationEmail("ana@scoala.ro", "T");
 
         SimpleMailMessage sent = captureSentMessage();
@@ -42,7 +43,7 @@ class EmailServiceTest {
 
     @Test
     void withoutMailFromKeepsTheSmtpAddressButHidesItBehindTheAppsName() {
-        new EmailService(mailSender, FRONTEND, " ", "Math LMS", "", "profesor@gmail.com")
+        new EmailService(mailSender, new FrontendProperties(FRONTEND), " ", "Math LMS", "", "profesor@gmail.com")
                 .sendVerificationEmail("ana@scoala.ro", "T");
 
         assertThat(captureSentMessage().getFrom()).isEqualTo("Math LMS <profesor@gmail.com>");
@@ -50,7 +51,7 @@ class EmailServiceTest {
 
     @Test
     void repliesGoWhereTheTeacherWantsWhenSet() {
-        new EmailService(mailSender, FRONTEND, "no-reply@mathlms.ro", "Math LMS", "secretariat@scoala.ro", "")
+        new EmailService(mailSender, new FrontendProperties(FRONTEND), "no-reply@mathlms.ro", "Math LMS", "secretariat@scoala.ro", "")
                 .sendPasswordResetEmail("ana@scoala.ro", "R");
 
         assertThat(captureSentMessage().getReplyTo()).isEqualTo("secretariat@scoala.ro");
@@ -59,7 +60,7 @@ class EmailServiceTest {
     @Test
     void encodesADiacriticNameAndFallsBackToTheDefaultAddress() {
         assertThat(EmailService.sender("no-reply@mathlms.ro", "Școala Gimnazială")).startsWith("=?UTF-8?").endsWith(" <no-reply@mathlms.ro>");
-        new EmailService(mailSender, FRONTEND, "", "", "", "").sendAccountApprovedEmail("ana@scoala.ro");
+        new EmailService(mailSender, new FrontendProperties(FRONTEND), "", "", "", "").sendAccountApprovedEmail("ana@scoala.ro");
         assertThat(captureSentMessage().getFrom()).isEqualTo("no-reply@mathlms.ro");
     }
 

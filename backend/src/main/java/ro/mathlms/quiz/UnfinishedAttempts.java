@@ -1,8 +1,8 @@
 package ro.mathlms.quiz;
 
+import ro.mathlms.storage.StorageProperties;
 import ro.mathlms.common.AfterTransaction;
 import ro.mathlms.messaging.AttemptConversations;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import ro.mathlms.storage.FileService;
 
@@ -25,12 +25,12 @@ class UnfinishedAttempts {
 
     UnfinishedAttempts(QuizAttemptRepository attemptRepository, ItemResponseRepository responseRepository,
                        FileService fileService, AttemptConversations conversations,
-                       @Value("${app.storage.quiz-photos-dir}") String quizPhotosDir) {
+                       StorageProperties storage) {
         this.conversations = conversations;
         this.attemptRepository = attemptRepository;
         this.responseRepository = responseRepository;
         this.fileService = fileService;
-        this.quizPhotosDir = quizPhotosDir;
+        this.quizPhotosDir = storage.quizPhotosDir();
     }
 
     /** Deletes this quiz's in-progress attempts; returns how many there were. Call inside the deleting transaction. */

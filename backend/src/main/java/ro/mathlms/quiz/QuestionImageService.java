@@ -1,9 +1,9 @@
 package ro.mathlms.quiz;
 
+import ro.mathlms.storage.StorageProperties;
 import ro.mathlms.common.AfterTransaction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,7 +47,7 @@ public class QuestionImageService {
     public QuestionImageService(QuizItemRepository itemRepository, QuizAttemptRepository attemptRepository,
                                 EnrollmentRepository enrollmentRepository, UserRepository userRepository,
                                 FileService fileService, QuizRepository quizRepository, AuditLog auditLog,
-                                @Value("${app.storage.question-images-dir}") String dir) {
+                                StorageProperties storage) {
         this.itemRepository = itemRepository;
         this.attemptRepository = attemptRepository;
         this.enrollmentRepository = enrollmentRepository;
@@ -55,7 +55,7 @@ public class QuestionImageService {
         this.fileService = fileService;
         this.quizRepository = quizRepository;
         this.auditLog = auditLog;
-        this.dir = dir;
+        this.dir = storage.questionImagesDir();
     }
 
     /** Like the question's other edits (see {@link QuizAdminService}): journalled once students can see the quiz. */

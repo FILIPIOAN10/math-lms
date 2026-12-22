@@ -1,6 +1,6 @@
 package ro.mathlms.calendar;
 
-import org.springframework.beans.factory.annotation.Value;
+import ro.mathlms.common.FrontendProperties;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -57,7 +57,7 @@ public class CalendarService {
 
     public CalendarService(NamedParameterJdbcTemplate jdbc, UserRepository users, EnrollmentRepository enrollments,
                           SchoolClassRepository classes, EnGoalService goalService, StudyPlanService planService,
-                          Clock clock, @Value("${app.frontend.base-url}") String feedBaseUrl) {
+                          Clock clock, FrontendProperties frontend) {
         this.jdbc = jdbc;
         this.users = users;
         this.enrollments = enrollments;
@@ -65,7 +65,7 @@ public class CalendarService {
         this.goalService = goalService;
         this.planService = planService;
         this.clock = clock;
-        this.feedBaseUrl = feedBaseUrl.replaceAll("/$", "");
+        this.feedBaseUrl = frontend.baseUrl().replaceAll("/$", "");
     }
 
     @Transactional(readOnly = true)

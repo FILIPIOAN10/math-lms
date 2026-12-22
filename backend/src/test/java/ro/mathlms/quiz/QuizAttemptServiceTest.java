@@ -1,5 +1,6 @@
 package ro.mathlms.quiz;
 
+import ro.mathlms.storage.StorageProperties;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockMultipartFile;
@@ -55,7 +56,7 @@ class QuizAttemptServiceTest {
             quizRepository, itemRepository, optionRepository,
             mock(QuizItemHintRepository.class), attemptRepository, responseRepository, userRepository,
             enrollmentRepository, cacheEvictor, resultNotifier, fileService, auditLog, java.time.Clock.systemUTC(),
-            "uploads/quiz-photos", mock(QuizItemPartRepository.class), NoEnChapterLinks.create());
+            new StorageProperties("uploads/quiz-photos", null, null, null), mock(QuizItemPartRepository.class), NoEnChapterLinks.create());
     private final AttemptGradingService grading = new AttemptGradingService(attemptRepository, itemRepository,
             optionRepository, mock(QuizItemPartRepository.class), responseRepository, auditLog, service);
 

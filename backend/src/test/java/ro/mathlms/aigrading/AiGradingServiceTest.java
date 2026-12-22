@@ -1,5 +1,6 @@
 package ro.mathlms.aigrading;
 
+import ro.mathlms.storage.StorageProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
 import ro.mathlms.quiz.ItemResponseRepository;
@@ -36,7 +37,7 @@ class AiGradingServiceTest {
                 mock(ro.mathlms.quiz.QuizRepository.class), mock(FileService.class),
                 List.of(grader), new AiGradingProperties(enabled, "fake", dailyLimit, 5, 20, 1800), new ObjectMapper(),
                 Clock.fixed(Instant.parse("2026-10-26T10:00:00Z"), ZoneOffset.UTC), mock(PlatformTransactionManager.class),
-                "photos", "images");
+                new StorageProperties("photos", "images", null, null));
     }
 
     @Test

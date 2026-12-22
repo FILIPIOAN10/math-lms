@@ -1,5 +1,6 @@
 package ro.mathlms.enchapter;
 
+import ro.mathlms.storage.StorageProperties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
@@ -28,7 +29,7 @@ class EnChapterImagesTest {
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
 
     private final FileService files = mock(FileService.class);
-    private final EnChapterImages images = new EnChapterImages(files, "en-chapters");
+    private final EnChapterImages images = new EnChapterImages(files, new StorageProperties(null, null, "en-chapters", null));
 
     @AfterEach
     void endTransaction() {

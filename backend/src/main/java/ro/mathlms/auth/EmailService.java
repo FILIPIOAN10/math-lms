@@ -1,5 +1,6 @@
 package ro.mathlms.auth;
 
+import ro.mathlms.common.FrontendProperties;
 import jakarta.mail.internet.InternetAddress;
 import java.io.UnsupportedEncodingException;
 import org.slf4j.Logger;
@@ -30,13 +31,13 @@ public class EmailService {
     private final String replyTo;
 
     public EmailService(JavaMailSender mailSender,
-                        @Value("${app.frontend.base-url}") String frontendBaseUrl,
+                        FrontendProperties frontend,
                         @Value("${app.mail.from:}") String fromAddress,
                         @Value("${app.mail.from-name:Math LMS}") String fromName,
                         @Value("${app.mail.reply-to:}") String replyTo,
                         @Value("${spring.mail.username:}") String smtpUser) {
         this.mailSender = mailSender;
-        this.frontendBaseUrl = frontendBaseUrl;
+        this.frontendBaseUrl = frontend.baseUrl();
         this.from = sender(firstSet(fromAddress, smtpUser, "no-reply@mathlms.ro"), fromName);
         this.replyTo = isBlank(replyTo) ? null : replyTo.trim();
     }

@@ -1,8 +1,8 @@
 package ro.mathlms.recap;
 
+import ro.mathlms.storage.StorageProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -54,12 +54,12 @@ public class RecapImportService {
 
     public RecapImportService(RecapExerciseRepository repository, EnChapterRepository enChapterRepository,
                               FileService fileService, ObjectMapper objectMapper,
-                              @Value("${app.storage.question-images-dir}") String imagesDir) {
+                              StorageProperties storage) {
         this.repository = repository;
         this.enChapterRepository = enChapterRepository;
         this.fileService = fileService;
         this.objectMapper = objectMapper;
-        this.imagesDir = imagesDir;
+        this.imagesDir = storage.questionImagesDir();
     }
 
     @Transactional

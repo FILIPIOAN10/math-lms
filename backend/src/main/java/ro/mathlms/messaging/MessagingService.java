@@ -1,6 +1,6 @@
 package ro.mathlms.messaging;
 
-import org.springframework.beans.factory.annotation.Value;
+import ro.mathlms.storage.StorageProperties;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.slf4j.Logger;
@@ -65,8 +65,8 @@ public class MessagingService {
                             NotificationService notificationService, UserRepository users,
                             EnrollmentRepository enrollments, SchoolClassRepository schoolClasses,
                             QuizItemRepository quizItems, MessagingAccess access, FileService files, Clock clock,
-                            @Value("${app.storage.message-images-dir}") String imageDir) {
-        this.imageDir = imageDir;
+                            StorageProperties storage) {
+        this.imageDir = storage.messageImagesDir();
         this.conversations = conversations;
         this.messages = messages;
         this.reads = reads;

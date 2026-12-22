@@ -1,5 +1,6 @@
 package ro.mathlms.gdpr;
 
+import ro.mathlms.storage.StorageProperties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -62,7 +63,7 @@ class GdprErasureRulesTest {
 
     private final GdprErasureService service = new GdprErasureService(users, encoder, tokens, mock(EmailService.class),
             mock(EnrollmentRepository.class), mock(ItemResponseRepository.class), photos,
-            mock(QuizAttemptRepository.class), files, mock(RefreshTokenService.class), "quiz-photos", "uploads/messages",
+            mock(QuizAttemptRepository.class), files, mock(RefreshTokenService.class), new StorageProperties("quiz-photos", null, null, "uploads/messages"),
             links, Clock.systemUTC(), classes, quizzes, mock(GdprExportRepository.class),
             mock(ro.mathlms.auth.TotpRecoveryCodeRepository.class), mock(ro.mathlms.tutor.StudentTutorService.class),
             mock(ro.mathlms.audit.AuditLog.class), mock(ro.mathlms.studyplan.EnGoalService.class),

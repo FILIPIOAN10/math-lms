@@ -12,6 +12,7 @@ import { initials, roCount } from '@/lib/format'
 import {
   hasNavigation,
   isNavActive,
+  isStaff,
   sideNavGroups,
   roleLabel,
   secondaryNavItems,
@@ -49,7 +50,7 @@ const NAV_COUNT_KEYS = [
  * the student opens the result. Only hints: until a call succeeds the link simply shows no number.
  */
 function useNavCounts(role: Role | null, pathname: string): Counts {
-  const staff = role === 'ADMIN' || role === 'TEACHER'
+  const staff = isStaff(role)
   const grading = useGradingQueue('SUBMITTED', staff).data
   // Approving accounts is an admin's job: a teacher has no such count.
   const pending = usePendingUsers(role === 'ADMIN').data

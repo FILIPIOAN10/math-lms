@@ -1,5 +1,6 @@
 package ro.mathlms.gdpr;
 
+import ro.mathlms.storage.StorageProperties;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
@@ -52,7 +53,7 @@ class GdprExportServiceTest {
     private final GdprExportService service = new GdprExportService(
             userRepository, enrollmentRepository, attemptRepository, responseRepository,
             mock(ro.mathlms.review.ReviewAnswerRepository.class),
-            fileService, new ObjectMapper(), "uploads/quiz-photos", "uploads/messages", mock(ro.mathlms.tutor.StudentTutorService.class),
+            fileService, new ObjectMapper(), new StorageProperties("uploads/quiz-photos", null, null, "uploads/messages"), mock(ro.mathlms.tutor.StudentTutorService.class),
             mock(ro.mathlms.quiz.ExplanationRequests.class), partRepository, goalService, notifications,
             mock(ro.mathlms.gamification.BadgeService.class), mock(ro.mathlms.gamification.DailyGoalService.class),
             mock(ro.mathlms.digest.WeeklyDigestService.class), mock(ro.mathlms.push.PushSubscriptionRepository.class),

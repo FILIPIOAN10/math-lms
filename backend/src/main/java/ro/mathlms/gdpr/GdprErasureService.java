@@ -1,8 +1,8 @@
 package ro.mathlms.gdpr;
 
+import ro.mathlms.storage.StorageProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -97,8 +97,7 @@ public class GdprErasureService implements StudentRemoval {
                               EnrollmentRepository enrollmentRepository, ItemResponseRepository responseRepository,
                               ResponsePhotoRepository photoRepository,
                               QuizAttemptRepository attemptRepository, FileService fileService, RefreshTokenService refreshTokenService,
-                              @Value("${app.storage.quiz-photos-dir}") String quizPhotosDir,
-                              @Value("${app.storage.message-images-dir}") String messageImagesDir,
+                              StorageProperties storage,
                               InviteLinkRepository inviteLinkRepository, Clock clock,
                               SchoolClassRepository schoolClassRepository, QuizRepository quizRepository,
                               GdprExportRepository exportRepository, TotpRecoveryCodeRepository recoveryCodeRepository,
@@ -123,8 +122,8 @@ public class GdprErasureService implements StudentRemoval {
         this.attemptRepository = attemptRepository;
         this.fileService = fileService;
         this.refreshTokenService = refreshTokenService;
-        this.quizPhotosDir = quizPhotosDir;
-        this.messageImagesDir = messageImagesDir;
+        this.quizPhotosDir = storage.quizPhotosDir();
+        this.messageImagesDir = storage.messageImagesDir();
         this.inviteLinkRepository = inviteLinkRepository;
         this.clock = clock;
         this.schoolClassRepository = schoolClassRepository;

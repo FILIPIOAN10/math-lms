@@ -1,5 +1,6 @@
 package ro.mathlms.auth;
 
+import ro.mathlms.common.FrontendProperties;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
@@ -26,8 +27,8 @@ public class JwtCookieFactory {
 
     public JwtCookieFactory(JwtService jwtService, AuthProperties authProperties,
                             @Value("${app.auth.cookie-secure:true}") boolean cookieSecure,
-                            @Value("${app.frontend.base-url}") String frontendBaseUrl) {
-        requireSecureOverHttps(cookieSecure, frontendBaseUrl);
+                            FrontendProperties frontend) {
+        requireSecureOverHttps(cookieSecure, frontend.baseUrl());
         this.jwtService = jwtService;
         this.expirationMinutes = authProperties.jwtExpirationMinutes();
         this.cookieSecure = cookieSecure;

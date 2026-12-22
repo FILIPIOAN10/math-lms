@@ -1,7 +1,7 @@
 package ro.mathlms.auth;
 
+import ro.mathlms.common.FrontendProperties;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,9 +22,9 @@ public class InviteController {
     private final String frontendBaseUrl;
 
     public InviteController(InviteTokenService inviteTokenService,
-                            @Value("${app.frontend.base-url}") String frontendBaseUrl) {
+                            FrontendProperties frontend) {
         this.inviteTokenService = inviteTokenService;
-        this.frontendBaseUrl = frontendBaseUrl;
+        this.frontendBaseUrl = frontend.baseUrl();
     }
 
     @PostMapping

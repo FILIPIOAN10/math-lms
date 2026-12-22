@@ -1,9 +1,9 @@
 package ro.mathlms.aigrading;
 
+import ro.mathlms.storage.StorageProperties;
 import ro.mathlms.common.AiQueue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
@@ -101,8 +101,7 @@ public class AiGradingService implements SubmissionListener, AiQueue {
                             ItemResponseRepository responseRepository, QuizRepository quizRepository,
                             FileService fileService, List<AnswerGrader> graders, AiGradingProperties properties, ObjectMapper objectMapper,
                             Clock clock, PlatformTransactionManager transactionManager,
-                            @Value("${app.storage.quiz-photos-dir}") String photosDir,
-                            @Value("${app.storage.question-images-dir}") String questionImagesDir) {
+                            StorageProperties storage) {
         this.repository = repository;
         this.attemptRepository = attemptRepository;
         this.itemRepository = itemRepository;
@@ -114,8 +113,8 @@ public class AiGradingService implements SubmissionListener, AiQueue {
         this.properties = properties;
         this.objectMapper = objectMapper;
         this.clock = clock;
-        this.photosDir = photosDir;
-        this.questionImagesDir = questionImagesDir;
+        this.photosDir = storage.quizPhotosDir();
+        this.questionImagesDir = storage.questionImagesDir();
         this.tx = new TransactionTemplate(transactionManager);
         this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }

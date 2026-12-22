@@ -1,8 +1,8 @@
 package ro.mathlms.quiz;
 
+import ro.mathlms.storage.StorageProperties;
 import ro.mathlms.common.AfterTransaction;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -92,11 +92,11 @@ public class QuizAttemptService {
                               ItemResponseRepository responseRepository, UserRepository userRepository,
                               EnrollmentRepository enrollmentRepository, AfterCommitCacheEvictor cacheEvictor,
                               ResultNotifier resultNotifier, FileService fileService, AuditLog auditLog, Clock clock,
-                              @Value("${app.storage.quiz-photos-dir}") String quizPhotosDir,
+                              StorageProperties storage,
                               QuizItemPartRepository partRepository, EnChapterLinks enChapterLinks) {
         this(quizRepository, itemRepository, optionRepository, hintRepository, attemptRepository, responseRepository,
                 userRepository, enrollmentRepository, cacheEvictor, resultNotifier, fileService, auditLog, clock,
-                quizPhotosDir, partRepository, enChapterLinks, List.of());
+                storage, partRepository, enChapterLinks, List.of());
     }
 
     /** ...told on every hand-in ({@link SubmissionListener}: the AI grading's queue). */
@@ -107,7 +107,7 @@ public class QuizAttemptService {
                               ItemResponseRepository responseRepository, UserRepository userRepository,
                               EnrollmentRepository enrollmentRepository, AfterCommitCacheEvictor cacheEvictor,
                               ResultNotifier resultNotifier, FileService fileService, AuditLog auditLog, Clock clock,
-                              @Value("${app.storage.quiz-photos-dir}") String quizPhotosDir,
+                              StorageProperties storage,
                               QuizItemPartRepository partRepository, EnChapterLinks enChapterLinks,
                               List<SubmissionListener> submissionListeners) {
         this.submissionListeners = List.copyOf(submissionListeners);
@@ -123,7 +123,7 @@ public class QuizAttemptService {
         this.resultNotifier = resultNotifier;
         this.fileService = fileService;
         this.clock = clock;
-        this.quizPhotosDir = quizPhotosDir;
+        this.quizPhotosDir = storage.quizPhotosDir();
         this.offers = new OfferedQuizzes(quizRepository, itemRepository, attemptRepository, responseRepository,
                 enrollmentRepository, clock);
         this.views = new StudentQuizViews(quizRepository, itemRepository, optionRepository, hintRepository,

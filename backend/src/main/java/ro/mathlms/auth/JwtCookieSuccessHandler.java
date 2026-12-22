@@ -1,9 +1,9 @@
 package ro.mathlms.auth;
 
+import ro.mathlms.common.FrontendProperties;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
@@ -28,11 +28,11 @@ public class JwtCookieSuccessHandler extends SimpleUrlAuthenticationSuccessHandl
 
     @Autowired
     public JwtCookieSuccessHandler(JwtCookieFactory jwtCookieFactory, RefreshTokenService refreshTokenService,
-                                   @Value("${app.frontend.base-url}") String frontendBaseUrl, MfaChallenges mfaChallenges,
+                                   FrontendProperties frontend, MfaChallenges mfaChallenges,
                                    SecurityAuditLog securityAuditLog) {
         this.jwtCookieFactory = jwtCookieFactory;
         this.refreshTokenService = refreshTokenService;
-        this.frontendBaseUrl = frontendBaseUrl;
+        this.frontendBaseUrl = frontend.baseUrl();
         this.mfaChallenges = mfaChallenges;
         this.securityAuditLog = securityAuditLog;
     }

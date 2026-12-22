@@ -1,9 +1,9 @@
 package ro.mathlms.enchapter;
 
+import ro.mathlms.storage.StorageProperties;
 import ro.mathlms.common.AfterTransaction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
@@ -29,9 +29,9 @@ class EnChapterImages {
     private final FileService fileService;
     private final String dir;
 
-    EnChapterImages(FileService fileService, @Value("${app.storage.en-chapter-images-dir}") String dir) {
+    EnChapterImages(FileService fileService, StorageProperties storage) {
         this.fileService = fileService;
-        this.dir = dir;
+        this.dir = storage.enChapterImagesDir();
     }
 
     /** Checks and stores an uploaded picture; returns its stored name. Call inside the transaction that references it. */

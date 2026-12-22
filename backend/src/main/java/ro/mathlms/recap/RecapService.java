@@ -1,6 +1,6 @@
 package ro.mathlms.recap;
 
-import org.springframework.beans.factory.annotation.Value;
+import ro.mathlms.storage.StorageProperties;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -79,7 +79,7 @@ public class RecapService {
                         QuizAdminService quizAdminService, QuizItemService itemService, QuizItemRepository itemRepository,
                         QuestionImageService questionImages, AssignmentService assignmentService,
                         FileService fileService, TeacherScope scope, AuditLog auditLog, Clock clock,
-                        @Value("${app.storage.question-images-dir}") String imagesDir) {
+                        StorageProperties storage) {
         this.repository = repository;
         this.enChapterRepository = enChapterRepository;
         this.quizAdminService = quizAdminService;
@@ -91,7 +91,7 @@ public class RecapService {
         this.scope = scope;
         this.auditLog = auditLog;
         this.clock = clock;
-        this.imagesDir = imagesDir;
+        this.imagesDir = storage.questionImagesDir();
     }
 
     // --- reading ---

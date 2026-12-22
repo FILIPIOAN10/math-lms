@@ -1,6 +1,6 @@
 package ro.mathlms.invite;
 
-import org.springframework.beans.factory.annotation.Value;
+import ro.mathlms.common.FrontendProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ro.mathlms.audit.AuditAction;
@@ -52,7 +52,7 @@ public class InviteLinkService {
     public InviteLinkService(InviteLinkRepository linkRepository, SchoolClassRepository schoolClassRepository,
                              UserRepository userRepository, EnrollmentRepository enrollmentRepository,
                              AuditLog auditLog, Clock clock,
-                             @Value("${app.frontend.base-url}") String frontendBaseUrl,
+                             FrontendProperties frontend,
                              OutboxEventPublisher outboxEventPublisher) {
         this.auditLog = auditLog;
         this.linkRepository = linkRepository;
@@ -60,7 +60,7 @@ public class InviteLinkService {
         this.userRepository = userRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.clock = clock;
-        this.frontendBaseUrl = frontendBaseUrl;
+        this.frontendBaseUrl = frontend.baseUrl();
         this.outboxEventPublisher = outboxEventPublisher;
     }
 

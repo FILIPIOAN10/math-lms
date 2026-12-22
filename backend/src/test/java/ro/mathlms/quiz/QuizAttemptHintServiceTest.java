@@ -1,5 +1,6 @@
 package ro.mathlms.quiz;
 
+import ro.mathlms.storage.StorageProperties;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -42,7 +43,7 @@ class QuizAttemptHintServiceTest {
     private final QuizAttemptService service = new QuizAttemptService(
             quizRepository, itemRepository, optionRepository, hintRepository, attemptRepository, responseRepository,
             userRepository, mock(EnrollmentRepository.class), mock(AfterCommitCacheEvictor.class),
-            mock(ResultNotifier.class), mock(FileService.class), mock(AuditLog.class), Clock.systemUTC(), "uploads/quiz-photos", mock(QuizItemPartRepository.class), NoEnChapterLinks.create());
+            mock(ResultNotifier.class), mock(FileService.class), mock(AuditLog.class), Clock.systemUTC(), new StorageProperties("uploads/quiz-photos", null, null, null), mock(QuizItemPartRepository.class), NoEnChapterLinks.create());
 
     private final User student = withId(new User(EMAIL, "Elev Pop", Role.STUDENT), 1L);
     private final Quiz quiz = practiceQuiz();

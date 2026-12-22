@@ -1,5 +1,6 @@
 package ro.mathlms.auth;
 
+import ro.mathlms.common.FrontendProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseCookie;
@@ -25,7 +26,7 @@ class JwtCookieFactoryTest {
                 "test-secret-at-least-32-characters-long!!",
                 60);
         jwtService = new JwtService(properties);
-        factory = new JwtCookieFactory(jwtService, properties, true, "https://mate.exemplu.ro");
+        factory = new JwtCookieFactory(jwtService, properties, true, new FrontendProperties("https://mate.exemplu.ro"));
     }
 
     @Test
@@ -47,7 +48,7 @@ class JwtCookieFactoryTest {
     void secureFlagFollowsConfigForLocalHttpDev() {
         JwtCookieFactory devFactory = new JwtCookieFactory(jwtService,
                 new AuthProperties(List.of(), List.of(), "test-secret-at-least-32-characters-long!!", 60),
-                false, "http://localhost:5173");
+                false, new FrontendProperties("http://localhost:5173"));
 
         ResponseCookie cookie = devFactory.create(new User("ana@scoala.ro", "Ana Pop", Role.STUDENT));
 
@@ -59,7 +60,7 @@ class JwtCookieFactoryTest {
         AuthProperties properties = new AuthProperties(List.of(), List.of(),
                 "test-secret-at-least-32-characters-long!!", 60);
 
-        assertThatThrownBy(() -> new JwtCookieFactory(jwtService, properties, false, "https://mate.exemplu.ro"))
+        assertThatThrownBy(() -> new JwtCookieFactory(jwtService, properties, false, new FrontendProperties("https://mate.exemplu.ro")))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("COOKIE_SECURE=true");
         assertThatThrownBy(() -> JwtCookieFactory.requireSecureOverHttps(false, " HTTPS://mate.exemplu.ro"))

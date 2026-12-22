@@ -1,8 +1,8 @@
 package ro.mathlms.gdpr;
 
+import ro.mathlms.storage.StorageProperties;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -77,8 +77,7 @@ public class GdprExportService {
     public GdprExportService(UserRepository userRepository, EnrollmentRepository enrollmentRepository,
                              QuizAttemptRepository attemptRepository, ItemResponseRepository responseRepository,
                              ReviewAnswerRepository reviewAnswerRepository, FileService fileService, ObjectMapper objectMapper,
-                             @Value("${app.storage.quiz-photos-dir}") String quizPhotosDir,
-                             @Value("${app.storage.message-images-dir}") String messageImagesDir, StudentTutorService studentTutor,
+                             StorageProperties storage, StudentTutorService studentTutor,
                              ExplanationRequests explanationRequests, QuizItemPartRepository partRepository,
                              EnGoalService goalService, NotificationService notifications,
                              ro.mathlms.gamification.BadgeService badges,
@@ -111,8 +110,8 @@ public class GdprExportService {
         this.reviewAnswerRepository = reviewAnswerRepository;
         this.fileService = fileService;
         this.objectMapper = objectMapper;
-        this.quizPhotosDir = quizPhotosDir;
-        this.messageImagesDir = messageImagesDir;
+        this.quizPhotosDir = storage.quizPhotosDir();
+        this.messageImagesDir = storage.messageImagesDir();
         this.studentTutor = studentTutor;
         this.explanationRequests = explanationRequests;
         this.partRepository = partRepository;

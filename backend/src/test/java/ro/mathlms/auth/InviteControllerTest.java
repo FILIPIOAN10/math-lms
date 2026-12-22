@@ -1,5 +1,6 @@
 package ro.mathlms.auth;
 
+import ro.mathlms.common.FrontendProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -13,7 +14,7 @@ class InviteControllerTest {
 
     private final InviteTokenService inviteTokenService = mock(InviteTokenService.class);
     private final InviteController controller =
-            new InviteController(inviteTokenService, "https://app.mathlms.ro");
+            new InviteController(inviteTokenService, new FrontendProperties("https://app.mathlms.ro"));
 
     @Test
     void buildsRegisterLinkCarryingTheGeneratedToken() {
