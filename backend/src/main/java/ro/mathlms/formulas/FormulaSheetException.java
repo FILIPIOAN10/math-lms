@@ -1,15 +1,13 @@
 package ro.mathlms.formulas;
 
 import org.springframework.http.HttpStatus;
+import ro.mathlms.common.DomainException;
 
 /** A rule of the formula sheet broken (400) or a row that is not the student's (404). */
-public class FormulaSheetException extends RuntimeException {
-
-    private final HttpStatus status;
+public class FormulaSheetException extends DomainException {
 
     public FormulaSheetException(HttpStatus status, String message) {
-        super(message);
-        this.status = status;
+        super(status, message);
     }
 
     public static FormulaSheetException invalid(String message) {
@@ -18,9 +16,5 @@ public class FormulaSheetException extends RuntimeException {
 
     public static FormulaSheetException notFound() {
         return new FormulaSheetException(HttpStatus.NOT_FOUND, "Formula nu există în fișa ta.");
-    }
-
-    public HttpStatus status() {
-        return status;
     }
 }

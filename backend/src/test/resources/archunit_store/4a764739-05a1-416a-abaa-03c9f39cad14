@@ -1,6 +1,3 @@
 Constructor <ro.mathlms.auth.AdminUserController.<init>(ro.mathlms.auth.AdminUserService, ro.mathlms.teaching.TeacherScope, ro.mathlms.gdpr.GdprErasureService)> has parameter of type <ro.mathlms.gdpr.GdprErasureService> in (AdminUserController.java:0)
 Field <ro.mathlms.auth.AdminUserController.erasureService> has type <ro.mathlms.gdpr.GdprErasureService> in (AdminUserController.java:0)
 Method <ro.mathlms.auth.AdminUserController.removeStudent(java.lang.Long)> calls method <ro.mathlms.gdpr.GdprErasureService.removeStudent(java.lang.Long)> in (AdminUserController.java:53)
-Method <ro.mathlms.auth.ApiExceptionHandler.handleErasureNotAllowed(ro.mathlms.gdpr.ErasureNotAllowedException)> calls method <ro.mathlms.gdpr.ErasureNotAllowedException.getMessage()> in (ApiExceptionHandler.java:85)
-Method <ro.mathlms.auth.ApiExceptionHandler.handleErasureNotAllowed(ro.mathlms.gdpr.ErasureNotAllowedException)> has annotation member of type <ro.mathlms.gdpr.ErasureNotAllowedException> in (ApiExceptionHandler.java:0)
-Method <ro.mathlms.auth.ApiExceptionHandler.handleErasureNotAllowed(ro.mathlms.gdpr.ErasureNotAllowedException)> has parameter of type <ro.mathlms.gdpr.ErasureNotAllowedException> in (ApiExceptionHandler.java:0)

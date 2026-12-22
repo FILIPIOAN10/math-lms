@@ -14,7 +14,6 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
-import ro.mathlms.gdpr.ErasureNotAllowedException;
 import ro.mathlms.storage.InvalidImageUploadException;
 
 /** Maps auth-flow exceptions to HTTP responses without leaking internals. */
@@ -78,11 +77,6 @@ public class ApiExceptionHandler {
     @ExceptionHandler(TwoFactorException.class)
     public ResponseEntity<String> handleTwoFactor(TwoFactorException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getMessage());
-    }
-
-    @ExceptionHandler(ErasureNotAllowedException.class)
-    public ResponseEntity<String> handleErasureNotAllowed(ErasureNotAllowedException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(ex.getMessage());
     }
 
     @ExceptionHandler(AccountNotActiveException.class)
