@@ -9,6 +9,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ro.mathlms.auth.StudentRemoval;
 import ro.mathlms.audit.AuditAction;
 import ro.mathlms.audit.AuditEvent;
 import ro.mathlms.audit.AuditLog;
@@ -56,7 +57,7 @@ import java.util.List;
  * they keep pointing at the now-pseudonymised user row (a tombstone that can never authenticate).
  */
 @Service
-public class GdprErasureService {
+public class GdprErasureService implements StudentRemoval {
 
     private static final Logger log = LoggerFactory.getLogger(GdprErasureService.class);
     private static final String PSEUDONYM_NAME = "Utilizator șters";
@@ -180,6 +181,7 @@ public class GdprErasureService {
      * without a name, so class averages and statistics do not move. Only a student, and only once: anything else is a
      * 404, so the endpoint never says which ids are staff accounts.
      */
+    @Override
     @Transactional
     public void removeStudent(Long studentId) {
         User student = userRepository.findById(studentId)

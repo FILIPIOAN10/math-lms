@@ -7,7 +7,6 @@ import ro.mathlms.audit.AuditAction;
 import ro.mathlms.audit.AuditEvent;
 import ro.mathlms.audit.AuditLog;
 import ro.mathlms.audit.AuditText;
-import ro.mathlms.quiz.QuizAdminService;
 import ro.mathlms.teaching.TeacherScope;
 import ro.mathlms.user.AccountStatus;
 import ro.mathlms.user.Role;
@@ -26,11 +25,11 @@ public class SchoolClassService {
     private final AuditLog auditLog;
     private final TeacherScope scope;
     private final UserRepository userRepository;
-    private final QuizAdminService quizAdminService;
+    private final ClassTestRemoval classTests;
 
     public SchoolClassService(SchoolClassRepository repository, AuditLog auditLog, TeacherScope scope,
-                              UserRepository userRepository, QuizAdminService quizAdminService) {
-        this.quizAdminService = quizAdminService;
+                              UserRepository userRepository, ClassTestRemoval classTests) {
+        this.classTests = classTests;
         this.repository = repository;
         this.auditLog = auditLog;
         this.scope = scope;
@@ -140,7 +139,7 @@ public class SchoolClassService {
         }
         List<String> along = new ArrayList<>();
         if (quizzes > 0) {
-            repository.findQuizIds(id).forEach(quizId -> quizAdminService.deleteQuiz(quizId, true, stopOpenAttempts));
+            repository.findQuizIds(id).forEach(quizId -> classTests.remove(quizId, stopOpenAttempts));
             along.add(RoCount.of(quizzes, "test", "teste"));
         }
         if (books > 0) {

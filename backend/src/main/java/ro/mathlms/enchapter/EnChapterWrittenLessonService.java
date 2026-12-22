@@ -1,6 +1,5 @@
 package ro.mathlms.enchapter;
 
-import ro.mathlms.formulas.FormulaSheetService;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -44,11 +43,11 @@ public class EnChapterWrittenLessonService {
     private final AuditLog auditLog;
     private final ObjectMapper objectMapper;
     private final LessonIndexTrigger lessonIndex;
-    private final FormulaSheetService formulas;
+    private final LessonFormulaSync formulas;
 
     public EnChapterWrittenLessonService(JdbcTemplate jdbc, EnChapterRepository chapterRepository, AuditLog auditLog,
                                          ObjectMapper objectMapper, LessonIndexTrigger lessonIndex,
-                                         FormulaSheetService formulas) {
+                                         LessonFormulaSync formulas) {
         this.jdbc = jdbc;
         this.chapterRepository = chapterRepository;
         this.auditLog = auditLog;
@@ -151,7 +150,7 @@ public class EnChapterWrittenLessonService {
         }
         auditLog.record(AuditEvent.of(AuditAction.EN_LESSON_APPROVED, chapterId, label(chapter)));
         // 6.5: the :::formula blocks of the approved lesson become formulas a student may save
-        formulas.syncLesson(chapterId, (String) row.get("markdown"));
+        formulas.sync(chapterId, (String) row.get("markdown"));
         lessonIndex.lessonsChanged();
     }
 

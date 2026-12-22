@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import ro.mathlms.gdpr.GdprErasureService;
 import ro.mathlms.teaching.TeacherScope;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
@@ -35,12 +34,12 @@ public class AdminUserController {
 
     private final TeacherScope scope;
 
-    private final GdprErasureService erasureService;
+    private final StudentRemoval studentRemoval;
 
-    public AdminUserController(AdminUserService adminUserService, TeacherScope scope, GdprErasureService erasureService) {
+    public AdminUserController(AdminUserService adminUserService, TeacherScope scope, StudentRemoval studentRemoval) {
         this.adminUserService = adminUserService;
         this.scope = scope;
-        this.erasureService = erasureService;
+        this.studentRemoval = studentRemoval;
     }
 
     /**
@@ -50,7 +49,7 @@ public class AdminUserController {
      */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> removeStudent(@PathVariable Long id) {
-        erasureService.removeStudent(id);
+        studentRemoval.removeStudent(id);
         return ResponseEntity.noContent().build();
     }
 

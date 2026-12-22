@@ -1,11 +1,8 @@
-package ro.mathlms.notification;
+package ro.mathlms.quiz;
 
 import org.springframework.stereotype.Component;
-import ro.mathlms.quiz.ItemResponse;
-import ro.mathlms.quiz.QuizAttempt;
-import ro.mathlms.quiz.QuizAttemptStatus;
-import ro.mathlms.quiz.QuizItem;
-import ro.mathlms.quiz.SubmissionListener;
+import ro.mathlms.notification.NotificationService;
+import ro.mathlms.notification.NotificationType;
 import ro.mathlms.user.AccountStatus;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.UserRepository;
