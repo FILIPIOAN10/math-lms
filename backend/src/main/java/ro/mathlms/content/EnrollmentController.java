@@ -36,10 +36,15 @@ public class EnrollmentController {
         return service.roster(classId).stream().map(EnrollmentDto::from).toList();
     }
 
+    /**
+     * A TEACHER adds only students they already teach, the ones their picker lists: being in one of their classes is
+     * what opens a student's work to them, so any other id would open a stranger's. New students come by the class link.
+     */
     @PostMapping("/api/admin/classes/{classId}/enrollments")
     public ResponseEntity<EnrollmentDto> enroll(@PathVariable Long classId,
                                                 @Valid @RequestBody EnrollRequest request) {
         scope.requireClass(classId);
+        scope.requireStudent(request.studentId());
         Enrollment created = service.enroll(classId, request.studentId());
         return ResponseEntity.status(HttpStatus.CREATED).body(EnrollmentDto.from(created));
     }

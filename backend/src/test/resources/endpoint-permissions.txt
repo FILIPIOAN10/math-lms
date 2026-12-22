@@ -1,0 +1,404 @@
+# Who may call each endpoint of the app, as reviewed. Checked by EndpointPermissionsTest, which prints the line to
+# put here when an endpoint is new or its rule changed. Add a line only after asking: should these people have this?
+# ANYONE = signed out too; WAITING = signed in, not approved yet. Whose data they reach: OwnershipTest.
+/api/admin/ai-grading/settings GET | TEACHER ADMIN
+/api/admin/ai-imports GET | TEACHER ADMIN
+/api/admin/ai-imports POST | TEACHER ADMIN
+/api/admin/ai-imports/settings GET | TEACHER ADMIN
+/api/admin/ai-imports/{id} DELETE | TEACHER ADMIN
+/api/admin/ai-imports/{id} GET | TEACHER ADMIN
+/api/admin/ai-imports/{id}/pages/{number} GET | TEACHER ADMIN
+/api/admin/ai-imports/{id}/quiz POST | TEACHER ADMIN
+/api/admin/ai-imports/{id}/retry POST | TEACHER ADMIN
+/api/admin/ai-usage GET | ADMIN
+/api/admin/announcements/{id} DELETE | TEACHER ADMIN
+/api/admin/announcements/{id} PUT | TEACHER ADMIN
+/api/admin/assignments GET | TEACHER ADMIN
+/api/admin/assignments POST | TEACHER ADMIN
+/api/admin/assignments/batch POST | TEACHER ADMIN
+/api/admin/assignments/for-students POST | TEACHER ADMIN
+/api/admin/assignments/{id} DELETE | TEACHER ADMIN
+/api/admin/assignments/{id} PUT | TEACHER ADMIN
+/api/admin/assignments/{id}/release PUT | TEACHER ADMIN
+/api/admin/assignments/{id}/remind POST | TEACHER ADMIN
+/api/admin/assignments/{id}/status GET | TEACHER ADMIN
+/api/admin/assignments/{id}/students/{studentId}/override PUT | TEACHER ADMIN
+/api/admin/audit-log GET | ADMIN
+/api/admin/barem-reads POST | TEACHER ADMIN
+/api/admin/barem-reads/{id} GET | TEACHER ADMIN
+/api/admin/books/{bookId}/chapters POST | TEACHER ADMIN
+/api/admin/books/{id} DELETE | TEACHER ADMIN
+/api/admin/books/{id} PUT | TEACHER ADMIN
+/api/admin/chapters GET | TEACHER ADMIN
+/api/admin/chapters/{chapterId}/exercises POST | TEACHER ADMIN
+/api/admin/chapters/{chapterId}/quiz POST | TEACHER ADMIN
+/api/admin/chapters/{id} DELETE | TEACHER ADMIN
+/api/admin/chapters/{id} PUT | TEACHER ADMIN
+/api/admin/chapters/{id}/move POST | TEACHER ADMIN
+/api/admin/classes POST | TEACHER ADMIN
+/api/admin/classes/summary GET | TEACHER ADMIN
+/api/admin/classes/{classId}/announcements GET | TEACHER ADMIN
+/api/admin/classes/{classId}/announcements POST | TEACHER ADMIN
+/api/admin/classes/{classId}/books POST | TEACHER ADMIN
+/api/admin/classes/{classId}/differentiated POST | TEACHER ADMIN
+/api/admin/classes/{classId}/differentiated/preview POST | TEACHER ADMIN
+/api/admin/classes/{classId}/en-goals GET | TEACHER ADMIN
+/api/admin/classes/{classId}/en-mastery GET | TEACHER ADMIN
+/api/admin/classes/{classId}/enrollments GET | TEACHER ADMIN
+/api/admin/classes/{classId}/enrollments POST | TEACHER ADMIN
+/api/admin/classes/{classId}/formula-sheet GET | TEACHER ADMIN
+/api/admin/classes/{classId}/formula-sheet PUT | TEACHER ADMIN
+/api/admin/classes/{classId}/grades.csv GET | TEACHER ADMIN
+/api/admin/classes/{classId}/grades.pdf GET | TEACHER ADMIN
+/api/admin/classes/{classId}/grades.xlsx GET | TEACHER ADMIN
+/api/admin/classes/{classId}/invites GET | TEACHER ADMIN
+/api/admin/classes/{classId}/invites POST | TEACHER ADMIN
+/api/admin/classes/{classId}/leaderboard GET | TEACHER ADMIN
+/api/admin/classes/{classId}/leaderboard PUT | TEACHER ADMIN
+/api/admin/classes/{classId}/mastery GET | TEACHER ADMIN
+/api/admin/classes/{classId}/misconceptions GET | TEACHER ADMIN
+/api/admin/classes/{classId}/reports GET | TEACHER ADMIN
+/api/admin/classes/{classId}/reports/share POST | TEACHER ADMIN
+/api/admin/classes/{classId}/review GET | TEACHER ADMIN
+/api/admin/classes/{classId}/simulation-settings GET | TEACHER ADMIN
+/api/admin/classes/{classId}/simulation-settings PUT | TEACHER ADMIN
+/api/admin/classes/{classId}/tutor-questions GET | TEACHER ADMIN
+/api/admin/classes/{id} DELETE | TEACHER ADMIN
+/api/admin/classes/{id} PUT | TEACHER ADMIN
+/api/admin/classes/{id}/teacher PUT | ADMIN
+/api/admin/classes/{id}/teachers GET | TEACHER ADMIN
+/api/admin/classes/{id}/teachers POST | TEACHER ADMIN
+/api/admin/classes/{id}/teachers/{teacherId} DELETE | TEACHER ADMIN
+/api/admin/comment-snippets GET | TEACHER ADMIN
+/api/admin/comment-snippets POST | TEACHER ADMIN
+/api/admin/comment-snippets/{id} DELETE | TEACHER ADMIN
+/api/admin/comment-snippets/{id}/use POST | TEACHER ADMIN
+/api/admin/differentiated GET | TEACHER ADMIN
+/api/admin/differentiated/{id}/levels GET | TEACHER ADMIN
+/api/admin/en-chapter-slots GET | ADMIN
+/api/admin/en-chapter-slots PUT | ADMIN
+/api/admin/en-chapters POST | ADMIN
+/api/admin/en-chapters/{id} DELETE | ADMIN
+/api/admin/en-chapters/{id} PUT | ADMIN
+/api/admin/en-chapters/{id}/examples POST | ADMIN
+/api/admin/en-chapters/{id}/examples/{exampleId} DELETE | ADMIN
+/api/admin/en-chapters/{id}/examples/{exampleId} PUT | ADMIN
+/api/admin/en-chapters/{id}/examples/{exampleId}/image DELETE | ADMIN
+/api/admin/en-chapters/{id}/examples/{exampleId}/image PUT | ADMIN
+/api/admin/en-chapters/{id}/lesson PUT | ADMIN
+/api/admin/en-chapters/{id}/lesson/pages/{photoId}/reviewed POST | ADMIN
+/api/admin/en-chapters/{id}/move POST | ADMIN
+/api/admin/en-chapters/{id}/photos POST | ADMIN
+/api/admin/en-chapters/{id}/photos/{photoId} DELETE | ADMIN
+/api/admin/en-chapters/{id}/written-lesson PUT | ADMIN
+/api/admin/en-chapters/{id}/written-lesson/approve POST | ADMIN
+/api/admin/en-exam-date GET | TEACHER ADMIN
+/api/admin/en-exam-date PUT | ADMIN
+/api/admin/en-formulas GET | TEACHER ADMIN
+/api/admin/enrollments/{id} DELETE | TEACHER ADMIN
+/api/admin/exercises/{id} DELETE | TEACHER ADMIN
+/api/admin/exercises/{id} PUT | TEACHER ADMIN
+/api/admin/explanation-requests GET | TEACHER ADMIN
+/api/admin/invite-links/{linkId} DELETE | TEACHER ADMIN
+/api/admin/invites POST | ADMIN
+/api/admin/invites/admin GET | ADMIN
+/api/admin/invites/admin POST | ADMIN
+/api/admin/live POST | TEACHER ADMIN
+/api/admin/live/{id}/end POST | TEACHER ADMIN
+/api/admin/live/{id}/events GET | TEACHER ADMIN
+/api/admin/live/{id}/next POST | TEACHER ADMIN
+/api/admin/live/{id}/reopen POST | TEACHER ADMIN
+/api/admin/live/{id}/report GET | TEACHER ADMIN
+/api/admin/live/{id}/reveal POST | TEACHER ADMIN
+/api/admin/live/{id}/state GET | TEACHER ADMIN
+/api/admin/misconceptions GET | TEACHER ADMIN
+/api/admin/misconceptions POST | TEACHER ADMIN
+/api/admin/misconceptions/untagged GET | TEACHER ADMIN
+/api/admin/misconceptions/{id} DELETE | TEACHER ADMIN
+/api/admin/misconceptions/{id} PUT | TEACHER ADMIN
+/api/admin/misconceptions/{id}/catch-up POST | TEACHER ADMIN
+/api/admin/misconceptions/{id}/tag-explanation POST | TEACHER ADMIN
+/api/admin/prints/attempts/{attemptId} GET | TEACHER ADMIN
+/api/admin/prints/attempts/{attemptId}/photo POST | TEACHER ADMIN
+/api/admin/prints/attempts/{attemptId}/responses/{itemId} PUT | TEACHER ADMIN
+/api/admin/prints/attempts/{attemptId}/submit POST | TEACHER ADMIN
+/api/admin/prints/{printId} GET | TEACHER ADMIN
+/api/admin/prints/{printId}/scan POST | TEACHER ADMIN
+/api/admin/prints/{printId}/variant/{letter} GET | TEACHER ADMIN
+/api/admin/question-bank GET | TEACHER ADMIN
+/api/admin/quiz-items/{itemId} DELETE | TEACHER ADMIN
+/api/admin/quiz-items/{itemId} PUT | TEACHER ADMIN
+/api/admin/quiz-items/{itemId}/copy POST | TEACHER ADMIN
+/api/admin/quiz-items/{itemId}/correct-number PUT | TEACHER ADMIN
+/api/admin/quiz-items/{itemId}/correct-option PUT | TEACHER ADMIN
+/api/admin/quiz-items/{itemId}/difficulty PUT | TEACHER ADMIN
+/api/admin/quiz-items/{itemId}/figure PUT | TEACHER ADMIN
+/api/admin/quiz-items/{itemId}/figure-source GET | TEACHER ADMIN
+/api/admin/quiz-items/{itemId}/image DELETE | TEACHER ADMIN
+/api/admin/quiz-items/{itemId}/image PUT | TEACHER ADMIN
+/api/admin/quiz-items/{itemId}/move POST | TEACHER ADMIN
+/api/admin/quiz-items/{itemId}/restore POST | TEACHER ADMIN
+/api/admin/quiz-items/{itemId}/tutor-hints POST | TEACHER ADMIN
+/api/admin/quiz-options/{optionId}/misconception PUT | TEACHER ADMIN
+/api/admin/quiz-options/{optionId}/mistake PUT | TEACHER ADMIN
+/api/admin/quiz-options/{optionId}/mistake-from-lessons POST | TEACHER ADMIN
+/api/admin/quiz-options/{optionId}/mistake-suggestion POST | TEACHER ADMIN
+/api/admin/quiz/attempts GET | TEACHER ADMIN
+/api/admin/quiz/attempts/{attemptId} GET | TEACHER ADMIN
+/api/admin/quiz/attempts/{attemptId}/ai-proposals GET | TEACHER ADMIN
+/api/admin/quiz/attempts/{attemptId}/comment PUT | TEACHER ADMIN
+/api/admin/quiz/attempts/{attemptId}/extra-attempt POST | TEACHER ADMIN
+/api/admin/quiz/attempts/{attemptId}/follow-up GET | TEACHER ADMIN
+/api/admin/quiz/attempts/{attemptId}/follow-up POST | TEACHER ADMIN
+/api/admin/quiz/attempts/{attemptId}/follow-up/comparison GET | TEACHER ADMIN
+/api/admin/quiz/attempts/{attemptId}/mark-graded POST | TEACHER ADMIN
+/api/admin/quiz/attempts/{attemptId}/reopen POST | TEACHER ADMIN
+/api/admin/quiz/attempts/{attemptId}/responses/{itemId}/ai-proposal POST | TEACHER ADMIN
+/api/admin/quiz/attempts/{attemptId}/responses/{itemId}/grade PUT | TEACHER ADMIN
+/api/admin/quiz/attempts/{attemptId}/responses/{itemId}/photos/{photoId} GET | TEACHER ADMIN
+/api/admin/quizzes GET | TEACHER ADMIN
+/api/admin/quizzes POST | TEACHER ADMIN
+/api/admin/quizzes/from-preset/{key} POST | TEACHER ADMIN
+/api/admin/quizzes/from-template/{id} POST | TEACHER ADMIN
+/api/admin/quizzes/school GET | TEACHER ADMIN
+/api/admin/quizzes/shared-ids GET | TEACHER ADMIN
+/api/admin/quizzes/summary GET | TEACHER ADMIN
+/api/admin/quizzes/templates GET | TEACHER ADMIN
+/api/admin/quizzes/templates/{id} DELETE | TEACHER ADMIN
+/api/admin/quizzes/{id} DELETE | TEACHER ADMIN
+/api/admin/quizzes/{id} GET | TEACHER ADMIN
+/api/admin/quizzes/{id} PUT | TEACHER ADMIN
+/api/admin/quizzes/{id}/activity GET | TEACHER ADMIN
+/api/admin/quizzes/{id}/copy POST | TEACHER ADMIN
+/api/admin/quizzes/{id}/en-chapters PUT | TEACHER ADMIN
+/api/admin/quizzes/{id}/focus-tracking GET | TEACHER ADMIN
+/api/admin/quizzes/{id}/focus-tracking PUT | TEACHER ADMIN
+/api/admin/quizzes/{id}/publish POST | TEACHER ADMIN
+/api/admin/quizzes/{id}/sharing PUT | TEACHER ADMIN
+/api/admin/quizzes/{id}/shuffle GET | TEACHER ADMIN
+/api/admin/quizzes/{id}/shuffle PUT | TEACHER ADMIN
+/api/admin/quizzes/{id}/template POST | TEACHER ADMIN
+/api/admin/quizzes/{id}/unpublish POST | TEACHER ADMIN
+/api/admin/quizzes/{quizId}/ai-proposals GET | TEACHER ADMIN
+/api/admin/quizzes/{quizId}/ai-proposals PUT | TEACHER ADMIN
+/api/admin/quizzes/{quizId}/barem PUT | TEACHER ADMIN
+/api/admin/quizzes/{quizId}/barem-reads POST | TEACHER ADMIN
+/api/admin/quizzes/{quizId}/barem-reads/{id} GET | TEACHER ADMIN
+/api/admin/quizzes/{quizId}/en-chapter-suggestions POST | TEACHER ADMIN
+/api/admin/quizzes/{quizId}/items POST | TEACHER ADMIN
+/api/admin/quizzes/{quizId}/items/import POST | TEACHER ADMIN
+/api/admin/quizzes/{quizId}/misconception-tags GET | TEACHER ADMIN
+/api/admin/quizzes/{quizId}/prints POST | TEACHER ADMIN
+/api/admin/quizzes/{quizId}/publish-and-assign POST | TEACHER ADMIN
+/api/admin/quizzes/{quizId}/stats GET | TEACHER ADMIN
+/api/admin/quizzes/{quizId}/students GET | TEACHER ADMIN
+/api/admin/recap/catch-up POST | TEACHER ADMIN
+/api/admin/recap/chapters GET | TEACHER ADMIN
+/api/admin/recap/exercises GET | TEACHER ADMIN
+/api/admin/recap/exercises/delete POST | ADMIN
+/api/admin/recap/exercises/{id} GET | TEACHER ADMIN
+/api/admin/recap/exercises/{id} PUT | TEACHER ADMIN
+/api/admin/recap/exercises/{id}/image GET | TEACHER ADMIN
+/api/admin/recap/exercises/{id}/image POST | TEACHER ADMIN
+/api/admin/recap/exercises/{id}/no-figure POST | TEACHER ADMIN
+/api/admin/recap/exercises/{id}/review POST | TEACHER ADMIN
+/api/admin/recap/import POST | ADMIN
+/api/admin/recap/quizzes POST | TEACHER ADMIN
+/api/admin/reports/comment PUT | TEACHER ADMIN
+/api/admin/reports/preview GET | TEACHER ADMIN
+/api/admin/schools GET | ADMIN
+/api/admin/schools POST | ADMIN
+/api/admin/schools/{id}/members GET | ADMIN
+/api/admin/schools/{id}/members PUT | ADMIN
+/api/admin/schools/{id}/members/{userId} DELETE | ADMIN
+/api/admin/students/summary GET | TEACHER ADMIN
+/api/admin/students/{studentId} GET | TEACHER ADMIN
+/api/admin/students/{studentId}/assignments GET | TEACHER ADMIN
+/api/admin/students/{studentId}/attempts GET | TEACHER ADMIN
+/api/admin/students/{studentId}/en-goal GET | TEACHER ADMIN
+/api/admin/students/{studentId}/en-mastery GET | TEACHER ADMIN
+/api/admin/students/{studentId}/en-prediction GET | TEACHER ADMIN
+/api/admin/students/{studentId}/mastery GET | TEACHER ADMIN
+/api/admin/students/{studentId}/misconceptions GET | TEACHER ADMIN
+/api/admin/students/{studentId}/mistakes GET | TEACHER ADMIN
+/api/admin/students/{studentId}/progress GET | TEACHER ADMIN
+/api/admin/students/{studentId}/review GET | TEACHER ADMIN
+/api/admin/students/{studentId}/simulations GET | TEACHER ADMIN
+/api/admin/students/{studentId}/study-plan GET | TEACHER ADMIN
+/api/admin/students/{studentId}/study-plan/pins/{chapterId} DELETE | TEACHER ADMIN
+/api/admin/students/{studentId}/study-plan/pins/{chapterId} PUT | TEACHER ADMIN
+/api/admin/students/{studentId}/weak-spots GET | TEACHER ADMIN
+/api/admin/tutor/settings GET | TEACHER ADMIN
+/api/admin/users GET | TEACHER ADMIN
+/api/admin/users/pending GET | ADMIN
+/api/admin/users/{id} DELETE | ADMIN
+/api/admin/users/{id}/approve POST | ADMIN
+/api/admin/users/{id}/extra-time PUT | TEACHER ADMIN
+/api/admin/users/{id}/link-parent POST | ADMIN
+/api/admin/users/{id}/reject POST | ADMIN
+/api/admin/users/{studentId}/parent-invite POST | TEACHER ADMIN
+/api/auth/2fa/verify POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/activity POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/forgot-password POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/login POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/logout POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/logout-all POST | WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/me GET | WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/refresh POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/register POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/reset-password POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/sessions GET | WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/sessions/{sessionId} DELETE | WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/verify-email GET | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/books/{bookId}/chapters GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/books/{id} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/calendar/events GET | STUDENT PARENT TEACHER ADMIN
+/api/calendar/feed/{token}.ics GET | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/calendar/subscription DELETE | STUDENT PARENT TEACHER ADMIN
+/api/calendar/subscription GET | STUDENT PARENT TEACHER ADMIN
+/api/calendar/subscription POST | STUDENT PARENT TEACHER ADMIN
+/api/chapters/{chapterId}/exercises GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/chapters/{id} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/classes GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/classes/{classId}/books GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/classes/{id} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/en-chapters GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/en-chapters/{id} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/en-chapters/{id}/drawings/{drawingId} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/en-chapters/{id}/examples/{exampleId}/image GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/en-chapters/{id}/lesson GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/en-chapters/{id}/photos/{photoId} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/en-chapters/{id}/written-lesson GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/exercises/{id} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/live/join POST | STUDENT
+/api/live/{id}/answer POST | STUDENT
+/api/live/{id}/events GET | STUDENT
+/api/live/{id}/state GET | STUDENT
+/api/me/2fa GET | TEACHER ADMIN
+/api/me/2fa/disable POST | TEACHER ADMIN
+/api/me/2fa/enable POST | TEACHER ADMIN
+/api/me/2fa/recovery-codes POST | TEACHER ADMIN
+/api/me/2fa/setup POST | TEACHER ADMIN
+/api/me/account GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/me/checklist/hide POST | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/me/classes GET | STUDENT
+/api/me/messaging-settings GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/me/messaging-settings PUT | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/me/notification-push GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/me/notification-push PUT | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/me/password POST | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/me/preferences PUT | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/me/tour/complete POST | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/me/tour/reset POST | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/messages/contacts GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/messages/conversations GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/messages/conversations POST | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/messages/conversations/{id} DELETE | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/messages/conversations/{id} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/messages/conversations/{id}/messages GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/messages/conversations/{id}/messages POST | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/messages/conversations/{id}/read POST | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/messages/conversations/{id}/resolve POST | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/messages/images/{conversationId}/{name} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/messages/messages/{messageId} DELETE | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/messages/unread-count GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/notifications GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/notifications/read-all POST | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/notifications/unread-count GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/notifications/{id}/read POST | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/paper/{token}/{letter} GET | STUDENT
+/api/parent/announcements GET | PARENT
+/api/parent/announcements/{id}/read POST | PARENT
+/api/parent/children GET | PARENT
+/api/parent/children/{childId}/reports GET | PARENT
+/api/parent/children/{childId}/reports/{reportId} GET | PARENT
+/api/parent/children/{studentId}/assignments GET | PARENT
+/api/parent/children/{studentId}/attempts GET | PARENT
+/api/parent/children/{studentId}/attempts/{attemptId}/result GET | PARENT
+/api/parent/children/{studentId}/badges GET | PARENT
+/api/parent/children/{studentId}/digest/latest GET | PARENT
+/api/parent/children/{studentId}/en-goal GET | PARENT
+/api/parent/children/{studentId}/en-mastery GET | PARENT
+/api/parent/children/{studentId}/en-prediction GET | PARENT
+/api/parent/children/{studentId}/mastery GET | PARENT
+/api/parent/children/{studentId}/misconceptions GET | PARENT
+/api/parent/children/{studentId}/mistakes/summary GET | PARENT
+/api/parent/children/{studentId}/progress GET | PARENT
+/api/parent/children/{studentId}/review GET | PARENT
+/api/parent/children/{studentId}/simulations GET | PARENT
+/api/parent/children/{studentId}/study-plan GET | PARENT
+/api/parent/children/{studentId}/weak-spots GET | PARENT
+/api/principal/classes GET | PRINCIPAL
+/api/principal/classes/{id} GET | PRINCIPAL
+/api/public/digest/unsubscribe POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/public/gdpr/erase/confirm POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/public/gdpr/export/download GET | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/public/invites/preview GET | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/push/public-key GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/push/subscriptions GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/push/subscriptions POST | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/push/subscriptions/current DELETE | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/push/subscriptions/{id} DELETE | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/quiz/assignments GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/quiz/attempts GET | STUDENT
+/api/quiz/attempts/{attemptId}/focus-lost POST | STUDENT
+/api/quiz/attempts/{attemptId}/items/{itemId}/hints/{number} PUT | STUDENT
+/api/quiz/attempts/{attemptId}/items/{itemId}/why-wrong POST | STUDENT
+/api/quiz/attempts/{attemptId}/responses/{itemId} PUT | STUDENT
+/api/quiz/attempts/{attemptId}/responses/{itemId}/photo POST | STUDENT
+/api/quiz/attempts/{attemptId}/responses/{itemId}/photos/{photoId} DELETE | STUDENT
+/api/quiz/attempts/{attemptId}/responses/{itemId}/photos/{photoId} GET | STUDENT
+/api/quiz/attempts/{attemptId}/result GET | STUDENT
+/api/quiz/attempts/{attemptId}/result-seen PUT | STUDENT
+/api/quiz/attempts/{attemptId}/submit POST | STUDENT
+/api/quiz/attempts/{attemptId}/time PUT | STUDENT
+/api/quiz/en-chapters/{chapterId}/practice GET | STUDENT
+/api/quiz/en-chapters/{chapterId}/practice/items/{itemId}/answer POST | STUDENT
+/api/quiz/en-goal GET | STUDENT
+/api/quiz/en-goal PUT | STUDENT
+/api/quiz/en-mastery GET | STUDENT
+/api/quiz/en-prediction GET | STUDENT
+/api/quiz/items/{itemId}/image GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/quiz/items/{itemId}/similar GET | STUDENT
+/api/quiz/mastery GET | STUDENT
+/api/quiz/practice/items/{itemId}/answer POST | STUDENT
+/api/quiz/progress GET | STUDENT
+/api/quiz/quizzes GET | STUDENT
+/api/quiz/quizzes/{quizId} GET | STUDENT
+/api/quiz/quizzes/{quizId}/attempts POST | STUDENT
+/api/quiz/review/extra GET | STUDENT
+/api/quiz/review/extra/items/{itemId}/answer POST | STUDENT
+/api/quiz/review/items/{itemId}/answer POST | STUDENT
+/api/quiz/review/today GET | STUDENT
+/api/quiz/study-plan GET | STUDENT
+/api/quiz/study-plan/steps/{chapterId}/{step} PUT | STUDENT
+/api/quiz/tutor GET | STUDENT
+/api/quiz/tutor/explain POST | STUDENT
+/api/quiz/weak-spots GET | STUDENT
+/api/student/announcements GET | STUDENT
+/api/student/announcements/{id}/read POST | STUDENT
+/api/student/digest/latest GET | STUDENT
+/api/student/formula-sheet GET | STUDENT
+/api/student/formula-sheet POST | STUDENT
+/api/student/formula-sheet/copy-class POST | STUDENT
+/api/student/formula-sheet/drill GET | STUDENT
+/api/student/formula-sheet/drill/{id} POST | STUDENT
+/api/student/formula-sheet/order PUT | STUDENT
+/api/student/formula-sheet/{id} DELETE | STUDENT
+/api/student/formula-sheet/{id} PATCH | STUDENT
+/api/student/gamification GET | STUDENT
+/api/student/gamification/badges/seen POST | STUDENT
+/api/student/gamification/daily-goal PUT | STUDENT
+/api/student/leaderboard GET | STUDENT
+/api/student/misconceptions GET | STUDENT
+/api/student/mistakes GET | STUDENT
+/api/student/mistakes/{id}/answer POST | STUDENT
+/api/student/mistakes/{id}/note PUT | STUDENT
+/api/student/mistakes/{id}/retry POST | STUDENT
+/api/student/simulations GET | STUDENT
+/api/student/simulations POST | STUDENT
+/api/student/simulations/{attemptId}/report GET | STUDENT
+/api/student/simulations/{attemptId}/self-grade GET | STUDENT
+/api/student/simulations/{attemptId}/self-grade POST | STUDENT
+/api/users/gdpr/erase POST | WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/users/gdpr/export POST | WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN

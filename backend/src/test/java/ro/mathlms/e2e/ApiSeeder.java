@@ -622,7 +622,23 @@ final class ApiSeeder {
         return JSON.readTree(response.body()).get("id").asLong();
     }
 
-    private JsonNode send(String method, String path, Object body) {
+    /** Any request as the signed-in account, its answer whatever the status (for a refusal to be checked). */
+    HttpResponse<String> raw(String method, String path, String contentType, byte[] body) {
+        try {
+            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(apiUrl + path))
+                    .header("Content-Type", contentType)
+                    .method(method, HttpRequest.BodyPublishers.ofByteArray(body));
+            xsrfToken().ifPresent(token -> request.header("X-XSRF-TOKEN", token));
+            return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        } catch (IOException e) {
+            throw new IllegalStateException(method + " " + path + " failed", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(method + " " + path + " interrupted", e);
+        }
+    }
+
+    JsonNode send(String method, String path, Object body) {
         try {
             HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(apiUrl + path))
                     .header("Content-Type", "application/json");
