@@ -1,6 +1,5 @@
 import { Page } from '@/components/Page'
-import { LeaderboardSwitch } from '@/components/Gamification'
-import { ClassAnnouncements } from '@/components/Announcements'
+import { ClassTabs } from '@/components/ClassTabs'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
@@ -22,12 +21,11 @@ import { RecapCatchUpDialog } from '@/components/RecapCatchUpDialog'
 import { weakStudentIds } from '@/lib/catchUp'
 import { formatDate, roCount } from '@/lib/format'
 import { errorMessage } from '@/lib/errors'
-import { PageRetryContext } from '@/lib/pageRetry'
 import { GradebookExportDialog } from '@/components/GradebookExportDialog'
 import { classAverage, MASTERY_LABELS, MASTERY_TONES, masteryLevel } from '@/lib/mastery'
 import { LoadingCards } from '@/components/LoadingCards'
 import { TutorQuestionsSection } from '@/components/TutorQuestionsSection'
-import { useClassEnGoals, useClassEnMastery, useClassMastery, useClassReview, useClasses } from '@/lib/queries'
+import { useClassEnGoals, useClassEnMastery, useClassMastery, useClasses } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
 
 /** The class average of one chapter: the mean percent of the students who have data there. */
@@ -51,10 +49,6 @@ export function AdminMasteryPage() {
   const stale = gridQ.error !== null && grid !== undefined
   // only for the title: the page works without it (the same list as the classes page)
   const className = useClasses().data?.find((c) => c.id === id)?.name ?? null
-  // The daily review on its own, so a failure says so here and "Reîncearcă" loads only this part again.
-  const reviewQ = useClassReview(id)
-  const review = reviewQ.data
-  const reviewError = reviewQ.error !== null && !review ? errorMessage(reviewQ.error) : null
   // extras: the class chapters above still work without the EN grid and „Ținta la EN"
   const enGrid = useClassEnMastery(id).data
   const enGoals = useClassEnGoals(id).data
@@ -98,7 +92,6 @@ export function AdminMasteryPage() {
       .catch((e) => setCatchUpError(errorMessage(e)))
   }
 
-  const title = className ? `Pe capitole — ${className}` : 'Pe capitole'
   const books: { title: string; span: number }[] = []
   for (const chapter of grid?.chapters ?? []) {
     const last = books[books.length - 1]
@@ -110,15 +103,17 @@ export function AdminMasteryPage() {
   return (
     <Page width="wide">
       <PageHeader
-        title={title}
-        description="Nivelul fiecărui elev pe fiecare capitol: ultimul răspuns la fiecare întrebare legată de capitol, din teste și din exersare."
-        breadcrumbs={[{ label: 'Clase', to: '/admin/content' }, { label: className ?? 'Clasă' }, { label: 'Pe capitole' }]}
+        title={className ?? 'Clasă'}
+        documentTitle={`Rezultate · ${className ?? 'Clasă'}`}
+        description="Nivelul fiecărui elev pe fiecare capitol, după ultimul lui răspuns la fiecare întrebare."
+        breadcrumbs={[{ label: 'Clase', to: '/admin/content' }, { label: className ?? 'Clasă' }]}
         actions={
           <Button type="button" variant="outline" size="sm" onClick={() => setExportOpen(true)}>
             Descarcă notele
           </Button>
         }
       />
+      <ClassTabs classId={id} current="results" />
       {exportOpen && (
         <GradebookExportDialog open onClose={() => setExportOpen(false)} classId={id} className={className} />
       )}
@@ -163,7 +158,7 @@ export function AdminMasteryPage() {
         <HomeSection title="Pe capitolele clasei">
         {grid && grid.chapters.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            Clasa nu are încă capitole proprii. Le adaugi din <Link to="/admin/content" className="underline">Clase</Link>, cu cărțile lor.
+            Clasa nu are încă capitole proprii. Le adaugi din <Link to={`/admin/classes/${id}/carti`} className="underline">Cărți</Link>.
           </p>
         )}
         {grid && grid.chapters.length > 0 && grid.students.length === 0 && (
@@ -277,69 +272,7 @@ export function AdminMasteryPage() {
         </HomeSection>
       )}
 
-      {reviewError && (
-        <HomeSection title="Recapitulare zilnică">
-          <PageRetryContext.Provider value={() => void reviewQ.refetch()}>
-            <ErrorState message={reviewError} kind="server" />
-          </PageRetryContext.Provider>
-        </HomeSection>
-      )}
-      {review && review.length > 0 && (
-        <HomeSection title="Recapitulare zilnică">
-          <Card>
-            <CardContent className="overflow-x-auto p-0">
-              <table aria-label="Recapitulare zilnică pe elevi" className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-muted-foreground">
-                    <th scope="col" className="px-3 py-2 font-medium">Elev</th>
-                    <th scope="col" className="px-3 py-2 font-medium">Azi</th>
-                    <th scope="col" className="px-3 py-2 font-medium">Seria</th>
-                    <th scope="col" className="px-3 py-2 font-medium">Stăpânite</th>
-                    <th scope="col" className="px-3 py-2 font-medium">Ultima recapitulare</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {review.map((r) => {
-                    const due = r.doneToday + r.remainingToday
-                    return (
-                      <tr key={r.studentId} className="border-t">
-                        <th scope="row" className="px-3 py-2 text-left font-medium whitespace-nowrap">
-                          <Link to={`/admin/students/${r.studentId}`} className="hover:underline">{r.fullName}</Link>
-                        </th>
-                        <td className={`px-3 py-2 tabular-nums ${r.remainingToday === 0 && r.doneToday > 0 ? 'text-success-foreground' : ''}`}>
-                          {due === 0 ? '—' : `${r.doneToday} / ${due}`}
-                        </td>
-                        <td className="px-3 py-2">{r.streak === 0 ? '—' : roCount(r.streak, 'zi', 'zile')}</td>
-                        <td className="px-3 py-2 tabular-nums">{r.mastered} din {r.totalCards}</td>
-                        <td className="px-3 py-2 text-muted-foreground">
-                          {r.lastReviewOn === null ? 'niciodată' : r.lastReviewOn.split('-').reverse().join('.')}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </CardContent>
-          </Card>
-          <p className="text-xs text-muted-foreground">
-            „Azi” = recapitulate / de recapitulat azi (maxim 10 pe zi). Seria = zile la rând cu cel puțin o recapitulare.
-          </p>
-        </HomeSection>
-      )}
-
       <TutorQuestionsSection classId={id} />
-
-      {/* What the teacher sets for the class, after what the class has done: announcements and the leaderboard. */}
-      <HomeSection title="Pentru clasă">
-        <Card>
-          <CardContent className="space-y-4 py-4">
-            <ClassAnnouncements classId={id} />
-            <div className="border-t pt-4">
-              <LeaderboardSwitch classId={id} />
-            </div>
-          </CardContent>
-        </Card>
-      </HomeSection>
     </Page>
   )
 }

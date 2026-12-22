@@ -24,7 +24,7 @@ export function WeakSpotsSection() {
           {spots.length === 0 ? (
             <p className="text-success-foreground">Nu ai niciun capitol sub 70%. Ține-o tot așa!</p>
           ) : (
-            spots.map((spot) => (
+            spots.map((spot, i) => (
               <div key={spot.chapterId} data-testid="weak-spot" className="space-y-1.5 border-b pb-3 last:border-b-0 last:pb-0">
                 <p className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="font-medium">{spot.code} {spot.title}</span>
@@ -35,19 +35,19 @@ export function WeakSpotsSection() {
                 )}
                 <p className="text-muted-foreground">{weakSpotReason(spot)}</p>
                 <div className="flex flex-wrap gap-2">
+                  <Link to={`/capitole/${spot.chapterId}/exersare`} className={buttonVariants({ size: 'sm', variant: i === 0 ? 'default' : 'outline' })}>
+                    Exersează capitolul
+                  </Link>
                   {spot.ready && (
                     <Link
                       to={spot.lessonSectionId === null
                         ? `/capitole/${spot.lessonChapterId}`
                         : `/capitole/${spot.lessonChapterId}?sectiune=${spot.lessonSectionId}`}
-                      className={buttonVariants({ size: 'sm', variant: 'outline' })}
+                      className={buttonVariants({ size: 'sm', variant: 'ghost' })}
                     >
                       Deschide lecția
                     </Link>
                   )}
-                  <Link to={`/capitole/${spot.chapterId}/exersare`} className={buttonVariants({ size: 'sm' })}>
-                    Exersează capitolul
-                  </Link>
                 </div>
               </div>
             ))

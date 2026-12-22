@@ -344,7 +344,7 @@ Eticheta se poate schimba **și după ce elevii au dat quiz-ul** (nu schimbă no
 nivel = puncte obținute / puncte posibile pe întrebările capitolului. Un test predat numără și întrebările lăsate goale (0);
 un răspuns deschis încă necorectat nu contează până la notare; un test început și nepredat nu contează; practica contează pe loc.
 Culori: **Stăpânit** ≥ 80%, **În lucru** 50–79%, **De recapitulat** < 50%, **Fără date** (gri) — mereu cu procentul și cuvântul, nu doar culoarea.
-- **Profesor:** Conținut → pe rândul clasei **Pe capitole** → `/admin/classes/:id/mastery`: tabel elevi × capitole (grupate pe cărți), fiecare
+- **Profesor:** Clase → clasa → **Rezultate** → `/admin/classes/:id/mastery`: tabel elevi × capitole (grupate pe cărți), fiecare
   celulă „73%” colorată, ultimul rând **Media clasei** (media elevilor care au date). Pe telefon tabelul se derulează lateral, numele rămân fixe.
   Fără capitole → explicație; fără date → „Leagă quiz-urile de capitole…”
 - **Elev:** **Progresul meu** → secțiunea **Pe capitole** (toate capitolele claselor lui, grupate pe carte; bară + „85% · Stăpânit” + „4 întrebări”)
@@ -365,7 +365,7 @@ răspunsurile din recapitulare). Răspunsurile din recapitulare contează și pe
   Fără nimic încă: „apar aici după ce exersezi sau predai un test”; la zi: „Nimic de recapitulat azi”. Pe **Acasă**: „6 întrebări de
   recapitulat azi · seria 2 zile” + **Începe recapitularea**; cardul lipsește când nu mai e nimic de recapitulat azi
 - **Părinte:** pe cardul copilului: „Recapitulare: făcută azi ✓ · seria 4 zile” / „mai are 6 azi”
-- **Profesor:** Conținut → **Pe capitole** → sub tabel, **Recapitulare zilnică**: Elev · Azi (făcute / de făcut) · Seria · Stăpânite · Ultima
+- **Profesor:** Clase → clasa → tabul **Elevi**: Elev · Ultima notă · Recapitulare azi (făcute / de făcut) · Seria
 - Test rapid (cu B2): Ana exersează Fracții — exersare (greșește 1., nimerește 2.) → mâine 1. e în recapitulare, 2. peste 3 zile.
   Ca să nu aștepți o zi, mută practica în trecut (ziua vine din ceasul serverului):
   `docker exec -i mathlms-postgres psql -U mathlms -d mathlms -c "update quiz_attempts set started_at = started_at - interval '1 day' where mode='PRACTICE'"`
@@ -505,8 +505,8 @@ de oprire/expirare își termină intrarea. Linkurile vechi „pe rol” (§4a) 
 ### 20. Pagina unui elev (T5) — `/admin/students/:id`, ca admin
 **De ce:** ca să vorbești despre Ana nu mai treci prin 4 pagini (Teme, Corectură, Pe capitole, Recapitulare).
 - Ajungi aici din: **Elevi** (numele din tabel), tabelul **Pe capitole** al clasei, starea unei teme (**Teste → Teme → Stare**), lista
-  **Elevi** a unei clase (Clase → Elevi)
-- sus: **Clase** (link spre harta clasei), **Părinte** (nume + email, sau „niciunul legat · Invită părintele”), rândul de **Recapitulare**
+  **Elevi** a unei clase (Clase → clasa)
+- sus: **Clase** (link spre pagina clasei), **Părinte** (nume + email, sau „niciunul legat · Invită părintele”), rândul de **Recapitulare**
   („făcută azi ✓ · seria 3 zile”, apare după prima întrebare în recapitulare)
 - apoi **Teme** (aceleași insigne ca la elev, fără Începe/Continuă), **Pe capitole**, **Progres în timp**, **Lucrări**
 - fiecare lucrare predată are **Corectează** (dacă așteaptă nota) sau **Vezi lucrarea** → `/admin/grading?attempt=<id>`: ecranul de corectură
@@ -646,7 +646,7 @@ recapitulare zilnică); la Subiectul III fiecare cerință a)/b) intră la capit
 | 3 | Elev: **Progresul meu → Pe capitolele EN** | Doar capitolele întâlnite, pe Algebră/Geometrie, cu bară, „x / y p · N întrebări”; sus **De recapitulat întâi** (sub 50%, cele mai slabe 3), cu link spre pagina capitolului dacă are materie |
 | 4 | Părinte: pagina copilului | Aceeași secțiune |
 | 5 | Profesor: pagina elevului (**Elevi → nume**) | Aceeași secțiune |
-| 6 | Profesor: **Clase → clasa → Pe capitole** | Sub grila capitolelor clasei, **Pe capitolele EN**: elevii × doar capitolele întâlnite de clasă (codul sus, titlul la mouse), „—” unde elevul n-are date, rândul **Media clasei** |
+| 6 | Profesor: **Clase → clasa → Rezultate** | Sub grila capitolelor clasei, **Pe capitolele EN**: elevii × doar capitolele întâlnite de clasă (codul sus, titlul la mouse), „—” unde elevul n-are date, rândul **Media clasei** |
 | 7 | Profesorul începe corectarea unei probleme a)/b): pune puncte doar la a) și iese | Harta EN a elevului nu se schimbă încă; după ce pune puncte și la b), ambele cerințe intră la capitolele lor |
 
 ### 31. Legături automate — ca profesor (`/admin/en-chapters/legaturi`)
@@ -823,7 +823,7 @@ Toate / Cu notă / Așteaptă nota / Doar exersate, cu „x din y”. Fără rez
 - căutarea nu ține cont de diacritice („fractii” găsește „Fracții”); „De făcut” nu e filtrat
 
 ### 45. Temă de recuperare din harta pe capitole — ca profesor
-**Clase → Pe capitole**: sub „Media clasei” e rândul **Recuperare**, cu un buton pe fiecare capitol: **Temă (n)** = n elevi sub 50%
+**Clase → clasa → Rezultate**: sub „Media clasei” e rândul **Recuperare**, cu un buton pe fiecare capitol: **Temă (n)** = n elevi sub 50%
 acolo (doar „Temă” dacă nu e niciunul). Dialogul „Temă de recuperare — <capitol>”: elevii sub 50% deja bifați (cei „fără date” nu),
 testele publicate legate de capitol primele, termen implicit peste o săptămână la 20:00 → **Dă tema (n elevi)**.
 - sub tabel: „Tema „…” a fost dată la n elevi, termen …” + **Vezi tema** (deschide tema în Teme)
@@ -961,13 +961,13 @@ notă. Un răspuns corect cu „Am ghicit” **rămâne în aceeași cutie** (re
 | 9 | **Contul meu → Cere datele mele** (GDPR), deschide ZIP-ul din email | La recapitulări apare câmpul `confidence` |
 
 ### 56. Notele clasei în CSV — ca profesor
-Pe pagina „Pe capitole” a unei clase, butonul **Descarcă notele (CSV)** descarcă un fișier: elevii pe rânduri, testele
+Pe tabul **Rezultate** al unei clase, butonul **Descarcă notele (CSV)** descarcă un fișier: elevii pe rânduri, testele
 clasei pe coloane (făcute pentru ea sau date ca temă), în fiecare celulă nota care contează (cea mai mare). Un test la
 care nu are nimeni notă nu apare. Fișierul se deschide corect în Excel în română (`;`, diacritice, virgulă zecimală).
 
 | # | Ce faci | Ce trebuie să vezi |
 |---|---|---|
-| 1 | Profesor → **Clase** → o clasă → **Pe capitole** → **Descarcă notele (CSV)** | Se descarcă `note-<clasa>.csv` |
+| 1 | Profesor → **Clase** → o clasă → **Rezultate** → **Descarcă notele (CSV)** | Se descarcă `note-<clasa>.csv` |
 | 2 | Deschide fișierul în Excel | Un rând pe elev, diacriticele corecte, note ca numere (`8,20`, `10`) |
 | 3 | Un elev care a refăcut un test | Apare nota mai mare |
 | 4 | Un test dat clasei ca temă (deschis pentru toți) | Are coloana lui |
@@ -997,7 +997,7 @@ Textul scris de elev pleacă la furnizorul modelului (Gemini).
 | 6 | Scrie o continuare scurtă („și dacă e 0?”) | Răspunsul ține cont de întrebarea de dinainte |
 | 7 | Scrie un exercițiu („rezolvă 2x + 4 = 10”) | Numește regula și trimite la lecție, fără calcul și fără rezultat |
 | 8 | Întreabă ceva ce nu e în lecții („ce este un logaritm?”) | „Nu am asta în manual. Am trimis întrebarea profesorului tău…”, fără link |
-| 9 | Profesor → **Clase** → clasa elevului → **Pe capitole** | La final: „Întrebări fără răspuns în lecții”, cu întrebarea de la pasul 8 și data, fără numele elevului |
+| 9 | Profesor → **Clase** → clasa elevului → **Rezultate** | La final: „Întrebări fără răspuns în lecții”, cu întrebarea de la pasul 8 și data, fără numele elevului |
 | 10 | Ca alt profesor: `/api/admin/classes/<id>/tutor-questions` | 404 |
 | 11 | Elev: începe un test cu notă (nu exersare) și, din altă filă, deschide caseta | „Asistentul e oprit cât timp ai un test deschis: „…”. Termină-l, apoi întreabă.”, fără câmp de scris |
 | 12 | Predă testul, redeschide caseta | Poți întreba din nou |
@@ -1170,7 +1170,7 @@ ziua examenului, niciodată în primele 14 zile.
 | 7 | Un capitol neatins sau sub 40% | Începe cu **Citește lecția**; peste 40% începe cu **Exersează 10 întrebări** |
 | 8 | Scrie „10,5” la **Altă notă** → **Salvează ținta**; apoi „8,75” | Mesaj „…de la 1 la 10…”; apoi ținta 8,75 |
 | 9 | Acasă | Cardul: linia cu ținta, un semn la 8,75 pe bară, **Vezi planul** |
-| 10 | Ca profesor: clasa → **Pe capitole** | Tabelul „Nota estimată la EN și ținta”: Prognoză, Țintă, „în urmă” cu roșu unde e cazul |
+| 10 | Ca profesor: clasa → **Rezultate** | Tabelul „Nota estimată la EN și ținta”: Prognoză, Țintă, „în urmă” cu roșu unde e cazul |
 | 11 | Pagina elevului → **Planul până la EN** → alege un capitol → **Pune în plan** | Capitolul apare primul în plan, cu „pus de profesor”; în jurnal „Capitol pus în planul elevului” |
 | 12 | **Scoate** | Capitolul iese din plan; în jurnal „Capitol scos din planul elevului” |
 | 13 | Ca părinte: Acasă → cardul copilului → **Vezi planul** | Planul copilului, fără butoane și fără linkuri |
@@ -1236,7 +1236,7 @@ până la 0.20.1 stăteau într-un folder în afara lui și trimiterea dădea �
 ### 66. Anunțuri pentru clasă — ca profesor, ca elev, apoi ca părinte
 | # | Ce faci | Ce trebuie să vezi |
 |---|---|---|
-| 1 | Profesor → **Clase** → „⋯” pe clasă → **Pe capitole** → „Anunțuri pentru clasă” → **Anunț nou** | Formularul anunțului |
+| 1 | Profesor → **Clase** → **Deschide** pe clasă → „Anunțuri pentru clasă” → **Anunț nou** | Formularul anunțului |
 | 2 | Anunțul 1: text, debifezi „Îl văd și părinții” → **Salvează** | Anunțul apare în listă |
 | 3 | Anunțul 2: alt text, lași bifat „Îl văd și părinții” → **Salvează** | Al doilea anunț |
 | 4 | Anunțul 3: „Dispare după” = peste 2–3 minute (o dată în trecut e refuzată: „Data de expirare trebuie să fie în viitor.”) → **Salvează** → aștepți | După oră, anunțul 3 nu mai apare nicăieri |
@@ -1367,7 +1367,7 @@ Banca e făcută automat din întrebările testelor tale (nu există „salveaz�
 ### 79. Rapoarte pentru ședință — ca profesor, apoi ca părinte
 | # | Ce faci | Ce trebuie să vezi |
 |---|---|---|
-| 1 | **Clase** → „⋯” → **Rapoarte pentru ședință** → „De la” / „Până la” | Raportul fiecărui elev |
+| 1 | **Clase** → clasa → **Rapoarte** → „De la” / „Până la” | Raportul fiecărui elev |
 | 2 | „Comentariul profesorului” la un elev | „Salvat” |
 | 3 | **Trimite părinților** → confirmi „Trimiți rapoartele părinților?” | Starea trece din „Netrimis” în trimis |
 | 4 | Părintele → pagina copilului → rapoarte → raportul | Comentariul tău |
@@ -1411,4 +1411,10 @@ rezumatul săptămânii se găsesc în Exersez și Progresul meu.
 | 11 | Elev fără notă și fără lucrări în corectare | „Pe scurt” are doar calendarul (și obiectivul, dacă e ales) |
 | 12 | Elev cu o lucrare predată, necorectată | Sub „Pe scurt”: „1 lucrare e la profesor, în corectare.” |
 | 13 | Fără teme și teste începute | Cardul mare: recapitularea de azi → nota nouă → „Totul e la zi”, cu pasul următor din planul EN dacă are plan |
-| 14 | **Progresul meu** | Butonul **Săptămâna trecută** (rezumatul săptămânii); sus: „Nota estimată la EN” și „La ce stau prost?”, apoi obiectivul zilnic (cu **Schimbă**) și restul ca înainte |
+| 14 | **Progresul meu** | Butonul **Săptămâna trecută** (rezumatul săptămânii); apoi „Nota estimată la EN”, „La ce stau prost?”, „Testele notate”, „Obiectivul zilnic” (cu **Schimbă**) |
+| 15 | Tot acolo, jos: **Toate capitolele** și **Insigne și clasament** | Închise la început; un click le deschide. Fără clasament pornit de profesor, al doilea se cheamă **Insigne** |
+| 16 | Profesor: **Clase** → **Deschide** pe o clasă | Pagina clasei, cu patru taburi: **Elevi**, **Rezultate**, **Cărți**, **Rapoarte** |
+| 17 | Tabul **Elevi** | Cel mult 3 teme în curs ale clasei, tabelul elevilor (ultima notă, recapitularea de azi, seria), anunțurile și clasamentul; sus **Adaugă sau scoate elevi** și **Invită elevi** |
+| 18 | Tabul **Rezultate** | Fosta pagină „Pe capitole”: capitolele EN, nota estimată și ținta, greșelile tipice, capitolele clasei, **Descarcă notele** |
+| 19 | Tabul **Cărți** → o carte → un capitol | Ca înainte; taburile se văd doar la lista de cărți |
+| 20 | „⋯” pe clasă | Doar profesorii clasei, simulările EN, editarea și ștergerea (la admin și „Schimbă profesorul”) |

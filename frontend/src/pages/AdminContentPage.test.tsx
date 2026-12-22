@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminContentPage } from '@/pages/AdminContentPage'
 import type { Book, Chapter, SchoolClass, User } from '@/lib/api'
@@ -24,14 +24,21 @@ const cls: SchoolClass = { id: 1, name: 'Clasa a 8-a B', description: null } as 
 const book: Book = { id: 2, schoolClassId: 1, title: 'Matematică, clasa a VIII-a', description: null } as Book
 const chapter = (id: number, title: string): Chapter => ({ id, bookId: 2, title, description: null }) as Chapter
 
-/** Clase → the class → its book: the book's chapters, in the order the server keeps them. */
-async function openTheBook() {
-  renderWithQuery(
-    <MemoryRouter>
-      <AdminContentPage />
+function renderAt(path: string) {
+  return renderWithQuery(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/admin/content" element={<AdminContentPage />} />
+        <Route path="/admin/classes/:classId" element={<p>pagina clasei</p>} />
+        <Route path="/admin/classes/:classId/carti" element={<AdminContentPage />} />
+      </Routes>
     </MemoryRouter>,
   )
-  await userEvent.click(within(await screen.findByTestId('class-card')).getByRole('button', { name: 'Deschide' }))
+}
+
+/** The class's "Cărți" tab → its book: the book's chapters, in the order the server keeps them. */
+async function openTheBook() {
+  renderAt('/admin/classes/1/carti')
   await userEvent.click(await screen.findByRole('button', { name: 'Deschide' }))
   await screen.findByText('Numere reale')
 }
@@ -46,6 +53,31 @@ describe('AdminContentPage — the chapters of a book', () => {
     api.listBooks.mockResolvedValue([book])
     api.listChapters.mockResolvedValue([chapter(10, 'Numere reale'), chapter(11, 'Calcul algebric')])
     api.moveChapter.mockResolvedValue(undefined)
+  })
+
+  it('a class on the list opens its own page; its menu keeps only what changes the class itself', async () => {
+    renderAt('/admin/content')
+    const card = await screen.findByTestId('class-card')
+    await userEvent.click(within(card).getByRole('button', { name: 'Mai multe acțiuni pentru Clasa a 8-a B' }))
+    const items = (await screen.findAllByRole('menuitem')).map((i) => i.textContent)
+    expect(items).toContain('Editează')
+    expect(items).not.toContain('Pe capitole')
+    expect(items).not.toContain('Elevii clasei')
+    await userEvent.keyboard('{Escape}')
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Deschide' }))
+    expect(await screen.findByText('pagina clasei')).toBeInTheDocument()
+  })
+
+  it('the books of a class sit under its tabs, and a class that is not there says so', async () => {
+    const { unmount } = renderAt('/admin/classes/1/carti')
+    expect(await screen.findByRole('link', { name: 'Cărți' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByTestId('class-card')).not.toBeInTheDocument()
+    unmount()
+
+    renderAt('/admin/classes/99/carti')
+    expect(await screen.findByText('Clasa nu există sau nu e a ta.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Adaugă carte' })).not.toBeInTheDocument()
   })
 
   it('moves a chapter in the book with "Mută mai jos" / "Mută mai sus", offered only where it can go', async () => {

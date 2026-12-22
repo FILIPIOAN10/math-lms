@@ -62,6 +62,7 @@ const AdminQuestionBankPage = lazy(() => import('@/pages/AdminQuestionBankPage')
 const AdminMisconceptionsPage = lazy(() => import('@/pages/AdminMisconceptionsPage').then((m) => ({ default: m.AdminMisconceptionsPage })))
 const AdminAiImportPage = lazy(() => import('@/pages/AdminAiImportPage').then((m) => ({ default: m.AdminAiImportPage })))
 const MessagesPage = lazy(() => import('@/pages/MessagesPage').then((m) => ({ default: m.MessagesPage })))
+const AdminClassPage = lazy(() => import('@/pages/AdminClassPage').then((m) => ({ default: m.AdminClassPage })))
 const PracticeHubPage = lazy(() => import('@/pages/PracticeHubPage').then((m) => ({ default: m.PracticeHubPage })))
 const MistakeNotebookPage = lazy(() => import('@/pages/MistakeNotebookPage').then((m) => ({ default: m.MistakeNotebookPage })))
 const SimulationIntroPage = lazy(() => import('@/pages/SimulationIntroPage').then((m) => ({ default: m.SimulationIntroPage })))
@@ -154,6 +155,8 @@ function App() {
           <Route path="/live" element={<RoleRoute role="STUDENT"><LiveJoinPage /></RoleRoute>} />
           <Route path="/live/:sessionId" element={<RoleRoute role="STUDENT"><LivePlayerPage /></RoleRoute>} />
           <Route element={<AppShell />}>
+            <Route path="/admin/classes/:classId" element={<AdminRoute><AdminClassPage /></AdminRoute>} />
+            <Route path="/admin/classes/:classId/carti" element={<AdminRoute><AdminContentPage /></AdminRoute>} />
             <Route path="/admin/classes/:classId/rapoarte" element={<AdminRoute><AdminReportsPage /></AdminRoute>} />
             <Route path="/admin/teme-diferentiate/:id" element={<AdminRoute><DifferentiatedLevelsPage /></AdminRoute>} />
             <Route path="/admin/scoli" element={<AdminRoute adminOnly><AdminSchoolsPage /></AdminRoute>} />

@@ -153,7 +153,7 @@ class CommunicationE2eTest extends E2eBase {
         LocalDateTime eventAt = LocalDate.now().atTime(12, 0);
 
         login(teacher, TEACHER_PASSWORD);
-        open("/admin/classes/" + classId + "/mastery");
+        open("/admin/classes/" + classId);
         WebElement board = byTestId("class-announcements");
         board.findElement(By.xpath(".//button[normalize-space()='Anunț nou']")).click();
         field("Textul anunțului").sendKeys(text);
@@ -177,7 +177,7 @@ class CommunicationE2eTest extends E2eBase {
         logout();
 
         login(teacher, TEACHER_PASSWORD);
-        open("/admin/classes/" + classId + "/mastery");
+        open("/admin/classes/" + classId);
         WebElement readBy = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
                 announcementPath("teacher-announcement", text) + "//*[@data-testid='read-count']")));
         assertThat(readBy.getText()).isEqualTo("citit de 2 din 2");

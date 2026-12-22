@@ -42,6 +42,12 @@ class ClassesAndContentE2eTest extends E2eBase {
         button.click();
     }
 
+    private void openBooksOf(String className) {
+        openClass(className);
+        byTestId("class-books").click();
+        waitForText("Adaugă carte");
+    }
+
     private By dialog() {
         return By.cssSelector("[role='dialog']");
     }
@@ -69,7 +75,8 @@ class ClassesAndContentE2eTest extends E2eBase {
         clickText("Salvează");
         wait.until(ExpectedConditions.textToBePresentInElementLocated(classCard(name), "Clasa de test"));
 
-        chooseFromMenu(name, "Elevii clasei");
+        openClass(name);
+        clickText("Adaugă sau scoate elevi");
         WebElement roster = wait.until(ExpectedConditions.visibilityOfElementLocated(dialog()));
         wait.until(ExpectedConditions.textToBePresentInElement(roster, "Niciun elev înscris."));
         roster.findElement(By.xpath(".//label[contains(normalize-space(), '(" + STUDENT + ")')]//input")).click();
@@ -106,7 +113,8 @@ class ClassesAndContentE2eTest extends E2eBase {
 
         login(ADMIN, PASSWORD);
         open("/admin/content");
-        chooseFromMenu(mine, "Elevii clasei");
+        openClass(mine);
+        clickText("Adaugă sau scoate elevi");
         wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
                 "//*[@role='dialog']//li[.//a[normalize-space()='" + STUDENT_NAME + "']]//button[normalize-space()='Scoate']"))).click();
         wait.until(ExpectedConditions.invisibilityOfElementLocated(
@@ -131,7 +139,7 @@ class ClassesAndContentE2eTest extends E2eBase {
 
         login(ADMIN, PASSWORD);
         open("/admin/content");
-        open(classCard(className));
+        openBooksOf(className);
         clickText("Adaugă carte");
         typeInto("name", book);
         clickText("Salvează");
@@ -199,7 +207,7 @@ class ClassesAndContentE2eTest extends E2eBase {
         wait.until(ExpectedConditions.invisibilityOfElementLocated(dialog()));
         assertThat(driver.findElements(classCard(className))).isNotEmpty();
 
-        open(classCard(className));
+        openBooksOf(className);
         chooseFromMenu(book, "Șterge");
         wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("[data-testid='confirm-yes']"))).click();
         waitForText("Cartea „" + book + "” nu poate fi ștearsă: are ");
@@ -227,7 +235,7 @@ class ClassesAndContentE2eTest extends E2eBase {
         open("/admin/content");
         wait.until(ExpectedConditions.visibilityOfElementLocated(classCard(className)));
         assertNoSidewaysScroll();
-        open(classCard(className));
+        openBooksOf(className);
         open(row(book));
         open(row("Capitol pe telefon"));
         waitForText("Exercițiul 1");

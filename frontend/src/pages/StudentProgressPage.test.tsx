@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -50,6 +50,19 @@ describe('StudentProgressPage', () => {
     expect(screen.getByText('capitole EN 1')).toBeInTheDocument()
     expect(screen.getByText('insigne 2')).toBeInTheDocument()
     expect(screen.getByText('Clasamentul săptămânii · 8A')).toBeInTheDocument()
+  })
+
+  it('folds the chapters and the prizes away, and opens them on a click', async () => {
+    renderPage()
+    const chapters = await screen.findByTestId('progress-chapters')
+    const prizes = screen.getByTestId('progress-badges')
+    expect(chapters).not.toHaveAttribute('open')
+    expect(prizes).not.toHaveAttribute('open')
+    expect(prizes).toHaveTextContent('Insigne și clasament')
+
+    await userEvent.click(within(prizes).getByText(/Insigne și clasament/))
+    expect(prizes).toHaveAttribute('open')
+    expect(chapters).not.toHaveAttribute('open')
   })
 
   it('hides the EN chapters while none has a question, and the leaderboard when the class has it off', async () => {

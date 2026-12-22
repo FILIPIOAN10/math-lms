@@ -420,7 +420,8 @@ class QuizEditorE2eTest extends E2eBase {
 
         login(ADMIN, PASSWORD);
         open("/admin/content");
-        openRow(By.xpath("//*[@data-testid='class-card'][.//p[normalize-space()='" + className + "']]"));
+        openClass(className);
+        byTestId("class-books").click();
         openRow(row(book));
         openRow(row(chapter));
         clickText("Creează test din capitol");

@@ -7,11 +7,9 @@ import { AdminMasteryPage } from '@/pages/AdminMasteryPage'
 import { type AssignmentSummary, type ClassGoalRow, type ClassMastery, type QuizSummary } from '@/lib/api'
 
 const api = vi.hoisted(() => ({
-  getClassMastery: vi.fn(), listClasses: vi.fn(), getClassReview: vi.fn(), listQuizzes: vi.fn(), listAssignments: vi.fn(),
+  getClassMastery: vi.fn(), listClasses: vi.fn(), listQuizzes: vi.fn(), listAssignments: vi.fn(),
   createCatchUpAssignment: vi.fn(), downloadClassGrades: vi.fn(),
   getClassTutorQuestions: vi.fn(() => Promise.resolve([])),
-  getClassAnnouncements: vi.fn(() => Promise.resolve([])),
-  getClassLeaderboard: vi.fn(() => Promise.resolve(false)), setClassLeaderboard: vi.fn(() => Promise.resolve(true)),
   getClassEnGoals: vi.fn((): Promise<ClassGoalRow[]> => Promise.resolve([])),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
@@ -48,10 +46,6 @@ describe('AdminMasteryPage', () => {
   beforeEach(() => {
     api.getClassMastery.mockReset().mockResolvedValue(grid)
     api.listClasses.mockReset().mockResolvedValue([{ id: 8, name: 'Clasa a 8-a', description: null }])
-    api.getClassReview.mockReset().mockResolvedValue([
-      { studentId: 4, fullName: 'Ana Student', doneToday: 5, remainingToday: 0, streak: 4, totalCards: 9, mastered: 2, lastReviewOn: '2026-10-11' },
-      { studentId: 5, fullName: 'Radu Nou', doneToday: 0, remainingToday: 6, streak: 0, totalCards: 6, mastered: 0, lastReviewOn: null },
-    ])
   })
 
   it("shows each student's EN estimate against their target, the ones behind in red", async () => {
@@ -82,42 +76,15 @@ describe('AdminMasteryPage', () => {
 
     renderPage()
 
-    await screen.findByRole('region', { name: 'Recapitulare zilnică' })
+    await screen.findByRole('table', { name: 'Nivel pe capitole' })
     expect(screen.queryByRole('region', { name: 'Nota estimată la EN și ținta' })).not.toBeInTheDocument()
-  })
-
-  it('shows who keeps up with the daily review', async () => {
-    renderPage()
-
-    const section = await screen.findByRole('region', { name: 'Recapitulare zilnică' })
-    const ana = within(section).getByRole('row', { name: /Ana Student/ })
-    expect(ana).toHaveTextContent('5 / 5')
-    expect(ana).toHaveTextContent('4 zile')
-    expect(ana).toHaveTextContent('2 din 9')
-    const radu = within(section).getByRole('row', { name: /Radu Nou/ })
-    expect(radu).toHaveTextContent('0 / 6')
-    expect(radu).toHaveTextContent('niciodată')
-    expect(api.getClassReview).toHaveBeenCalledWith(8)
-  })
-
-  it('says when the daily review could not load, and "Reîncearcă" loads it again', async () => {
-    const rows = await api.getClassReview()
-    api.getClassReview.mockReset().mockRejectedValueOnce(new Error('Serverul nu răspunde.')).mockResolvedValue(rows)
-    renderPage()
-
-    const section = await screen.findByRole('region', { name: 'Recapitulare zilnică' })
-    expect(within(section).getByText(/Serverul nu răspunde/)).toBeInTheDocument()
-    await userEvent.click(within(section).getByRole('button', { name: 'Reîncearcă' }))
-
-    const table = await screen.findByRole('table', { name: 'Recapitulare zilnică pe elevi' })
-    expect(within(table).getByRole('row', { name: /Ana Student/ })).toBeInTheDocument()
-    expect(screen.queryByText(/Serverul nu răspunde/)).not.toBeInTheDocument()
-    expect(api.getClassMastery).toHaveBeenCalledTimes(1) // only the review was loaded again
   })
 
   it('is titled with the class and loads its grid', async () => {
     renderPage()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Pe capitole — Clasa a 8-a' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Clasa a 8-a' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Rezultate' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Elevi' })).toHaveAttribute('href', '/admin/classes/8')
     expect(api.getClassMastery).toHaveBeenCalledWith(8)
   })
 

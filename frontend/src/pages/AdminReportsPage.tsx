@@ -1,4 +1,6 @@
+import { ClassTabs } from '@/components/ClassTabs'
 import { Page } from '@/components/Page'
+import { PageHeader } from '@/components/PageHeader'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LoadingRows } from '@/components/LoadingCards'
 import { useParams } from 'react-router-dom'
@@ -15,13 +17,12 @@ import {
   type ReportRow,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
-import { useClassReports } from '@/lib/queries'
+import { useClasses, useClassReports } from '@/lib/queries'
 import { useAppQueryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
 import { formatDate } from '@/lib/format'
 import { currentSemester } from '@/lib/reportPeriod'
 import { toast } from '@/lib/toast'
-import { usePageTitle } from '@/lib/usePageTitle'
 
 /**
  * 7.4 „Rapoarte pentru ședință”: the class's students for a period, each with a comment that saves itself and a
@@ -43,7 +44,7 @@ export function AdminReportsPage() {
   const open = opened?.key === periodKey ? opened : null
   const [sending, setSending] = useState(false)
   const { confirm, dialog } = useConfirm()
-  usePageTitle('Rapoarte pentru ședință')
+  const className = useClasses().data?.find((c) => c.id === classId)?.name ?? 'Clasă' // only for the title
 
   async function preview(studentId: number) {
     if (open?.studentId === studentId) {
@@ -82,7 +83,13 @@ export function AdminReportsPage() {
   const printUrl = `/admin/classes/${classId}/rapoarte/tipar?from=${period.from}&to=${period.to}`
   return (
     <Page width="work">
-      <h1 className="text-2xl font-semibold">Rapoarte pentru ședință</h1>
+      <PageHeader
+        title={className}
+        documentTitle={`Rapoarte pentru ședință · ${className}`}
+        description="Rapoarte pentru ședință: câte unul pentru fiecare elev, cu comentariul tău."
+        breadcrumbs={[{ label: 'Clase', to: '/admin/content' }, { label: className }]}
+      />
+      <ClassTabs classId={classId} current="reports" />
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1">
           <Label htmlFor="report-from">De la</Label>

@@ -60,7 +60,7 @@ describe('AdminStudentPage', () => {
     renderPage()
 
     const about = await screen.findByTestId('student-about')
-    expect(within(about).getByRole('link', { name: 'Clasa a 8-a' })).toHaveAttribute('href', '/admin/classes/1/mastery')
+    expect(within(about).getByRole('link', { name: 'Clasa a 8-a' })).toHaveAttribute('href', '/admin/classes/1')
     expect(about).toHaveTextContent('Maria Parinte (maria@scoala.ro)')
     expect(screen.getByTestId('student-review')).toHaveTextContent('Recapitularea de azi: făcută ✓ · seria 3 zile')
     expect(screen.getByRole('heading', { name: 'Ana Student' })).toBeInTheDocument()

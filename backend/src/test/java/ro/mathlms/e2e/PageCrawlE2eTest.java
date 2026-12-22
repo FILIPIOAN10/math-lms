@@ -116,6 +116,8 @@ class PageCrawlE2eTest extends E2eBase {
                 Map.entry("/admin/quizzes/:quizId/preview", "/admin/quizzes/" + quizId + "/preview"),
                 Map.entry("/admin/quizzes/:quizId/stats", "/admin/quizzes/" + quizId + "/stats"),
                 Map.entry("/admin/teme-diferentiate/:id", "/admin/teme-diferentiate/" + homework),
+                Map.entry("/admin/classes/:classId", "/admin/classes/" + classId),
+                Map.entry("/admin/classes/:classId/carti", "/admin/classes/" + classId + "/carti"),
                 Map.entry("/admin/classes/:classId/mastery", "/admin/classes/" + classId + "/mastery"),
                 Map.entry("/admin/classes/:classId/rapoarte", "/admin/classes/" + classId + "/rapoarte"),
                 Map.entry("/admin/classes/:classId/rapoarte/tipar", "/admin/classes/" + classId + "/rapoarte/tipar?from="

@@ -204,6 +204,15 @@ abstract class E2eBase {
                 By.xpath("//*[@role='menuitem' and normalize-space()='" + item + "']"))).click();
     }
 
+    /** On Clase: "Deschide" on the class's card, to its own page (the tabs Elevi, Rezultate, Cărți, Rapoarte). */
+    protected void openClass(String name) {
+        WebElement open = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//*[@data-testid='class-card'][.//p[normalize-space()='" + name + "']]//button[normalize-space()='Deschide']")));
+        ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'})", open);
+        open.click();
+        byTestId("class-students");
+    }
+
     /** The bell of the visible menu (the phone's top bar has its own), once it counts something unread. */
     protected void openBell() {
         WebElement bell = wait.until(d -> d.findElements(By.cssSelector("[data-testid='notification-bell']")).stream()

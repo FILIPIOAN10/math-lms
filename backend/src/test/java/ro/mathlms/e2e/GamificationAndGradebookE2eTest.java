@@ -78,17 +78,17 @@ class GamificationAndGradebookE2eTest extends E2eBase {
         // Acasă: the new badge, once
         WebElement fresh = byTestId("new-badges");
         assertThat(fresh.getText()).contains("Insignă nouă: Test perfect");
-        open("/progress");
+        openMyBadges();
         WebElement earned = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
                 "//*[@data-testid='badge-grid']/li[@data-earned='true'][contains(normalize-space(.), 'Test perfect')]")));
         assertThat(earned.getText()).contains(perfect);
         assertThat(driver.findElements(By.cssSelector("[data-testid='leaderboard']"))).isEmpty();
         logout();
 
-        // The teacher switches it on from „Pe capitole”
+        // The teacher switches it on from the class page
         login(teacher, TEACHER_PASSWORD);
         open("/admin/content");
-        chooseFromMenu(className, "Pe capitole");
+        openClass(className);
         WebElement toggle = byTestId("leaderboard-switch");
         assertThat(toggle.isSelected()).isFalse();
         toggle.click();
@@ -101,7 +101,7 @@ class GamificationAndGradebookE2eTest extends E2eBase {
         // Ana: first, her own row named and marked; Radu only as „Elev 2”
         login(firstEmail, STUDENT_PASSWORD);
         assertThat(driver.findElements(By.cssSelector("[data-testid='new-badges']"))).as("seen once already").isEmpty();
-        open("/progress");
+        openMyBadges();
         List<WebElement> anaRows = leaderboardRows();
         assertThat(anaRows).hasSize(2);
         assertThat(anaRows.get(0).getText()).contains("1", first, "(tu)", "4");
@@ -111,7 +111,7 @@ class GamificationAndGradebookE2eTest extends E2eBase {
 
         // Radu: second, and Ana is not named for him either
         login(secondEmail, STUDENT_PASSWORD);
-        open("/progress");
+        openMyBadges();
         List<WebElement> raduRows = leaderboardRows();
         assertThat(raduRows.get(0).getText()).contains("Elev 1").doesNotContain(first);
         assertThat(raduRows.get(1).getText()).contains(second, "(tu)");
@@ -136,7 +136,8 @@ class GamificationAndGradebookE2eTest extends E2eBase {
 
         login(teacher, TEACHER_PASSWORD);
         open("/admin/content");
-        chooseFromMenu(className, "Pe capitole");
+        openClass(className);
+        byTestId("class-results").click();
 
         Path pdf = export(className, "pdf");
         byte[] pdfBytes = Files.readAllBytes(pdf);
@@ -154,6 +155,12 @@ class GamificationAndGradebookE2eTest extends E2eBase {
     }
 
     // --- helpers ---
+
+    /** Progresul meu, with the folded part that holds the badges and the leaderboard opened. */
+    private void openMyBadges() {
+        open("/progress");
+        byTestId("progress-badges").findElement(By.tagName("summary")).click();
+    }
 
     private List<WebElement> leaderboardRows() {
         return wait.until(ExpectedConditions.numberOfElementsToBeMoreThan(

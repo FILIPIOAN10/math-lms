@@ -114,10 +114,11 @@ class TrackingE2eTest extends E2eBase {
         signedIn(emails[1], STUDENT_PASSWORD).takeAndSubmit(quizId, "3", "12");
         signedIn(emails[2], STUDENT_PASSWORD).takeAndSubmit(quizId, "4", "12");
 
-        // Clase → ⋯ → Pe capitole: each student's share of the chapter, and „Temă (1)” for the one under 50%
+        // Clase → the class → Rezultate: each student's share of the chapter, and „Temă (1)” for the one under 50%
         login(teacher, TEACHER_PASSWORD);
         open("/admin/content");
-        chooseFromMenu(className, "Pe capitole");
+        openClass(className);
+        byTestId("class-results").click();
         wait.until(ExpectedConditions.urlContains("/admin/classes/" + classId + "/mastery"));
         assertThat(cell(strong, chapter)).isEqualTo("100%");
         assertThat(cell(middle, chapter)).isEqualTo("50%");
@@ -171,10 +172,11 @@ class TrackingE2eTest extends E2eBase {
         signedIn(studentEmail, STUDENT_PASSWORD).takeAndSubmit(quizId, "3", "12");
         String comment = "Lucrează constant; să repete înmulțirea. " + stamp;
 
-        // Clase → ⋯ → Rapoarte pentru ședință: the comment saves itself, the preview shows the grade and the comment
+        // Clase → the class → Rapoarte: the comment saves itself, the preview shows the grade and the comment
         login(teacher, TEACHER_PASSWORD);
         open("/admin/content");
-        chooseFromMenu(className, "Rapoarte pentru ședință");
+        openClass(className);
+        byTestId("class-reports").click();
         WebElement row = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
                 "//*[@data-testid='report-rows']/li[contains(normalize-space(.), '" + student + "')]")));
         assertThat(row.getText()).contains("Netrimis");

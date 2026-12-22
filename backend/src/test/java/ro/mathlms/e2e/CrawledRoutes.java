@@ -27,7 +27,8 @@ final class CrawledRoutes {
                     "/admin/quizzes/:quizId", "/admin/quizzes/:quizId/preview", "/admin/quizzes/:quizId/stats",
                     "/admin/quizzes/ai-import", "/admin/quizzes/ai-import/:importId", "/admin/question-bank",
                     "/admin/greseli-tipice", "/admin/assignments", "/admin/teme-diferentiate/:id", "/admin/grading",
-                    "/admin/classes/:classId/mastery", "/admin/classes/:classId/rapoarte",
+                    "/admin/classes/:classId", "/admin/classes/:classId/mastery", "/admin/classes/:classId/carti",
+                    "/admin/classes/:classId/rapoarte",
                     "/admin/classes/:classId/rapoarte/tipar", "/admin/tipar/:printId", "/admin/tipar/:printId/scanare",
                     "/admin/live/:sessionId", "/mesaje", "/calendar", "/capitole", "/account"),
             Viewer.STUDENT, List.of(

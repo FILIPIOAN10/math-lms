@@ -5,8 +5,9 @@ import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
 import { MathContent } from '@/components/MathContent'
 import { ErrorState } from '@/components/ErrorState'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ChapterQuizDialog } from '@/components/ChapterQuizDialog'
+import { ClassTabs } from '@/components/ClassTabs'
 import { ClassInviteDialog } from '@/components/ClassInviteDialog'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
 import { ClassTeachersDialog } from '@/components/ClassTeachersDialog'
@@ -47,14 +48,13 @@ import { roCount } from '@/lib/format'
 import { formatGrade, GRADE_TEXT, gradeBand } from '@/lib/grades'
 import { cn } from '@/lib/utils'
 import { LoadingCards } from '@/components/LoadingCards'
-import { TitleDescriptionDialog, ExerciseDialog, EnrollDialog, TeacherDialog } from '@/components/content/ContentDialogs'
+import { TitleDescriptionDialog, ExerciseDialog, TeacherDialog } from '@/components/content/ContentDialogs'
 
 type Dialogs =
   | { kind: 'class'; item: SchoolClass | null }
   | { kind: 'book'; item: Book | null }
   | { kind: 'chapter'; item: Chapter | null }
   | { kind: 'exercise'; item: Exercise | null }
-  | { kind: 'enroll'; schoolClass: SchoolClass }
   | { kind: 'invite'; schoolClass: SchoolClass }
   | { kind: 'teacher'; schoolClass: SchoolClass }
   | { kind: 'coteachers'; schoolClass: SchoolClass }
@@ -62,7 +62,12 @@ type Dialogs =
   | { kind: 'chapterQuiz' }
   | null
 
+/**
+ * Clase: every class, each opening its own page. With a class in the address (`/admin/classes/:classId/carti`) it is that
+ * class's "Cărți" tab: its books, then their chapters and exercises.
+ */
 export function AdminContentPage() {
+  const { classId } = useParams()
   const { user } = useAuth()
   const isAdmin = user?.role === 'ADMIN'
   // The classes, their numbers and the teachers come from the query cache (lib/queries).
@@ -80,9 +85,12 @@ export function AdminContentPage() {
   const { confirm, dialog: confirmDialog } = useConfirm()
   // Classes ticked on the left, for one delete of several.
   const [selectedClasses, setSelectedClasses] = useState<Set<number>>(new Set())
-  const [cls, setCls] = useState<SchoolClass | null>(null)
-  const [book, setBook] = useState<Book | null>(null)
-  const [chapter, setChapter] = useState<Chapter | null>(null)
+  const cls = classId === undefined ? null : classes.find((c) => c.id === Number(classId)) ?? null
+  const [openedBook, setBook] = useState<Book | null>(null)
+  const [openedChapter, setChapter] = useState<Chapter | null>(null)
+  // A book opened in one class is not open in another, nor on the list of classes.
+  const book = openedBook && openedBook.schoolClassId === cls?.id ? openedBook : null
+  const chapter = book ? openedChapter : null
   // the opened class's books, the opened book's chapters, the opened chapter's exercises: each level stays cached, the
   // same as on „Conținut” (a change here shows there too)
   const booksQuery = useBooks(cls?.id ?? null)
@@ -97,7 +105,8 @@ export function AdminContentPage() {
   const [error, setError] = useState<string | null>(null)
   const [dialog, setDialog] = useState<Dialogs>(null)
   const stepError = step?.error && !step.data ? errorMessage(step.error) : null
-  const loadError = stepError ?? (classesQuery.error && !classesQuery.data ? errorMessage(classesQuery.error) : null)
+  const missing = classId !== undefined && classesQuery.data !== undefined && cls === null
+  const loadError = missing ? 'Clasa nu există sau nu e a ta.' : stepError ?? (classesQuery.error && !classesQuery.data ? errorMessage(classesQuery.error) : null)
 
   // the per-class numbers and the teacher list are extras: the classes still show, but the page says what is missing
   const summariesFailed = summariesQuery.error !== null
@@ -121,11 +130,6 @@ export function AdminContentPage() {
   const reloadExercises = () => (chapter ? refresh(queryKeys.content.exercises(chapter.id)) : Promise.resolve())
 
   // each level is its own query (keyed by the id), so a slower answer for an earlier pick never fills the lists
-  function openClass(c: SchoolClass) {
-    setCls(c)
-    setBook(null)
-    setChapter(null)
-  }
   function openBook(b: Book) {
     setBook(b)
     setChapter(null)
@@ -255,24 +259,26 @@ export function AdminContentPage() {
             chapter ? 'Exercițiile capitolului.'
               : book ? 'Capitolele cărții.'
                 : cls ? 'Cărțile clasei.'
-                  : 'Clasele, cu cărțile, capitolele și exercițiile lor. Deschide o clasă ca să-i adaugi cărți.'
+                  : 'Deschide o clasă ca să-i vezi elevii, temele, rezultatele și cărțile.'
           }
           breadcrumbs={cls ? [
-            { label: 'Clase', onClick: () => { setCls(null); setBook(null); setChapter(null) } },
+            { label: 'Clase', to: '/admin/content' },
             { label: cls.name, onClick: () => { setBook(null); setChapter(null) } },
             ...(book ? [{ label: book.title, onClick: () => setChapter(null) }] : []),
             ...(chapter ? [{ label: chapter.title }] : []),
-          ] : undefined}
+          ] : classId !== undefined ? [{ label: 'Clase', to: '/admin/content' }] : undefined}
           actions={
             <>
-              {!cls && isAdmin && <Link to="/admin/en-chapters" className={buttonVariants({ variant: 'outline' })}>Capitole EN</Link>}
-              {!cls && <Button onClick={() => setDialog({ kind: 'class', item: null })}>Adaugă clasă</Button>}
+              {classId === undefined && isAdmin && <Link to="/admin/en-chapters" className={buttonVariants({ variant: 'outline' })}>Capitole EN</Link>}
+              {classId === undefined && <Button onClick={() => setDialog({ kind: 'class', item: null })}>Adaugă clasă</Button>}
               {cls && !book && <Button onClick={() => setDialog({ kind: 'book', item: null })}>Adaugă carte</Button>}
               {book && !chapter && <Button onClick={() => setDialog({ kind: 'chapter', item: null })}>Adaugă capitol</Button>}
               {chapter && <Button onClick={() => setDialog({ kind: 'exercise', item: null })}>Adaugă exercițiu</Button>}
             </>
           }
         />
+
+        {cls && !book && <ClassTabs classId={cls.id} current="books" />}
 
         {loadError && <ErrorState message={loadError} />}
         {!loadError && (summariesFailed || teachersFailed) && (
@@ -357,7 +363,7 @@ export function AdminContentPage() {
         )}
 
         {/* Classes level */}
-        {!loading && !cls && (
+        {!loading && classId === undefined && (
           classes.length === 0 ? <EmptyState text={EMPTY.teacher.noClasses} /> : (
             <div className="space-y-2">
               <div className="flex min-h-9 flex-wrap items-center gap-3 px-4 text-sm">
@@ -395,12 +401,9 @@ export function AdminContentPage() {
                   schoolClass={c}
                   summary={summaries[c.id] ?? null}
                   teacherName={isAdmin ? teachers.find((t) => t.id === c.teacherId)?.fullName ?? null : null}
-                  onOpen={() => openClass(c)}
+                  onOpen={() => navigate(`/admin/classes/${c.id}`)}
                   onInvite={() => setDialog({ kind: 'invite', schoolClass: c })}
                   menu={[
-                    { label: 'Elevii clasei', onClick: () => setDialog({ kind: 'enroll', schoolClass: c }) },
-                    { label: 'Pe capitole', to: `/admin/classes/${c.id}/mastery` },
-                    { label: 'Rapoarte pentru ședință', to: `/admin/classes/${c.id}/rapoarte` },
                     { label: 'Profesorii clasei', onClick: () => setDialog({ kind: 'coteachers', schoolClass: c }) },
                     { label: 'Simulări EN', onClick: () => setDialog({ kind: 'simulations', schoolClass: c }) },
                     ...(isAdmin && teachers.length > 0
@@ -457,9 +460,6 @@ export function AdminContentPage() {
             await reloadExercises()
           }}
         />
-      )}
-      {dialog?.kind === 'enroll' && (
-        <EnrollDialog open onClose={closeDialog} schoolClass={dialog.schoolClass} />
       )}
       {dialog?.kind === 'invite' && (
         <ClassInviteDialog open onClose={closeDialog} schoolClass={dialog.schoolClass} />

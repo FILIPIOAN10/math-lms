@@ -106,7 +106,7 @@ export function AdminStudentPage() {
                   data.profile.classes.map((c, i) => (
                     <span key={c.id}>
                       {i > 0 && ', '}
-                      <Link to={`/admin/classes/${c.id}/mastery`} className="font-medium hover:underline">
+                      <Link to={`/admin/classes/${c.id}`} className="font-medium hover:underline">
                         {c.name}
                       </Link>
                     </span>

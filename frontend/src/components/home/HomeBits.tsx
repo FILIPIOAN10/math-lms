@@ -146,3 +146,59 @@ export function HomeEmpty({ children, action, symbol }: { children: ReactNode; a
     </Card>
   )
 }
+
+/**
+ * One row of a home list: an icon, what it is, one grey line, and the way in. The link is stretched over the whole row
+ * (after:absolute), so a tap anywhere opens it while a screen reader still hears a short name. Without `to` there is
+ * nothing to open. `narrow`: in the side column the arrow alone shows the way in.
+ */
+export function HomeRow({ icon: Icon, picture, title, line, to, action, testId, badge, narrow = false }: {
+  icon: LucideIcon
+  /** Drawn in place of the icon (the daily goal's ring). */
+  picture?: ReactNode
+  title: string
+  line: ReactNode
+  to?: string
+  action?: string
+  testId: string
+  badge?: ReactNode
+  narrow?: boolean
+}) {
+  return (
+    <li data-testid={testId} className={cn('relative flex items-center gap-3 px-4 py-3', to && 'transition-colors hover:bg-muted/50')}>
+      {picture ?? (
+        <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <Icon className="size-[18px]" />
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="flex min-w-0 items-center gap-2">
+          {badge}
+          <span className="truncate font-medium">{title}</span>
+        </p>
+        <p className="truncate text-sm text-muted-foreground">{line}</p>
+      </div>
+      {to && (
+        <Link
+          to={to}
+          className="flex shrink-0 items-center gap-1 rounded-md text-sm font-medium text-primary outline-none after:absolute after:inset-0 focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <span className={narrow ? 'sr-only' : 'max-sm:sr-only'}>{action}</span>
+          <ChevronRight aria-hidden="true" className="size-4" />
+        </Link>
+      )}
+    </li>
+  )
+}
+
+/** A part of a page few readers need at once: its title, and the rest on a click. */
+export function Fold({ title, hint, testId, children }: { title: string; hint?: string; testId: string; children: ReactNode }) {
+  return (
+    <details data-testid={testId} className="rounded-xl border bg-card">
+      <summary className="cursor-pointer rounded-xl px-4 py-3 text-sm font-medium outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        {title}{hint && <span className="font-normal text-muted-foreground"> · {hint}</span>}
+      </summary>
+      <div className="space-y-6 px-4 pt-1 pb-4">{children}</div>
+    </details>
+  )
+}

@@ -8,9 +8,10 @@ import { ProgressChart } from '@/components/ProgressChart'
 import { type Gamification } from '@/lib/api'
 import { BadgeGrid, DailyGoalCard, LeaderboardCard } from '@/components/Gamification'
 import { errorMessage } from '@/lib/errors'
+import { roCount } from '@/lib/format'
 import { PageHeader } from '@/components/PageHeader'
 import { StudentProgressTabs } from '@/components/StudentTabs'
-import { HomeSection } from '@/components/home/HomeBits'
+import { Fold, HomeSection } from '@/components/home/HomeBits'
 import { MasteryList } from '@/components/MasteryList'
 import { EnMasteryList } from '@/components/EnMasteryList'
 import { LoadingCards } from '@/components/LoadingCards'
@@ -40,53 +41,18 @@ export function StudentProgressPage() {
   const enMastery = enMasteryQ.data
   const extrasFailed = (masteryQ.error !== null && !mastery) || (enMasteryQ.error !== null && !enMastery)
 
+  const enSeen = enMastery?.some((r) => r.questions > 0) ?? false
+
   return (
     <Page width="work">
       <PageHeader title="Progresul meu" description="Cât de bine stăpânești fiecare capitol și cum au mers testele notate."
         actions={<Link to="/saptamana" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Săptămâna trecută</Link>} />
       <StudentProgressTabs current="/progress" />
 
-      {/* Moved here from Acasă: the EN estimate and the three weakest chapters (each loads its own data). */}
+      {/* What to do next, then how it went; the whole map and the prizes wait behind a click. */}
       <EnPredictionCard />
       <WeakSpotsSection />
 
-      {game && (
-        <HomeSection title="Obiectivul zilnic">
-          <DailyGoalCard goal={game.dailyGoal} onChange={(dailyGoal) => client.setQueryData<Gamification>(queryKeys.student.gamification(),
-            (g) => (g ? { ...g, dailyGoal } : g))} />
-        </HomeSection>
-      )}
-      {game && (
-        <HomeSection title="Insignele mele">
-          <BadgeGrid badges={game.badges} />
-        </HomeSection>
-      )}
-      {board && (
-        <HomeSection title={`Clasamentul săptămânii · ${board.className}`}>
-          <LeaderboardCard board={board} />
-        </HomeSection>
-      )}
-
-      {extrasFailed && <LoadFailed message="Statisticile pe capitole nu s-au încărcat." onRetry={() => { void masteryQ.refetch(); void enMasteryQ.refetch() }} />}
-      {mastery && (
-        <HomeSection title="Pe capitole">
-          <Card>
-            <CardContent className="py-4">
-              <MasteryList rows={mastery} audience="student" />
-            </CardContent>
-          </Card>
-        </HomeSection>
-      )}
-
-      {enMastery && enMastery.some((r) => r.questions > 0) && (
-        <HomeSection title="Pe capitolele EN">
-          <Card>
-            <CardContent className="py-4">
-              <EnMasteryList rows={enMastery} audience="student" />
-            </CardContent>
-          </Card>
-        </HomeSection>
-      )}
       {error && <ErrorState message={error} />}
       {stale && <StaleNote onRetry={() => void progress.refetch()} />}
       {!points && !error && <LoadingCards />}
@@ -98,6 +64,44 @@ export function StudentProgressPage() {
             </CardContent>
           </Card>
         </HomeSection>
+      )}
+
+      {game && (
+        <HomeSection title="Obiectivul zilnic">
+          <DailyGoalCard goal={game.dailyGoal} onChange={(dailyGoal) => client.setQueryData<Gamification>(queryKeys.student.gamification(),
+            (g) => (g ? { ...g, dailyGoal } : g))} />
+        </HomeSection>
+      )}
+
+      {extrasFailed && <LoadFailed message="Statisticile pe capitole nu s-au încărcat." onRetry={() => { void masteryQ.refetch(); void enMasteryQ.refetch() }} />}
+      {(mastery || enSeen) && (
+        <Fold testId="progress-chapters" title="Toate capitolele" hint="cât stăpânești din fiecare">
+          {enSeen && enMastery && (
+            <HomeSection title="Pe capitolele EN">
+              <EnMasteryList rows={enMastery} audience="student" />
+            </HomeSection>
+          )}
+          {mastery && (
+            <HomeSection title="Pe capitole">
+              <MasteryList rows={mastery} audience="student" />
+            </HomeSection>
+          )}
+        </Fold>
+      )}
+      {(game || board) && (
+        <Fold testId="progress-badges" title={board ? 'Insigne și clasament' : 'Insigne'}
+              hint={game ? roCount(game.badges.length, 'insignă câștigată', 'insigne câștigate') : undefined}>
+          {game && (
+            <HomeSection title="Insignele mele">
+              <BadgeGrid badges={game.badges} />
+            </HomeSection>
+          )}
+          {board && (
+            <HomeSection title={`Clasamentul săptămânii · ${board.className}`}>
+              <LeaderboardCard board={board} />
+            </HomeSection>
+          )}
+        </Fold>
       )}
     </Page>
   )

@@ -35,7 +35,7 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   `ClassSignUpE2eTest` (formularul refuză ce e greșit; cu linkul clasei intri direct în clasă), `TeacherInviteE2eTest`
   (invitație de profesor, aprobare, link folosit și revocat), `ParentInviteE2eTest` (Invită părintele; Leagă, „✓ Legat de …”,
   Schimbă), `PasswordResetE2eTest`, `ExportAndErasureE2eTest` (ZIP-ul cu `manifest.json`, ștergerea elevului și a părintelui).
-- Capitolul 3: `ClassesAndContentE2eTest` (clasă adăugată și editată, elevi adăugați din „Elevii clasei”, „Selectează tot”,
+- Capitolul 3: `ClassesAndContentE2eTest` (clasă adăugată și editată, elevi adăugați din „Adaugă sau scoate elevi”, „Selectează tot”,
   Scoate; elevul vede doar clasele lui; carte → capitol → exerciții cu LaTeX randat, editare și ștergere, „Vezi soluția” la elev;
   ștergerea refuzată, cu motiv, pentru clasa cu elevi, cartea cu capitole și capitolul cu exerciții; pe telefon fără scroll
   lateral), `ClassTeacherE2eTest` (Mailpit: profesor nou cu „Primii pași (0 din 4)”, clasa dată cu „Schimbă profesorul” devine
@@ -81,9 +81,9 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
 - Lotul 3, Urmărire: `TrackingE2eTest` (5 teste, conturi noi prin Mailpit, ~1 min). Statistici pe trei lucrări cu note
   știute dinainte (10, 5,50 și 1): media „nota 5,50”, „5 / 10 p · 50%”, distribuția, „Pe elevi” de la cel mai slab cu
   „Greșite: …”, „Pe întrebări” cu 67% / 33% și „cel mai greu”; „Schimbă răspunsul corect” → b) → „S-au schimbat 3 note.” și
-  media devine „nota 7”. Clase → ⋯ → „Pe capitole”: 100% / 50% / 0%, „Temă (1)” bifează doar elevul sub 50% (50% nu e sub),
+  media devine „nota 7”. Clase → clasa → „Rezultate”: 100% / 50% / 0%, „Temă (1)” bifează doar elevul sub 50% (50% nu e sub),
   tema ajunge doar la el; „Descarcă notele” → Toate notele → CSV: BOM UTF-8, `;`, „5,50”, „Ștefan Țurcanu” întreg.
-  „Rapoarte pentru ședință”: comentariul se salvează singur („Salvat”), previzualizarea arată nota și comentariul,
+  Tabul „Rapoarte”: comentariul se salvează singur („Salvat”), previzualizarea arată nota și comentariul,
   „Trimite părinților” → rândul spune „Trimis …”, părintele îl deschide din clopoțel („Raport pentru ședința cu
   părinții”). „Test asemănător” din lucrarea corectată: întrebarea pierdută primește una din alt test al profesorului pe
   același capitol EN, testul ajunge doar la acel elev, iar după ce îl rezolvă lucrarea veche arată „s-a prins la 1 din 1
