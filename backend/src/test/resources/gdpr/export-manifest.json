@@ -1,0 +1,178 @@
+{
+  "exportedAt" : "<now>",
+  "profile" : {
+    "email" : "elev@scoala.ro",
+    "fullName" : "Elev Pop",
+    "role" : "STUDENT",
+    "status" : "ACTIVE",
+    "emailVerified" : true,
+    "googleLinked" : true,
+    "parentEmail" : "parinte@scoala.ro"
+  },
+  "enrollments" : [ {
+    "className" : "Clasa a 9-a"
+  } ],
+  "attempts" : [ {
+    "quizTitle" : "Simulare EN",
+    "status" : "SUBMITTED",
+    "score" : null,
+    "startedAt" : "2026-12-01T10:00:00Z",
+    "submittedAt" : "2026-12-01T10:10:00Z",
+    "responses" : [ {
+      "itemPosition" : 1,
+      "itemType" : "SINGLE_CHOICE",
+      "itemStatement" : "Cât e $2+2$?",
+      "selectedOptionText" : "4",
+      "photoFiles" : [ ],
+      "awardedPoints" : 5,
+      "correct" : true,
+      "teacherComment" : null,
+      "typedResults" : [ ],
+      "confidence" : "SURE"
+    }, {
+      "itemPosition" : 2,
+      "itemType" : "OPEN",
+      "itemStatement" : "Rezolvă.",
+      "selectedOptionText" : null,
+      "photoFiles" : [ "photo.jpg" ],
+      "awardedPoints" : 20,
+      "correct" : null,
+      "teacherComment" : "Raționament corect.",
+      "typedResults" : [ "b) 0,5" ],
+      "confidence" : null
+    } ],
+    "teacherComment" : "Lucrare bună."
+  } ],
+  "reviews" : [ {
+    "itemStatement" : "Cât e $2+2$?",
+    "selectedOptionText" : "4",
+    "correct" : true,
+    "answeredAt" : "2026-12-01T10:00:00Z",
+    "confidence" : "THINK"
+  } ],
+  "tutorQuestions" : [ {
+    "question" : "Ce e un logaritm?",
+    "askedAt" : "2026-12-01T10:00:00Z"
+  } ],
+  "explanationRequests" : [ {
+    "itemStatement" : "Cât e 3+3?",
+    "chosenOption" : "7",
+    "requestedAt" : "2026-12-01T10:00:00Z"
+  } ],
+  "enGoal" : {
+    "targetGrade" : 9.25,
+    "estimateWhenSet" : 7.4,
+    "setOn" : "2026-12-01"
+  },
+  "enEstimateHistory" : [ {
+    "day" : "2026-12-01",
+    "grade" : 7.4,
+    "low" : 6.9,
+    "high" : 7.9
+  } ],
+  "studyPlanSteps" : [ {
+    "chapterCode" : "A3",
+    "step" : "MINI_TEST",
+    "doneAt" : "2026-12-01T10:00:00Z"
+  } ],
+  "chapterPracticeAnswers" : [ {
+    "chapterCode" : "A3",
+    "correct" : true,
+    "answeredAt" : "2026-12-01T10:00:00Z"
+  } ],
+  "notifications" : [ {
+    "type" : "RESULT_READY",
+    "title" : "Nota e gata",
+    "body" : "Ai primit 8 p din 10.",
+    "createdAt" : "2026-12-01T10:00:00Z",
+    "readAt" : null
+  } ],
+  "badges" : [ {
+    "code" : "FIRST_TEST",
+    "title" : "Primul test",
+    "detail" : "Teză",
+    "earnedAt" : "2026-12-01T10:00:00Z"
+  } ],
+  "dailyGoal" : {
+    "kind" : "QUESTIONS",
+    "target" : 10
+  },
+  "weeklySummaries" : [ {
+    "weekStart" : "2026-12-01",
+    "questions" : 12,
+    "minutes" : 30,
+    "testsHandedIn" : 2,
+    "homeworkMissed" : 1
+  } ],
+  "pushSubscriptions" : [ {
+    "endpoint" : "https://push.example/e",
+    "p256dh" : "p256dh-key",
+    "auth" : "auth-key",
+    "userAgent" : "Firefox",
+    "createdAt" : "2026-12-01T10:00:00Z",
+    "lastUsedAt" : null
+  } ],
+  "pushPreferences" : [ {
+    "type" : "RESULT_READY",
+    "enabled" : false
+  } ],
+  "pushQuietFrom" : "22:00",
+  "pushQuietTo" : "07:00",
+  "conversations" : [ {
+    "id" : 40,
+    "teacherId" : 2,
+    "otherId" : 1,
+    "studentId" : 1,
+    "attemptId" : 50,
+    "itemId" : 101,
+    "subject" : "Întrebare",
+    "createdAt" : "2026-12-01T10:00:00Z",
+    "resolvedAt" : null,
+    "messages" : [ {
+      "id" : 9,
+      "senderId" : 1,
+      "body" : "uite",
+      "imageFiles" : [ "poza.jpg" ],
+      "createdAt" : "2026-12-01T10:00:00Z",
+      "deletedAt" : null
+    }, {
+      "id" : 10,
+      "senderId" : 2,
+      "body" : "Mesaj șters",
+      "imageFiles" : [ ],
+      "createdAt" : "2026-12-01T10:00:00Z",
+      "deletedAt" : "2026-12-01T10:01:00Z"
+    } ]
+  } ],
+  "formulaSheet" : [ {
+    "chapter" : "G1",
+    "name" : "Aria pătratului",
+    "latex" : "A = l^2",
+    "note" : "de repetat",
+    "own" : false,
+    "box" : 2,
+    "dueOn" : "2026-12-01"
+  } ],
+  "mistakeNotebook" : [ {
+    "id" : 7,
+    "itemId" : 100,
+    "source" : "TEST",
+    "firstAttemptId" : 50,
+    "firstWrongAt" : "2026-12-01T10:00:00Z",
+    "lastWrongAt" : "2026-12-01T10:00:00Z",
+    "correctStreak" : 2,
+    "lastCorrectOn" : "2026-12-01",
+    "learnedAt" : null,
+    "studentNote" : "Am uitat semnul minus."
+  } ],
+  "progressReports" : [ {
+    "className" : "IX A",
+    "from" : "2026-12-01",
+    "to" : "2026-12-31",
+    "teacherComment" : "Progres bun.",
+    "sharedAt" : "2026-12-01T10:00:00Z",
+    "report" : {
+      "average" : 8.5
+    }
+  } ]
+}
