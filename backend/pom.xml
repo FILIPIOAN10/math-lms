@@ -246,6 +246,14 @@
 			<scope>test</scope>
 		</dependency>
 
+		<!-- Which package may depend on which (ArchitectureTest) -->
+		<dependency>
+			<groupId>com.tngtech.archunit</groupId>
+			<artifactId>archunit-junit6</artifactId>
+			<version>1.5.1</version>
+			<scope>test</scope>
+		</dependency>
+
 		<!-- E2E in browser real (Step Q12). Versiunea e gestionata de Boot (selenium-bom).
 		     Selenium Manager (inclus din 4.6) descarca singur ChromeDriver-ul potrivit. -->
 		<dependency>

@@ -1,0 +1,3 @@
+Constructor <ro.mathlms.content.SchoolClassService.<init>(ro.mathlms.content.SchoolClassRepository, ro.mathlms.audit.AuditLog, ro.mathlms.teaching.TeacherScope, ro.mathlms.user.UserRepository, ro.mathlms.quiz.QuizAdminService)> has parameter of type <ro.mathlms.quiz.QuizAdminService> in (SchoolClassService.java:0)
+Field <ro.mathlms.content.SchoolClassService.quizAdminService> has type <ro.mathlms.quiz.QuizAdminService> in (SchoolClassService.java:0)
+Method <ro.mathlms.content.SchoolClassService.delete(java.lang.Long, boolean, boolean)> calls method <ro.mathlms.quiz.QuizAdminService.deleteQuiz(java.lang.Long, boolean, boolean)> in (SchoolClassService.java:143)
