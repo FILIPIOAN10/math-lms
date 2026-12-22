@@ -92,6 +92,14 @@ public class EnSimulationService {
     /** The recommended minutes per section (I, II, III); the remaining ten are for reading it all again. */
     public static final Map<Section, Integer> RECOMMENDED = Map.of(Section.I, 20, Section.II, 35, Section.III, 55);
 
+    /** What a simulation's description says once the student it was made for has been erased (V122 writes the same). */
+    public static final String ANONYMOUS_DESCRIPTION = "Simulare EN generată din bancă.";
+
+    /** The description of a student's simulation test. It names them, so an erasure has to find it again. */
+    public static String descriptionFor(String studentName) {
+        return "Simulare EN generată din bancă pentru " + studentName + ".";
+    }
+
     private final NamedParameterJdbcTemplate jdbc;
     private final UserRepository userRepository;
     private final EnrollmentRepository enrollmentRepository;
@@ -200,7 +208,7 @@ public class EnSimulationService {
         }
         // Numbered per student ("Simularea 3"), not stamped with the hour: the simulation lists show the date already
         Quiz quiz = quizAdminService.createQuiz("Simularea " + (doneEver(student.getId()) + 1),
-                "Simulare EN generată din bancă pentru " + student.getFullName() + ".",
+                descriptionFor(student.getFullName()),
                 schoolClass.getId(), MINUTES, false, null, 1);
         quiz.ownedBy(schoolClass.getTeacherId());
         quiz.markSimulation();

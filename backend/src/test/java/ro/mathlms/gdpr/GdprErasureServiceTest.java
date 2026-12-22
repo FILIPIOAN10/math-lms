@@ -32,6 +32,7 @@ import ro.mathlms.quiz.QuizItem;
 import ro.mathlms.quiz.QuizItemRepository;
 import ro.mathlms.quiz.QuizItemType;
 import ro.mathlms.quiz.QuizRepository;
+import ro.mathlms.simulation.EnSimulationService;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
@@ -289,5 +290,53 @@ class GdprErasureServiceTest {
         service.removeStudent(student.getId());
 
         assertThatThrownBy(() -> service.removeStudent(student.getId())).isInstanceOf(UserNotFoundException.class);
+    }
+
+    /**
+     * Two places keep the student's name as text, so the tombstone alone does not reach them: the simulation tests made
+     * for them (and a copy a teacher made of one) and the frozen progress reports their parents were sent.
+     */
+    @Test
+    void erasingAStudentLeavesTheirNameInNoSimulationDescriptionAndNoParentReport() {
+        User student = userRepository.save(new User("elev-nume@scoala.ro", "Radu Simulare", Role.STUDENT));
+        User namesake = userRepository.save(new User("alt-radu@scoala.ro", "Radu Simulare", Role.STUDENT));
+        SchoolClass schoolClass = schoolClassRepository.save(new SchoolClass("Clasa elev-nume", null));
+        String named = EnSimulationService.descriptionFor("Radu Simulare");
+        Quiz mine = simulation(named, student);
+        Quiz theirs = simulation(named, namesake);
+        Quiz copy = quizRepository.save(new Quiz("Copie", named));
+        parentsReport(student.getId(), schoolClass.getId());
+        parentsReport(namesake.getId(), schoolClass.getId());
+
+        service.confirmErasure(tokenService.generate("elev-nume@scoala.ro", TokenPurpose.ERASE_ACCOUNT));
+
+        assertThat(description(mine)).isEqualTo(EnSimulationService.ANONYMOUS_DESCRIPTION);
+        assertThat(description(copy)).isEqualTo(EnSimulationService.ANONYMOUS_DESCRIPTION);
+        assertThat(description(theirs)).isEqualTo(named); // the namesake is still here, under their own name
+        assertThat(reportsOf(student.getId())).isZero();
+        assertThat(reportsOf(namesake.getId())).isEqualTo(1);
+    }
+
+    private Quiz simulation(String description, User student) {
+        Quiz quiz = new Quiz("Simularea 1", description);
+        quiz.markSimulation();
+        quiz = quizRepository.save(quiz);
+        attemptRepository.save(new QuizAttempt(quiz, student));
+        return quiz;
+    }
+
+    private String description(Quiz quiz) {
+        return jdbc.queryForObject("select description from quizzes where id = ?", String.class, quiz.getId());
+    }
+
+    private void parentsReport(Long studentId, Long classId) {
+        jdbc.update("""
+                insert into progress_reports (student_id, school_class_id, period_from, period_to, teacher_comment, data)
+                values (?, ?, current_date - 30, current_date, 'Radu a lucrat bine.',
+                        cast('{"studentName":"Radu Simulare"}' as jsonb))""", studentId, classId);
+    }
+
+    private int reportsOf(Long studentId) {
+        return jdbc.queryForObject("select count(*) from progress_reports where student_id = ?", Integer.class, studentId);
     }
 }

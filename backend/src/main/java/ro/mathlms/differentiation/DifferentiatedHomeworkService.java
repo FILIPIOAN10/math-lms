@@ -374,7 +374,7 @@ public class DifferentiatedHomeworkService {
                 .addValue("by", scope.currentUserId()), Long.class);
         int questions = 0;
         int[] perLevel = new int[4];
-        List<String> movedNames = new ArrayList<>();
+        List<Student> moved = new ArrayList<>(); // by the teacher, away from the level the mastery map gave them
         for (Student student : plan.students()) {
             List<Long> picked = DifferentiationRules.pick(student.level(), plan.count(), student.pool());
             if (picked.isEmpty()) {
@@ -405,15 +405,21 @@ public class DifferentiatedHomeworkService {
             questions += picked.size();
             perLevel[student.level()]++;
             if (student.overridden()) {
-                movedNames.add(student.user().getFullName() + " → nivel " + student.level());
+                moved.add(student);
             }
         }
-        auditLog.record(AuditEvent.of(AuditAction.HOMEWORK_DIFFERENTIATED, homeworkId,
-                        title + " · " + plan.schoolClass().getName())
+        String journalLabel = title + " · " + plan.schoolClass().getName();
+        auditLog.record(AuditEvent.of(AuditAction.HOMEWORK_DIFFERENTIATED, homeworkId, journalLabel)
                 .details(RoCount.of(plan.students().size(), "elev", "elevi") + " pe " + codes + ", câte "
                         + RoCount.of(plan.count(), "întrebare", "întrebări") + ": nivel 1: " + perLevel[1]
                         + ", nivel 2: " + perLevel[2] + ", nivel 3: " + perLevel[3]
-                        + (movedNames.isEmpty() ? "" : "; mutați de profesor: " + String.join(", ", movedNames))));
+                        + (moved.isEmpty() ? "" : "; mutați de profesor: " + RoCount.of(moved.size(), "elev", "elevi"))));
+        // The journal never holds a name (it is read when shown, so an erasure reaches it): one line per student moved.
+        for (Student student : moved) {
+            auditLog.record(AuditEvent.of(AuditAction.HOMEWORK_DIFFERENTIATED, homeworkId, journalLabel)
+                    .about(student.user())
+                    .details("mutat de profesor → nivel " + student.level()));
+        }
         return new CreatedDto(homeworkId, plan.students().size(), questions);
     }
 

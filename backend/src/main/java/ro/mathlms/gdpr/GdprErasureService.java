@@ -25,6 +25,7 @@ import ro.mathlms.quiz.ItemResponseRepository;
 import ro.mathlms.quiz.QuizAttemptRepository;
 import ro.mathlms.quiz.QuizRepository;
 import ro.mathlms.quiz.ResponsePhotoRepository;
+import ro.mathlms.simulation.EnSimulationService;
 import ro.mathlms.storage.FileService;
 import ro.mathlms.studyplan.EnGoalService;
 import ro.mathlms.tutor.StudentTutorService;
@@ -219,6 +220,14 @@ public class GdprErasureService {
         jdbc.update("delete from student_badges where student_id = :id", who);
         jdbc.update("delete from daily_goals where student_id = :id", who);
         jdbc.update("delete from weekly_digests where student_id = :id", who);
+        // The parents' progress reports are frozen copies naming the student, with the teacher's words about them.
+        jdbc.update("delete from progress_reports where student_id = :id", who);
+        // 6.3: the simulation tests stay (marks, statistics), but their description names the student. A copy a teacher
+        // made of one carries the same words without being a simulation; a namesake's own simulations are left alone.
+        jdbc.update("update quizzes set description = :anonymous where description = :named"
+                        + " and (not simulation or id in (select quiz_id from quiz_attempts where student_id = :id))",
+                who.addValue("named", EnSimulationService.descriptionFor(user.getFullName()))
+                        .addValue("anonymous", EnSimulationService.ANONYMOUS_DESCRIPTION));
         List<Conversation> privateConversations = conversations.findAllByParticipantOrSubjectStudent(userId);
         if (!privateConversations.isEmpty()) {
             List<Long> conversationIds = privateConversations.stream().map(Conversation::getId).toList();

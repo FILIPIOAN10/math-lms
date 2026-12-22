@@ -246,12 +246,15 @@ class DifferentiatedHomeworkIntegrationTest {
         mockMvc.perform(get("/api/quiz/quizzes/" + quizOf.get(ana.getId())).with(as(ana, "STUDENT")))
                 .andExpect(status().isOk());
 
-        // the journal says the homework was made and who was moved by hand
-        assertThat(auditRepository.findAll().stream()
+        // the journal says the homework was made and who was moved by hand - by id, never by name, so an erasure reaches it
+        var journal = auditRepository.findAll().stream()
                 .filter(e -> e.getAction() == AuditAction.HOMEWORK_DIFFERENTIATED)
-                .filter(e -> Long.valueOf(homeworkId).equals(e.getEntityId())).toList())
-                .singleElement().satisfies(e -> assertThat(e.getDetails())
-                        .contains("mutați de profesor: Nume Dan → nivel 2"));
+                .filter(e -> Long.valueOf(homeworkId).equals(e.getEntityId())).toList();
+        assertThat(journal).noneMatch(e -> e.getDetails().contains("Nume Dan"));
+        assertThat(journal).filteredOn(e -> e.getStudentId() == null).singleElement()
+                .satisfies(e -> assertThat(e.getDetails()).endsWith("; mutați de profesor: 1 elev"));
+        assertThat(journal).filteredOn(e -> dan.getId().equals(e.getStudentId())).singleElement()
+                .satisfies(e -> assertThat(e.getDetails()).isEqualTo("mutat de profesor → nivel 2"));
 
         // the teacher's list folds the three homeworks into one
         JsonNode homeworks = json(mockMvc.perform(get("/api/admin/differentiated").with(as(prof, "TEACHER")))
