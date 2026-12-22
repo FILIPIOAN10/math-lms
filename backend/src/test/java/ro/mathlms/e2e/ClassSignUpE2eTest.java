@@ -3,7 +3,6 @@ package ro.mathlms.e2e;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
-import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -38,12 +37,7 @@ class ClassSignUpE2eTest extends E2eBase {
         fillSignUp("Elev Invitat", ADMIN, "TestElev1!", "TestElev1!");
         refused("Există deja un cont cu acest email.");
         fillSignUp("Elev Invitat", "abc", "TestElev1!", "TestElev1!");
-        // The server refuses an address without @. Its answer first: arriving while the next address is being typed, it
-        // would put "abc" back in front of it.
-        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[role='alert']")));
-        assertThat((Boolean) ((JavascriptExecutor) driver).executeScript(
-                "return document.getElementById('email').validity.valid")).isFalse();
-        assertThat(driver.getCurrentUrl()).contains("/register");
+        refused("Adresa de email nu e corectă. Verific-o, de exemplu nume@exemplu.ro.");
 
         fillSignUp("Elev Invitat", email, "TestElev1!", "TestElev1!");
         waitForText("Deschide-l și contul tău e gata — te poți conecta imediat.");

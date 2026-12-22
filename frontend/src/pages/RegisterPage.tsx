@@ -16,6 +16,10 @@ function registerErrorMessage(error: unknown): string {
       return 'Există deja un cont cu acest email.'
     }
     if (error.status === 400) {
+      // The server's words for a bad link; any other 400 is about what was typed.
+      if (error.body !== 'Invalid or expired token') {
+        return 'Verifică numele și adresa de email.'
+      }
       return 'Linkul de invitație este invalid sau a expirat. Cere altul administratorului.'
     }
     // A class/parent link that was revoked, expired or filled up: the server says which.
@@ -100,10 +104,20 @@ function RegisterForm({ inviteToken, preview }: { inviteToken: string; preview: 
   const [submitting, setSubmitting] = useState(false)
   const [done, setDone] = useState(false)
 
-  async function handleSubmit(event: FormEvent) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
 
+    if (fullName.trim() === '') {
+      setError('Scrie-ți numele complet.')
+      return
+    }
+    // The browser's own rule for an email; the form is noValidate, so the message is ours.
+    const emailInput = event.currentTarget.querySelector<HTMLInputElement>('#email')
+    if (emailInput && !emailInput.validity.valid) {
+      setError('Adresa de email nu e corectă. Verific-o, de exemplu nume@exemplu.ro.')
+      return
+    }
     if (password.length < 8) {
       setError('Parola trebuie să aibă cel puțin 8 caractere.')
       return

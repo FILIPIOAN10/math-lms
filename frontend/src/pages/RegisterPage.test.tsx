@@ -16,10 +16,10 @@ function renderAt(url: string) {
   )
 }
 
-async function fillAndSubmit() {
+async function fillAndSubmit(name = 'Ana Pop', email = 'ana@scoala.ro') {
   const user = userEvent.setup()
-  await user.type(screen.getByLabelText('Nume complet'), 'Ana Pop')
-  await user.type(screen.getByLabelText('Email'), 'ana@scoala.ro')
+  await user.type(screen.getByLabelText('Nume complet'), name)
+  await user.type(screen.getByLabelText('Email'), email)
   await user.type(screen.getByLabelText('Parolă'), 'parola123')
   await user.type(screen.getByLabelText('Confirmă parola'), 'parola123')
   await user.click(screen.getByRole('button', { name: 'Creează contul' }))
@@ -86,5 +86,33 @@ describe('RegisterPage', () => {
     await fillAndSubmit()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('numărul maxim')
+  })
+
+  it.each([
+    ['a mistyped email', 'Ana Pop', 'ana.scoala.ro', 'Adresa de email nu e corectă'],
+    ['a name of spaces', '  ', 'ana@scoala.ro', 'Scrie-ți numele complet'],
+  ])('says what is wrong with %s, without sending it', async (_, name, email, message) => {
+    api.previewInvite.mockResolvedValue({ role: 'STUDENT', className: 'Clasa a 8-a', direct: true })
+    renderAt('/register?token=codClasa')
+    await screen.findByTestId('invite-headline')
+
+    await fillAndSubmit(name, email)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(api.register).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['Invalid or expired token', 'Linkul de invitație este invalid'],
+    ['{"status":400,"error":"Bad Request"}', 'Verifică numele și adresa de email.'],
+  ])('blames the link only when the server does (%s)', async (body, message) => {
+    api.previewInvite.mockResolvedValue({ role: 'STUDENT', className: 'Clasa a 8-a', direct: true })
+    api.register.mockRejectedValue(new ApiError(400, body))
+    renderAt('/register?token=codClasa')
+    await screen.findByTestId('invite-headline')
+
+    await fillAndSubmit()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
   })
 })
