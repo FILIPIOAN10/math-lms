@@ -1,7 +1,0 @@
-#
-#Tue Dec 22 15:47:01 EET 2026
-no\ classes\ that\ reside\ in\ a\ package\ 'ro.mathlms.auth..'\ should\ depend\ on\ classes\ that\ reside\ in\ a\ package\ 'ro.mathlms.gdpr..'=4a764739-05a1-416a-abaa-03c9f39cad14
-no\ classes\ that\ reside\ in\ a\ package\ 'ro.mathlms.common..'\ should\ depend\ on\ classes\ that\ reside\ in\ a\ package\ 'ro.mathlms..'\ and\ reside\ outside\ of\ package\ 'ro.mathlms.common..'=6d1620c8-6898-4e4d-acce-63f453271487
-no\ classes\ that\ reside\ in\ a\ package\ 'ro.mathlms.content..'\ should\ depend\ on\ classes\ that\ reside\ in\ a\ package\ 'ro.mathlms.quiz..'=994c121a-6786-4fb0-be24-0cd6898994bc
-no\ classes\ that\ reside\ in\ a\ package\ 'ro.mathlms.enchapter..'\ should\ depend\ on\ classes\ that\ reside\ in\ a\ package\ 'ro.mathlms.formulas..'=e79dfa60-00d0-4cec-8be3-30d00129e257
-no\ classes\ that\ reside\ in\ a\ package\ 'ro.mathlms.notification..'\ should\ depend\ on\ classes\ that\ reside\ in\ a\ package\ 'ro.mathlms.quiz..'=cca88884-bfe5-4787-a3e6-f861997f5f52
