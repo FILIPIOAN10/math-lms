@@ -133,7 +133,7 @@ Revino la el după câteva minute: pagina de start scrie „Cronometrul a pornit
   **chihlimbar**: „Cronometrul merge în continuare: mai ai 1 h 17 min. Revino cu „Continuă” înainte să expire timpul…” (nu „oricând”);
   cardul testului arată „⏱ Mai ai …” în locul termenului temei și al „⏱ 45 de minute”, roșu în ultimele 10 minute
 - pe **Acasă** testul început e cardul mare („Test început”, „⏱ Mai ai …”, „Cronometrul merge și cu pagina închisă…”), chiar dacă altă
-  temă are termenul mai aproape; un test început care nu e temă stă tot primul, deasupra „De făcut”
+  temă are termenul mai aproape; un test început care nu e temă stă tot primul
 - când timpul a trecut și serverul încă n-a predat lucrarea: „⏱ Timpul a expirat: lucrarea se predă singură”, fără **Continuă**
 - bară sus „⏱ Timp rămas: mm:ss” — **chihlimbar** în ultimele 5 minute, **roșie** în ultimul minut (cititorul de ecran anunță o dată la fiecare prag);
   la **0:00** lucrarea se trimite singură cu ce era salvat → pagina de rezultat
@@ -296,8 +296,8 @@ Prerechizit: adminul a legat elevul de părinte la **Elevi** (`/admin/students`)
 - dreapta: numele, rolul în română (Profesor/Elev/Părinte — niciodată `ADMIN`), butonul **Ieșire**
 - pe telefon linkurile trec pe un rând separat și se derulează orizontal
 - titlul tab-ului se schimbă pe fiecare pagină („Corectură · Math LMS”, „Rezultat · Simulare EN · Math LMS”)
-- **Acasă — elev:** „De făcut” (temele nepredate, cu Începe/Continuă), „Teste începute” (teste neterminate care nu sunt teme),
-  „Rezultate” (ultima notă `x / max puncte · nota n`, câte lucrări sunt în corectare)
+- **Acasă — elev:** cardul mare (un singur pas următor), „De făcut” (celelalte teme și teste începute, recapitularea de azi),
+  „Pe scurt” (ultima notă, obiectivul zilnic, calendarul) și câte lucrări sunt în corectare
 - **Acasă — profesor, primii pași (T7):** cât timp lipsește ceva, sus apare „Primii pași (n din 4)”: ① Creează o clasă → ② Invită elevii →
   ③ Creează un test → ④ Dă-l ca temă. Fiecare pas se bifează singur din date (există o clasă / un elev activ / un quiz / o temă), doar
   următorul pas are butonul **Începe**; când toți 4 sunt făcuți, cardul dispare. Probă: după `deploy/dev-reset.sql` cardul arată
@@ -1393,7 +1393,8 @@ Cine corectează SUBIECTUL al III-lea la simulări și câte simulări poate por
 Meniul are cinci legături, aceleași pe laptop și pe telefon: Acasă, Testele mele, Exersez, Progresul meu, Mesaje.
 Celelalte pagini sunt în ele: **Exersez** (Recapitulare, Caiet de greșeli, Capitole EN, Fișa de formule, Conținut),
 **Testele mele** (tabul Simulare EN), **Progresul meu** (tabul Planul EN), iar calendarul se deschide de pe Acasă.
-Pagina de start păstrează cardul mare și „De făcut”; restul apare doar când are ceva de spus.
+Pagina de start are un card mare cu pasul următor, lista „De făcut” și cardul „Pe scurt”; caietul de greșeli, planul EN și
+rezumatul săptămânii se găsesc în Exersez și Progresul meu.
 
 | # | Ce faci | Ce trebuie să vezi |
 |---|---|---|
@@ -1405,9 +1406,9 @@ Pagina de start păstrează cardul mare și „De făcut”; restul apare doar c
 | 6 | `Ctrl+K` → „plan”, „formule”, „calendar” | Găsește paginile, chiar dacă nu sunt în meniu |
 | 7 | Turul ghidat (elev nou) | Testele mele → Exersez → Progresul meu → Notificări, la fel pe telefon |
 | 8 | Acasă, elev nou | Cardul mare; „Primii pași · 1 din 4 · <pasul următor>” pe un rând, cu **Vezi toți** (lista întreagă + Ascunde) și **Începe** |
-| 9 | Acasă, „Pentru tine” | Cel mult două rânduri (notă nouă, caietul de greșeli, săptămâna ta); fără rândul fix „Simulare EN”; dispare când n-are nimic |
-| 10 | Acasă, dreapta | Calendarul; rândul „Obiectivul zilnic: 3 din 10 întrebări azi” (sau „Obiectivul de azi e atins 🎉”) → duce la Progresul meu |
-| 11 | Elev fără notă și fără lucrări în corectare | Nicio secțiune „Rezultate” (nici „Nicio notă încă”, nici „Nimic nu așteaptă corectura.”) |
-| 12 | Elev cu o lucrare predată, necorectată | „Rezultate” cu „1 lucrare e la profesor, în corectare.” |
-| 13 | Recapitularea de azi terminată | Cardul „Recapitulare” din dreapta nu mai apare |
-| 14 | **Progresul meu** | Sus: „Nota estimată la EN” și „La ce stau prost?”, apoi obiectivul zilnic (cu **Schimbă**) și restul ca înainte |
+| 9 | Acasă, elev cu multe teme | Un singur buton mare; sub el cel mult 3 rânduri, recapitularea de azi și **Încă N de făcut**, care le arată pe toate |
+| 10 | Acasă, „Pe scurt” | Ultima notă (sau notele noi, cu **Nou**), obiectivul zilnic dacă e ales, **Calendar** cu numărul de evenimente din 7 zile |
+| 11 | Elev fără notă și fără lucrări în corectare | „Pe scurt” are doar calendarul (și obiectivul, dacă e ales) |
+| 12 | Elev cu o lucrare predată, necorectată | Sub „Pe scurt”: „1 lucrare e la profesor, în corectare.” |
+| 13 | Fără teme și teste începute | Cardul mare: recapitularea de azi → nota nouă → „Totul e la zi”, cu pasul următor din planul EN dacă are plan |
+| 14 | **Progresul meu** | Butonul **Săptămâna trecută** (rezumatul săptămânii); sus: „Nota estimată la EN” și „La ce stau prost?”, apoi obiectivul zilnic (cu **Schimbă**) și restul ca înainte |

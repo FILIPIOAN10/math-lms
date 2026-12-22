@@ -1,4 +1,6 @@
+import { Link } from 'react-router-dom'
 import { Page } from '@/components/Page'
+import { buttonVariants } from '@/components/ui/button'
 import { LoadFailed } from '@/components/LoadFailed'
 import { Card, CardContent } from '@/components/ui/card'
 import { ErrorState } from '@/components/ErrorState'
@@ -40,7 +42,8 @@ export function StudentProgressPage() {
 
   return (
     <Page width="work">
-      <PageHeader title="Progresul meu" description="Cât de bine stăpânești fiecare capitol și cum au mers testele notate." />
+      <PageHeader title="Progresul meu" description="Cât de bine stăpânești fiecare capitol și cum au mers testele notate."
+        actions={<Link to="/saptamana" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Săptămâna trecută</Link>} />
       <StudentProgressTabs current="/progress" />
 
       {/* Moved here from Acasă: the EN estimate and the three weakest chapters (each loads its own data). */}

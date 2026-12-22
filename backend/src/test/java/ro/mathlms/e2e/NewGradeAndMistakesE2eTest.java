@@ -40,7 +40,7 @@ class NewGradeAndMistakesE2eTest extends E2eBase {
         login(STUDENT, PASSWORD);
         WebElement notice = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
                 "//*[@data-testid='home-new-result'][contains(normalize-space(.), '" + quizTitle + "')]")));
-        // A row of "Pentru tine" carries the "Nou" badge; as Acasă's big card it says "Notă nouă" / "Note noi" instead
+        // A row of "Pe scurt" carries the "Nou" badge; as Acasă's big card it says "Notă nouă" / "Note noi" instead
         assertThat(notice.getText().toLowerCase()).containsAnyOf("nou", "note noi");
         wait.until(ExpectedConditions.textMatches(By.cssSelector("nav a[href='/quizzes']"), java.util.regex.Pattern.compile("\\d")));
         new StudentQuizzesPage(driver, wait).openResult(quizTitle);
@@ -64,7 +64,9 @@ class NewGradeAndMistakesE2eTest extends E2eBase {
 
         // Back home: the grade has been seen, the notice is gone
         open("/");
-        byTestId("latest-grade");
+        // The latest grade, or the notice of the grades other tests left unopened
+        wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.cssSelector("[data-testid='latest-grade'], [data-testid='home-new-result']")));
         assertThat(driver.findElements(By.xpath(
                 "//*[@data-testid='home-new-result'][contains(normalize-space(.), '" + quizTitle + "')]"))).isEmpty();
     }

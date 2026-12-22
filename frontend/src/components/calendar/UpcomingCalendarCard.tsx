@@ -3,9 +3,8 @@ import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { type CalendarEvent } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import { useCalendarEvents } from '@/lib/queries'
+import { useWeekEvents } from '@/lib/weekEvents'
 
-const key = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const dayLabel = new Intl.DateTimeFormat('ro-RO', { weekday: 'short', day: 'numeric', month: 'short' })
 const timeLabel = new Intl.DateTimeFormat('ro-RO', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Bucharest' })
 
@@ -17,22 +16,10 @@ function localEventDate(event: CalendarEvent): Date {
   return new Date(event.startsAt!)
 }
 
-/** A compact preview of the next seven days, shared by student and parent home pages. */
-export function UpcomingCalendarCard({ studentId, always = false }: {
-  studentId?: number
-  /** Shown with nothing this week too: on the student's home it is the way to the calendar, which has no menu link. */
-  always?: boolean
-}) {
-  const today = new Date()
-  const from = key(today)
-  const to = key(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 6))
-  // Shown at once on the way back to a home, then refreshed; the dates are in the key, so tomorrow loads its own week.
-  // The same entry as the calendar page's for these dates (lib/queries).
-  const loaded = useCalendarEvents(from, to, studentId).data
-  // Homework already handed in stays in the full calendar (ticked) but is not something to do this week.
-  const events = loaded?.filter((event) => event.type !== 'ASSIGNMENT_DONE')
-
-  if (!always && (!events || events.length === 0)) return null
+/** A compact preview of the next seven days on the parent's home; nothing when the week is empty. */
+export function UpcomingCalendarCard({ studentId }: { studentId?: number }) {
+  const events = useWeekEvents(studentId)
+  if (!events || events.length === 0) return null
   return (
     <Card data-testid="home-calendar-week">
       <CardContent className="space-y-2 py-3">
@@ -40,8 +27,7 @@ export function UpcomingCalendarCard({ studentId, always = false }: {
           <h2 className="font-medium">Săptămâna asta</h2>
           <Link to="/calendar" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Deschide calendarul</Link>
         </div>
-        {events?.length === 0 && <p className="text-sm text-muted-foreground">Nimic în calendar săptămâna asta.</p>}
-        {events && events.length > 0 && <ul className="space-y-1">
+        <ul className="space-y-1">
           {events.slice(0, 3).map((event) => {
             const date = localEventDate(event)
             return <li key={event.id}>
@@ -54,7 +40,7 @@ export function UpcomingCalendarCard({ studentId, always = false }: {
               </Link>
             </li>
           })}
-        </ul>}
+        </ul>
       </CardContent>
     </Card>
   )

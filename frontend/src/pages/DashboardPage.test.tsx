@@ -149,8 +149,8 @@ describe('DashboardPage — student', () => {
     renderHome()
     expect(await screen.findByText('Insignă nouă: Test perfect')).toBeInTheDocument()
     const goal = screen.getByTestId('daily-goal-line')
-    expect(goal).toHaveTextContent('Obiectivul zilnic: 4 din 10 întrebări azi')
-    expect(goal).toHaveAttribute('href', '/progress')
+    expect(goal).toHaveTextContent('Obiectivul zilnic4 din 10 întrebări azi')
+    expect(within(goal).getByRole('link')).toHaveAttribute('href', '/progress')
   })
 
   it('greets the student by name', async () => {
@@ -191,11 +191,47 @@ describe('DashboardPage — student', () => {
     ])
     renderHome()
 
-    const started = await screen.findByRole('region', { name: 'Teste începute' })
-    expect(within(started).getByText('Calcul rapid')).toBeInTheDocument()
-    expect(within(started).queryByText('Fracții')).not.toBeInTheDocument()
-    expect(within(started).queryByText('Exersare')).not.toBeInTheDocument()
+    const started = await screen.findByTestId('started-test')
+    expect(started).toHaveTextContent('Calcul rapid')
+    expect(screen.getAllByText('Fracții')).toHaveLength(1) // once, as homework
+    expect(screen.queryByText('Exersare')).not.toBeInTheDocument()
     expect(within(started).getByRole('link', { name: 'Continuă' })).toHaveAttribute('href', '/quizzes/9/take')
+  })
+
+  it('shows three more things to do, the others behind "Încă N de făcut"', async () => {
+    api.getMyAssignments.mockResolvedValue([1, 2, 3, 4, 5, 6].map((id) => homework(id, `Tema ${id}`, 'NOT_STARTED')))
+    api.getReviewToday.mockResolvedValue({ limit: 10, doneToday: 0, remainingToday: 4, streak: 0, totalCards: 9, mastered: 0, questions: [] })
+    renderHome()
+
+    const todo = await screen.findByRole('region', { name: 'De făcut' })
+    expect(within(todo).getAllByTestId('assignment-card')).toHaveLength(4) // the big card and three rows
+    expect(await within(todo).findByTestId('home-review')).toBeInTheDocument() // the review is never folded away
+    await userEvent.click(within(todo).getByRole('button', { name: 'Încă 2 de făcut' }))
+    expect(within(todo).getAllByTestId('assignment-card')).toHaveLength(6)
+    expect(within(todo).queryByTestId('todo-more')).not.toBeInTheDocument()
+  })
+
+  it('makes a test left unfinished the big card when there is no homework', async () => {
+    api.getMyAttempts.mockResolvedValue([attempt({ attemptId: 9, quizId: 9, quizTitle: 'Calcul rapid', status: 'IN_PROGRESS', score: null })])
+    api.getReviewToday.mockResolvedValue({ limit: 10, doneToday: 0, remainingToday: 4, streak: 0, totalCards: 9, mastered: 0, questions: [] })
+    renderHome()
+
+    const card = await screen.findByTestId('running-test')
+    expect(card).toHaveTextContent('Test începutCalcul rapid')
+    expect(within(card).getByRole('link', { name: 'Continuă' })).toHaveAttribute('href', '/quizzes/9/take')
+    expect(await screen.findByTestId('home-review')).toHaveTextContent('Recapitularea de azi4 întrebări')
+  })
+
+  it('never offers a test whose time is up: it hands itself in', async () => {
+    api.getMyAttempts.mockResolvedValue([
+      attempt({ attemptId: 9, quizId: 9, quizTitle: 'Test de control', ...clockOn, deadlineAt: '2026-11-06T12:00:00Z' }),
+    ])
+    renderHome()
+
+    const row = await screen.findByTestId('started-test')
+    expect(row).toHaveTextContent('Timpul a expirat')
+    expect(within(row).queryByRole('link')).not.toBeInTheDocument()
+    expect(await screen.findByTestId('home-all-clear')).toBeInTheDocument()
   })
 
   // The server's clock says 95 minutes are left on the test the student walked away from.
@@ -232,10 +268,10 @@ describe('DashboardPage — student', () => {
     expect(running).toHaveTextContent('Test de control')
     expect(running).toHaveTextContent('Mai ai 15 minute')
     expect(within(running).getByRole('link', { name: 'Continuă' })).toHaveAttribute('href', '/quizzes/9/take')
-    const todo = screen.getByRole('region', { name: 'De făcut' })
-    expect(running.compareDocumentPosition(todo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(todo).not.toHaveTextContent('Urmează') // one big card on the page, and it is the clock
-    expect(screen.queryByRole('region', { name: 'Teste începute' })).not.toBeInTheDocument()
+    const row = screen.getByTestId('assignment-card')
+    expect(row).toHaveTextContent('Ecuații')
+    expect(running.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByText('Urmează')).not.toBeInTheDocument() // one big card on the page, and it is the clock
   })
 
   it('shows the latest grade out of the maximum, and how many tests wait for the teacher', async () => {
@@ -250,7 +286,7 @@ describe('DashboardPage — student', () => {
     renderHome()
 
     const grade = await screen.findByTestId('latest-grade')
-    expect(grade).toHaveTextContent(/Nota\s*7,55\s*8 \/ 11 puncte/) // the grade first, the points under it
+    expect(grade).toHaveTextContent('Ultima notă: 7,55')
     expect(grade).toHaveTextContent('Simulare EN')
     expect(within(grade).getByRole('link', { name: 'Vezi rezultatul' })).toHaveAttribute('href', '/quizzes/attempts/7/result')
     expect(screen.getByTestId('awaiting-grading')).toHaveTextContent('1')
@@ -264,28 +300,22 @@ describe('DashboardPage — student', () => {
     expect(screen.getAllByTestId('skeleton-card').length).toBeGreaterThan(0)
   })
 
-  it('"Pentru tine" shows only what there is to do (no fixed Simulare EN row), and nothing when there is nothing', async () => {
-    const first = renderHome()
-    await homeLoaded()
-    expect(screen.queryByRole('heading', { name: 'Pentru tine' })).not.toBeInTheDocument()
-    expect(screen.queryByTestId('home-simulation')).not.toBeInTheDocument()
-    first.unmount()
-
-    api.getMistakeNotebook.mockResolvedValue({
-      open: 3, learned: 0, chapters: [{ chapterId: 1, code: 'A4', title: 'Fracții', open: 3, learned: 0, entries: [] }],
-    })
+  it('leaves the mistakes, the plan and the week summary to their own pages', async () => {
+    api.getMyAssignments.mockResolvedValue([homework(1, 'Fracții', 'NOT_STARTED')])
     renderHome()
-    expect(await screen.findByTestId('home-mistakes')).toHaveTextContent('3 greșeli de lucrat din A4')
-    expect(screen.queryByTestId('home-simulation')).not.toBeInTheDocument()
+    await homeLoaded()
+    const glance = screen.getByRole('region', { name: 'Pe scurt' })
+    expect(within(glance).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/calendar'])
+    expect(api.getMistakeNotebook).not.toHaveBeenCalled()
+    expect(api.getMyLatestDigest).not.toHaveBeenCalled()
   })
 
-  it('shows no Rezultate section before the first grade', async () => {
+  it('says nothing about grades before the first one', async () => {
     renderHome()
     await homeLoaded()
 
     expect(screen.queryByTestId('latest-grade')).not.toBeInTheDocument()
     expect(screen.queryByText('Nicio notă încă', { exact: false })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Rezultate' })).not.toBeInTheDocument()
   })
 
   it('says nothing when nothing waits for the teacher, instead of a big 0', async () => {
@@ -360,8 +390,8 @@ describe('DashboardPage — student', () => {
 
     const todo = await screen.findByRole('region', { name: 'De făcut' })
     expect(within(todo).getByText('Urmează')).toBeInTheDocument()
-    expect(await screen.findByTestId('home-review')).toHaveTextContent('4 întrebări de recapitulat azi') // the side card
-    expect(screen.queryByText('Recapitularea de azi')).not.toBeInTheDocument()
+    expect(await screen.findByTestId('home-review')).toHaveTextContent('Recapitularea de azi4 întrebări') // a row under it
+    expect(within(todo).getByTestId('home-review')).toBeInTheDocument()
   })
 
   it('says "Totul e la zi" when nothing waits at all, with the streak kept in sight', async () => {

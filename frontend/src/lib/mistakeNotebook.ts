@@ -1,4 +1,4 @@
-import { type MistakeChapterGroup, type MistakeEntry, type MistakeNotebook, type MistakeSourceName } from '@/lib/api'
+import { type MistakeChapterGroup, type MistakeEntry, type MistakeSourceName } from '@/lib/api'
 
 /** 6.1 Caiet de greșeli: the words of the notebook, kept apart from the screens so they can be tested. */
 
@@ -40,13 +40,4 @@ export function studentAnswerOf(entry: MistakeEntry): string | null {
   const pages = entry.photoIds.length === 1 ? '1 pagină' : `${entry.photoIds.length} pagini`
   const points = entry.awardedPoints === null ? '' : `: ${entry.awardedPoints} p din ${entry.points}`
   return entry.photoIds.length > 0 ? `Rezolvarea ta (${pages})${points}` : `Rezolvarea ta${points}`
-}
-
-/** The home card's line: "3 greșeli de lucrat din A3", on the chapter with most still to do; null = nothing open. */
-export function homeMistakesLine(notebook: MistakeNotebook): string | null {
-  if (notebook.open === 0) return null
-  const top = [...notebook.chapters].sort((a, b) => b.open - a.open)[0]
-  if (!top || top.open === 0) return null
-  const count = top.open === 1 ? '1 greșeală' : `${top.open} greșeli`
-  return top.code ? `${count} de lucrat din ${top.code}` : `${count} de lucrat`
 }

@@ -107,7 +107,7 @@ export function FirstRunChecklist({
           </p>
           <div className="flex items-center gap-1">
             <Button variant="ghost" size="sm" onClick={() => setExpanded(true)}>Vezi toți</Button>
-            <Link to={next.to} className={buttonVariants({ size: 'sm' })}>Începe</Link>
+            <Link to={next.to} className={buttonVariants({ size: 'sm', variant: 'outline' })}>Începe</Link>
           </div>
         </CardContent>
       </Card>

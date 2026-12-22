@@ -420,8 +420,6 @@ export const useEnGoal = ({ childId, studentId }: Whose) =>
     queryFn: () => (childId !== undefined ? getChildEnGoal(childId)
       : studentId !== undefined ? getStudentEnGoal(studentId) : getMyEnGoal()),
   }, useAppQueryClient())
-export const useMyLatestDigest = (enabled: boolean) =>
-  useQuery({ queryKey: queryKeys.student.digest(), queryFn: () => getMyLatestDigest(), enabled }, useAppQueryClient())
 
 /** The student's tests page: what is offered, their attempts and homework, and when they arrived (for the clocks). */
 export interface StudentQuizListData {

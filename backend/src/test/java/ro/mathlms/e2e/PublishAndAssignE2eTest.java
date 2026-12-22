@@ -2,6 +2,7 @@ package ro.mathlms.e2e;
 
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
+import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,6 +36,9 @@ class PublishAndAssignE2eTest extends E2eBase {
         // Student: the homework is waiting on the home page
         logout();
         login(STUDENT, PASSWORD);
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[data-testid='assignments']")));
+        // This student also has the other tests' homework: past the first ones the list waits for a click
+        driver.findElements(By.cssSelector("[data-testid='todo-more']")).forEach(WebElement::click);
         wait.until(ExpectedConditions.textToBePresentInElementLocated(By.cssSelector("[data-testid='assignments']"), quizTitle));
         String card = driver.findElement(By.xpath(
                 "//*[@data-testid='assignment-card'][contains(normalize-space(.), '" + quizTitle + "')]")).getText();

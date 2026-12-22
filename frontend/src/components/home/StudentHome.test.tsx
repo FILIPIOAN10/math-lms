@@ -137,20 +137,15 @@ describe('StudentHome and the EN plan', () => {
     const card = await screen.findByTestId('home-all-clear')
     await waitFor(() => expect(card).toHaveTextContent('Pasul următor din planul EN: Exersează G5 · Arii'))
     expect(within(card).getByRole('link', { name: 'Continuă planul' })).toHaveAttribute('href', '/capitole/3/exersare?test=%2Fplan')
-    expect(screen.queryByTestId('home-plan-step')).not.toBeInTheDocument() // said once, not twice
   })
 
-  it('puts the plan after the homework, as a row of "Pentru tine"', async () => {
+  it('leaves the plan for later while homework waits: one next step at a time', async () => {
     api.getMyAssignments.mockResolvedValue([homework(1, 'Fracții')])
     renderHome()
 
-    const todo = await screen.findByRole('region', { name: 'De făcut' })
-    const row = await screen.findByTestId('home-plan-step')
-    expect(row).toHaveTextContent('Planul până la EN')
-    expect(row).toHaveTextContent('Pasul următor: Exersează G5 · Arii')
-    expect(within(row).getByRole('link', { name: 'Continuă' })).toHaveAttribute('href', '/capitole/3/exersare?test=%2Fplan')
-    expect(todo.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.queryByTestId('home-all-clear')).not.toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'De făcut' })).toHaveTextContent('Fracții')
+    await waitFor(() => expect(api.getMyStudyPlan).toHaveBeenCalled())
+    expect(screen.queryByText(/plan/i)).not.toBeInTheDocument()
   })
 
   it('does not work out a plan the student does not have', async () => {

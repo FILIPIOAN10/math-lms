@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type MistakeEntry, type MistakeChapterGroup } from '@/lib/api'
-import { chapterHeading, homeMistakesLine, letterOf, sourceLabel, streakLine, studentAnswerOf } from '@/lib/mistakeNotebook'
+import { chapterHeading, letterOf, sourceLabel, streakLine, studentAnswerOf } from '@/lib/mistakeNotebook'
 
 const entry = (over: Partial<MistakeEntry> = {}): MistakeEntry => ({
   id: 1, itemId: 10, source: 'TEST', quizTitle: 'Test', type: 'SINGLE_CHOICE', statement: 's', image: null, points: 5,
@@ -44,13 +44,5 @@ describe('mistakeNotebook', () => {
     expect(studentAnswerOf(entry({ type: 'OPEN', options: [], selectedOptionId: null, photoIds: [1, 2], awardedPoints: 3 })))
       .toBe('Rezolvarea ta (2 pagini): 3 p din 5')
     expect(studentAnswerOf(entry({ selectedOptionId: null, attemptId: null }))).toBeNull()
-  })
-
-  it('puts the home line on the chapter with most to do', () => {
-    expect(homeMistakesLine({ open: 0, learned: 3, chapters: [] })).toBeNull()
-    expect(homeMistakesLine({
-      open: 5, learned: 0, chapters: [group({ open: 2, code: 'A1', title: 'X' }), group({ open: 3 })],
-    })).toBe('3 greșeli de lucrat din A3')
-    expect(homeMistakesLine({ open: 1, learned: 0, chapters: [group({ open: 1 })] })).toBe('1 greșeală de lucrat din A3')
   })
 })

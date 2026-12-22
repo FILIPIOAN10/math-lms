@@ -29,11 +29,4 @@ describe('UpcomingCalendarCard', () => {
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(container).toBeEmptyDOMElement()
   })
-
-  it('keeps the way to the calendar on the student\'s home when the week is empty', async () => {
-    api.getCalendarEvents.mockResolvedValue([])
-    render(<MemoryRouter><UpcomingCalendarCard always studentId={993} /></MemoryRouter>)
-    expect(await screen.findByText('Nimic în calendar săptămâna asta.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Deschide calendarul' })).toHaveAttribute('href', '/calendar')
-  })
 })
