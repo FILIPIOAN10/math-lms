@@ -517,8 +517,8 @@ de oprire/expirare își termină intrarea. Linkurile vechi „pe rol” (§4a) 
 - Teste: `AdminStudentIntegrationTest`, `AdminStudentPage.test.tsx`
 
 ### Verificare rapidă prin API (ca admin, cu cookie)
-Scrierile (POST/PUT/DELETE, în afară de `/api/auth/**`) cer header-ul `X-XSRF-TOKEN` egal cu cookie-ul
-`XSRF-TOKEN` (CSRF double-submit), altfel 403.
+Scrierile (POST/PUT/DELETE) cer header-ul `X-XSRF-TOKEN` egal cu cookie-ul `XSRF-TOKEN` (CSRF double-submit), altfel 403;
+excepție fac doar pașii de dinaintea autentificării (login, înregistrare, resetare) și `/api/auth/refresh`.
 ```bash
 # login și salvează cookie-urile (inclusiv XSRF-TOKEN)
 curl -s -c /tmp/c.txt -X POST http://localhost:8080/api/auth/login \

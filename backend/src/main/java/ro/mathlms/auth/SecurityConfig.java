@@ -66,8 +66,9 @@ public class SecurityConfig {
 
         // Cookie double-submit CSRF for the browser SPA: the token rides in a JS-readable
         // XSRF-TOKEN cookie and must be echoed as the X-XSRF-TOKEN header on state-changing
-        // requests. The auth/OAuth2/public endpoints are exempt — they are first-contact (no
-        // cookie yet) or gated by their own single-use token.
+        // requests. Exempt are only the ones that cannot carry it: first contact (no cookie yet),
+        // those gated by their own single-use token, and refresh, which the SPA sends bare
+        // (lib/api/client.ts). Signing out is not among them: another site must not do it.
         CsrfTokenRequestAttributeHandler csrfRequestHandler = new CsrfTokenRequestAttributeHandler();
         csrfRequestHandler.setCsrfRequestAttributeName("_csrf");
 
@@ -80,8 +81,9 @@ public class SecurityConfig {
                         // CsrfAuthenticationStrategy would then rotate the token on every request — deleting
                         // the XSRF-TOKEN cookie on each read, so the SPA's next write carried no token (403).
                         .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy())
-                        .ignoringRequestMatchers("/api/auth/**", "/api/public/**",
-                                "/oauth2/**", "/login/**"))
+                        .ignoringRequestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/2fa/verify",
+                                "/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/refresh",
+                                "/api/public/**", "/oauth2/**", "/login/**"))
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // Response hardening (Phase 6.2). The API only returns JSON/images, so the CSP is strict. The SPA's

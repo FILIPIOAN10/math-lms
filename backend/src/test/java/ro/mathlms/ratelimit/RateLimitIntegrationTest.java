@@ -102,7 +102,7 @@ class RateLimitIntegrationTest {
         RequestPostProcessor client = fromNewAddress();
 
         for (int i = 0; i < 12; i++) {
-            mockMvc.perform(post("/api/auth/logout").with(client)).andExpect(status().isNoContent());
+            mockMvc.perform(post("/api/auth/logout").with(client).with(csrf())).andExpect(status().isNoContent());
         }
     }
 }

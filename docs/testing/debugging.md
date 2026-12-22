@@ -22,7 +22,8 @@ docker exec -it mathlms-postgres psql -U mathlms -d mathlms
 ## Note
 
 - CSRF e activ (cookie double-submit): SPA-ul trimite automat `X-XSRF-TOKEN` din `api.ts`; excepții:
-  `/api/auth/**`, `/api/public/**`, `/oauth2/**`, `/login/**`. Un GET autentificat NU trebuie să atingă
+  `register`, `login`, `2fa/verify`, `forgot-password`, `reset-password` și `refresh` din `/api/auth`, plus
+  `/api/public/**`, `/oauth2/**`, `/login/**`. Un GET autentificat NU trebuie să atingă
   cookie-ul `XSRF-TOKEN` (vezi `CsrfTokenLifecycleTest`).
 - Pozele elevilor stau în `backend/uploads/quiz-photos/` (ignorat de git).
 - `open-in-view=false` — accesul lazy la relații (ex. `user.parent`) trebuie făcut în tranzacție

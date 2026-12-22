@@ -38,7 +38,8 @@ import static org.mockito.Mockito.verify;
  * A session's whole life over real HTTP, with the cookies a browser would keep: the refresh token changes at every
  * use and the old one is dead, signing out everywhere (or on one other device) really ends the other device's
  * session, an idle or week-old session is closed by the server, and a password reset link works once, ends every
- * session and never says whether an account exists.
+ * session and never says whether an account exists. Like the SPA, a device echoes its XSRF-TOKEN cookie on a write;
+ * another site cannot, so it signs nobody out.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -115,6 +116,23 @@ class SessionLifecycleIntegrationTest {
         assertThat(phone.get("/api/auth/me").statusCode()).as("its access cookie had not expired").isEqualTo(401);
         assertThat(phone.post("/api/auth/refresh").statusCode()).isEqualTo(401);
         assertThat(signedIn(PASSWORD).get("/api/auth/me").statusCode()).as("signing in again works").isEqualTo(200);
+    }
+
+    @Test
+    void anotherSiteCannotSignAnyoneOut() {
+        Device laptop = signedIn(PASSWORD);
+        Device phone = signedIn(PASSWORD);
+        String phoneSession = redis.opsForValue().get("refresh:token:" + phone.refreshToken());
+
+        laptop.echoesCsrf = false; // the browser sends the cookies along, but another site cannot read one into the header
+        assertThat(laptop.post("/api/auth/logout").statusCode()).isEqualTo(403);
+        assertThat(laptop.post("/api/auth/logout-all").statusCode()).isEqualTo(403);
+        assertThat(laptop.delete("/api/auth/sessions/" + phoneSession).statusCode()).isEqualTo(403);
+        assertThat(laptop.post("/api/auth/activity").statusCode()).isEqualTo(403);
+        assertThat(laptop.post("/api/auth/refresh").statusCode()).as("the SPA renews without the header").isEqualTo(200);
+
+        assertThat(laptop.get("/api/auth/me").statusCode()).isEqualTo(200);
+        assertThat(phone.post("/api/auth/refresh").statusCode()).isEqualTo(200);
     }
 
     @Test
@@ -241,6 +259,7 @@ class SessionLifecycleIntegrationTest {
     private final class Device {
         private final HttpClient http = HttpClient.newHttpClient();
         private final Map<String, String> cookies = new HashMap<>();
+        private boolean echoesCsrf = true;
 
         Device(String refreshToken) {
             if (refreshToken != null) {
@@ -276,6 +295,9 @@ class SessionLifecycleIntegrationTest {
             if (!cookies.isEmpty()) {
                 request.header("Cookie", String.join("; ",
                         cookies.entrySet().stream().map(c -> c.getKey() + "=" + c.getValue()).toList()));
+            }
+            if (echoesCsrf && cookies.containsKey("XSRF-TOKEN")) {
+                request.header("X-XSRF-TOKEN", cookies.get("XSRF-TOKEN"));
             }
             try {
                 HttpResponse<String> response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());

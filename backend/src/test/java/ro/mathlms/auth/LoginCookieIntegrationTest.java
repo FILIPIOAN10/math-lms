@@ -18,6 +18,7 @@ import ro.mathlms.user.UserRepository;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -60,8 +61,8 @@ class LoginCookieIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value(email));
 
-        String cleared = mockMvc.perform(post("/api/auth/logout")).andReturn().getResponse().getHeaders("Set-Cookie")
-                .stream().filter(c -> c.startsWith(JwtCookieSuccessHandler.COOKIE_NAME + "=")).findFirst().orElseThrow();
+        String cleared = mockMvc.perform(post("/api/auth/logout").with(csrf())).andReturn().getResponse()
+                .getHeaders("Set-Cookie").stream().filter(c -> c.startsWith(JwtCookieSuccessHandler.COOKIE_NAME + "=")).findFirst().orElseThrow();
         assertThat(cleared).startsWith(JwtCookieSuccessHandler.COOKIE_NAME + "=;").contains("Max-Age=0", "Secure");
     }
 
@@ -82,13 +83,13 @@ class LoginCookieIntegrationTest {
 
         // The SPA pings while the person works, even when the access cookie has already run out: only the refresh
         // cookie (sent to /api/auth) is needed. The answer tells the SPA when to warn and sign out.
-        mockMvc.perform(post("/api/auth/activity").cookie(session))
+        mockMvc.perform(post("/api/auth/activity").cookie(session).with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.idleTimeoutMinutes").value(60));
 
-        mockMvc.perform(post("/api/auth/activity")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/auth/activity").with(csrf())).andExpect(status().isUnauthorized());
 
-        mockMvc.perform(post("/api/auth/logout").cookie(session)).andExpect(status().isNoContent());
-        mockMvc.perform(post("/api/auth/activity").cookie(session)).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/auth/logout").cookie(session).with(csrf())).andExpect(status().isNoContent());
+        mockMvc.perform(post("/api/auth/activity").cookie(session).with(csrf())).andExpect(status().isUnauthorized());
     }
 }
