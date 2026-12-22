@@ -219,10 +219,10 @@ cd frontend && npm run lint && npm test
 cd tutor    && uv run pytest
 ```
 
-How to run the E2E suite: [`docs/testing/e2e.md`](docs/testing/e2e.md). Three E2E classes need extra server
-switches: the import from photos (`-De2e.aiImport=true`, with the fake reader; CI runs it), and, only on request, the
-AI grading proposal (`-De2e.aiGrading=true`, with the fake grader) and the weekly digest
-email (`-De2e.digest=true`). A manual test script per feature: [`docs/testing/manual.md`](docs/testing/manual.md)
+How to run the E2E suite: [`docs/testing/e2e.md`](docs/testing/e2e.md). Some E2E classes need extra server
+switches: the import from photos (`-De2e.aiImport=true`) and the barem from photos + AI grading proposals
+(`-De2e.aiGrading=true`), both with the fake AI and both run in CI, and, only on request, the weekly digest email
+(`-De2e.digest=true`). A manual test script per feature: [`docs/testing/manual.md`](docs/testing/manual.md)
 (index: [`docs/TESTING.md`](docs/TESTING.md)). The tests added in December 2026 are listed in
 [`TESTE-NOI.md`](TESTE-NOI.md).
 

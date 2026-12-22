@@ -175,6 +175,11 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   AI_PROVIDER=fake`; `.claude/run-backend-e2e.cmd` și CI le au). Două pagini → „Am găsit 4 exerciții.”, răspunsul corect
   marcat, un enunț corectat, o grilă lăsată afară, modificările păstrate după reîncărcare, „Creează testul (3 întrebări)” →
   ciornă cu răspunsul și desenele ei, iar citirea duce la „Testul creat”. **Nu-l porni pe un backend cu Gemini**: costă.
+- Baremul din poze: `AiBaremE2eTest` (2 teste, **cer** `-De2e.aiGrading=true` și `AI_GRADING_ENABLED=true
+  AI_GRADING_PROVIDER=fake`; al doilea și `-De2e.aiImport=true`; `.claude/run-backend-e2e.cmd` și CI le au). Baremul unui
+  test întreg: grila fără răspuns primește b), o cerință e corectată, o întrebare debifată rămâne neatinsă, iar până la
+  „Aplică baremul” testul nu se schimbă. Baremul unei singure probleme, încadrat în timpul unui import, ajunge în testul
+  creat. **Nu-l porni pe un backend cu Gemini**: costă.
 - Nu are E2E rezumatul săptămânal (`/saptamana`, `/parent/children/<id>/saptamana`, `/dezabonare`): rezumatul îl face
   doar jobul de luni, ora 8 (`NOTIFY_WEEKLY_DIGEST=true`), iar linkul de dezabonare e doar în emailul lui, deci un test
   ar avea nevoie de un declanșator pe care aplicația nu-l are. Le acoperă testele de integrare (`WeeklyDigest*Test`).
