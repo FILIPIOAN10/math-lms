@@ -1,82 +1,53 @@
 package ro.mathlms.gdpr;
 
-import ro.mathlms.storage.StorageProperties;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
+import ro.mathlms.audit.AuditLog;
 import ro.mathlms.auth.EmailService;
-import ro.mathlms.auth.RefreshTokenService;
 import ro.mathlms.auth.TokenPurpose;
 import ro.mathlms.auth.VerificationTokenService;
-import ro.mathlms.content.EnrollmentRepository;
+import ro.mathlms.common.ErasureStep;
 import ro.mathlms.content.SchoolClassRepository;
-import ro.mathlms.invite.InviteLinkRepository;
-import ro.mathlms.quiz.ItemResponseRepository;
-import ro.mathlms.quiz.QuizAttemptRepository;
 import ro.mathlms.quiz.QuizRepository;
-import ro.mathlms.quiz.ResponsePhotoRepository;
-import ro.mathlms.storage.FileService;
 import ro.mathlms.user.AccountStatus;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 
-import org.mockito.ArgumentCaptor;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-
-import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * Who may erase themselves (the last admin may not; staff hand over their classes first) and how the photo files go
- * (listed in the erasure's transaction for GdprFileDeletionJob). Plain mocks: the rules depend on counts a shared test database cannot pin down.
+ * Who may erase themselves (the last admin may not; staff hand over their classes first), how the modules' steps run and
+ * how the files they name go (listed in the erasure's transaction for GdprFileDeletionJob). Plain mocks: the rules depend
+ * on counts a shared test database cannot pin down. What each step deletes is tested with its module.
  */
 class GdprErasureRulesTest {
 
     private final UserRepository users = mock(UserRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final VerificationTokenService tokens = mock(VerificationTokenService.class);
-    private final ResponsePhotoRepository photos = mock(ResponsePhotoRepository.class);
-    private final FileService files = mock(FileService.class);
     private final SchoolClassRepository classes = mock(SchoolClassRepository.class);
     private final QuizRepository quizzes = mock(QuizRepository.class);
-    private final InviteLinkRepository links = mock(InviteLinkRepository.class);
-    private final ro.mathlms.messaging.ConversationRepository conversations = mock(ro.mathlms.messaging.ConversationRepository.class);
-    private final ro.mathlms.messaging.MessageRepository messages = mock(ro.mathlms.messaging.MessageRepository.class);
     private final NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
-    private final ro.mathlms.review.ChapterPracticeLog practiceLog = mock(ro.mathlms.review.ChapterPracticeLog.class);
 
-    private final GdprErasureService service = new GdprErasureService(users, encoder, tokens, mock(EmailService.class),
-            mock(EnrollmentRepository.class), mock(ItemResponseRepository.class), photos,
-            mock(QuizAttemptRepository.class), files, mock(RefreshTokenService.class), new StorageProperties("quiz-photos", null, null, "uploads/messages"),
-            links, Clock.systemUTC(), classes, quizzes, mock(GdprExportRepository.class),
-            mock(ro.mathlms.auth.TotpRecoveryCodeRepository.class), mock(ro.mathlms.tutor.StudentTutorService.class),
-            mock(ro.mathlms.audit.AuditLog.class), mock(ro.mathlms.studyplan.EnGoalService.class),
-            mock(ro.mathlms.push.PushSubscriptionRepository.class), mock(ro.mathlms.push.NotificationPreferenceRepository.class),
-            conversations, messages,
-            mock(ro.mathlms.formulas.FormulaSheetService.class), mock(ro.mathlms.mistakes.MistakeNotebookService.class),
-            jdbc, practiceLog);
+    private final GdprErasureService service = service(List.of());
 
-    @AfterEach
-    void clearSynchronization() {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.clearSynchronization();
-        }
+    private GdprErasureService service(List<ErasureStep> steps) {
+        return new GdprErasureService(users, encoder, tokens, mock(EmailService.class), classes, quizzes,
+                mock(GdprExportRepository.class), mock(AuditLog.class), jdbc, steps);
     }
 
     private User account(long id, Role role) {
@@ -122,57 +93,35 @@ class GdprErasureRulesTest {
                 .isInstanceOf(ErasureNotAllowedException.class);
     }
 
-    /** The photo files to delete, as the erasure lists them for GdprFileDeletionJob: folder -> file names. */
-    private List<String> listedForDeletion(String folder) {
-        ArgumentCaptor<MapSqlParameterSource> params = ArgumentCaptor.forClass(MapSqlParameterSource.class);
-        verify(jdbc, atLeast(0)).update(org.mockito.ArgumentMatchers.startsWith("INSERT INTO gdpr_file_deletion"),
-                params.capture());
-        return params.getAllValues().stream().filter(p -> folder.equals(p.getValue("path")))
-                .map(p -> (String) p.getValue("name")).toList();
-    }
-
     @Test
-    void photoFilesAreListedForDeletionInTheErasureTransactionNotDeletedThere() throws Exception {
+    void theStepsRunInOrderWithTheAccountAsItWasAndBeforeItIsAnonymised() {
         User student = account(4, Role.STUDENT);
         when(tokens.verify("t", TokenPurpose.ERASE_ACCOUNT)).thenReturn(student.getEmail());
-        when(photos.findImageKeysByStudentId(4L)).thenReturn(List.of("a.jpg", "b.jpg"));
-        when(links.findOpenForStudent(anyLong(), org.mockito.ArgumentMatchers.any())).thenReturn(List.of());
+        List<String> ran = new ArrayList<>();
+        ErasureStep first = erasure -> ran.add("first " + erasure.fullName() + " " + erasure.email() + " "
+                + student.isErased());
+        ErasureStep second = erasure -> ran.add("second " + erasure.userId());
 
-        service.confirmErasure("t");
+        service(List.of(first, second)).confirmErasure("t");
+
+        assertThat(ran).containsExactly("first Nume u4@scoala.ro false", "second 4");
+        assertThat(student.isErased()).isTrue();
+        verify(users).save(student);
+    }
+
+    @Test
+    void theFilesAStepNamesAreListedForDeletionInTheErasureTransaction() {
+        User student = account(4, Role.STUDENT);
+        when(tokens.verify("t", TokenPurpose.ERASE_ACCOUNT)).thenReturn(student.getEmail());
+
+        service(List.of(erasure -> erasure.deleteFilesAfterCommit("quiz-photos", List.of("a.jpg", "b.jpg"))))
+                .confirmErasure("t");
 
         // a rollback takes the list back with the erasure; after the commit GdprFileDeletionJob deletes them
-        assertThat(listedForDeletion("quiz-photos")).containsExactly("a.jpg", "b.jpg");
-        verify(files, never()).deleteImage(anyString(), anyString());
-    }
-
-    @Test
-    void thePracticeAnswersKeptForThePlanGoWithTheStudent() throws Exception {
-        User student = account(5, Role.STUDENT);
-        when(tokens.verify("t", TokenPurpose.ERASE_ACCOUNT)).thenReturn(student.getEmail());
-        when(links.findOpenForStudent(anyLong(), org.mockito.ArgumentMatchers.any())).thenReturn(List.of());
-
-        service.confirmErasure("t");
-
-        verify(practiceLog).eraseStudent(5L); // V121: kept a few hours, but an erasure does not wait for the purge
-    }
-
-    @Test
-    void messagePicturesAreDeletedFromTheMessageFolderAfterTheCommit() throws Exception {
-        User student = account(6, Role.STUDENT);
-        when(tokens.verify("t", TokenPurpose.ERASE_ACCOUNT)).thenReturn(student.getEmail());
-        when(links.findOpenForStudent(anyLong(), org.mockito.ArgumentMatchers.any())).thenReturn(List.of());
-        ro.mathlms.messaging.Conversation conversation = new ro.mathlms.messaging.Conversation(
-                2L, 6L, 6L, null, null, null, java.time.Instant.now());
-        org.springframework.test.util.ReflectionTestUtils.setField(conversation, "id", 40L);
-        ro.mathlms.messaging.Message message = new ro.mathlms.messaging.Message(40L, 6L, "uite", java.time.Instant.now());
-        message.setImages(new String[] {"poza.jpg"});
-        when(conversations.findAllByParticipantOrSubjectStudent(6L)).thenReturn(List.of(conversation));
-        when(messages.findAllByConversationIdInOrderByCreatedAtAscIdAsc(List.of(40L))).thenReturn(List.of(message));
-
-        service.confirmErasure("t");
-
-        assertThat(listedForDeletion("uploads/messages")).containsExactly("poza.jpg");
-        assertThat(listedForDeletion("quiz-photos")).isEmpty();
-        verify(files, never()).deleteImage(anyString(), anyString());
+        ArgumentCaptor<MapSqlParameterSource> params = ArgumentCaptor.forClass(MapSqlParameterSource.class);
+        verify(jdbc, org.mockito.Mockito.times(2)).update(
+                org.mockito.ArgumentMatchers.startsWith("INSERT INTO gdpr_file_deletion"), params.capture());
+        assertThat(params.getAllValues()).extracting(p -> p.getValue("path") + "/" + p.getValue("name"))
+                .containsExactly("quiz-photos/a.jpg", "quiz-photos/b.jpg");
     }
 }
