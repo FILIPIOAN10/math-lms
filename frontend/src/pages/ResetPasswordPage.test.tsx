@@ -44,6 +44,14 @@ describe('ResetPasswordPage', () => {
     expect(api.resetPassword).not.toHaveBeenCalled()
   })
 
+  it('says when the password is too long, not that the link is bad', async () => {
+    renderPage()
+    await fill('ș'.repeat(40))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Parola aleasă e prea lungă')
+    expect(api.resetPassword).not.toHaveBeenCalled()
+  })
+
   it('says the link expired on a 400, and lets the student try again', async () => {
     api.resetPassword.mockRejectedValueOnce(new ApiError(400, 'bad token'))
     renderPage()

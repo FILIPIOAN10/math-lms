@@ -16,12 +16,12 @@ function renderAt(url: string) {
   )
 }
 
-async function fillAndSubmit(name = 'Ana Pop', email = 'ana@scoala.ro') {
+async function fillAndSubmit(name = 'Ana Pop', email = 'ana@scoala.ro', password = 'parola123') {
   const user = userEvent.setup()
   await user.type(screen.getByLabelText('Nume complet'), name)
   await user.type(screen.getByLabelText('Email'), email)
-  await user.type(screen.getByLabelText('Parolă'), 'parola123')
-  await user.type(screen.getByLabelText('Confirmă parola'), 'parola123')
+  await user.type(screen.getByLabelText('Parolă'), password)
+  await user.type(screen.getByLabelText('Confirmă parola'), password)
   await user.click(screen.getByRole('button', { name: 'Creează contul' }))
 }
 
@@ -89,14 +89,15 @@ describe('RegisterPage', () => {
   })
 
   it.each([
-    ['a mistyped email', 'Ana Pop', 'ana.scoala.ro', 'Adresa de email nu e corectă'],
-    ['a name of spaces', '  ', 'ana@scoala.ro', 'Scrie-ți numele complet'],
-  ])('says what is wrong with %s, without sending it', async (_, name, email, message) => {
+    ['a mistyped email', 'Ana Pop', 'ana.scoala.ro', undefined, 'Adresa de email nu e corectă'],
+    ['a name of spaces', '  ', 'ana@scoala.ro', undefined, 'Scrie-ți numele complet'],
+    ['a password over 72 bytes', 'Ana Pop', 'ana@scoala.ro', 'ș'.repeat(40), 'Parola aleasă e prea lungă'],
+  ])('says what is wrong with %s, without sending it', async (_, name, email, password, message) => {
     api.previewInvite.mockResolvedValue({ role: 'STUDENT', className: 'Clasa a 8-a', direct: true })
     renderAt('/register?token=codClasa')
     await screen.findByTestId('invite-headline')
 
-    await fillAndSubmit(name, email)
+    await fillAndSubmit(name, email, password)
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
     expect(api.register).not.toHaveBeenCalled()

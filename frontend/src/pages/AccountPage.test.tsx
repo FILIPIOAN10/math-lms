@@ -167,6 +167,19 @@ describe('AccountPage', () => {
       expect(api.changePassword).not.toHaveBeenCalled()
     })
 
+    it('says when the new password is too long before asking the server', async () => {
+      renderPage()
+      const box = await section('Parola')
+
+      await userEvent.type(within(box).getByLabelText('Parola actuală'), 'parola-veche')
+      await userEvent.type(within(box).getByLabelText('Parola nouă'), 'ș'.repeat(40))
+      await userEvent.type(within(box).getByLabelText('Repetă parola nouă'), 'ș'.repeat(40))
+      await userEvent.click(within(box).getByRole('button', { name: 'Schimbă parola' }))
+
+      expect(await within(box).findByRole('alert')).toHaveTextContent('Parola aleasă e prea lungă')
+      expect(api.changePassword).not.toHaveBeenCalled()
+    })
+
     it("shows the server's reason when the current password is wrong", async () => {
       api.changePassword.mockRejectedValue(new ApiError(400, 'Parola actuală nu e corectă.'))
       renderPage()

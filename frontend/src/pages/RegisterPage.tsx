@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/PasswordInput'
 import { Label } from '@/components/ui/label'
 import { ApiError, previewInvite, register, type InvitePreview } from '@/lib/api'
+import { isPasswordTooLong, PASSWORD_TOO_LONG } from '@/lib/password'
 import { usePageTitle } from '@/lib/usePageTitle'
 
 /** Turns a failed registration into a message safe to show the user. */
@@ -120,6 +121,10 @@ function RegisterForm({ inviteToken, preview }: { inviteToken: string; preview: 
     }
     if (password.length < 8) {
       setError('Parola trebuie să aibă cel puțin 8 caractere.')
+      return
+    }
+    if (isPasswordTooLong(password)) {
+      setError(PASSWORD_TOO_LONG)
       return
     }
     if (password !== confirm) {

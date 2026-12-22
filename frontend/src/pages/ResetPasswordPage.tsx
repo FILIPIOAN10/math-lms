@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { PasswordInput } from '@/components/PasswordInput'
 import { Label } from '@/components/ui/label'
 import { ApiError, resetPassword } from '@/lib/api'
+import { isPasswordTooLong, PASSWORD_TOO_LONG } from '@/lib/password'
 import { usePageTitle } from '@/lib/usePageTitle'
 
 /** Turns a failed reset into a message safe to show the user. */
@@ -70,6 +71,10 @@ function ResetForm({ token }: { token: string }) {
 
     if (newPassword.length < 8) {
       setError('Parola trebuie să aibă cel puțin 8 caractere.')
+      return
+    }
+    if (isPasswordTooLong(newPassword)) {
+      setError(PASSWORD_TOO_LONG)
       return
     }
     if (newPassword !== confirm) {

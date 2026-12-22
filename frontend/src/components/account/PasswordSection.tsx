@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { HomeSection } from '@/components/home/HomeBits'
 import { changePassword, type Account } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { isPasswordTooLong, PASSWORD_TOO_LONG } from '@/lib/password'
 import { Field, okText } from './Field'
 
 export function PasswordSection({ account, onChanged }: { account: Account; onChanged: () => void }) {
@@ -20,6 +21,10 @@ export function PasswordSection({ account, onChanged }: { account: Account; onCh
     setDone(false)
     if (next.length < 8) {
       setError('Parola nouă trebuie să aibă cel puțin 8 caractere.')
+      return
+    }
+    if (isPasswordTooLong(next)) {
+      setError(PASSWORD_TOO_LONG)
       return
     }
     if (next !== repeat) {

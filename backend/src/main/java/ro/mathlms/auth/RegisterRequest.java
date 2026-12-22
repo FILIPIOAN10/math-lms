@@ -20,6 +20,7 @@ public record RegisterRequest(
 
         @NotBlank
         @Size(min = 8, message = "Password must be at least 8 characters")
+        @FitsBcrypt
         String password,
 
         @NotBlank

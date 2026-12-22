@@ -172,6 +172,17 @@ class SessionLifecycleIntegrationTest {
     }
 
     @Test
+    void aPasswordTooLongForBcryptIsRefusedAndTheLinkStillWorks() {
+        String token = resetTokenFor(email);
+
+        assertThat(reset(token, "ș".repeat(40)).statusCode()).as("80 bytes").isEqualTo(400);
+
+        String longest = "ș".repeat(36);
+        assertThat(reset(token, longest).statusCode()).as("72 bytes, the most BCrypt takes").isEqualTo(204);
+        assertThat(login(longest).statusCode()).isEqualTo(200);
+    }
+
+    @Test
     void aResetTokenThatWasTamperedWithOrMeantForSomethingElseIsRefused() {
         String token = resetTokenFor(email);
         // The payload's last character changed: the signature no longer fits
