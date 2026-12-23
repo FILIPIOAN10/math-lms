@@ -281,7 +281,7 @@ class QuizAttemptPracticeServiceTest {
         attempt.completePractice();
         when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
         when(itemRepository.findByQuizIdOrderByPosition(10L)).thenReturn(List.of(choiceItem));
-        when(optionRepository.findByItemIdOrderByPosition(100L)).thenReturn(List.of(right, wrong));
+        when(optionRepository.findByItemIdInOrderByItemIdAscPositionAsc(List.of(100L))).thenReturn(List.of(right, wrong));
         when(responseRepository.findByAttemptId(50L)).thenReturn(List.of());
 
         AttemptResultViewDto view = service.getResult(50L, EMAIL);

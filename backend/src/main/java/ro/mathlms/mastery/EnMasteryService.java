@@ -139,8 +139,11 @@ public class EnMasteryService {
      */
     @Transactional(readOnly = true)
     public Map<Long, List<EnChapterMasteryDto>> forStudents(List<User> students) {
-        Map<Long, Map<Long, Tally>> tallies = MasteryCalculator.latestPerQuestion(
-                answersOf(students.stream().map(User::getId).toList()));
+        return levels(students, answersOf(students.stream().map(User::getId).toList()));
+    }
+
+    private Map<Long, List<EnChapterMasteryDto>> levels(List<User> students, List<Answer> answers) {
+        Map<Long, Map<Long, Tally>> tallies = MasteryCalculator.latestPerQuestion(answers);
         Set<Long> ready = chapterService.readyIds();
         List<EnChapter> chapters = chapterRepository.findAllByOrderByPositionAscIdAsc();
         Map<Long, List<EnChapterMasteryDto>> result = new HashMap<>();
@@ -169,10 +172,11 @@ public class EnMasteryService {
      */
     @Transactional(readOnly = true)
     public List<WeakSpotDto> weakSpots(User student) {
-        Map<Long, Double> gains = EnPredictionCalculator.gainPerChapter(forStudent(student), examPoints()).stream()
+        List<Answer> answers = answersOf(List.of(student.getId())); // the levels and the ranking share one read
+        Map<Long, Double> gains = EnPredictionCalculator
+                .gainPerChapter(levels(List.of(student), answers).get(student.getId()), examPoints()).stream()
                 .collect(Collectors.toMap(EnPrediction.Gain::chapterId, EnPrediction.Gain::gradeGain, (a, b) -> a));
-        List<WeakSpots.Spot> spots = WeakSpots.rank(answersOf(List.of(student.getId())), sureWrong(student), gains,
-                clock.instant());
+        List<WeakSpots.Spot> spots = WeakSpots.rank(answers, sureWrong(student), gains, clock.instant());
         if (spots.isEmpty()) {
             return List.of();
         }

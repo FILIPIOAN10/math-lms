@@ -133,6 +133,7 @@ final class StudentQuizViews {
         Map<Long, Integer> hintCounts = attempt.getMode() == AttemptMode.PRACTICE
                 ? hintCounts(attempt.getQuiz().getId()) : Map.of();
         Map<Long, List<QuizItemPart>> partsByItem = partsOf(items);
+        Map<Long, List<QuizOption>> optionsByItem = optionsOf(items);
         EnChapterLinks.Resolved links = enChapterLinks.resolve(items);
         Set<Long> withExercises = chaptersWithExercises(attempt.getQuiz(), items);
         Set<Long> asked = explanationRequests == null ? Set.of() : explanationRequests.askedBy(attempt.getStudent().getId(),
@@ -150,7 +151,7 @@ final class StudentQuizViews {
             boolean photoUploaded = false;
             if (item.getType() == QuizItemType.SINGLE_CHOICE) {
                 List<QuizOption> options = AttemptOrder.options(attempt, item.getId(),
-                        optionRepository.findByItemIdOrderByPosition(item.getId()));
+                        optionsByItem.getOrDefault(item.getId(), List.of()));
                 QuizOption correctOption = options.stream().filter(QuizOption::isCorrect).findFirst().orElse(null);
                 if (correctOption != null) {
                     correctText = correctOption.getText();
@@ -233,7 +234,7 @@ final class StudentQuizViews {
     }
 
     /** The options of each item of a quiz, by item id, in one query. */
-    private Map<Long, List<QuizOption>> optionsOf(List<QuizItem> items) {
+    Map<Long, List<QuizOption>> optionsOf(List<QuizItem> items) {
         if (items.isEmpty()) {
             return Map.of();
         }

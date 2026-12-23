@@ -360,7 +360,7 @@ class MessagingIntegrationTest {
                     teacher.getId(), student.getId(), student.getId(), null, null, "Tema " + i, base.plusSeconds(i)));
             long unread = i % 3;
             for (int m = 0; m < unread; m++) {
-                messageRepository.save(new Message(c.getId(), student.getId(), "Mesaj " + m, base.plusSeconds(i)));
+                messageRepository.save(new Message(c.getId(), student.getId(), "Mesaj " + m + " de la " + i, base.plusSeconds(i)));
             }
             if (enrolled) {
                 readable.add(0, c.getId()); // newest first
@@ -382,6 +382,11 @@ class MessagingIntegrationTest {
         assertThat(first.size()).isEqualTo(30);
         assertThat(seen).containsExactlyElementsOf(readable);
         assertThat(third.size()).isZero();
+        // each row shows its own newest message; the menu's number counts only what the teacher can still open
+        assertThat(first.get(0).get("preview").asString()).isEmpty(); // no. 39: nobody wrote yet
+        assertThat(first.get(3).get("preview").asString()).isEqualTo("Mesaj 1 de la 35"); // of two sent at once
+        assertThat(json(mockMvc.perform(get("/api/messages/unread-count").with(as(teacher)))).get("count").asLong())
+                .isEqualTo(expectedUnread.values().stream().mapToLong(Long::longValue).sum());
 
         JsonNode unreadOnly = json(mockMvc.perform(get("/api/messages/conversations?filter=unread").with(as(teacher)))
                 .andExpect(status().isOk()));

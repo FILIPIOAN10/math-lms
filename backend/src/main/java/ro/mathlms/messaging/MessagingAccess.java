@@ -17,6 +17,9 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.Collection;
+import java.util.List;
+import java.util.stream.Stream;
 
 import static ro.mathlms.messaging.MessagingDtos.ConversationStartRequest;
 
@@ -92,6 +95,19 @@ public class MessagingAccess {
         }
         if (isTeacher(actor.getRole()) && other.getRole() == Role.PARENT && !teacher.isMessagesFromParents()) notFound();
         return new Target(teacherId, otherId, studentId, attemptId, itemId, request.subject());
+    }
+
+    /**
+     * Before {@link #requireCanRead} on many conversations in one transaction: loads in three queries the people, papers
+     * and questions it looks up for each. Only saves queries; the rules are all there.
+     */
+    public void preload(Collection<Conversation> conversations) {
+        if (conversations.isEmpty()) return;
+        users.findAllById(conversations.stream().flatMap(c -> Stream.of(c.getTeacherId(), c.getOtherId())).distinct().toList());
+        List<Conversation> onPapers = conversations.stream().filter(c -> c.getAttemptId() != null).toList();
+        if (onPapers.isEmpty()) return;
+        attempts.findAllById(onPapers.stream().map(Conversation::getAttemptId).distinct().toList());
+        items.findAllById(onPapers.stream().map(Conversation::getItemId).distinct().toList());
     }
 
     public void requireCanRead(User actor, Conversation conversation) {

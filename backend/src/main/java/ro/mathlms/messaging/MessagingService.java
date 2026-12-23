@@ -2,6 +2,7 @@ package ro.mathlms.messaging;
 
 import ro.mathlms.storage.StorageProperties;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,11 +32,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static ro.mathlms.messaging.MessagingDtos.*;
 
@@ -167,20 +169,21 @@ public class MessagingService {
         while (selected.size() < PAGE_SIZE) {
             List<Conversation> candidates = conversations.findInboxCandidates(actor.getId(), isTeacher(actor.getRole()),
                     normalized, Instant.EPOCH, PageRequest.of(batch++, PAGE_SIZE));
-            for (Conversation c : candidates) {
-                try { access.requireCanRead(actor, c); } catch (ResponseStatusException e) { continue; }
+            for (Conversation c : readable(actor, candidates)) {
                 if (remainingSkip > 0) remainingSkip--;
                 else if (selected.size() < PAGE_SIZE) selected.add(c);
             }
             if (candidates.size() < PAGE_SIZE) break;
         }
-        if (selected.isEmpty()) return List.of();
-        Map<Long, Long> unread = new HashMap<>();
-        for (MessageRepository.UnreadTotal total : messages.countUnreadForPage(
-                selected.stream().map(Conversation::getId).toList(), actor.getId(), Instant.EPOCH)) {
-            unread.put(total.getConversationId(), total.getTotal());
-        }
-        return selected.stream().map(c -> summary(actor, c, unread.getOrDefault(c.getId(), 0L))).toList();
+        return summaries(actor, selected);
+    }
+
+    /** Those the actor may still read, in the same order: a student who left the class takes theirs out of the list. */
+    private List<Conversation> readable(User actor, List<Conversation> candidates) {
+        access.preload(candidates);
+        return candidates.stream().filter(c -> {
+            try { access.requireCanRead(actor, c); return true; } catch (ResponseStatusException e) { return false; }
+        }).toList();
     }
 
     @Transactional(readOnly = true)
@@ -311,16 +314,13 @@ public class MessagingService {
         conversation.resolve(clock.instant());
     }
 
+    /** The menu's number, asked for again and again by every open page: only conversations with something unread are read. */
     @Transactional(readOnly = true)
     public long unreadCount(String email) {
         User actor = requireUser(email);
-        List<Conversation> list = isTeacher(actor.getRole())
-                ? conversations.findAllByTeacherIdOrderByLastMessageAtDescIdDesc(actor.getId())
-                : conversations.findAllByOtherIdOrderByLastMessageAtDescIdDesc(actor.getId());
-        return list.stream().mapToLong(c -> {
-            try { access.requireCanRead(actor, c); return unreadCountFor(actor, c); }
-            catch (ResponseStatusException e) { return 0; }
-        }).sum();
+        List<Conversation> unread = conversations.findInboxCandidates(actor.getId(), isTeacher(actor.getRole()),
+                "unread", Instant.EPOCH, Pageable.unpaged());
+        return unreadTotals(actor, readable(actor, unread)).values().stream().mapToLong(Long::longValue).sum();
     }
 
     @Transactional(readOnly = true)
@@ -334,13 +334,27 @@ public class MessagingService {
     }
 
     private ConversationDto summary(User actor, Conversation conversation) {
-        return summary(actor, conversation, unreadCountFor(actor, conversation));
+        return summaries(actor, List.of(conversation)).getFirst();
     }
 
-    private ConversationDto summary(User actor, Conversation conversation, long unread) {
+    private List<ConversationDto> summaries(User actor, List<Conversation> shown) {
+        if (shown.isEmpty()) return List.of();
+        Map<Long, Long> unread = unreadTotals(actor, shown);
+        Map<Long, Message> latest = messages.findLatestOfEach(shown.stream().map(Conversation::getId).toList()).stream()
+                .collect(Collectors.toMap(Message::getConversationId, Function.identity()));
+        return shown.stream().map(c -> summary(actor, c, unread.getOrDefault(c.getId(), 0L), latest.get(c.getId()))).toList();
+    }
+
+    /** Conversation id -> the messages the actor has not read in it; one with none is missing. */
+    private Map<Long, Long> unreadTotals(User actor, List<Conversation> of) {
+        if (of.isEmpty()) return Map.of();
+        return messages.countUnread(of.stream().map(Conversation::getId).toList(), actor.getId(), Instant.EPOCH).stream()
+                .collect(Collectors.toMap(MessageRepository.UnreadTotal::getConversationId, MessageRepository.UnreadTotal::getTotal));
+    }
+
+    private ConversationDto summary(User actor, Conversation conversation, long unread, Message latest) {
         Long contactId = actor.getId().equals(conversation.getTeacherId()) ? conversation.getOtherId() : conversation.getTeacherId();
         User contact = users.findById(contactId).orElse(null);
-        Message latest = messages.findFirstByConversationIdOrderByCreatedAtDescIdDesc(conversation.getId()).orElse(null);
         String text = latest == null ? "" : latest.getDeletedAt() == null ? preview(latest.getBody()) : "Mesaj șters";
         String questionText = conversation.getItemId() == null ? null : quizItems.findById(conversation.getItemId())
                 .map(ro.mathlms.quiz.QuizItem::getStatement).orElse(null);
@@ -351,12 +365,6 @@ public class MessagingService {
                 conversation.getStudentId(), conversation.getAttemptId(), conversation.getItemId(), conversation.getSubject(),
                 conversation.getResolvedAt(), conversation.getLastMessageAt(), contact == null ? "—" : contact.getFullName(),
                 text, unread, conversation.getResolvedAt() != null, questionText, questionPoints, officeNote);
-    }
-
-    private long unreadCountFor(User actor, Conversation conversation) {
-        Instant after = reads.findByConversationIdAndUserId(conversation.getId(), actor.getId())
-                .map(ConversationRead::getLastReadAt).orElse(Instant.EPOCH);
-        return messages.countUnread(conversation.getId(), actor.getId(), after);
     }
 
     private Conversation requireConversation(Long id) {

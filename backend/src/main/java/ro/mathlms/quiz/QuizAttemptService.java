@@ -672,6 +672,11 @@ public class QuizAttemptService {
         return views.partsOf(items);
     }
 
+    /** The options of each item of a quiz, by item id, in one query. */
+    Map<Long, List<QuizOption>> optionsOf(List<QuizItem> items) {
+        return views.optionsOf(items);
+    }
+
     /**
      * Everything that follows an attempt becoming GRADED, inside the grading transaction: the cached progress
      * and statistics are dropped (after the commit) and the "result is ready" emails are queued in the outbox

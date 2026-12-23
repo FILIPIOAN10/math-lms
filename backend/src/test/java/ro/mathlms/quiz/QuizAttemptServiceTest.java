@@ -58,7 +58,7 @@ class QuizAttemptServiceTest {
             enrollmentRepository, cacheEvictor, resultNotifier, fileService, auditLog, java.time.Clock.systemUTC(),
             new StorageProperties("uploads/quiz-photos", null, null, null), mock(QuizItemPartRepository.class), NoEnChapterLinks.create());
     private final AttemptGradingService grading = new AttemptGradingService(attemptRepository, itemRepository,
-            optionRepository, mock(QuizItemPartRepository.class), responseRepository, auditLog, service);
+            mock(QuizItemPartRepository.class), responseRepository, auditLog, service);
 
     private static final String EMAIL = "elev@scoala.ro";
 
@@ -862,7 +862,7 @@ class QuizAttemptServiceTest {
         when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
         when(itemRepository.findByQuizIdOrderByPosition(10L)).thenReturn(List.of(grila, deschis));
         when(responseRepository.findByAttemptId(50L)).thenReturn(List.of(r1));
-        when(optionRepository.findByItemIdOrderByPosition(100L)).thenReturn(List.of(correct));
+        when(optionRepository.findByItemIdInOrderByItemIdAscPositionAsc(List.of(100L, 101L))).thenReturn(List.of(correct));
 
         AttemptResultViewDto view = service.getResult(50L, EMAIL);
 
@@ -906,7 +906,7 @@ class QuizAttemptServiceTest {
         when(attemptRepository.findById(60L)).thenReturn(Optional.of(attempt));
         when(itemRepository.findByQuizIdOrderByPosition(10L)).thenReturn(items);
         when(responseRepository.findByAttemptId(60L)).thenReturn(List.of(response));
-        when(optionRepository.findByItemIdOrderByPosition(1L)).thenReturn(teacherOptions);
+        when(optionRepository.findByItemIdInOrderByItemIdAscPositionAsc(any())).thenReturn(teacherOptions);
 
         AttemptResultViewDto view = service.getResult(60L, EMAIL);
 
@@ -1134,7 +1134,7 @@ class QuizAttemptServiceTest {
         when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
         when(itemRepository.findByQuizIdOrderByPosition(10L)).thenReturn(List.of(grila, deschis));
         when(responseRepository.findByAttemptId(50L)).thenReturn(List.of(r1, r2));
-        when(optionRepository.findByItemIdOrderByPosition(100L)).thenReturn(List.of(wrong, right));
+        when(optionRepository.findByItemIdInOrderByItemIdAscPositionAsc(List.of(100L, 101L))).thenReturn(List.of(wrong, right));
 
         AdminAttemptDetailDto detail = grading.getAttemptForGrading(50L);
 
@@ -1179,9 +1179,8 @@ class QuizAttemptServiceTest {
         when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
         when(itemRepository.findByQuizIdOrderByPosition(10L)).thenReturn(List.of(asked, explained, good));
         when(responseRepository.findByAttemptId(50L)).thenReturn(List.of(r1, r2, r3));
-        when(optionRepository.findByItemIdOrderByPosition(100L)).thenReturn(List.of(wrongAsked, rightAsked));
-        when(optionRepository.findByItemIdOrderByPosition(102L)).thenReturn(List.of(wrongExplained, rightExplained));
-        when(optionRepository.findByItemIdOrderByPosition(103L)).thenReturn(List.of(rightGood));
+        when(optionRepository.findByItemIdInOrderByItemIdAscPositionAsc(List.of(100L, 102L, 103L)))
+                .thenReturn(List.of(wrongAsked, rightAsked, wrongExplained, rightExplained, rightGood));
         when(requests.countsForQuiz(10L)).thenReturn(java.util.Map.of(1000L, 2));
         when(lessons.ofId(any(), any())).thenReturn(Optional.empty());
 

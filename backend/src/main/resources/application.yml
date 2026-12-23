@@ -22,6 +22,8 @@ spring:
     properties:
       hibernate:
         format_sql: true
+        # A list whose rows each touch a lazy test, class or question loads up to 50 of those in one query, not one each
+        default_batch_fetch_size: 50
 
   flyway:
     enabled: true

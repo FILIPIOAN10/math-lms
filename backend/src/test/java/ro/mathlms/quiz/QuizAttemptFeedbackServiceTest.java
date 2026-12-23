@@ -48,7 +48,7 @@ class QuizAttemptFeedbackServiceTest {
             mock(EnrollmentRepository.class), mock(AfterCommitCacheEvictor.class), mock(ResultNotifier.class),
             mock(FileService.class), mock(AuditLog.class), Clock.systemUTC(), new StorageProperties("uploads/quiz-photos", null, null, null), mock(QuizItemPartRepository.class), NoEnChapterLinks.create());
     private final AttemptGradingService grading = new AttemptGradingService(attemptRepository, itemRepository,
-            optionRepository, mock(QuizItemPartRepository.class), responseRepository, mock(AuditLog.class), service);
+            mock(QuizItemPartRepository.class), responseRepository, mock(AuditLog.class), service);
 
     private static final String EMAIL = "elev@scoala.ro";
 

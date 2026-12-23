@@ -28,19 +28,16 @@ public class AttemptGradingService {
 
     private final QuizAttemptRepository attemptRepository;
     private final QuizItemRepository itemRepository;
-    private final QuizOptionRepository optionRepository;
     private final QuizItemPartRepository partRepository;
     private final ItemResponseRepository responseRepository;
     private final AuditLog auditLog;
     private final QuizAttemptService attemptService;
 
     public AttemptGradingService(QuizAttemptRepository attemptRepository, QuizItemRepository itemRepository,
-                                 QuizOptionRepository optionRepository, QuizItemPartRepository partRepository,
-                                 ItemResponseRepository responseRepository, AuditLog auditLog,
-                                 QuizAttemptService attemptService) {
+                                 QuizItemPartRepository partRepository, ItemResponseRepository responseRepository,
+                                 AuditLog auditLog, QuizAttemptService attemptService) {
         this.attemptRepository = attemptRepository;
         this.itemRepository = itemRepository;
-        this.optionRepository = optionRepository;
         this.partRepository = partRepository;
         this.responseRepository = responseRepository;
         this.auditLog = auditLog;
@@ -290,6 +287,7 @@ public class AttemptGradingService {
                 .collect(Collectors.toMap(r -> r.getItem().getId(), Function.identity()));
 
         Map<Long, List<QuizItemPart>> partsByItem = attemptService.partsOf(items);
+        Map<Long, List<QuizOption>> optionsByItem = attemptService.optionsOf(items);
         // Students waiting for „De ce am greșit?", per option: the teacher answers from the paper they are marking.
         Map<Long, Integer> waiting = attemptService.waitingExplanations(attempt.getQuiz().getId());
         int maxScore = 0;
@@ -303,7 +301,7 @@ public class AttemptGradingService {
             String correctLetter = null;
             QuizOption wrongChoice = null;
             if (item.getType() == QuizItemType.SINGLE_CHOICE) {
-                List<QuizOption> options = optionRepository.findByItemIdOrderByPosition(item.getId());
+                List<QuizOption> options = optionsByItem.getOrDefault(item.getId(), List.of());
                 if (attempt.isOnPaper()) { // 7.3: the letters as printed on this student's variant
                     options = AttemptOrder.options(attempt, item.getId(), options);
                 }
