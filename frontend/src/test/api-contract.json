@@ -331,7 +331,7 @@
 "POST /api/push/subscriptions": {"returns":"none","body":{"ref":"PushController.SubscriptionRequest"}},
 "POST /api/quiz/attempts/{attemptId}/focus-lost": {"returns":"none"},
 "POST /api/quiz/attempts/{attemptId}/items/{itemId}/why-wrong": {"returns":"none"},
-"POST /api/quiz/attempts/{attemptId}/responses/{itemId}/photo": {"returns":{"ref":"StudentQuizDtos.PhotosDto"},"query":["file"]},
+"POST /api/quiz/attempts/{attemptId}/responses/{itemId}/photo": {"returns":{"ref":"StudentQuizDtos.PhotosDto"},"query":["file","replaces"]},
 "POST /api/quiz/attempts/{attemptId}/submit": {"returns":{"ref":"StudentQuizDtos.AttemptResultDto"}},
 "POST /api/quiz/daily-problem/{id}/result": {"returns":"none","body":{"ref":"DailyProblemController.ResultRequest"}},
 "POST /api/quiz/en-chapters/{chapterId}/practice/items/{itemId}/answer": {"returns":{"ref":"ReviewDtos.ChapterPracticeResultDto"},"body":{"ref":"ChapterPracticeController.ChapterPracticeAnswerRequest"}},

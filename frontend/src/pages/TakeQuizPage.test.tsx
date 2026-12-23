@@ -29,6 +29,8 @@ const api = vi.hoisted(() => ({
 vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api')>()), ...api }))
 // jsdom cannot decode or draw images; the real re-encoding is covered in image.test.ts and on the server.
 vi.mock('@/lib/image', () => ({ shrinkImage: (f: File) => Promise.resolve(f), cropImage: (f: File) => Promise.resolve(f) }))
+const look = vi.hoisted(() => ({ checkPhoto: vi.fn<(f: File) => Promise<'blurry' | 'dark' | null>>(() => Promise.resolve(null)) }))
+vi.mock('@/lib/photoCheck', async (original) => ({ ...(await original<typeof import('@/lib/photoCheck')>()), ...look }))
 
 function started(
   mode: AttemptMode,
@@ -1551,6 +1553,34 @@ describe('TakeQuizPage', () => {
       expect(await screen.findByRole('img', { name: 'Pagina 2 a rezolvării, întrebarea 3' })).toBeInTheDocument()
       expect(screen.getByRole('status')).toHaveTextContent('Poză încărcată · 2 pagini trimise')
       expect(api.uploadQuizPhoto).toHaveBeenCalledTimes(2)
+    })
+
+    it('says a photo looks unreadable, reminds of it at the hand-in, and takes it again in the same place', async () => {
+      look.checkPhoto.mockResolvedValueOnce('blurry')
+      api.uploadQuizPhoto.mockResolvedValueOnce({ photoIds: [41], feedback: null })
+      api.uploadQuizPhoto.mockResolvedValueOnce({ photoIds: [43], feedback: null })
+      await begin()
+      await userEvent.upload(await screen.findByTestId('item-photo'), new File(['x'], 'p1.png', { type: 'image/png' }))
+
+      expect(await screen.findByTestId('item-photo-problem')).toHaveTextContent('Verifică pagina 1. Pare neclară')
+      expect(screen.getByRole('status')).toHaveTextContent('Poză încărcată') // sent all the same
+
+      await userEvent.click(screen.getByRole('button', { name: 'Trimite lucrarea' }))
+      const dialog = await screen.findByRole('dialog')
+      expect(dialog).toHaveTextContent('Poza de la întrebarea 3 pare greu de citit.')
+      const unclear = within(dialog).getByRole('group', { name: 'Poze de verificat' })
+      await userEvent.click(within(unclear).getByRole('button', { name: 'Întrebarea 3' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+      const clear = new File(['y'], 'p2.png', { type: 'image/png' })
+      await userEvent.upload(screen.getByTestId('item-photo-retake'), clear)
+
+      await waitFor(() => expect(screen.queryByTestId('item-photo-problem')).not.toBeInTheDocument())
+      expect(api.uploadQuizPhoto).toHaveBeenLastCalledWith(50, 102, clear, 41)
+      expect(screen.getByRole('img', { name: 'Pagina 1 a rezolvării, întrebarea 3' }))
+        .toHaveAttribute('src', '/api/quiz/attempts/50/responses/102/photos/43')
+      await userEvent.click(screen.getByRole('button', { name: 'Trimite lucrarea' }))
+      expect(await screen.findByRole('dialog')).not.toHaveTextContent('greu de citit')
     })
 
     it('"Fă o poză" asks a phone for its back camera', async () => {

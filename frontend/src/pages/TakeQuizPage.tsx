@@ -160,7 +160,7 @@ export function TakeQuizPage() {
   const [viewingOwn, setViewingOwn] = useState<{ itemId: number; index: number } | null>(null)
 
   // The photographed pages of the open questions (lib/useQuizPhotos).
-  const { photos, setPhotos, pagesOf, upload, removePhoto } = useQuizPhotos(attempt?.attemptId ?? null, {
+  const { photos, setPhotos, pagesOf, problems, upload, removePhoto, keepPhoto } = useQuizPhotos(attempt?.attemptId ?? null, {
     setBusy: setItemBusy,
     setError: setItemError,
     setFeedback: (itemId, result) => setFeedback((s) => ({ ...s, [itemId]: result })),
@@ -371,10 +371,13 @@ export function TakeQuizPage() {
                       itemId={item.id}
                       label={label}
                       pages={pagesOf(item.id)}
+                      problems={problems}
                       busy={Boolean(saving[item.id])}
                       timeUp={timeUp || submitting}
                       feedback={feedback[item.id]}
                       onUpload={(file) => upload(item.id, file)}
+                      onRetake={(photoId, file) => upload(item.id, file, { replaces: photoId })}
+                      onKeep={keepPhoto}
                       onRemove={(photoId) => removePhoto(item.id, photoId)}
                       onView={(index) => setViewingOwn({ itemId: item.id, index })}
                       onInk={() => setInkItem(item.id)}
@@ -428,7 +431,10 @@ export function TakeQuizPage() {
         open={confirming}
         practice={practice}
         timeUp={timeUp}
-        questions={numbered.map(({ item, label }) => ({ id: item.id, label, answered: isAnswered(item), flagged: flagged.has(item.id) }))}
+        questions={numbered.map(({ item, label }) => ({
+          id: item.id, label, answered: isAnswered(item), flagged: flagged.has(item.id),
+          unclear: pagesOf(item.id).some((photoId) => problems[photoId]),
+        }))}
         maxAttempts={preview?.maxAttempts ?? null}
         attemptsUsed={preview?.attemptsUsed ?? 0}
         onConfirm={() => void submit()}
@@ -470,7 +476,7 @@ export function TakeQuizPage() {
           draftKey={inkDraftKey(attempt.attemptId, inkItem)}
           maxPages={Math.max(1, MAX_PHOTOS - pagesOf(inkItem).length)}
           onDone={async (pages) => {
-            for (const [index, page] of pages.entries()) await upload(inkItem, await inkPageToFile(page, index))
+            for (const [index, page] of pages.entries()) await upload(inkItem, await inkPageToFile(page, index), { drawn: true })
           }}
           onClose={() => setInkItem(null)}
         />

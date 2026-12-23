@@ -5,6 +5,7 @@ import { RevisionNote } from '@/components/RevisionNote'
 import { MAX_PHOTOS, ownPhotoUrl, type AnswerFeedback } from '@/lib/api'
 import { baremLessons } from '@/lib/enChapters'
 import { roCount } from '@/lib/format'
+import { PHOTO_PROBLEM_TEXT, type PhotoProblem } from '@/lib/photoCheck'
 import { cn } from '@/lib/utils'
 
 /**
@@ -54,17 +55,21 @@ function PhotoPicker({
 
 /**
  * An open problem's answer: the photographed (or drawn) pages of the solution, in order, up to MAX_PHOTOS - each one
- * large on a click and removable - the camera, gallery and "Scrie pe ecran" buttons, and in a practice the barem.
+ * large on a click and removable - the camera, gallery and "Scrie pe ecran" buttons, and in a practice the barem. Under
+ * the pages, a note for each one that looks unreadable: it is sent already, and can be taken again or left as it is.
  */
 export function ResponsePhotos({
   attemptId,
   itemId,
   label,
   pages,
+  problems,
   busy,
   timeUp,
   feedback,
   onUpload,
+  onRetake,
+  onKeep,
   onRemove,
   onView,
   onInk,
@@ -74,10 +79,16 @@ export function ResponsePhotos({
   /** The question's number ("3", "II.2"), for the alt texts. */
   label: string
   pages: number[]
+  /** What looks wrong with a page, by photo id. */
+  problems: Record<number, PhotoProblem>
   busy: boolean
   timeUp: boolean
   feedback: AnswerFeedback | undefined
   onUpload: (file: File) => void
+  /** A new photo for the page `photoId`. */
+  onRetake: (photoId: number, file: File) => void
+  /** The page is fine as it is: its note goes away. */
+  onKeep: (photoId: number) => void
   onRemove: (photoId: number) => void
   onView: (index: number) => void
   onInk: () => void
@@ -119,6 +130,22 @@ export function ResponsePhotos({
           ))}
         </ul>
       )}
+      {pages.map((photoId, index) => problems[photoId] && (
+        <div key={photoId} role="alert" data-testid="item-photo-problem"
+             className="space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3">
+          <p>
+            <span className="font-medium">Verifică pagina {index + 1}.</span> {PHOTO_PROBLEM_TEXT[problems[photoId]]}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <PhotoPicker testId="item-photo-retake" capture primary disabled={busy || timeUp}
+                         onPick={(file) => onRetake(photoId, file)}>
+              <span aria-hidden="true">📷</span>
+              <span>Refă poza</span>
+            </PhotoPicker>
+            <Button type="button" variant="outline" className="h-10 px-4" onClick={() => onKeep(photoId)}>Las-o așa</Button>
+          </div>
+        </div>
+      ))}
       {pages.length < MAX_PHOTOS ? (
         <div className="flex flex-wrap gap-2">
           {/* On a phone `capture` opens the camera straight away; on a computer it is a file picker. */}

@@ -32,7 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * S2 on real Postgres, over HTTP: an open answer takes up to 5 pages, each served by its id to the student and the
- * teacher (never to another student), one can be taken off while the attempt is open, the result lists them in order.
+ * teacher (never to another student), one can be taken off or photographed again while the attempt is open, the result
+ * lists them in order.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
@@ -53,6 +54,7 @@ class ResponsePhotosIntegrationTest {
 
     private User student;
     private User other;
+    private Quiz quiz;
     private QuizItem open;
     private long attemptId;
 
@@ -61,13 +63,17 @@ class ResponsePhotosIntegrationTest {
         String stamp = String.valueOf(System.nanoTime());
         student = userRepository.save(new User("elev-" + stamp + "@scoala.ro", "Ana", Role.STUDENT));
         other = userRepository.save(new User("altul-" + stamp + "@scoala.ro", "Altul", Role.STUDENT));
-        Quiz quiz = new Quiz("Teză " + stamp, null);
+        quiz = new Quiz("Teză " + stamp, null);
         quiz.publish();
         quiz = quizRepository.save(quiz);
         open = itemRepository.save(new QuizItem(quiz, 0, QuizItemType.OPEN, "Rezolvă", 10, null));
-        String started = mockMvc.perform(post("/api/quiz/quizzes/" + quiz.getId() + "/attempts").with(as(student)).with(csrf()))
+        attemptId = start(student);
+    }
+
+    private long start(User u) throws Exception {
+        String started = mockMvc.perform(post("/api/quiz/quizzes/" + quiz.getId() + "/attempts").with(as(u)).with(csrf()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        attemptId = objectMapper.readTree(started).get("attemptId").asLong();
+        return objectMapper.readTree(started).get("attemptId").asLong();
     }
 
     private RequestPostProcessor as(User u) {
@@ -75,8 +81,16 @@ class ResponsePhotosIntegrationTest {
     }
 
     private ResultActions upload(String name) throws Exception {
-        return mockMvc.perform(multipart("/api/quiz/attempts/" + attemptId + "/responses/" + open.getId() + "/photo")
-                .file(new MockMultipartFile("file", name, "image/png", PNG)).with(as(student)).with(csrf()));
+        return send(student, attemptId, name, "");
+    }
+
+    private ResultActions retake(long photoId) throws Exception {
+        return send(student, attemptId, "din-nou.png", "?replaces=" + photoId);
+    }
+
+    private ResultActions send(User by, long attempt, String name, String query) throws Exception {
+        return mockMvc.perform(multipart("/api/quiz/attempts/" + attempt + "/responses/" + open.getId() + "/photo" + query)
+                .file(new MockMultipartFile("file", name, "image/png", PNG)).with(as(by)).with(csrf()));
     }
 
     private List<Long> ids(ResultActions result) throws Exception {
@@ -111,6 +125,42 @@ class ResponsePhotosIntegrationTest {
         assertThat(left).containsExactly(after.get(0), after.get(2), after.get(3), after.get(4));
         mockMvc.perform(get(photoPath(after.get(1))).with(as(student))).andExpect(status().isNotFound());
         mockMvc.perform(delete(photoPath(after.get(0))).with(as(other)).with(csrf())).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aPageTakenAgainKeepsItsPlaceEvenWithFivePages() throws Exception {
+        List<Long> pages = List.of();
+        for (int page = 1; page <= ItemResponse.MAX_PHOTOS; page++) {
+            pages = ids(upload("pagina" + page + ".png"));
+        }
+
+        List<Long> after = ids(retake(pages.get(1)).andExpect(status().isOk()));
+
+        assertThat(after).containsExactly(pages.get(0), after.get(1), pages.get(2), pages.get(3), pages.get(4));
+        assertThat(after.get(1)).isGreaterThan(pages.get(4));
+        mockMvc.perform(get(photoPath(after.get(1))).with(as(student))).andExpect(status().isOk());
+        mockMvc.perform(get(photoPath(pages.get(1))).with(as(student))).andExpect(status().isNotFound());
+
+        // the teacher gets the pages in the same order
+        mockMvc.perform(post("/api/quiz/attempts/" + attemptId + "/submit").with(as(student)).with(csrf()))
+                .andExpect(status().isOk());
+        String result = mockMvc.perform(get("/api/quiz/attempts/" + attemptId + "/result").with(as(student)))
+                .andReturn().getResponse().getContentAsString();
+        List<Long> handedIn = new ArrayList<>();
+        objectMapper.readTree(result).get("items").get(0).get("photoIds").forEach(id -> handedIn.add(id.asLong()));
+        assertThat(handedIn).isEqualTo(after);
+    }
+
+    @Test
+    void takingAgainAPageThatIsNotThisAnswersAddsAPageAndLeavesTheOtherAlone() throws Exception {
+        long othersAttempt = start(other);
+        long othersPhoto = ids(send(other, othersAttempt, "a.png", "")).getFirst();
+        List<Long> mine = ids(upload("a.png"));
+
+        assertThat(ids(retake(othersPhoto).andExpect(status().isOk()))).hasSize(2).startsWith(mine.getFirst());
+
+        mockMvc.perform(get("/api/quiz/attempts/" + othersAttempt + "/responses/" + open.getId() + "/photos/" + othersPhoto)
+                .with(as(other))).andExpect(status().isOk());
     }
 
     @Test

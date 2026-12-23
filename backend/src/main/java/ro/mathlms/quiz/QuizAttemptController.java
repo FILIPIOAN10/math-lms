@@ -98,11 +98,15 @@ public class QuizAttemptController {
                 request.clientSeq(), request.confidence(), auth.getName()));
     }
 
-    /** S2: adds one page (up to 5) to an OPEN answer; returns the answer's photo ids (+ the barem in a practice). */
+    /**
+     * S2: adds one page (up to 5) to an OPEN answer, or puts it in the place of the page {@code replaces} (a photo taken
+     * again); returns the answer's photo ids (+ the barem in a practice).
+     */
     @PostMapping("/api/quiz/attempts/{attemptId}/responses/{itemId}/photo")
     public PhotosDto uploadPhoto(@PathVariable Long attemptId, @PathVariable Long itemId,
-                                 @RequestParam("file") MultipartFile file, Authentication auth) {
-        return service.uploadOpenPhoto(attemptId, itemId, file, auth.getName());
+                                 @RequestParam("file") MultipartFile file,
+                                 @RequestParam(required = false) Long replaces, Authentication auth) {
+        return service.uploadOpenPhoto(attemptId, itemId, file, replaces, auth.getName());
     }
 
     /** S2: takes one page off the answer while the attempt is open; returns the photo ids left. */

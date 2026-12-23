@@ -11,11 +11,14 @@ interface HandInQuestion {
   label: string
   answered: boolean
   flagged: boolean
+  /** One of its photos looks unreadable (lib/photoCheck). */
+  unclear: boolean
 }
 
 /**
- * "Trimite lucrarea": in a test it lists the questions still without an answer and those marked "Revin la ea" (each a
- * button back to it), says when this is the last try, and with questions left empty makes going back the main button.
+ * "Trimite lucrarea": in a test it lists the questions still without an answer, those marked "Revin la ea" and those
+ * with a photo that looks unreadable (each a button back to it), says when this is the last try, and with questions left
+ * empty makes going back the main button.
  */
 export function HandInDialog({
   open,
@@ -61,6 +64,11 @@ export function HandInDialog({
   const flaggedLeft = !practice && !timeUp ? questions.filter((q) => q.flagged) : []
   const flaggedLine = flaggedLeft.length === 0 ? ''
     : ` Ai marcat să revii la ${flaggedLeft.length === 1 ? 'întrebarea' : 'întrebările'} ${flaggedLeft.map((n) => n.label).join(', ')}.`
+  const unclearLeft = !practice && !timeUp ? questions.filter((q) => q.unclear) : []
+  const unclearLine = unclearLeft.length === 0 ? ''
+    : unclearLeft.length === 1 ? ` Poza de la întrebarea ${unclearLeft[0].label} pare greu de citit.`
+      : ` Pozele de la întrebările ${unclearLeft.map((q) => q.label).join(', ')} par greu de citit.`
+  const reviewFirst = flaggedLeft[0] ?? unclearLeft[0]
   const body = practice
     ? 'Poți relua exersarea oricând.'
     : timeUp
@@ -68,8 +76,8 @@ export function HandInDialog({
       : askAboutUnanswered
         ? `${unanswered.length === 1 ? 'Întrebarea' : 'Întrebările'} ${unanswered.map((u) => u.label).join(', ')} ${
             unanswered.length === 1 ? 'nu are' : 'nu au'
-          } răspuns. Le poți completa acum sau poți trimite lucrarea așa. După trimitere nu mai poți modifica nimic.${lastTryLine}${flaggedLine}`
-        : `După trimitere nu mai poți modifica răspunsurile.${flaggedLine}`
+          } răspuns. Le poți completa acum sau poți trimite lucrarea așa. După trimitere nu mai poți modifica nimic.${lastTryLine}${flaggedLine}${unclearLine}`
+        : `După trimitere nu mai poți modifica răspunsurile.${flaggedLine}${unclearLine}`
 
   return (
     <ConfirmDialog
@@ -84,19 +92,20 @@ export function HandInDialog({
       extraAction={
         askAboutUnanswered ? (
           <Button onClick={() => onJump(unanswered[0].id)}>Mergi la întrebarea {unanswered[0].label}</Button>
-        ) : flaggedLeft.length > 0 && (
-          <Button variant="outline" onClick={() => onJump(flaggedLeft[0].id)}>
-            Mergi la întrebarea {flaggedLeft[0].label}
+        ) : reviewFirst && (
+          <Button variant="outline" onClick={() => onJump(reviewFirst.id)}>
+            Mergi la întrebarea {reviewFirst.label}
           </Button>
         )
       }
     >
       {body}
-      {!practice && !timeUp && (unanswered.length > 0 || flaggedLeft.length > 0) && (
+      {!practice && !timeUp && (unanswered.length > 0 || reviewFirst) && (
         <div data-testid="hand-in-review" className="mt-3 space-y-2">
           {[
             { title: 'Fără răspuns', list: unanswered, marked: false },
             { title: 'Marcate „Revin la ea”', list: flaggedLeft, marked: true },
+            { title: 'Poze de verificat', list: unclearLeft, marked: false },
           ].filter((group) => group.list.length > 0).map((group) => (
             <div key={group.title} role="group" aria-label={group.title} className="flex flex-wrap items-center gap-1.5">
               <span className="mr-1 text-xs font-medium text-foreground">{group.title}:</span>

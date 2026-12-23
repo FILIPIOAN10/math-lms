@@ -393,13 +393,21 @@ public class QuizAttemptService {
         return response.getSelectedOption() != null && response.getSelectedOption().isCorrect();
     }
 
-    /**
-     * S2: adds one page of the rezolvare to an OPEN item's answer (at most {@link ItemResponse#MAX_PHOTOS}). The
-     * correct/points stay null — a teacher grades it later. In a PRACTICE the barem comes back to compare with; in a
-     * graded TEST only the photo ids do. A failed transaction removes the file it just stored.
-     */
+    /** {@link #uploadOpenPhoto(Long, Long, MultipartFile, Long, String)} for a new page. */
     @Transactional
     public PhotosDto uploadOpenPhoto(Long attemptId, Long itemId, MultipartFile file, String studentEmail) {
+        return uploadOpenPhoto(attemptId, itemId, file, null, studentEmail);
+    }
+
+    /**
+     * S2: adds one page of the rezolvare to an OPEN item's answer (at most {@link ItemResponse#MAX_PHOTOS}), or puts it
+     * in the place of the page {@code replaces} (a photo taken again). The correct/points stay null — a teacher grades
+     * it later. In a PRACTICE the barem comes back to compare with; in a graded TEST only the photo ids do. A failed
+     * transaction removes the file it just stored.
+     */
+    @Transactional
+    public PhotosDto uploadOpenPhoto(Long attemptId, Long itemId, MultipartFile file, Long replaces,
+                                     String studentEmail) {
         QuizAttempt attempt = requireOwnedInProgress(attemptId, studentEmail);
         requireTimeLeft(attempt);
         QuizItem item = itemRepository.findById(itemId)
@@ -414,7 +422,9 @@ public class QuizAttemptService {
 
         ItemResponse response = responseRepository.findByAttemptIdAndItemId(attemptId, itemId)
                 .orElseGet(() -> new ItemResponse(attempt, item));
-        if (response.getPhotos().size() >= ItemResponse.MAX_PHOTOS) {
+        // A page of this answer only; one that is gone (taken off in another tab, a request sent twice) makes it a new page.
+        boolean retaken = replaces != null && response.photoKey(replaces).isPresent();
+        if (!retaken && response.getPhotos().size() >= ItemResponse.MAX_PHOTOS) {
             throw new InvalidQuizException("Ai deja " + ItemResponse.MAX_PHOTOS
                     + " poze la această întrebare. Șterge una ca să adaugi alta.");
         }
@@ -427,7 +437,11 @@ public class QuizAttemptService {
             throw new UncheckedIOException("Could not store the photo", e);
         }
         deleteFileIfRolledBack(stored);
-        response.addPhoto(stored, Instant.now(clock));
+        if (retaken) {
+            deleteFileAfterCommit(response.retakePhoto(replaces, stored));
+        } else {
+            response.addPhoto(stored, Instant.now(clock));
+        }
         responseRepository.saveAndFlush(response); // the new photo's id is part of the answer
 
         return new PhotosDto(response.photoIds(), attempt.getMode() == AttemptMode.PRACTICE

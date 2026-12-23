@@ -1495,3 +1495,24 @@ socotesc doar lucrările notate, câte una de elev (cea mai bună); o cerință 
 
 **Teste automate:** `ProblemStats.test.tsx`, `quizStats.test.ts`, `AdminQuizStatsPage.test.tsx`; backend:
 `QuizStatsServiceTest`, `QuizStatsControllerIntegrationTest`, `StudentFocusTest`, `QuizStudentsServiceTest`.
+
+### 85. Poza cu rezolvarea, neclară sau întunecată — ca elev, de pe telefon
+La o problemă rezolvată pe hârtie, aplicația se uită la poză imediat ce a fost trimisă. Dacă pare mișcată, nefocalizată sau
+prea întunecată, elevul află pe loc și o poate reface înainte să predea. Poza rămâne trimisă oricum: e doar un avertisment,
+care poate greși la o foaie pe care scrie doar „x = 5”. Verificarea se face pe telefon, fără AI; e aceeași ca la foaia cu cod
+QR și la importul din poze.
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Elev, la o problemă de rezolvat pe hârtie → **Fă o poză**, mișcând telefonul | „✓ Poză încărcată” și, sub poză, „Verifică pagina 1. Pare neclară (mișcată sau nefocalizată)…”, cu **Refă poza** și **Las-o așa** |
+| 2 | O poză clară, chiar și cu numai două rânduri scrise în creion | Niciun avertisment |
+| 3 | O poză făcută aproape pe întuneric | „Pare prea întunecată. Refă poza la lumină.” |
+| 4 | Trei pagini, a doua neclară → **Refă poza** | Poza nouă ia locul paginii 2, și după ce reîncarci pagina |
+| 5 | Cinci pagini, una neclară → **Refă poza** | Merge, deși alte pagini nu mai poți adăuga |
+| 6 | **Las-o așa** | Avertismentul dispare, poza rămâne |
+| 7 | Cu avertismentul pe ecran → **Trimite lucrarea** | „Poza de la întrebarea 3 pare greu de citit.” și, la **Poze de verificat**, un buton care te duce la ea; poți trimite și așa |
+| 8 | **Scrie pe ecran** → **Gata** | Niciun avertisment: pagina desenată nu se verifică |
+| 9 | Profesor: corectează lucrarea de la 4 | Trei pagini, în ordine, fără poza neclară |
+
+**Teste automate:** `photoCheck.test.ts`, `useQuizPhotos.test.ts`, `ResponsePhotos.test.tsx`, `TakeQuizPage.test.tsx`; backend:
+`ResponsePhotosIntegrationTest`, `QuizAttemptServiceTest`.

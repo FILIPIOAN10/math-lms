@@ -575,6 +575,25 @@ class QuizAttemptServiceTest {
     }
 
     @Test
+    void aPageTakenAgainReplacesTheOldOneAndItsFileGoes() throws Exception {
+        QuizItem openItem = open(101L, 30);
+        QuizAttempt attempt = attempt(50L, student);
+        ItemResponse full = new ItemResponse(attempt, openItem);
+        for (long page = 1; page <= ItemResponse.MAX_PHOTOS; page++) {
+            ReflectionTestUtils.setField(full.addPhoto("p" + page + ".jpg", java.time.Instant.EPOCH), "id", page);
+        }
+        when(attemptRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(attempt));
+        when(itemRepository.findById(101L)).thenReturn(Optional.of(openItem));
+        when(responseRepository.findByAttemptIdAndItemId(50L, 101L)).thenReturn(Optional.of(full));
+        when(fileService.uploadImage(eq("uploads/quiz-photos"), any())).thenReturn("clara.jpg");
+
+        service.uploadOpenPhoto(50L, 101L, image(), 2L, EMAIL);
+
+        assertThat(full.photoKeys()).containsExactly("p1.jpg", "clara.jpg", "p3.jpg", "p4.jpg", "p5.jpg");
+        verify(fileService).deleteImage("uploads/quiz-photos", "p2.jpg"); // no transaction here: deleted at once
+    }
+
+    @Test
     void aPageCanBeTakenOffWhileTheAttemptIsOpenAndItsFileGoes() throws Exception {
         QuizItem openItem = open(101L, 30);
         QuizAttempt attempt = attempt(50L, student);

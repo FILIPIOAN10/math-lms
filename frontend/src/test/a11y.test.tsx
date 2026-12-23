@@ -53,8 +53,9 @@ describe('accessibility (axe)', () => {
             timesLeft={1} focusTracked={false} practiceOnly={null} storageFailed={false} online={false} waiting={false} pendingCount={1} />
           {card(grila, '1')}
           {card(numeric, '2')}
-          {card(open, '3', <ResponsePhotos attemptId={1} itemId={3} label="3" pages={[41]} busy={false} timeUp={false}
-            feedback={undefined} onUpload={vi.fn()} onRemove={vi.fn()} onView={vi.fn()} onInk={vi.fn()} />)}
+          {card(open, '3', <ResponsePhotos attemptId={1} itemId={3} label="3" pages={[41]} problems={{ 41: 'blurry' }} busy={false}
+            timeUp={false} feedback={undefined} onUpload={vi.fn()} onRetake={vi.fn()} onKeep={vi.fn()} onRemove={vi.fn()}
+            onView={vi.fn()} onInk={vi.fn()} />)}
           <QuestionNav questions={[{ id: 1, label: '1', answered: true }, { id: 2, label: '2', answered: false }, { id: 3, label: '3', answered: true }]}
             currentId={2} flagged={new Set([2])} statusOf={() => undefined} buttons={new Map()} onGo={vi.fn()} practice={false}
             online={false} waiting={false} pendingCount={1} sending={false} leaving={false} submitting={false} leaveDisabled={false}

@@ -125,9 +125,9 @@ class QuizAttemptControllerTest {
     void uploadPhotoReturnsTheAnswersPhotoIds() {
         MultipartFile file = new MockMultipartFile("file", "r.jpg", "image/jpeg", "bytes".getBytes());
         StudentQuizDtos.PhotosDto photos = new StudentQuizDtos.PhotosDto(List.of(7L, 8L), null);
-        when(service.uploadOpenPhoto(50L, 101L, file, "elev@scoala.ro")).thenReturn(photos);
+        when(service.uploadOpenPhoto(50L, 101L, file, 6L, "elev@scoala.ro")).thenReturn(photos);
 
-        assertThat(controller.uploadPhoto(50L, 101L, file, auth)).isEqualTo(photos);
+        assertThat(controller.uploadPhoto(50L, 101L, file, 6L, auth)).isEqualTo(photos);
     }
 
     @Test

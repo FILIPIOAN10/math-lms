@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({ uploadQuizPhoto: vi.fn(), deleteQuizPhoto: vi.fn() }))
 const image = vi.hoisted(() => ({ shrinkImage: vi.fn((f: File) => Promise.resolve(f)) }))
+const look = vi.hoisted(() => ({ checkPhoto: vi.fn<(f: File) => Promise<'blurry' | 'dark' | null>>(() => Promise.resolve(null)) }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 vi.mock('@/lib/image', () => image)
+vi.mock('@/lib/photoCheck', () => look)
 
 import { useQuizPhotos, type PhotoCallbacks } from '@/lib/useQuizPhotos'
 
@@ -28,12 +30,55 @@ describe('useQuizPhotos', () => {
     await act(() => result.current.upload(30, file))
 
     expect(image.shrinkImage).toHaveBeenCalledWith(file)
-    expect(api.uploadQuizPhoto).toHaveBeenCalledWith(9, 30, file)
+    expect(api.uploadQuizPhoto).toHaveBeenCalledWith(9, 30, file, undefined)
     expect(result.current.pagesOf(30)).toEqual([1, 2])
     expect(result.current.pagesOf(31)).toEqual([])
     expect(on.setFeedback).toHaveBeenCalledWith(30, { correct: true, correctOptionId: null, solution: null })
     expect(on.setBusy.mock.calls).toEqual([[30, true], [30, false]])
     expect(on.setError).toHaveBeenCalledWith(30, undefined)
+    expect(result.current.problems).toEqual({})
+  })
+
+  it('sends a photo that looks unreadable all the same, and says what is wrong with it until the student keeps it', async () => {
+    look.checkPhoto.mockResolvedValueOnce('dark')
+    api.uploadQuizPhoto.mockResolvedValue({ photoIds: [1, 2], feedback: null })
+    const { result } = renderHook(() => useQuizPhotos(9, callbacks()))
+    const file = photo()
+
+    await act(() => result.current.upload(30, file))
+
+    expect(look.checkPhoto).toHaveBeenCalledWith(file)
+    expect(result.current.pagesOf(30)).toEqual([1, 2])
+    expect(result.current.problems).toEqual({ 2: 'dark' })
+
+    act(() => result.current.keepPhoto(2))
+    expect(result.current.problems).toEqual({})
+  })
+
+  it('a page taken again goes in the place of the old one, and is looked at as well', async () => {
+    look.checkPhoto.mockResolvedValueOnce('blurry')
+    api.uploadQuizPhoto.mockResolvedValue({ photoIds: [1, 7, 3], feedback: null })
+    const { result } = renderHook(() => useQuizPhotos(9, callbacks()))
+    const file = photo()
+
+    await act(() => result.current.upload(30, file, { replaces: 2 }))
+
+    expect(api.uploadQuizPhoto).toHaveBeenCalledWith(9, 30, file, 2)
+    expect(result.current.pagesOf(30)).toEqual([1, 7, 3])
+    expect(result.current.problems).toEqual({ 7: 'blurry' })
+  })
+
+  it('does not wait for the look at the photo, and skips it for a page drawn on the screen', async () => {
+    look.checkPhoto.mockReturnValueOnce(new Promise(() => undefined)) // never finishes
+    api.uploadQuizPhoto.mockResolvedValue({ photoIds: [1], feedback: null })
+    const on = callbacks()
+    const { result } = renderHook(() => useQuizPhotos(9, on))
+
+    await act(() => result.current.upload(30, photo()))
+    expect(on.setBusy).toHaveBeenLastCalledWith(30, false)
+
+    await act(() => result.current.upload(30, photo(), { drawn: true }))
+    expect(look.checkPhoto).toHaveBeenCalledTimes(1)
   })
 
   it('refuses a photo still over 8 MB after shrinking, without sending it', async () => {

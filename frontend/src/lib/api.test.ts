@@ -164,6 +164,20 @@ describe('API client', () => {
       await expect(uploadQuizPhoto(5, 6, photo)).resolves.toEqual({ photoIds: [3, 4], feedback })
     })
 
+    it('sends a page taken again with the photo it replaces', async () => {
+      fetchMock.mockResolvedValueOnce(json({ photoIds: [3, 9], feedback: null }))
+      fetchMock.mockResolvedValueOnce(json({ photoIds: [3, 9, 10], feedback: null }))
+      const photo = new File(['x'], 'p.jpg', { type: 'image/jpeg' })
+
+      await uploadQuizPhoto(5, 6, photo, 4)
+      await uploadQuizPhoto(5, 6, photo)
+
+      expect(calls(fetchMock)).toEqual([
+        'POST /api/quiz/attempts/5/responses/6/photo?replaces=4',
+        'POST /api/quiz/attempts/5/responses/6/photo',
+      ])
+    })
+
     it('takes one page off with a DELETE on its own address', async () => {
       fetchMock.mockResolvedValueOnce(json({ photoIds: [4], feedback: null }))
 

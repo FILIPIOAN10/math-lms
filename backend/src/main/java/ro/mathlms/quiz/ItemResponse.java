@@ -72,9 +72,12 @@ public class ItemResponse {
     @Column(name = "numeric_answer", length = NumericAnswer.MAX_LENGTH)
     private String numericAnswer;
 
-    /** The photographed rezolvare (OPEN items only), oldest first. The legacy image_key column is frozen since V28. */
+    /**
+     * The photographed rezolvare (OPEN items only), oldest first - a page taken again keeps the time of the first one,
+     * so it stays in its place. The legacy image_key column is frozen since V28.
+     */
     @OneToMany(mappedBy = "response", cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true)
-    @OrderBy("id ASC")
+    @OrderBy("createdAt ASC, id ASC")
     private List<ResponsePhoto> photos = new ArrayList<>();
 
     /** Points awarded for this item; null until graded. */
@@ -240,6 +243,15 @@ public class ItemResponse {
         ResponsePhoto photo = new ResponsePhoto(this, requireNonBlank(imageKey, "imageKey"), at);
         photos.add(photo);
         return photo;
+    }
+
+    /** A page photographed again: the new photo takes the place of the old one, whose stored file name it returns. */
+    public String retakePhoto(Long photoId, String imageKey) {
+        ResponsePhoto old = photos.stream().filter(p -> Objects.equals(p.getId(), photoId)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Not a photo of this answer: " + photoId));
+        photos.set(photos.indexOf(old),
+                new ResponsePhoto(this, requireNonBlank(imageKey, "imageKey"), old.getCreatedAt()));
+        return old.getImageKey();
     }
 
     /** Takes one page off the answer; returns its stored file name, or empty when it is not this answer's photo. */

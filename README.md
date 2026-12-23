@@ -81,7 +81,8 @@ Tailwind CSS 4 · KaTeX + MathLive · Python 3.13 (FastAPI, LangChain) · Gemini
 - **Old chapters in new homework:** a homework for a class comes with three questions it had weeks ago, from other
   chapters, the most overdue first. The teacher keeps, swaps or removes them. Search, not AI.
 - Timed tests with a server-side deadline, autosave and an offline answer queue that syncs when the connection returns.
-- Open answers with up to 5 photos per question, straight from the phone camera.
+- Open answers with up to 5 photos per question, straight from the phone camera. A blurred or dark photo is pointed out
+  at once, so it can be taken again before the hand-in.
 - Grading per attempt or per question across a class, with autosave, keyboard shortcuts, a comment bank, undo, and
   optional AI grade proposals that the teacher accepts or changes.
 - **Live mode:** the teacher projects a question, students answer from their phones, results appear as they come in

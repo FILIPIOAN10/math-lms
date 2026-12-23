@@ -361,6 +361,10 @@ abstract class E2eBase {
         g.drawLine(20, 60, 280, 60);
         g.drawLine(20, 100, 200, 100);
         g.drawLine(20, 140, 120, 140);
+        for (int x = 20; x < 280; x += 20) { // strokes in every direction: the photo check takes it for clear writing
+            g.drawLine(x, 60, x + 10, 40);
+            g.drawLine(x + 10, 40, x + 10, 60);
+        }
         g.dispose();
         Path file = Files.createTempFile("e2e", ".png");
         ImageIO.write(image, "png", file.toFile());

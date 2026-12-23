@@ -348,12 +348,13 @@ export interface AnswerPhotos {
 /** S2: the most pages one open answer may have (the server enforces it too). */
 export const MAX_PHOTOS = 5
 
-/** Adds one page (up to MAX_PHOTOS) to an open answer. */
-export async function uploadQuizPhoto(attemptId: number, itemId: number, file: File): Promise<AnswerPhotos> {
+/** Adds one page (up to MAX_PHOTOS) to an open answer, or puts it in the place of page `replaces` (a photo taken again). */
+export async function uploadQuizPhoto(attemptId: number, itemId: number, file: File, replaces?: number): Promise<AnswerPhotos> {
   const formData = new FormData()
   formData.append('file', file)
+  const query = replaces === undefined ? '' : `?replaces=${replaces}`
   // No Content-Type header: the browser sets multipart/form-data with the boundary itself.
-  const response = await apiFetch(`/quiz/attempts/${attemptId}/responses/${itemId}/photo`, {
+  const response = await apiFetch(`/quiz/attempts/${attemptId}/responses/${itemId}/photo${query}`, {
     method: 'POST',
     body: formData,
   })
