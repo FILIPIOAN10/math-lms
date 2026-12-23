@@ -4,6 +4,7 @@ import io
 
 import numpy as np
 import pytest
+from matplotlib.patches import Arc
 from matplotlib.path import Path
 from matplotlib.transforms import Bbox
 
@@ -468,6 +469,47 @@ def test_the_value_of_an_angle_fits_between_its_arc_and_the_side_across(drawn):
     value = next(t for t in ax.texts if "120" in t.get_text())
     assert Path([(-9, 3 * 3 ** 0.5), (-6, 0), (0, 0)]).contains_point(value.get_position())
     assert unreadable(ax) == []
+
+
+def arcs(ax, x, y) -> list[float]:
+    """The radii of the arcs drawn around a point."""
+    return sorted(a.width / 2 for a in ax.patches if isinstance(a, Arc) and np.allclose(a.center, (x, y)))
+
+
+def congruent(value) -> dict:
+    """Two congruent triangles, A = D and B = E marked, with this value written on B and E."""
+    return plane([P("A", "1", "2"), P("B", "0", "0"), P("C", "3", "0"), P("D", "6", "2"), P("E", "5", "0"), P("F", "8", "0")],
+                 [S("A", "B"), S("B", "C"), S("C", "A"), S("D", "E"), S("E", "F"), S("F", "D")],
+                 [angle("B", "A", "C", ""), angle("E", "D", "F", ""), angle("C", "B", "A", value), angle("F", "E", "D", value)])
+
+
+def test_only_equal_angles_have_the_same_number_of_arcs(drawn):
+    ax = drawn(congruent(""))
+
+    # One arc on each of the four would also say that A = B.
+    assert [len(arcs(ax, *vertex)) for vertex in ((1, 2), (6, 2), (0, 0), (5, 0))] == [1, 1, 2, 2]
+
+
+def test_an_angle_with_no_equal_or_with_its_value_written_has_one_arc(drawn):
+    adjacent = drawn(plane([P("O", "0", "0"), P("A", "4", "4"), P("B", "6", "0"), P("C", "6", "-1")],
+                           [S("O", "A"), S("O", "B"), S("O", "C")],
+                           [angle("A", "O", "B", ""), angle("B", "O", "C", "")]))
+    measured = drawn(congruent("63^\\circ"))
+
+    assert len(arcs(adjacent, 0, 0)) == 2
+    assert [len(arcs(measured, *vertex)) for vertex in ((1, 2), (6, 2), (0, 0), (5, 0))] == [1, 1, 1, 1]
+
+
+def test_the_arcs_of_two_halves_do_not_run_into_each_other(drawn):
+    # The three bisectors of a triangle: one, two and three arcs on each half of A, B and C.
+    ax = drawn(plane([P("A", "5", "12"), P("B", "0", "0"), P("C", "14", "0"), P("I", "6", "4")],
+                     [S("A", "B"), S("B", "C"), S("C", "A"), S("A", "I"), S("B", "I"), S("C", "I")],
+                     [angle("B", "A", "I", ""), angle("I", "A", "C", ""), angle("C", "B", "I", ""), angle("I", "B", "A", ""),
+                      angle("A", "C", "I", ""), angle("I", "C", "B", "")]))
+
+    radii = [arcs(ax, *vertex) for vertex in ((5, 12), (0, 0), (14, 0))]
+    assert [len(r) for r in radii] == [2, 4, 6]
+    assert all(np.diff(r).min() > 0.01 * 14 for r in radii)
 
 
 def test_the_name_of_a_plane_stays_inside_it(drawn):

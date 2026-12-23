@@ -713,6 +713,28 @@ def _near(p: np.ndarray, span: float) -> list[_Place]:
     return [_Place(p)] + [_Place(p + 0.0125 * span * np.array([i, j]), penalty=0.6 + 0.4 * (abs(i) + abs(j))) for i, j in steps]
 
 
+def _arc_counts(marks: list[dict], space: dict[str, np.ndarray]) -> list[int]:
+    """How many arcs each mark gets. Angles marked as equal share a number and other equal angles have another one: with
+    one arc everywhere, A = D and B = E would read as A = B too. An angle with its value written, or with no equal among
+    the marked ones, has one arc."""
+    counts, sizes = [1] * len(marks), []
+    for i, mark in enumerate(marks):
+        ends = [space.get(_norm(name)) for name in mark["points"]]
+        if mark["kind"] != "angle" or mark["text"].strip() or len(ends) != 3 or any(p is None for p in ends):
+            continue
+        u, w = ends[0] - ends[1], ends[2] - ends[1]
+        size = math.degrees(math.atan2(np.linalg.norm(np.cross(u, w)), u @ w))
+        same = next((places for known, places in sizes if abs(known - size) < 0.5), None)
+        if same is None:
+            sizes.append((size, [i]))
+        else:
+            same.append(i)
+    for number, places in enumerate((places for _, places in sizes if len(places) > 1), start=1):
+        for i in places:
+            counts[i] = number
+    return counts
+
+
 def _in_angle(vertex: np.ndarray, start: float, end: float, r: float) -> list[_Place]:
     """The measure of an angle: just outside its arc, else further out between the sides, or inside the arc."""
     middle, opening = math.radians((start + end) / 2), math.radians(end - start)
@@ -995,9 +1017,9 @@ def _render(figure: dict) -> tuple[bytes, bytes]:
         if arc.get("sector"):
             for end in (drawn_arc[0], drawn_arc[-1]):
                 ax.plot([flat(o3)[0], end[0]], [flat(o3)[1], end[1]], color="black", lw=1.4)
-    arcs_here: dict[str, int] = {}
+    arcs_here: dict[str, float] = {}
     angles, lengths = [], []
-    for mark in figure["marks"]:
+    for mark, arc_count in zip(figure["marks"], _arc_counts(figure["marks"], space), strict=True):
         p = [pts.get(_norm(n)) for n in mark["points"]]
         if any(q is None for q in p):
             continue
@@ -1032,12 +1054,14 @@ def _render(figure: dict) -> tuple[bytes, bytes]:
                 start, end = end, start + 360
             # Two angles marked at one vertex get arcs of different sizes, or they read as one bigger angle.
             vertex = _norm(mark["points"][1])
-            arcs_here[vertex] = arcs_here.get(vertex, -1) + 1
-            r = (0.08 + 0.035 * arcs_here[vertex]) * span
+            r = (0.08 + arcs_here.get(vertex, 0)) * span
+            arcs_here[vertex] = arcs_here.get(vertex, 0) + 0.035 + 0.018 * (arc_count - 1)
             room = _ahead(figure, pts, p[1], _at(math.radians((start + end) / 2)))
             if mark["text"].strip() and 1.6 * r < room < 2.1 * r:
                 r = 0.35 * room  # or its value does not fit between the arc and the next line
-            ax.add_patch(matplotlib.patches.Arc(p[1], 2 * r, 2 * r, theta1=start, theta2=end, color="#9c2b1f", lw=1.0))
+            for k in range(arc_count):
+                size = 2 * (r + 0.018 * k * span)
+                ax.add_patch(matplotlib.patches.Arc(p[1], size, size, theta1=start, theta2=end, color="#9c2b1f", lw=1.0))
             if mark["text"].strip():
                 angles.append((mark["text"], _in_angle(p[1], start, end, r),
                                p[1] + 1.05 * r * _at(math.radians((start + end) / 2))))
