@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   listQuizzes: vi.fn(),
   listQuizSummaries: vi.fn(),
   listExplanationRequests: vi.fn(),
+  listRunningLive: vi.fn(),
   sendAssignmentReminder: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
@@ -35,6 +36,34 @@ beforeEach(() => {
   api.listQuizzes.mockResolvedValue([{ id: 1, title: 'Fracții' }])
   api.listQuizSummaries.mockResolvedValue([{ quizId: 1, questions: 3, papers: 6, average: 5, dueAt: null, toCheck: 2 }])
   api.listExplanationRequests.mockResolvedValue([])
+  api.listRunningLive.mockResolvedValue([])
+})
+
+describe('TeacherHome — a live test nobody ended', () => {
+  const live = { sessionId: 7, quizTitle: 'Ecuații', classId: 1, className: 'Clasa a 8-a', startedAt: new Date(Date.now() - 12 * 60_000).toISOString() }
+
+  it('is the first thing on the page, and leads back to the projector', async () => {
+    api.listRunningLive.mockResolvedValue([live])
+    render(<MemoryRouter><TeacherHome canApprove={false} /></MemoryRouter>)
+
+    const running = await screen.findByRole('region', { name: 'Test live pornit' })
+    const link = within(running).getByRole('link')
+    expect(link).toHaveAttribute('href', '/admin/live/7')
+    expect(link).toHaveTextContent('Ecuații')
+    expect(link).toHaveTextContent('Clasa a 8-a · pornit acum 12 min')
+    expect(link).toHaveTextContent('Continuă')
+    const toCheck = await screen.findByRole('region', { name: 'De verificat' })
+    expect(running.compareDocumentPosition(toCheck) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('leaves the page as it is when there is none or the list cannot be read', async () => {
+    api.listRunningLive.mockRejectedValue(new Error('500'))
+    render(<MemoryRouter><TeacherHome canApprove={false} /></MemoryRouter>)
+
+    expect(await screen.findByRole('region', { name: 'De corectat' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Test live pornit' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
 })
 
 describe('TeacherHome — an answer key that looks wrong', () => {

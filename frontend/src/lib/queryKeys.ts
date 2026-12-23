@@ -145,6 +145,11 @@ export const queryKeys = {
     /** „Test asemănător”: the replacements proposed for one graded paper (read once per dialog). */
     followUp: (attemptId: number) => ['grading', 'followUp', attemptId] as const,
   },
+  live: {
+    all: ['live'] as const,
+    /** The teacher's live tests nobody ended yet. */
+    running: () => ['live', 'running'] as const,
+  },
   /** The bell: the unread number (polled) and the latest notifications (read when the bell opens). */
   notifications: {
     all: ['notifications'] as const,

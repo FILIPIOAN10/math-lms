@@ -1260,10 +1260,14 @@ evenimentele live fără gzip și fără buffer (`flush_interval -1`, `docs/DEPL
 | 6 | În timpul rezultatelor: **R** („Mai discutăm”) | Întrebarea se redeschide, cu timp nou; răspunsurile date rămân |
 | 7 | Elevul B apasă F5 în timpul unei întrebări | Revine la întrebarea curentă (cu răspunsul lui, dacă l-a dat), nu la ecranul cu codul |
 | 8 | Telefoanele nu ating nimic | Se schimbă singure, fără F5 (dacă se schimbă doar la F5: evenimentele sunt ținute de proxy) |
-| 9 | După ultima întrebare | Nu mai trece singur; profesorul apasă **Esc** → „Închei testul live?” → o dată **Anulează**, apoi **Încheie** → la elevi „Sesiunea s-a încheiat” |
+| 9 | În timpul unei întrebări, profesorul închide tabul cu proiectorul și deschide **Acasă** | Sus, cardul „Test live pornit” cu testul și clasa → **Continuă** → proiectorul revine la întrebarea curentă |
+| 10 | După ultima întrebare | Nu mai trece singur; profesorul apasă **Esc** → „Închei testul live?” → o dată **Anulează**, apoi **Încheie** → la elevi „Sesiunea s-a încheiat”; cardul de pe Acasă dispare |
 
-**Teste automate:** `LiveSessionIntegrationTest` (inclusiv rezultatele și trecerea automată); Vitest:
-`LivePlayerPage.test.tsx`, `LivePresenterPage.test.tsx`, `LivePages.test.tsx`.
+O sesiune pe care n-o încheie nimeni se încheie singură la 4 ore de la pornire, iar răspunsurile intră în istoricul
+elevilor cu data lecției.
+
+**Teste automate:** `LiveSessionIntegrationTest` (inclusiv rezultatele, trecerea și închiderea automată); Vitest:
+`LivePlayerPage.test.tsx`, `LivePresenterPage.test.tsx`, `LivePages.test.tsx`, `TeacherHome.test.tsx`.
 
 ### 68. Simulare EN (`/simulare`) — ca elev, ca părinte, ca profesor, apoi ca alt profesor
 Subiectul se trage din banca profesorului clasei (6 întrebări pe subiect; răspunsurile scurte lipsă se completează din

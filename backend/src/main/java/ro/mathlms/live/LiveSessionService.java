@@ -1,5 +1,7 @@
 package ro.mathlms.live;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -25,6 +27,7 @@ import ro.mathlms.live.LiveDtos.QuestionDto;
 import ro.mathlms.live.LiveDtos.QuestionReportDto;
 import ro.mathlms.live.LiveDtos.ReportDto;
 import ro.mathlms.live.LiveDtos.RevealDto;
+import ro.mathlms.live.LiveDtos.RunningDto;
 import ro.mathlms.live.LiveDtos.StartRequest;
 import ro.mathlms.live.LiveDtos.StartedDto;
 import ro.mathlms.live.LiveDtos.StudentReportDto;
@@ -67,7 +70,8 @@ import java.util.stream.Collectors;
 /**
  * 7.1: a test run question by question in class. The session and every answer are rows (V106); what is happening now
  * - the phase, the question on screen, its deadline, who joined - is in Redis (a 4-hour TTL), shared by every backend
- * instance. Only grilă and number questions are asked: an open problem cannot be answered on a phone in seconds.
+ * instance. A session its teacher did not end by then ends by itself. Only grilă and number questions are asked: an open
+ * problem cannot be answered on a phone in seconds.
  *
  * <p>Access: the teacher of the class (an ADMIN: any) runs it; only a student of the class joins, with the 6-digit
  * code, and only a joined student reads its state or answers. Every miss is a 404. A question takes one answer per
@@ -75,6 +79,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class LiveSessionService {
+
+    private static final Logger log = LoggerFactory.getLogger(LiveSessionService.class);
 
     static final Duration TTL = Duration.ofHours(4);
     /** An answer sent as the countdown ends still counts: the phone and the server do not share a clock. */
@@ -306,6 +312,24 @@ public class LiveSessionService {
         throw conflict("Nu am găsit un cod liber; încearcă din nou.");
     }
 
+    /** The caller's own sessions still running, newest first: the way back to one whose page was closed. */
+    @Transactional(readOnly = true)
+    public List<RunningDto> mine() {
+        return scope.keepOwnedClasses(jdbc.query("""
+                select s.id, q.title, s.school_class_id, c.name, s.started_at
+                  from live_sessions s join school_classes c on c.id = s.school_class_id join quizzes q on q.id = s.quiz_id
+                 where s.teacher_id = :teacher and s.ended_at is null and s.started_at > :since
+                 order by s.started_at desc
+                """, new MapSqlParameterSource("teacher", scope.currentUserId()).addValue("since", oldestRunning()),
+                (rs, n) -> new RunningDto(rs.getLong("id"), rs.getString("title"), rs.getLong("school_class_id"),
+                        rs.getString("name"), rs.getTimestamp("started_at").toInstant())), RunningDto::classId);
+    }
+
+    /** A session started before this has lost its live state: it can only be ended. */
+    private Timestamp oldestRunning() {
+        return Timestamp.from(clock.instant().minus(TTL));
+    }
+
     /** The next question (the first one from the lobby). There is none after the last: end the session then. */
     @Transactional
     public TeacherStateDto next(Long id) {
@@ -351,9 +375,29 @@ public class LiveSessionService {
     public void tick() {
         List<Long> running = jdbc.queryForList(
                 "select id from live_sessions where ended_at is null and started_at > :since",
-                new MapSqlParameterSource("since", Timestamp.from(clock.instant().minus(TTL))), Long.class);
+                new MapSqlParameterSource("since", oldestRunning()), Long.class);
         for (Long id : running) {
             transactions.executeWithoutResult(status -> tick(id));
+        }
+    }
+
+    /**
+     * Ends the sessions whose teacher never did (the laptop closed when the bell rang). They cannot go on after
+     * {@link #TTL}, and until a session ends its answers are in nobody's history.
+     */
+    @Scheduled(fixedDelayString = "${app.live.close-forgotten-ms:600000}",
+            initialDelayString = "${app.live.close-forgotten-initial-delay-ms:60000}")
+    public void closeForgotten() {
+        List<Long> forgotten = jdbc.queryForList(
+                "select id from live_sessions where ended_at is null and started_at <= :since order by id",
+                new MapSqlParameterSource("since", oldestRunning()), Long.class);
+        for (Long id : forgotten) {
+            try {
+                transactions.executeWithoutResult(status -> session(id).ifPresent(this::close));
+                log.info("Live session {} ended by itself: its teacher never did", id);
+            } catch (RuntimeException e) {
+                log.error("Live session {} could not be ended", id, e); // the others still are; this one next time
+            }
         }
     }
 
@@ -419,19 +463,26 @@ public class LiveSessionService {
         return teacherState(id);
     }
 
-    /**
-     * Ends the session. Each student who answered gets a practice attempt of the test with their answers, marked - so
-     * the session counts in their mastery and history, never in the gradebook.
-     */
     @Transactional
     public ReportDto end(Long id) {
-        Session session = running(id);
-        Instant now = clock.instant();
+        if (!close(running(id))) {
+            throw conflict("Sesiunea s-a încheiat.");
+        }
+        return report(id);
+    }
+
+    /**
+     * Ends a session, unless it ended meanwhile (then false). Each student who answered gets a practice attempt of the
+     * test with their answers, marked and handed in when the last one was given - so the session counts in their mastery
+     * and history on the day of the lesson, never in the gradebook.
+     */
+    private boolean close(Session session) {
+        Long id = session.id();
         // Only one end gets through (a double tap on „Încheie”): the second waits for the first and finds it ended.
         int closed = jdbc.update("update live_sessions set ended_at = :now where id = :id and ended_at is null",
-                new MapSqlParameterSource("now", Timestamp.from(now)).addValue("id", id));
+                new MapSqlParameterSource("now", Timestamp.from(clock.instant())).addValue("id", id));
         if (closed == 0) {
-            throw conflict("Sesiunea s-a încheiat.");
+            return false;
         }
         Quiz quiz = quizRepository.findById(session.quizId()).orElseThrow(LiveSessionService::notFound);
         Map<Long, QuizItem> items = questions(session.quizId()).stream()
@@ -439,7 +490,8 @@ public class LiveSessionService {
         Map<Long, QuizOption> optionsById = options(new ArrayList<>(items.values())).values().stream()
                 .flatMap(List::stream).collect(Collectors.toMap(QuizOption::getId, o -> o));
         Map<Long, List<Map<String, Object>>> byStudent = jdbc.queryForList(
-                        "select student_id, item_id, option_id, value_text, correct from live_answers where session_id = :id",
+                        "select student_id, item_id, option_id, value_text, correct, answered_at from live_answers"
+                                + " where session_id = :id",
                         new MapSqlParameterSource("id", id)).stream()
                 .collect(Collectors.groupingBy(r -> ((Number) r.get("student_id")).longValue()));
         byStudent.forEach((studentId, answers) -> {
@@ -466,7 +518,8 @@ public class LiveSessionService {
                 response.gradeAuto(correct, correct ? item.getPoints() : 0);
                 responseRepository.save(response);
             }
-            attempt.submit();
+            attempt.submit(answers.stream().map(answer -> ((Timestamp) answer.get("answered_at")).toInstant())
+                    .max(Comparator.naturalOrder()).orElseThrow());
             attempt.completePractice();
             attemptRepository.save(attempt);
             jdbc.update("update quiz_attempts set live_session_id = :id where id = :attempt",
@@ -481,7 +534,7 @@ public class LiveSessionService {
                 events.publish(id, "ended", Map.of(), false);
             }
         });
-        return report(id);
+        return true;
     }
 
     @Transactional(readOnly = true)

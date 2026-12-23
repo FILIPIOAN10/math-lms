@@ -66,6 +66,20 @@ export interface LiveReport {
   students: { studentId: number; name: string; answered: number; correct: number }[]
 }
 
+/** A session the teacher started and nobody ended yet. */
+export interface RunningLive {
+  sessionId: number
+  quizTitle: string
+  classId: number
+  className: string
+  startedAt: string
+}
+
+export async function listRunningLive(): Promise<RunningLive[]> {
+  const response = await apiFetch('/admin/live')
+  return response.json()
+}
+
 export async function startLive(input: { quizId: number; classId: number; timerSeconds: number | null }): Promise<{ sessionId: number; code: string }> {
   const response = await postJson('/admin/live', input)
   return response.json()

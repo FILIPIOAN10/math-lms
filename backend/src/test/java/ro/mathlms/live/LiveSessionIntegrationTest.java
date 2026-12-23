@@ -36,6 +36,8 @@ import ro.mathlms.user.UserRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -322,6 +324,57 @@ class LiveSessionIntegrationTest {
         // ended: nobody joins or answers any more, and the teacher cannot move it on
         postJson("/api/live/join", Map.of("code", code), dan, "STUDENT").andExpect(status().isNotFound());
         teacher("next", id).andExpect(status().isConflict());
+    }
+
+    /** The laptop closed when the bell rang: before 2026-12-23 the class's answers never got into anyone's history. */
+    @Test
+    void aSessionNobodyEndedEndsByItselfOnTheDayOfTheLesson() throws Exception {
+        JsonNode started = start();
+        long id = started.get("sessionId").asLong();
+        String code = started.get("code").asString();
+        join(ana, code);
+        teacher("next", id).andExpect(status().isOk());
+        answer(ana, id, choice.getId(), right.getId(), null).andExpect(status().isOk());
+
+        liveService.closeForgotten(); // the lesson is still on
+        assertThat(attemptRepository.findByStudentIdOrderByStartedAtDesc(ana.getId())).isEmpty();
+
+        jdbc.update("update live_sessions set started_at = started_at - interval '3 days' where id = ?", id);
+        jdbc.update("update live_answers set answered_at = answered_at - interval '3 days' where session_id = ?", id);
+        redis.delete(List.of("live:" + id, "live:" + id + ":joined", "live:code:" + code)); // gone long ago
+        liveService.closeForgotten();
+
+        QuizAttempt attempt = attemptRepository.findByStudentIdOrderByStartedAtDesc(ana.getId()).getFirst();
+        assertThat(attempt.getMode()).isEqualTo(AttemptMode.PRACTICE);
+        assertThat(attempt.getStatus()).isEqualTo(QuizAttemptStatus.GRADED);
+        assertThat(attempt.getSubmittedAt()).isBefore(Instant.now().minus(Duration.ofDays(2))); // not today's practice
+        assertThat(responseRepository.findByAttemptId(attempt.getId()))
+                .singleElement().satisfies(r -> assertThat(r.getAwardedPoints()).isEqualTo(2));
+        teacher("end", id).andExpect(status().isConflict());
+
+        liveService.closeForgotten(); // once is enough
+        assertThat(attemptRepository.findByStudentIdOrderByStartedAtDesc(ana.getId())).hasSize(1);
+    }
+
+    @Test
+    void theTeacherFindsTheirRunningSessionAgainUntilItEnds() throws Exception {
+        assertThat(running(prof)).isEmpty();
+        long id = start().get("sessionId").asLong();
+
+        JsonNode mine = running(prof);
+        assertThat(mine).hasSize(1);
+        assertThat(mine.get(0).get("sessionId").asLong()).isEqualTo(id);
+        assertThat(mine.get(0).get("quizTitle").asString()).isEqualTo("Live " + stamp);
+        assertThat(mine.get(0).get("className").asString()).isEqualTo("Clasa l" + stamp);
+        assertThat(running(bogdan)).isEmpty(); // another teacher's
+        mockMvc.perform(get("/api/admin/live").with(as(ana, "STUDENT"))).andExpect(status().isForbidden());
+
+        teacher("end", id).andExpect(status().isOk());
+        assertThat(running(prof)).isEmpty();
+    }
+
+    private JsonNode running(User teacher) throws Exception {
+        return json(mockMvc.perform(get("/api/admin/live").with(as(teacher, "TEACHER"))).andExpect(status().isOk()));
     }
 
     @Test

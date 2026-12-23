@@ -120,6 +120,7 @@ import {
   listSchools,
   listSessions,
   listSharedQuizIds,
+  listRunningLive,
   listStudentRows,
   type AiImport,
   type AuditQuery,
@@ -355,6 +356,10 @@ export const useAdminInvites = () =>
 /** Classes and latest result per student, for the student list. */
 export const useStudentRows = () =>
   useQuery({ queryKey: queryKeys.users.rows(), queryFn: () => listStudentRows() }, useAppQueryClient())
+
+/** The teacher's live tests still running; never from the cache, one may have started or ended since the last look. */
+export const useRunningLive = () =>
+  useQuery({ queryKey: queryKeys.live.running(), queryFn: () => listRunningLive(), staleTime: 0, gcTime: 0 }, useAppQueryClient())
 
 // --- Elevul ---
 /** What the student's home page is built from, and when it arrived. */

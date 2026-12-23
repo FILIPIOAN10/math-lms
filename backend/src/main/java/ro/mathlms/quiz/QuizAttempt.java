@@ -185,11 +185,16 @@ public class QuizAttempt {
 
     /** Hands the attempt in for grading. Only valid while still in progress. */
     public void submit() {
+        submit(Instant.now());
+    }
+
+    /** The same for answers given earlier: those of a live session, written down once it ends. */
+    public void submit(Instant at) {
         if (status != QuizAttemptStatus.IN_PROGRESS) {
             throw new IllegalStateException("Only an in-progress attempt can be submitted, was " + status);
         }
         this.status = QuizAttemptStatus.SUBMITTED;
-        this.submittedAt = Instant.now();
+        this.submittedAt = Objects.requireNonNull(at, "at");
     }
 
     /** Ends a practice session: GRADED (nothing awaits a teacher) but with no score - practice is never marked. */

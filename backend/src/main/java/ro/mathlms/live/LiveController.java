@@ -17,10 +17,13 @@ import ro.mathlms.live.LiveDtos.AnswerRequest;
 import ro.mathlms.live.LiveDtos.JoinRequest;
 import ro.mathlms.live.LiveDtos.JoinedDto;
 import ro.mathlms.live.LiveDtos.ReportDto;
+import ro.mathlms.live.LiveDtos.RunningDto;
 import ro.mathlms.live.LiveDtos.StartRequest;
 import ro.mathlms.live.LiveDtos.StartedDto;
 import ro.mathlms.live.LiveDtos.StudentStateDto;
 import ro.mathlms.live.LiveDtos.TeacherStateDto;
+
+import java.util.List;
 
 /**
  * 7.1: live mode. The teacher's side under {@code /api/admin/live} (their own class: every miss a 404 through
@@ -44,6 +47,12 @@ public class LiveController {
     @ResponseStatus(HttpStatus.CREATED)
     public StartedDto start(@Valid @RequestBody StartRequest request) {
         return service.start(request);
+    }
+
+    @GetMapping("/api/admin/live")
+    @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
+    public List<RunningDto> mine() {
+        return service.mine();
     }
 
     @GetMapping("/api/admin/live/{id}/state")

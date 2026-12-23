@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import ro.mathlms.quiz.QuizItemType;
 
+import java.time.Instant;
 import java.util.List;
 
 /** 7.1: what the live mode endpoints take and give. */
@@ -24,6 +25,10 @@ public final class LiveDtos {
     }
 
     public record StartedDto(Long sessionId, String code) {
+    }
+
+    /** A session the teacher started and nobody ended yet. */
+    public record RunningDto(Long sessionId, String quizTitle, Long classId, String className, Instant startedAt) {
     }
 
     public record JoinRequest(@NotNull @Pattern(regexp = "[0-9]{6}") String code) {

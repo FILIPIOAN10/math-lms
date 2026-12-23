@@ -34,6 +34,7 @@ import {
 import { StaleNote } from '@/components/StaleNote'
 import { cn } from '@/lib/utils'
 import { ExplanationRequestsSection } from '@/components/ExplanationRequestsSection'
+import { RunningLiveSection } from '@/components/home/RunningLiveSection'
 
 const GRADING_PREVIEW = 5
 /** With this few students left, a deadline names them ("Lipsește: Radu Marin") - the one thing the teacher acts on. */
@@ -194,6 +195,7 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
         }
         main={
           <>
+            <RunningLiveSection />
             {/* A marked answer that looks wrong comes first, before any marking: until it is fixed it marks every paper
                 of that test wrong. Only a suspicion (the best students chose another option), so it asks for a check. */}
             {keysToCheck.length > 0 && (
