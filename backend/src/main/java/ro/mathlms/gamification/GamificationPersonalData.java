@@ -6,10 +6,23 @@ import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import ro.mathlms.common.ErasureStep;
+import ro.mathlms.common.ExportSection;
 
 /** What {@code gamification} holds about a person, for the GDPR endpoints. */
 @Configuration(proxyBeanMethods = false)
 public class GamificationPersonalData {
+
+    @Bean
+    @Order(100)
+    public ExportSection gamificationExport(BadgeService badges, DailyGoalService dailyGoals) {
+        return (userId, archive) -> {
+            archive.put("badges", badges.badges(userId).stream()
+                    .map(b -> new EarnedBadge(b.code(), b.title(), b.detail(), b.earnedAt().toString()))
+                    .toList());
+            var goal = dailyGoals.today(userId);
+            archive.put("dailyGoal", goal == null ? null : new PickedGoal(goal.kind(), goal.target()));
+        };
+    }
 
     @Bean
     @Order(110)
@@ -20,5 +33,13 @@ public class GamificationPersonalData {
             jdbc.update("delete from student_badges where student_id = :id", who);
             jdbc.update("delete from daily_goals where student_id = :id", who);
         };
+    }
+
+    /** A badge earned (V89); {@code detail} = what it was for. */
+    record EarnedBadge(String code, String title, String detail, String earnedAt) {
+    }
+
+    /** The daily goal picked (V89): QUESTIONS or MINUTES, and how many. */
+    record PickedGoal(String kind, int target) {
     }
 }

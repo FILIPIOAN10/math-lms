@@ -4,11 +4,38 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import ro.mathlms.common.ErasureStep;
+import ro.mathlms.common.ExportSection;
 import ro.mathlms.storage.StorageProperties;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /** What {@code quiz} holds about a person, for the GDPR endpoints. */
 @Configuration(proxyBeanMethods = false)
 public class QuizPersonalData {
+
+    @Bean
+    @Order(30)
+    public ExportSection attemptExport(QuizAttemptRepository attempts, ItemResponseRepository responses,
+                                       QuizItemPartRepository parts, StorageProperties storage) {
+        return (userId, archive) -> {
+            List<ExportedAttempt> own = attempts.findByStudentIdOrderByStartedAtDesc(userId).stream()
+                    .map(attempt -> exported(attempt, responses, parts))
+                    .toList();
+            archive.put("attempts", own);
+            own.forEach(attempt -> attempt.responses().forEach(response -> response.photoFiles()
+                    .forEach(key -> archive.attach("photos/" + key, storage.quizPhotosDir(), key))));
+        };
+    }
+
+    @Bean
+    @Order(60)
+    public ExportSection explanationExport(ExplanationRequests requests) {
+        return (userId, archive) -> archive.put("explanationRequests", requests.ofStudent(userId).stream()
+                .map(r -> new PendingExplanation(r.statement(), r.chosenOption(), r.requestedAt().toString()))
+                .toList());
+    }
 
     @Bean
     @Order(10)
@@ -24,5 +51,65 @@ public class QuizPersonalData {
             responses.clearTeacherCommentsByStudentId(userId);
             attempts.clearTeacherCommentsByStudentId(userId);
         };
+    }
+
+    private static ExportedAttempt exported(QuizAttempt attempt, ItemResponseRepository responses,
+                                            QuizItemPartRepository parts) {
+        return new ExportedAttempt(
+                attempt.getQuiz().getTitle(),
+                attempt.getStatus().name(),
+                attempt.getScore(),
+                attempt.getStartedAt().toString(),
+                Objects.toString(attempt.getSubmittedAt(), null),
+                responses.findByAttemptId(attempt.getId()).stream().map(r -> exported(r, parts)).toList(),
+                attempt.getTeacherComment());
+    }
+
+    private static ExportedResponse exported(ItemResponse response, QuizItemPartRepository parts) {
+        return new ExportedResponse(
+                response.getItem().getPosition(),
+                response.getItem().getType().name(),
+                response.getItem().getStatement(),
+                response.getSelectedOption() == null ? response.getNumericAnswer() : response.getSelectedOption().getText(),
+                response.getPhotos().stream().map(ResponsePhoto::getImageKey).toList(),
+                response.getAwardedPoints(),
+                response.getCorrect(),
+                response.getTeacherComment(),
+                typedResults(response, parts),
+                response.getConfidence() == null ? null : response.getConfidence().name());
+    }
+
+    /** The final results the student typed for a problem's requirements, labelled as on the paper: "a) 25". */
+    private static List<String> typedResults(ItemResponse response, QuizItemPartRepository parts) {
+        Map<Long, String> typed = response.getPartAnswers();
+        if (typed.isEmpty()) {
+            return List.of();
+        }
+        return parts.findByItemIdOrderByPosition(response.getItem().getId()).stream()
+                .filter(part -> typed.containsKey(part.getId()))
+                .map(part -> part.label() + ") " + typed.get(part.getId()))
+                .toList();
+    }
+
+    record ExportedAttempt(String quizTitle, String status, Integer score, String startedAt, String submittedAt,
+                           List<ExportedResponse> responses, String teacherComment) {
+    }
+
+    record ExportedResponse(
+            int itemPosition,
+            String itemType,
+            String itemStatement,
+            String selectedOptionText,
+            List<String> photoFiles, // S2: every page, in the order taken; each is in the ZIP under photos/
+            Integer awardedPoints,
+            Boolean correct,
+            String teacherComment,
+            List<String> typedResults, // V72: the final result typed per requirement, "a) 25"; empty = none
+            String confidence // V117: GUESS / THINK / SURE; null = not said
+    ) {
+    }
+
+    /** „De ce am greșit?" asked about a wrong option and still waiting for the teacher (V70). */
+    record PendingExplanation(String itemStatement, String chosenOption, String requestedAt) {
     }
 }

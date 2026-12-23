@@ -30,6 +30,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -50,16 +51,17 @@ class GdprExportServiceTest {
     private final ro.mathlms.mistakes.MistakeNotebookService mistakeNotebook =
             mock(ro.mathlms.mistakes.MistakeNotebookService.class);
     private final ro.mathlms.review.ChapterPracticeLog practiceLog = mock(ro.mathlms.review.ChapterPracticeLog.class);
-    private final GdprExportService service = new GdprExportService(
-            userRepository, enrollmentRepository, attemptRepository, responseRepository,
-            mock(ro.mathlms.review.ReviewAnswerRepository.class),
-            fileService, new ObjectMapper(), new StorageProperties("uploads/quiz-photos", null, null, "uploads/messages"), mock(ro.mathlms.tutor.StudentTutorService.class),
-            mock(ro.mathlms.quiz.ExplanationRequests.class), partRepository, goalService, notifications,
-            mock(ro.mathlms.gamification.BadgeService.class), mock(ro.mathlms.gamification.DailyGoalService.class),
-            mock(ro.mathlms.digest.WeeklyDigestService.class), mock(ro.mathlms.push.PushSubscriptionRepository.class),
-            mock(ro.mathlms.push.NotificationPreferenceRepository.class), conversations,
-            messages, mock(ro.mathlms.formulas.FormulaSheetService.class), mistakeNotebook, practiceLog,
-            mock(ro.mathlms.reports.ProgressReportService.class));
+    private final GdprExportService service = new GdprExportService(userRepository, fileService, new ObjectMapper(),
+            ExportSections.over(userRepository, enrollmentRepository, attemptRepository, responseRepository,
+                    partRepository, goalService, notifications, conversations, messages, mistakeNotebook, practiceLog,
+                    new StorageProperties("uploads/quiz-photos", null, null, "uploads/messages"),
+                    mock(ro.mathlms.review.ReviewAnswerRepository.class), mock(ro.mathlms.tutor.StudentTutorService.class),
+                    mock(ro.mathlms.quiz.ExplanationRequests.class), mock(ro.mathlms.gamification.BadgeService.class),
+                    mock(ro.mathlms.gamification.DailyGoalService.class), mock(ro.mathlms.digest.WeeklyDigestService.class),
+                    mock(ro.mathlms.push.PushSubscriptionRepository.class),
+                    mock(ro.mathlms.push.NotificationPreferenceRepository.class),
+                    mock(ro.mathlms.formulas.FormulaSheetService.class),
+                    mock(ro.mathlms.reports.ProgressReportService.class)));
 
     private static <T> T withId(T entity, long id) {
         ReflectionTestUtils.setField(entity, "id", id);
@@ -94,6 +96,7 @@ class GdprExportServiceTest {
         when(partRepository.findByItemIdOrderByPosition(101L)).thenReturn(List.of(a, b));
 
         when(userRepository.findByEmail("elev@scoala.ro")).thenReturn(Optional.of(student));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(student));
         when(enrollmentRepository.findByStudentId(1L)).thenReturn(List.of(enrollment));
         when(attemptRepository.findByStudentIdOrderByStartedAtDesc(1L)).thenReturn(List.of(attempt));
         when(responseRepository.findByAttemptId(50L)).thenReturn(List.of(r1, r2));
@@ -124,6 +127,7 @@ class GdprExportServiceTest {
     void exportsTheMistakeNotebookWithTheStudentsNotes() throws Exception {
         User student = withId(new User("elev@scoala.ro", "Elev Pop", Role.STUDENT), 1L);
         when(userRepository.findByEmail("elev@scoala.ro")).thenReturn(Optional.of(student));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(student));
         java.time.Instant wrong = java.time.Instant.parse("2026-11-20T09:00:00Z");
         when(mistakeNotebook.export(1L)).thenReturn(List.of(new ro.mathlms.mistakes.MistakeNotebookService.ExportEntry(
                 7L, 100L, "TEST", 50L, wrong, wrong, 2, java.time.LocalDate.of(2026, 11, 22), null,
@@ -143,6 +147,7 @@ class GdprExportServiceTest {
     void exportsTheEnTargetAndTheEstimateDayByDay() throws Exception {
         User student = withId(new User("elev@scoala.ro", "Elev Pop", Role.STUDENT), 1L);
         when(userRepository.findByEmail("elev@scoala.ro")).thenReturn(Optional.of(student));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(student));
         when(goalService.goal(1L)).thenReturn(Optional.of(
                 new ro.mathlms.studyplan.EnGoalService.Goal(9.25, 7.4, java.time.LocalDate.of(2026, 11, 28))));
         when(goalService.history(1L)).thenReturn(List.of(
@@ -160,6 +165,7 @@ class GdprExportServiceTest {
     void exportsTheStepsOfThePlanTheStudentDid() throws Exception {
         User student = withId(new User("elev@scoala.ro", "Elev Pop", Role.STUDENT), 1L);
         when(userRepository.findByEmail("elev@scoala.ro")).thenReturn(Optional.of(student));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(student));
         when(goalService.stepsOf(1L)).thenReturn(List.of(new ro.mathlms.studyplan.EnGoalService.StepDone(
                 "A3", "MINI_TEST", java.time.Instant.parse("2026-12-08T10:00:00Z"))));
 
@@ -175,6 +181,7 @@ class GdprExportServiceTest {
     void exportsThePracticeAnswersKeptForThePlan() throws Exception {
         User student = withId(new User("elev@scoala.ro", "Elev Pop", Role.STUDENT), 1L);
         when(userRepository.findByEmail("elev@scoala.ro")).thenReturn(Optional.of(student));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(student));
         when(practiceLog.of(1L)).thenReturn(List.of(new ro.mathlms.review.ChapterPracticeLog.Kept(
                 "A3", true, java.time.Instant.parse("2026-12-18T09:00:00Z"))));
 
@@ -189,6 +196,7 @@ class GdprExportServiceTest {
     void exportsTheNotifications() throws Exception {
         User student = withId(new User("elev@scoala.ro", "Elev Pop", Role.STUDENT), 1L);
         when(userRepository.findByEmail("elev@scoala.ro")).thenReturn(Optional.of(student));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(student));
         when(notifications.allOf(1L)).thenReturn(List.of(new ro.mathlms.notification.NotificationDtos.NotificationDto(
                 7L, "RESULT_READY", "Nota e gata: Teză", "Ai primit 8 p din 10.", "/quizzes/attempts/3/result",
                 java.time.Instant.parse("2026-12-01T10:00:00Z"), null)));
@@ -220,6 +228,7 @@ class GdprExportServiceTest {
         ro.mathlms.messaging.Message message = withId(new ro.mathlms.messaging.Message(40L, 1L, "uite", java.time.Instant.EPOCH), 9L);
         message.setImages(new String[] {"poza.jpg"});
         when(userRepository.findByEmail("elev@scoala.ro")).thenReturn(Optional.of(student));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(student));
         when(conversations.findAllByParticipantOrSubjectStudent(1L)).thenReturn(List.of(conversation));
         when(messages.findAllByConversationIdInOrderByCreatedAtAscIdAsc(List.of(40L))).thenReturn(List.of(message));
         when(fileService.loadImage(eq("uploads/messages"), eq("poza.jpg"))).thenReturn(new ByteArrayResource("PIC".getBytes()));
@@ -228,5 +237,33 @@ class GdprExportServiceTest {
 
         assertThat(entries).containsKey("messages/poza.jpg");
         assertThat(new String(entries.get("messages/poza.jpg"))).isEqualTo("PIC");
+    }
+
+    /** A file the storage lost is left out; the rest of the archive still reaches the person. */
+    @Test
+    void aFileMissingFromTheStorageDoesNotBreakTheArchive() throws Exception {
+        User student = withId(new User("elev@scoala.ro", "Elev Pop", Role.STUDENT), 1L);
+        when(userRepository.findByEmail("elev@scoala.ro")).thenReturn(Optional.of(student));
+        when(fileService.loadImage("dir", "lost.jpg")).thenThrow(new java.io.IOException("gone"));
+        when(fileService.loadImage("dir", "kept.jpg")).thenReturn(new ByteArrayResource("PIC".getBytes()));
+        GdprExportService twoFiles = new GdprExportService(userRepository, fileService, new ObjectMapper(),
+                List.of((userId, archive) -> {
+                    archive.attach("photos/lost.jpg", "dir", "lost.jpg");
+                    archive.attach("photos/kept.jpg", "dir", "kept.jpg");
+                }));
+
+        assertThat(unzip(twoFiles.exportZip("elev@scoala.ro")))
+                .containsOnlyKeys("manifest.json", "photos/kept.jpg");
+    }
+
+    /** Two modules writing the same entry would silently drop one's data from the export. */
+    @Test
+    void twoSectionsCannotWriteTheSameEntry() {
+        User student = withId(new User("elev@scoala.ro", "Elev Pop", Role.STUDENT), 1L);
+        when(userRepository.findByEmail("elev@scoala.ro")).thenReturn(Optional.of(student));
+        GdprExportService clash = new GdprExportService(userRepository, fileService, new ObjectMapper(),
+                List.of((userId, archive) -> archive.put("profile", 1), (userId, archive) -> archive.put("profile", 2)));
+
+        assertThatThrownBy(() -> clash.exportZip("elev@scoala.ro")).hasMessageContaining("profile");
     }
 }

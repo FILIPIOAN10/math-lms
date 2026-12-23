@@ -102,11 +102,12 @@ class GdprExportManifestTest {
     private final ChapterPracticeLog practice = mock(ChapterPracticeLog.class);
     private final ProgressReportService reports = mock(ProgressReportService.class);
 
-    private final GdprExportService service = new GdprExportService(users, enrollments, attempts, responses, reviews,
-            files, JsonMapper.builderWithJackson2Defaults().build(), // as the app: spring.jackson.use-jackson2-defaults
-            new StorageProperties("uploads/quiz-photos", null, null, "uploads/messages"), tutor, explanations, parts,
-            goals, notifications, badges, dailyGoals, digests, devices, preferences, conversations, messages, formulas,
-            mistakes, practice, reports);
+    private final GdprExportService service = new GdprExportService(users, files,
+            JsonMapper.builderWithJackson2Defaults().build(), // as the app: spring.jackson.use-jackson2-defaults
+            ExportSections.over(users, enrollments, attempts, responses, reviews, tutor, explanations, parts, goals,
+                    notifications, badges, dailyGoals, digests, devices, preferences, conversations, messages, formulas,
+                    mistakes, practice, reports,
+                    new StorageProperties("uploads/quiz-photos", null, null, "uploads/messages")));
 
     @Test
     void theManifestKeepsItsShape() throws Exception {
