@@ -11,10 +11,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Duration;
 
 /**
- * Drains up to one batch of due outbox events, each claimed and handled in its own new transaction (the dispatcher's
- * {@code @Scheduled} tick is not transactional; tests call this directly). A handler failure is contained to its own
- * row — attempt counted, backed off or dead-lettered — and a broken transaction on one event can no longer roll back
- * the events already sent before it, which would send their emails a second time.
+ * Drains up to one batch of due outbox events (the dispatcher's {@code @Scheduled} tick is not transactional; tests call
+ * this directly). Each event is claimed in a transaction of its own, so a failure cannot roll back the events already
+ * sent before it, which would send their emails a second time.
+ *
+ * <p>Its handler runs in another one, inside it. A {@code @Transactional} handler that throws marks the transaction it
+ * runs in for rollback; were that the event's, the failed attempt (or the later time a handler asked for) would be undone
+ * with it: the event would stay due, first in the queue, and nothing behind it would ever be sent.
  */
 @Component
 public class OutboxProcessor {
@@ -24,6 +27,7 @@ public class OutboxProcessor {
     private final OutboxEventRepository repository;
     private final OutboxHandlerRegistry registry;
     private final TransactionTemplate eventTransaction;
+    private final TransactionTemplate handlerTransaction;
     private final int batchSize;
     private final int maxAttempts;
     private final Duration baseBackoff;
@@ -35,11 +39,17 @@ public class OutboxProcessor {
                            @Value("${app.outbox.base-backoff-seconds:30}") long baseBackoffSeconds) {
         this.repository = repository;
         this.registry = registry;
-        this.eventTransaction = new TransactionTemplate(transactionManager);
-        this.eventTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.eventTransaction = newTransaction(transactionManager);
+        this.handlerTransaction = newTransaction(transactionManager);
         this.batchSize = batchSize;
         this.maxAttempts = maxAttempts;
         this.baseBackoff = Duration.ofSeconds(baseBackoffSeconds);
+    }
+
+    private static TransactionTemplate newTransaction(PlatformTransactionManager transactionManager) {
+        TransactionTemplate template = new TransactionTemplate(transactionManager);
+        template.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        return template;
     }
 
     /** @return how many events were claimed this run (0 when the queue is drained) */
@@ -47,20 +57,34 @@ public class OutboxProcessor {
         int claimed = 0;
         long[] lastId = {0L}; // the run moves forward through the queue, one event after another
         while (claimed < batchSize) {
-            Boolean handled;
+            long previousId = lastId[0];
             try {
-                handled = eventTransaction.execute(status -> processOne(lastId));
+                if (!Boolean.TRUE.equals(eventTransaction.execute(status -> processOne(lastId)))) {
+                    break;
+                }
             } catch (RuntimeException e) {
-                // The event's transaction itself failed (not its handler): it stays due; stop until the next tick.
-                log.error("Outbox event transaction failed; the event stays queued: {}", e.toString());
-                break;
-            }
-            if (!Boolean.TRUE.equals(handled)) {
-                break;
+                // The event's own transaction failed, not its handler. Only that event is held back, unless the database
+                // does not answer at all: then stop until the next tick.
+                if (lastId[0] == previousId || !countBrokenTransaction(lastId[0], e)) {
+                    log.error("Outbox run stopped, its events stay queued: {}", e.toString());
+                    break;
+                }
             }
             claimed++;
         }
         return claimed;
+    }
+
+    /** Counts the attempt whose transaction could not be committed, so the event backs off like any other failure. */
+    private boolean countBrokenTransaction(long id, RuntimeException error) {
+        try {
+            eventTransaction.executeWithoutResult(status -> repository.findById(id)
+                    .filter(event -> event.getStatus() == OutboxStatus.PENDING) // it may have gone through after all
+                    .ifPresent(event -> recordFailure(event, error)));
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /** Claims and handles the next due event after {@code lastId[0]}; false when there is none. */
@@ -73,20 +97,25 @@ public class OutboxProcessor {
             lastId[0] = event.getId();
         }
         try {
-            registry.handlerFor(event.getEventType()).handle(event.getPayload());
+            handlerTransaction.executeWithoutResult(status ->
+                    registry.handlerFor(event.getEventType()).handle(event.getPayload()));
             event.markDone();
         } catch (OutboxDeferredException deferred) {
             event.deferUntil(deferred.retryAt());
         } catch (Exception e) {
-            event.recordFailure(e, maxAttempts, baseBackoff);
-            if (event.getStatus() == OutboxStatus.DEAD) {
-                log.error("Outbox event {} ({}) dead-lettered after {} attempts: {}",
-                        event.getId(), event.getEventType(), event.getAttempts(), e.toString());
-            } else {
-                log.warn("Outbox event {} ({}) failed attempt {}, will retry: {}",
-                        event.getId(), event.getEventType(), event.getAttempts(), e.toString());
-            }
+            recordFailure(event, e);
         }
         return true;
+    }
+
+    private void recordFailure(OutboxEvent event, Exception error) {
+        event.recordFailure(error, maxAttempts, baseBackoff);
+        if (event.getStatus() == OutboxStatus.DEAD) {
+            log.error("Outbox event {} ({}) dead-lettered after {} attempts: {}",
+                    event.getId(), event.getEventType(), event.getAttempts(), error.toString());
+        } else {
+            log.warn("Outbox event {} ({}) failed attempt {}, will retry: {}",
+                    event.getId(), event.getEventType(), event.getAttempts(), error.toString());
+        }
     }
 }

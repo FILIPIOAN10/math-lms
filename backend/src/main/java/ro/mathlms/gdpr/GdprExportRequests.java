@@ -22,7 +22,8 @@ import java.util.Optional;
  * GDPR Art. 15, deferred: asking queues the build (outbox) and returns at once; the worker assembles the ZIP, stores
  * it for {@link GdprExport#TTL} and emails a single-use link; opening the link streams it. The link is emailed, never
  * returned, so a hijacked session alone cannot walk off with someone's whole account. One live export per account:
- * asking again while it is being built is answered, not queued; asking again once it is ready emails a fresh link.
+ * asking again while it is being built is answered, not queued (unless its build was given up on: then it is queued
+ * again); asking again once it is ready emails a fresh link.
  */
 @Service
 public class GdprExportRequests {
@@ -61,7 +62,12 @@ public class GdprExportRequests {
         User user = userRepository.findByEmail(email).orElseThrow(() -> new UserNotFoundException("No account"));
         Optional<GdprExport> live = repository.findLive(user.getId());
         if (live.isPresent() && live.get().getStatus() == GdprExport.Status.PENDING) {
-            return Outcome.ALREADY_BUILDING;
+            GdprExportPayload build = new GdprExportPayload(live.get().getId());
+            if (publisher.isWaiting(OutboxEventTypes.GDPR_EXPORT_BUILD, build)) {
+                return Outcome.ALREADY_BUILDING;
+            }
+            publisher.publish(OutboxEventTypes.GDPR_EXPORT_BUILD, build); // its last attempt failed: start over
+            return Outcome.QUEUED;
         }
         if (live.isPresent() && !live.get().isExpired(clock.instant())) {
             sendLink(user); // also how someone recovers a lost (or already used) link
@@ -75,8 +81,8 @@ public class GdprExportRequests {
     }
 
     /**
-     * Builds one export and emails the link; runs inside the outbox processor's transaction, so a mail failure rolls
-     * the archive back and the build is retried. Nothing to do for an export that is not PENDING any more.
+     * Builds one export and emails the link, in one transaction: a mail failure rolls the archive back and the outbox
+     * tries the build again later. Nothing to do for an export that is not PENDING any more.
      */
     @Transactional
     public void build(Long exportId) {

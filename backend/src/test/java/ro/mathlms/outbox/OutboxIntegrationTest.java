@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import ro.mathlms.TestcontainersConfiguration;
 
@@ -40,6 +41,36 @@ class OutboxIntegrationTest {
                 public String eventType() { return "IT_FAIL"; }
                 public void handle(String payload) { throw new IllegalStateException("boom"); }
             };
+        }
+
+        @Bean
+        OutboxHandler transactionalFailingHandler() {
+            return new TransactionalFailing();
+        }
+
+        @Bean
+        OutboxHandler transactionalDeferringHandler() {
+            return new TransactionalDeferring();
+        }
+    }
+
+    /**
+     * Like the push and the data-export handlers: with a proxy that marks the transaction it runs in for rollback when
+     * the handler throws. Classes, not lambdas: only so does the handler get that proxy.
+     */
+    static class TransactionalFailing implements OutboxHandler {
+        public String eventType() { return "IT_TX_FAIL"; }
+
+        @Transactional
+        public void handle(String payload) { throw new IllegalStateException("refused"); }
+    }
+
+    static class TransactionalDeferring implements OutboxHandler {
+        public String eventType() { return "IT_TX_DEFER"; }
+
+        @Transactional
+        public void handle(String payload) {
+            throw new OutboxDeferredException(Instant.now().plusSeconds(3600), "quiet hours");
         }
     }
 
@@ -97,6 +128,38 @@ class OutboxIntegrationTest {
         assertThat(dead.getStatus()).isEqualTo(OutboxStatus.DEAD);
         assertThat(dead.getAttempts()).isEqualTo(2);
         assertThat(dead.getLastError()).contains("boom");
+    }
+
+    /** Before 2026-12-23 such a failure undid its own count, so the event stayed first and nothing behind it was sent. */
+    @Test
+    void aTransactionalHandlerThatFailsUsesUpItsAttemptsAndDoesNotHoldTheEventsBehindIt() {
+        Long refused = tx().execute(status -> publisher.publish("IT_TX_FAIL", "x").getId());
+        Long behind = tx().execute(status -> publisher.publish("IT_OK", "behind it").getId());
+
+        processor.processBatch();
+
+        assertThat(repository.findById(behind).orElseThrow().getStatus()).isEqualTo(OutboxStatus.DONE);
+        assertThat(repository.findById(refused).orElseThrow().getAttempts()).isEqualTo(1);
+
+        processor.processBatch(); // attempt 2 = max-attempts -> dead letter
+
+        OutboxEvent dead = repository.findById(refused).orElseThrow();
+        assertThat(dead.getStatus()).isEqualTo(OutboxStatus.DEAD);
+        assertThat(dead.getLastError()).contains("refused");
+    }
+
+    @Test
+    void aTransactionalHandlerThatPutsItsEventOffDoesNotHoldTheEventsBehindIt() {
+        Long putOff = tx().execute(status -> publisher.publish("IT_TX_DEFER", "x").getId());
+        Long behind = tx().execute(status -> publisher.publish("IT_OK", "behind it").getId());
+
+        processor.processBatch();
+
+        assertThat(repository.findById(behind).orElseThrow().getStatus()).isEqualTo(OutboxStatus.DONE);
+        OutboxEvent waiting = repository.findById(putOff).orElseThrow();
+        assertThat(waiting.getStatus()).isEqualTo(OutboxStatus.PENDING);
+        assertThat(waiting.getAttempts()).isZero(); // waiting is not a failure
+        assertThat(waiting.getNextAttemptAt()).isAfter(Instant.now().plusSeconds(1800));
     }
 
     @Test

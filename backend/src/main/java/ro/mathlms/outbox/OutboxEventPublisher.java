@@ -26,4 +26,10 @@ public class OutboxEventPublisher {
     public OutboxEvent publish(String eventType, Object payload) {
         return repository.save(OutboxEvent.of(eventType, codec.serialize(payload)));
     }
+
+    /** Whether such an event still waits to be handled (or tried again); false once it is done or was given up on. */
+    @Transactional(readOnly = true)
+    public boolean isWaiting(String eventType, Object payload) {
+        return repository.existsByEventTypeAndPayloadAndStatus(eventType, codec.serialize(payload), OutboxStatus.PENDING);
+    }
 }

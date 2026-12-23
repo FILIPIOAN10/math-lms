@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.List;
 
 @Component
 public class PushNotificationHandler implements OutboxHandler {
@@ -60,13 +61,15 @@ public class PushNotificationHandler implements OutboxHandler {
 
         User recipient = users.findById(notification.getUserId()).orElse(null);
         if (recipient == null || recipient.isErased()) return;
+        List<PushSubscription> devices = subscriptions.findAllByUserId(notification.getUserId());
+        if (devices.isEmpty()) return; // nobody to send to: nothing to keep for the end of the quiet hours either
         Instant now = clock.instant();
         Instant quietEnd = quietHoursEnd(now, recipient.getQuietFrom(), recipient.getQuietTo());
         if (quietEnd != null) throw new OutboxDeferredException(quietEnd, "Deferred during the user's quiet hours");
 
         String message = codec.serialize(new BrowserPushMessage(notification.getTitle(), notification.getBody(),
                 notification.getLink() == null ? "/" : notification.getLink(), "notif-" + notification.getId()));
-        for (PushSubscription subscription : subscriptions.findAllByUserId(notification.getUserId())) {
+        for (PushSubscription subscription : devices) {
             int status = sender.send(subscription, message);
             if (status == 404 || status == 410) {
                 subscriptions.delete(subscription);

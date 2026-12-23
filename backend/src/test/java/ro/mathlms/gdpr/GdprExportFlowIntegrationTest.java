@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.mail.MailSendException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -15,6 +16,7 @@ import ro.mathlms.TestcontainersConfiguration;
 import ro.mathlms.auth.EmailService;
 import ro.mathlms.auth.TokenPurpose;
 import ro.mathlms.auth.VerificationTokenService;
+import ro.mathlms.outbox.OutboxPayloadCodec;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
@@ -25,9 +27,11 @@ import java.io.ByteArrayInputStream;
 import java.util.zip.ZipInputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -57,6 +61,7 @@ class GdprExportFlowIntegrationTest {
     @Autowired private GdprExportService exportService;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired private ObjectMapper json;
+    @Autowired private OutboxPayloadCodec codec;
     @MockitoBean private EmailService emailService;
 
     private User student;
@@ -109,6 +114,36 @@ class GdprExportFlowIntegrationTest {
         // once built, asking again emails a fresh link to the same archive
         mockMvc.perform(post("/api/users/gdpr/export").with(asStudent()).with(csrf()))
                 .andExpect(jsonPath("$.outcome").value("LINK_RESENT"));
+    }
+
+    /** The build is tried a few times; when it never works, asking again must start it again, not wait for it forever. */
+    @Test
+    void anExportWhoseBuildGaveUpIsBuiltAgainWhenAskedForAgain() throws Exception {
+        mockMvc.perform(post("/api/users/gdpr/export").with(asStudent()).with(csrf()))
+                .andExpect(jsonPath("$.outcome").value("QUEUED"));
+        GdprExport pending = exportRepository.findLive(student.getId()).orElseThrow();
+        doThrow(new MailSendException("smtp down")).doNothing().when(emailService)
+                .sendGdprExportReadyEmail(anyString(), anyString(), anyLong());
+        assertThatThrownBy(() -> requests.build(pending.getId())).isInstanceOf(MailSendException.class);
+        assertThat(exportRepository.findLive(student.getId()).orElseThrow().getStatus())
+                .isEqualTo(GdprExport.Status.PENDING); // no archive without its email
+        assertThat(jdbc.update("update outbox_event set status = 'DEAD' where event_type = 'GDPR_EXPORT_BUILD' and payload = ?",
+                buildPayload(pending))).isEqualTo(1); // the last attempt failed too
+
+        mockMvc.perform(post("/api/users/gdpr/export").with(asStudent()).with(csrf()))
+                .andExpect(jsonPath("$.outcome").value("QUEUED"));
+        mockMvc.perform(post("/api/users/gdpr/export").with(asStudent()).with(csrf()))
+                .andExpect(jsonPath("$.outcome").value("ALREADY_BUILDING")); // waiting again: once is enough
+        assertThat(jdbc.queryForObject("select count(*) from outbox_event where event_type = 'GDPR_EXPORT_BUILD'"
+                + " and status = 'PENDING' and payload = ?", Integer.class, buildPayload(pending))).isEqualTo(1);
+
+        requests.build(pending.getId());
+
+        assertThat(exportRepository.findLive(student.getId()).orElseThrow().getStatus()).isEqualTo(GdprExport.Status.READY);
+    }
+
+    private String buildPayload(GdprExport export) {
+        return codec.serialize(new GdprExportPayload(export.getId()));
     }
 
     @Test

@@ -1,6 +1,7 @@
 package ro.mathlms.outbox;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionSystemException;
@@ -64,25 +65,68 @@ class OutboxProcessorTest {
     }
 
     @Test
-    void eachEventIsClaimedAndHandledInItsOwnTransaction() {
+    void eachEventIsClaimedInItsOwnTransactionAndHandledInAnother() {
         queue(event(1, "T", "a"), event(2, "T", "b"));
 
         assertThat(processor.processBatch()).isEqualTo(2);
 
-        verify(transactions, times(3)).getTransaction(any()); // two events, then the look that finds none
-        verify(transactions, times(3)).commit(any());
+        verify(transactions, times(5)).getTransaction(any()); // two for each event, then the look that finds none
+        verify(transactions, times(5)).commit(any());
     }
 
     @Test
-    void aBrokenTransactionStopsTheRunButKeepsTheEventsAlreadyCommitted() {
-        OutboxEvent first = event(1, "T", "first");
-        queue(first, event(2, "T", "second"));
-        doNothing().doThrow(new TransactionSystemException("commit failed")).when(transactions).commit(any());
+    void aFailingHandlerRollsBackItsOwnTransactionOnly() {
+        doThrow(new IllegalStateException("smtp down")).when(handler).handle("bad");
+        queue(event(1, "T", "bad"));
 
-        assertThat(processor.processBatch()).isEqualTo(1);
+        processor.processBatch();
+
+        verify(transactions, times(1)).rollback(any()); // the handler's
+        verify(transactions, times(2)).commit(any()); // the event's, with its failed attempt; the look that finds none
+    }
+
+    /** Commits in order: the first event's handler and row, then the second's handler, whose row then fails to. */
+    @Test
+    void anEventWhoseOwnTransactionBreaksCountsAnAttemptAndTheRunGoesOn() {
+        OutboxEvent first = event(1, "T", "first");
+        OutboxEvent broken = event(2, "T", "second");
+        OutboxEvent last = event(3, "T", "third");
+        queue(first, broken, last);
+        // What the database still has once that commit failed: the event as it was
+        OutboxEvent stored = event(2, "T", "second");
+        when(repository.findById(2L)).thenReturn(Optional.of(stored));
+        doNothing().doNothing().doNothing().doThrow(new TransactionSystemException("commit failed")).doNothing()
+                .when(transactions).commit(any());
+
+        assertThat(processor.processBatch()).isEqualTo(3);
 
         assertThat(first.getStatus()).isEqualTo(OutboxStatus.DONE); // committed on its own, never rolled back
-        verify(repository, times(2)).claimNextAfter(anyLong()); // the run stopped after the failed one
+        assertThat(stored.getAttempts()).isEqualTo(1);
+        assertThat(stored.getStatus()).isEqualTo(OutboxStatus.PENDING);
+        assertThat(last.getStatus()).isEqualTo(OutboxStatus.DONE);
+    }
+
+    @Test
+    void aCommitThatDidGoThroughIsNotCountedAsAFailure() {
+        queue(event(1, "T", "sent"));
+        OutboxEvent stored = event(1, "T", "sent");
+        stored.markDone(); // only the answer to the commit was lost
+        when(repository.findById(1L)).thenReturn(Optional.of(stored));
+        doNothing().doThrow(new TransactionSystemException("connection lost")).doNothing().when(transactions).commit(any());
+
+        processor.processBatch();
+
+        assertThat(stored.getAttempts()).isZero();
+        assertThat(stored.getStatus()).isEqualTo(OutboxStatus.DONE);
+    }
+
+    @Test
+    void aDatabaseThatDoesNotAnswerStopsTheRunUntilTheNextTick() {
+        when(repository.claimNextAfter(anyLong())).thenThrow(new QueryTimeoutException("no answer"));
+
+        assertThat(processor.processBatch()).isZero();
+
+        verify(repository, times(1)).claimNextAfter(anyLong());
     }
 
     @Test

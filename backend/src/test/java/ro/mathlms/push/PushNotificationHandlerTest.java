@@ -92,6 +92,15 @@ class PushNotificationHandlerTest {
     }
 
     @Test
+    void withoutADeviceNothingWaitsForTheEndOfTheQuietHours() {
+        when(notification.getReadAt()).thenReturn(null);
+        when(preferences.findByUserIdAndType(7L, NotificationType.RESULT_READY)).thenReturn(Optional.empty());
+        when(subscriptions.findAllByUserId(7L)).thenReturn(List.of());
+        handler.handle(codec.serialize(new NotificationPushPayload(44L))); // no OutboxDeferredException
+        verify(sender, never()).send(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
     void pushService410RemovesTheExpiredSubscription() {
         // Same instant as the fixed clock but outside the quiet interval.
         PushNotificationHandler daytime = new PushNotificationHandler(

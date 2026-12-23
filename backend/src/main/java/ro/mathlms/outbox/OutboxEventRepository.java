@@ -31,6 +31,8 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> 
 
     List<OutboxEvent> findByEventTypeOrderById(String eventType);
 
+    boolean existsByEventTypeAndPayloadAndStatus(String eventType, String payload, OutboxStatus status);
+
     /** Housekeeping: finished rows are only history. DEAD rows are kept — they need a human. */
     @Modifying
     @Query("delete from OutboxEvent e where e.status = ro.mathlms.outbox.OutboxStatus.DONE and e.updatedAt < :before")
