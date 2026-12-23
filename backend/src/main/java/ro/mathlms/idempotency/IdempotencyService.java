@@ -79,7 +79,7 @@ public class IdempotencyService {
         } catch (DataIntegrityViolationException raced) {
             IdempotencyKey winner = repository.findByIdempotencyKeyAndScope(idempotencyKey, scope)
                     .orElseThrow(() -> new IdempotencyConflictException(
-                            "Could not resolve this Idempotency-Key; please retry."));
+                            "Cererea nu a putut fi confirmată. Reîncearcă."));
             return replayOrReject(winner, requestHash, responseType);
         }
 
@@ -100,7 +100,7 @@ public class IdempotencyService {
     private <T> ResponseEntity<T> replayOrReject(IdempotencyKey record, String requestHash, Class<T> responseType) {
         if (!record.getRequestHash().equals(requestHash)) {
             throw new IdempotencyKeyReusedException(
-                    "This Idempotency-Key was already used for a different request.");
+                    "Cererea a mai fost trimisă, cu alte date. Reîncarcă pagina și încearcă din nou.");
         }
 
         if (record.getStatus() == IdempotencyKey.Status.IN_PROGRESS) {
@@ -110,10 +110,10 @@ public class IdempotencyService {
                 repository.delete(record);
                 repository.flush();
                 throw new IdempotencyConflictException(
-                        "The previous attempt did not complete; please retry.");
+                        "Prima încercare nu s-a terminat. Reîncearcă.");
             }
             throw new IdempotencyConflictException(
-                    "A request with this Idempotency-Key is still being processed; please retry shortly.");
+                    "Cererea e încă în lucru. Mai încearcă peste câteva secunde.");
         }
 
         try {
@@ -121,7 +121,7 @@ public class IdempotencyService {
             return ResponseEntity.status(record.getResponseStatus()).body(body);
         } catch (JacksonException e) {
             throw new IdempotencyConflictException(
-                    "The stored response for this Idempotency-Key could not be read; please retry.");
+                    "Răspunsul nu a putut fi citit. Reîncearcă.");
         }
     }
 

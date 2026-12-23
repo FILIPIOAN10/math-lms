@@ -44,8 +44,7 @@ public class BookService {
     public Book create(Long classId, String title, String description) {
         SchoolClass schoolClass = requireClass(classId);
         if (bookRepository.existsBySchoolClassIdAndTitle(classId, title)) {
-            throw new DuplicateContentException(
-                    "A book titled '" + title + "' already exists in this class");
+            throw new DuplicateContentException("Clasa are deja o carte cu titlul „" + title + "”.");
         }
         Book saved = bookRepository.save(new Book(schoolClass, title, description));
         auditLog.record(AuditEvent.of(AuditAction.BOOK_CREATED, saved.getId(), label(saved)));
@@ -58,8 +57,7 @@ public class BookService {
         boolean titleChanged = !book.getTitle().equals(title);
         if (titleChanged
                 && bookRepository.existsBySchoolClassIdAndTitle(book.getSchoolClass().getId(), title)) {
-            throw new DuplicateContentException(
-                    "A book titled '" + title + "' already exists in this class");
+            throw new DuplicateContentException("Clasa are deja o carte cu titlul „" + title + "”.");
         }
         String oldTitle = book.getTitle();
         book.update(title, description);

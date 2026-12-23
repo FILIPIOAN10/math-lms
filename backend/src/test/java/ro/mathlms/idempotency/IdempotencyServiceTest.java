@@ -101,7 +101,7 @@ class IdempotencyServiceTest {
         when(repository.findByIdempotencyKeyAndScope("k", SCOPE)).thenReturn(Optional.of(inFlight));
 
         assertThatThrownBy(() -> run("k", Map.of("a", 1))).isInstanceOf(IdempotencyConflictException.class)
-                .hasMessageContaining("still being processed");
+                .hasMessageContaining("încă în lucru");
         assertThat(runs).hasValue(0);
         verify(repository, never()).delete(inFlight);
     }
@@ -112,7 +112,7 @@ class IdempotencyServiceTest {
         when(repository.findByIdempotencyKeyAndScope("k", SCOPE)).thenReturn(Optional.of(stale));
 
         assertThatThrownBy(() -> run("k", Map.of("a", 1))).isInstanceOf(IdempotencyConflictException.class)
-                .hasMessageContaining("did not complete");
+                .hasMessageContaining("nu s-a terminat");
         verify(repository).delete(stale);
         verify(repository).flush();
     }
@@ -124,7 +124,7 @@ class IdempotencyServiceTest {
         when(repository.findByIdempotencyKeyAndScope("k", SCOPE)).thenReturn(Optional.of(broken));
 
         assertThatThrownBy(() -> run("k", Map.of("a", 1))).isInstanceOf(IdempotencyConflictException.class)
-                .hasMessageContaining("could not be read");
+                .hasMessageContaining("nu a putut fi citit");
     }
 
     @Test

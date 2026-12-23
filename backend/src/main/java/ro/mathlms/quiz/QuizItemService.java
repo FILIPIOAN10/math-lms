@@ -548,10 +548,10 @@ public class QuizItemService {
             return;
         }
         if (hints.size() > QuizItem.MAX_HINTS) {
-            throw new InvalidQuizException("An item can have at most " + QuizItem.MAX_HINTS + " hints");
+            throw new InvalidQuizException("O întrebare are cel mult " + QuizItem.MAX_HINTS + " indicii.");
         }
         if (hints.stream().anyMatch(h -> h == null || h.isBlank())) {
-            throw new InvalidQuizException("A hint must not be blank");
+            throw new InvalidQuizException("Un indiciu nu poate fi gol.");
         }
     }
 
@@ -578,7 +578,7 @@ public class QuizItemService {
         }
         List<OptionRequest> options = request.options();
         if (options == null || options.size() < 2) {
-            throw new InvalidQuizException("A single-choice item needs at least two options");
+            throw new InvalidQuizException("O grilă are nevoie de cel puțin două variante.");
         }
         long correct = options.stream().filter(OptionRequest::correct).count();
         if (correct > 1) {

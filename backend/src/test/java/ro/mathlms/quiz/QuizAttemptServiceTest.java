@@ -412,7 +412,7 @@ class QuizAttemptServiceTest {
 
         assertThatThrownBy(() -> service.saveResponse(50L, 100L, 1000L, EMAIL))
                 .isInstanceOf(InvalidQuizException.class)
-                .hasMessageContaining("in progress");
+                .hasMessage("Testul a fost deja predat.");
     }
 
     @Test
@@ -439,7 +439,7 @@ class QuizAttemptServiceTest {
 
         assertThatThrownBy(() -> service.saveResponse(50L, 100L, 1002L, EMAIL))
                 .isInstanceOf(InvalidQuizException.class)
-                .hasMessageContaining("does not belong");
+                .hasMessage("Varianta nu aparține acestei întrebări.");
     }
 
     // --- submit ---
@@ -842,7 +842,7 @@ class QuizAttemptServiceTest {
 
         assertThatThrownBy(() -> grading.gradeOpenResponse(50L, 200L, 5, null))
                 .isInstanceOf(InvalidQuizException.class)
-                .hasMessageContaining("does not belong");
+                .hasMessage("Întrebarea nu e din acest test.");
         verify(responseRepository, never()).save(any());
     }
 
@@ -968,7 +968,7 @@ class QuizAttemptServiceTest {
         // Act & Assert
         assertThatThrownBy(() -> grading.gradeOpenResponse(1L, 2L, 15, null))
                 .isInstanceOf(InvalidQuizException.class)
-                .hasMessageContaining("SUBMITTED");
+                .hasMessage("Elevul nu a predat încă lucrarea.");
     }
 
     @Test
@@ -1029,7 +1029,7 @@ class QuizAttemptServiceTest {
         // Act & Assert
         assertThatThrownBy(() -> grading.finalizeGrading(1L))
                 .isInstanceOf(InvalidQuizException.class)
-                .hasMessageContaining("nu a fost corectat");
+                .hasMessage("Întrebarea 1 nu a fost corectată încă."); // its number on the paper, not its id
     }
 
     // --- Q9: resume restores saved answers + "my attempts" ---

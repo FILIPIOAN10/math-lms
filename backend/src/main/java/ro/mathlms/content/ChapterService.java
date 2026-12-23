@@ -45,8 +45,7 @@ public class ChapterService {
     public Chapter create(Long bookId, String title, String description) {
         Book book = requireBook(bookId);
         if (chapterRepository.existsByBookIdAndTitle(bookId, title)) {
-            throw new DuplicateContentException(
-                    "A chapter titled '" + title + "' already exists in this book");
+            throw new DuplicateContentException("Cartea are deja un capitol cu titlul „" + title + "”.");
         }
         Chapter chapter = new Chapter(book, title, description);
         chapter.placeAt(chapterRepository.findMaxPosition(bookId) + 1); // a new chapter is the book's last one
@@ -86,8 +85,7 @@ public class ChapterService {
         boolean titleChanged = !chapter.getTitle().equals(title);
         if (titleChanged
                 && chapterRepository.existsByBookIdAndTitle(chapter.getBook().getId(), title)) {
-            throw new DuplicateContentException(
-                    "A chapter titled '" + title + "' already exists in this book");
+            throw new DuplicateContentException("Cartea are deja un capitol cu titlul „" + title + "”.");
         }
         String oldTitle = chapter.getTitle();
         chapter.update(title, description);

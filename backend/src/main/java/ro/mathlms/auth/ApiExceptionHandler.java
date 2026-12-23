@@ -114,7 +114,8 @@ public class ApiExceptionHandler {
                 return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(UPLOAD_TOO_LARGE);
             }
         }
-        return ResponseEntity.status(HttpStatus.CONFLICT).body("This action is not valid for the account's current state");
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body("Acțiunea nu mai este posibilă. Reîncarcă pagina și încearcă din nou.");
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

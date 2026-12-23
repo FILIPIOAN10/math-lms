@@ -140,7 +140,7 @@ export function TakeQuizPage() {
       if (e instanceof ApiError && e.status === 400) {
         sync.clear()
       clearFlags(attempt.attemptId)
-        // "no longer in progress": the server already handed it in when the time ran out — just show the result.
+        // „Testul a fost deja predat.”: the server already handed it in when the time ran out — just show the result.
         navigate(resultPath(attempt.attemptId), { replace: true })
         return
       }

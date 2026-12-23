@@ -26,6 +26,8 @@ import ro.mathlms.quiz.AdminAttemptDtos.AdminItemReviewDto;
 @Service
 public class AttemptGradingService {
 
+    private static final String NOT_HANDED_IN = "Elevul nu a predat încă lucrarea.";
+
     private final QuizAttemptRepository attemptRepository;
     private final QuizItemRepository itemRepository;
     private final QuizItemPartRepository partRepository;
@@ -54,26 +56,32 @@ public class AttemptGradingService {
                 .orElseThrow(() -> new QuizNotFoundException("QuizAttempt", attemptId));
     }
 
+    /** Points are given and a grade is final only between handing the paper in and its grade. */
+    private static void requireWaitingForGrade(QuizAttempt attempt) {
+        if (attempt.getStatus() == QuizAttemptStatus.IN_PROGRESS) {
+            throw new InvalidQuizException(NOT_HANDED_IN);
+        }
+        if (attempt.getStatus() != QuizAttemptStatus.SUBMITTED) {
+            throw new InvalidQuizException("Lucrarea are deja nota finală. Redeschide lucrarea ca să schimbi ceva.");
+        }
+    }
+
     /** Profesorul acordă punctaj manual pentru un subiect OPEN. */
     @Transactional
     public void gradeOpenResponse(Long attemptId, Long itemId, int points, String comment) {
         QuizAttempt attempt = lockPaper(attemptId);
-
-        if (attempt.getStatus() != QuizAttemptStatus.SUBMITTED) {
-            throw new InvalidQuizException("Attempt-ul trebuie să fie SUBMITTED pentru corectură");
-        }
+        requireWaitingForGrade(attempt);
 
         QuizItem item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new QuizNotFoundException("QuizItem", itemId));
         if (item.getType() != QuizItemType.OPEN) {
-            throw new InvalidQuizException("Only open items are graded manually");
+            throw new InvalidQuizException("Întrebarea se corectează automat: punctele ei nu se dau de mână.");
         }
         if (!item.getQuiz().getId().equals(attempt.getQuiz().getId())) {
-            throw new InvalidQuizException("Item does not belong to this quiz");
+            throw InvalidQuizException.notInThisTest();
         }
         if (points > item.getPoints()) {
-            throw new InvalidQuizException(
-                    "At most " + item.getPoints() + " points can be awarded for this item");
+            throw new InvalidQuizException("Punctajul maxim la această întrebare este " + item.getPoints() + ".");
         }
         if (!partRepository.findByItemIdOrderByPosition(itemId).isEmpty()) {
             throw new InvalidQuizException("Întrebarea are cerințe a), b): punctajul se dă pe fiecare cerință.");
@@ -108,13 +116,11 @@ public class AttemptGradingService {
     @Transactional
     public void gradeOpenResponseParts(Long attemptId, Long itemId, Map<Long, Integer> partPoints, String comment) {
         QuizAttempt attempt = lockPaper(attemptId);
-        if (attempt.getStatus() != QuizAttemptStatus.SUBMITTED) {
-            throw new InvalidQuizException("Attempt-ul trebuie să fie SUBMITTED pentru corectură");
-        }
+        requireWaitingForGrade(attempt);
         QuizItem item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new QuizNotFoundException("QuizItem", itemId));
         if (item.getType() != QuizItemType.OPEN || !item.getQuiz().getId().equals(attempt.getQuiz().getId())) {
-            throw new InvalidQuizException("Item does not belong to this quiz");
+            throw InvalidQuizException.notInThisTest();
         }
         List<QuizItemPart> parts = partRepository.findByItemIdOrderByPosition(itemId);
         if (parts.isEmpty()) {
@@ -188,10 +194,7 @@ public class AttemptGradingService {
     @Transactional
     public void finalizeGrading(Long attemptId) {
         QuizAttempt attempt = lockPaper(attemptId);
-
-        if (attempt.getStatus() != QuizAttemptStatus.SUBMITTED) {
-            throw new InvalidQuizException("Attempt-ul trebuie să fie SUBMITTED pentru finalizare");
-        }
+        requireWaitingForGrade(attempt);
 
         List<QuizItem> items = itemRepository.findByQuizIdOrderByPosition(attempt.getQuiz().getId());
         Map<Long, ItemResponse> responses = responseRepository.findByAttemptId(attemptId).stream()
@@ -205,7 +208,8 @@ public class AttemptGradingService {
 
             if (item.getType() == QuizItemType.OPEN) {
                 if (response == null || response.getAwardedPoints() == null) {
-                    throw new InvalidQuizException("Întrebarea " + item.getId() + " nu a fost corectată!");
+                    throw new InvalidQuizException(
+                            "Întrebarea " + QuestionNumbers.of(item, items) + " nu a fost corectată încă.");
                 }
             }
 
@@ -279,7 +283,7 @@ public class AttemptGradingService {
         QuizAttempt attempt = attemptRepository.findById(attemptId)
                 .orElseThrow(() -> new QuizNotFoundException("QuizAttempt", attemptId));
         if (attempt.getStatus() == QuizAttemptStatus.IN_PROGRESS) {
-            throw new InvalidQuizException("The student has not submitted this attempt yet");
+            throw new InvalidQuizException(NOT_HANDED_IN);
         }
 
         List<QuizItem> items = itemRepository.findByQuizIdOrderByPosition(attempt.getQuiz().getId());

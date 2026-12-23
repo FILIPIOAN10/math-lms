@@ -119,7 +119,7 @@ final class StudentQuizViews {
                 .filter(a -> a.getStudent().getEmail().equals(studentEmail))
                 .orElseThrow(() -> new QuizNotFoundException("QuizAttempt", attemptId));
         if (attempt.getStatus() == QuizAttemptStatus.IN_PROGRESS) {
-            throw new InvalidQuizException("Submit the attempt to see the result");
+            throw new InvalidQuizException("Predă testul ca să vezi rezultatul.");
         }
         boolean keyHidden = attempt.getMode() == AttemptMode.TEST && answerKeys.hidden(attempt.getQuiz(),
                 attemptRepository.findByStudentIdAndQuizIdIn(attempt.getStudent().getId(),

@@ -158,10 +158,10 @@ public class MessagingService {
     @Transactional(readOnly = true)
     public List<ConversationDto> list(String email, String filter, int page) {
         User actor = requireUser(email);
-        if (page < 0 || page > 1000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid page");
+        if (page < 0 || page > 1000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pagina nu există.");
         String normalized = filter == null || filter.isBlank() ? "all" : filter;
         if (!List.of("all", "unread", "students", "parents", "attempts").contains(normalized)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown conversation filter");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Filtrul nu există.");
         }
         List<Conversation> selected = new ArrayList<>();
         long remainingSkip = (long) page * PAGE_SIZE;

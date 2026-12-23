@@ -35,7 +35,7 @@ public class DomainExceptionHandler {
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     public ResponseEntity<String> optimisticLock(ObjectOptimisticLockingFailureException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body("This item was changed by someone else. Reload and try again.");
+                .body("Altcineva a făcut o schimbare între timp. Reîncarcă pagina și încearcă din nou.");
     }
 
     /** Last resort for a constraint the services do not check up front (deletes are checked before). */

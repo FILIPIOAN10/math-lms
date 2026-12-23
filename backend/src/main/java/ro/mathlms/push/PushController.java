@@ -74,7 +74,7 @@ public class PushController {
     public PushPreferencesService.PreferencesDto updatePreferences(
             @RequestBody @Valid PushPreferencesService.PreferencesRequest request, Authentication authentication) {
         if (request.types() == null || request.quietFrom() == null || request.quietTo() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Notification choices and quiet hours are required");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Alege notificările și orele de liniște.");
         }
         return preferencesService.update(authentication.getName(), request);
     }

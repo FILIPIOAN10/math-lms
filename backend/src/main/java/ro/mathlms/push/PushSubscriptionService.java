@@ -73,7 +73,7 @@ public class PushSubscriptionService {
                 throw new IllegalArgumentException("Unsupported web-push endpoint");
             }
         } catch (RuntimeException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid push endpoint");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pe acest dispozitiv notificările nu se pot trimite.");
         }
     }
 

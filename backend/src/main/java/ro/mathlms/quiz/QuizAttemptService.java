@@ -292,15 +292,15 @@ public class QuizAttemptService {
         QuizItem item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new QuizNotFoundException("QuizItem", itemId));
         if (!item.getQuiz().getId().equals(attempt.getQuiz().getId())) {
-            throw new InvalidQuizException("Item does not belong to this quiz");
+            throw InvalidQuizException.notInThisTest();
         }
         if (item.getType() != QuizItemType.SINGLE_CHOICE) {
-            throw new InvalidQuizException("Only single-choice items are answered this way");
+            throw new InvalidQuizException("Întrebarea nu are variante de răspuns.");
         }
         QuizOption option = optionRepository.findById(optionId)
                 .orElseThrow(() -> new QuizNotFoundException("QuizOption", optionId));
         if (!option.getItem().getId().equals(itemId)) {
-            throw new InvalidQuizException("Option does not belong to this item");
+            throw new InvalidQuizException("Varianta nu aparține acestei întrebări.");
         }
         ItemResponse response = responseRepository.findByAttemptIdAndItemId(attemptId, itemId)
                 .orElseGet(() -> new ItemResponse(attempt, item));
@@ -329,10 +329,10 @@ public class QuizAttemptService {
         QuizItem item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new QuizNotFoundException("QuizItem", itemId));
         if (!item.getQuiz().getId().equals(attempt.getQuiz().getId())) {
-            throw new InvalidQuizException("Item does not belong to this quiz");
+            throw InvalidQuizException.notInThisTest();
         }
         if (item.getType() != QuizItemType.NUMERIC) {
-            throw new InvalidQuizException("Only numeric items are answered with a number");
+            throw new InvalidQuizException("La această întrebare răspunsul nu este un număr.");
         }
         ItemResponse response = responseRepository.findByAttemptIdAndItemId(attemptId, itemId)
                 .orElseGet(() -> new ItemResponse(attempt, item));
@@ -363,10 +363,10 @@ public class QuizAttemptService {
         QuizItem item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new QuizNotFoundException("QuizItem", itemId));
         if (!item.getQuiz().getId().equals(attempt.getQuiz().getId())) {
-            throw new InvalidQuizException("Item does not belong to this quiz");
+            throw InvalidQuizException.notInThisTest();
         }
         if (item.getType() != QuizItemType.OPEN) {
-            throw new InvalidQuizException("Only an open problem's requirements take a typed result");
+            throw new InvalidQuizException("Rezultatul se scrie doar la problemele cu cerințe a), b).");
         }
         List<QuizItemPart> parts = partRepository.findByItemIdOrderByPosition(itemId);
         ItemResponse response = responseRepository.findByAttemptIdAndItemId(attemptId, itemId)
@@ -405,10 +405,10 @@ public class QuizAttemptService {
         QuizItem item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new QuizNotFoundException("QuizItem", itemId));
         if (!item.getQuiz().getId().equals(attempt.getQuiz().getId())) {
-            throw new InvalidQuizException("Item does not belong to this quiz");
+            throw InvalidQuizException.notInThisTest();
         }
         if (item.getType() != QuizItemType.OPEN) {
-            throw new InvalidQuizException("Only open items take a photo");
+            throw new InvalidQuizException("Pozele se trimit doar la problemele cu rezolvare.");
         }
         requireImage(file);
 
@@ -588,7 +588,7 @@ public class QuizAttemptService {
                 .filter(a -> a.getStudent().getEmail().equals(studentEmail))
                 .orElseThrow(() -> new QuizNotFoundException("QuizAttempt", attemptId));
         if (attempt.getStatus() != QuizAttemptStatus.IN_PROGRESS) {
-            throw new InvalidQuizException("This attempt is no longer in progress");
+            throw new InvalidQuizException("Testul a fost deja predat.");
         }
         return attempt;
     }
@@ -607,7 +607,7 @@ public class QuizAttemptService {
         QuizItem item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new QuizNotFoundException("QuizItem", itemId));
         if (!item.getQuiz().getId().equals(attempt.getQuiz().getId())) {
-            throw new InvalidQuizException("Item does not belong to this quiz");
+            throw InvalidQuizException.notInThisTest();
         }
         List<QuizItemHint> hints = hintRepository.findByItemIdOrderByPosition(itemId);
         if (number < 1 || number > hints.size()) {
@@ -631,7 +631,7 @@ public class QuizAttemptService {
 
     private static void requireImage(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new InvalidQuizException("A photo file is required");
+            throw new InvalidQuizException("Alege o poză.");
         }
         if (file.getSize() > ImageUploadSanitizer.STUDENT_PHOTO_MAX_BYTES) {
             throw new InvalidQuizException("Poza e prea mare (maxim 8 MB).");

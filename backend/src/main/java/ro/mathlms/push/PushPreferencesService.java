@@ -60,7 +60,7 @@ public class PushPreferencesService {
         try {
             return LocalTime.parse(value);
         } catch (DateTimeParseException | NullPointerException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quiet-hour values must be HH:mm");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Orele de liniște se scriu ca 22:00.");
         }
     }
 

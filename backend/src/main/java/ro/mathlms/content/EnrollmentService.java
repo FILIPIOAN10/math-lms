@@ -61,7 +61,7 @@ public class EnrollmentService {
         User student = userRepository.findById(studentId)
                 .orElseThrow(() -> new ContentNotFoundException("Student", studentId));
         if (enrollmentRepository.existsByStudentIdAndSchoolClassId(studentId, classId)) {
-            throw new DuplicateContentException("This student is already enrolled in this class");
+            throw new DuplicateContentException("Elevul e deja în această clasă.");
         }
         // The Enrollment constructor enforces that the account's real role is STUDENT.
         Enrollment saved = enrollmentRepository.save(new Enrollment(student, schoolClass));

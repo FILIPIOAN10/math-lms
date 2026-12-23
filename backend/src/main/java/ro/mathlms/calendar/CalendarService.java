@@ -74,7 +74,7 @@ public class CalendarService {
         User user = requireUser(email);
         List<CalendarEventDto> events = new ArrayList<>();
         if (user.getRole() == Role.STUDENT) {
-            if (selectedChildId != null) throw new ResponseStatusException(BAD_REQUEST, "studentId is only for parents");
+            if (selectedChildId != null) throw new ResponseStatusException(BAD_REQUEST, "Doar un părinte alege al cui calendar îl vede.");
             addStudentEvents(events, List.of(new StudentContext(user, enrollments.findClassIdsByStudentId(user.getId()))), false, from, to);
             addExamDate(events, from, to);
         } else if (user.getRole() == Role.PARENT) {

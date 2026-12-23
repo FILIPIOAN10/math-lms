@@ -54,7 +54,7 @@ public class SchoolClassService {
     @Transactional
     public SchoolClass create(String name, String description) {
         if (repository.existsByName(name)) {
-            throw new DuplicateContentException("A class named '" + name + "' already exists");
+            throw new DuplicateContentException("Există deja o clasă cu numele „" + name + "”.");
         }
         SchoolClass schoolClass = new SchoolClass(name, description);
         schoolClass.assignTeacher(scope.currentUserId()); // whoever creates the class owns it
@@ -87,7 +87,7 @@ public class SchoolClassService {
     public SchoolClass update(Long id, String name, String description) {
         SchoolClass schoolClass = get(id);
         if (!schoolClass.getName().equals(name) && repository.existsByName(name)) {
-            throw new DuplicateContentException("A class named '" + name + "' already exists");
+            throw new DuplicateContentException("Există deja o clasă cu numele „" + name + "”.");
         }
         String oldName = schoolClass.getName();
         schoolClass.update(name, description);
