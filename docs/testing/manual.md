@@ -267,7 +267,7 @@ Când o lucrare devine `GRADED` (finalizare de profesor SAU auto-corectare la su
 ### 12b. Profesor — statistici pe quiz (`/admin/quizzes/:id/stats`, ca admin)
 Buton **Statistici** pe fiecare quiz din `/admin/quizzes`. Doar lucrările **notate** (`GRADED`) contează.
 - **Lucrări notate**, **Media** (`13.0 / 15 p (87%)`), **Distribuția notelor** pe 5 intervale de câte 20% (bare), apoi **Pe întrebări**
-- La grile: % de elevi care au răspuns corect (o grilă lăsată necompletată contează greșit); subiectul cu cel mai mic procent e marcat „cel mai greu” (când sunt ≥2 grile cu date). La subiectele deschise: punctajul mediu
+- La grile: % de elevi care au răspuns corect (o grilă lăsată necompletată contează greșit); la subiectele deschise: punctajul mediu și cum a mers fiecare cerință a), b) (secțiunea 84). Grila sau cerința la care clasa a luat cea mai mică parte din puncte e marcată „cel mai greu” (când sunt cel puțin 2 de comparat și s-au pierdut puncte)
 - Fără nicio lucrare notată → „Niciun elev nu a fost notat încă…”; elev/părinte pe `GET /api/admin/quizzes/{id}/stats` → 403; quiz inexistent → 404
 - Calcul: două query-uri agregate pe tot quiz-ul (`findGradedScoresByQuizId`, `findItemStatsByQuizId`), nu câte unul per lucrare
 
@@ -1478,3 +1478,20 @@ răspuns marcat pare greșit. Alese, ele rămân în test: dacă îl dai apoi ș
 
 **Teste automate:** `EarlierQuestions.test.tsx`, `PublishDialog.test.tsx`, `AssignmentDialog.test.tsx`, `ImportReview.test.tsx`;
 backend: `EarlierQuestionsTest`, `EarlierQuestionsIntegrationTest`, `OwnershipTest`.
+
+### 84. Statistici pe cerințele a) și b) — ca profesor
+La o problemă, statisticile testului spun și la care cerință a pierdut clasa puncte, nu doar media întregii probleme. Se
+socotesc doar lucrările notate, câte una de elev (cea mai bună); o cerință lăsată goală înseamnă 0 puncte.
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Un test cu o problemă cu cerințe, notat la cel puțin 2 elevi → **Statistici** → **Pe întrebări** | La problemă, câte un rând pentru a), b)…: enunțul, o bară, „în medie 1,8 / 2 p · 9 din 12 cu punctaj maxim · 1 cu 0 puncte” |
+| 2 | Sus, pe aceeași filă, când clasa a luat sub 70% din puncte la o cerință | „Unde s-au pierdut puncte la probleme”: cel mult 3 rânduri, întâi cele mai slabe |
+| 3 | Apasă pe „Întrebarea …, cerința b)” | Pagina coboară la întrebarea aceea |
+| 4 | Uită-te după „cel mai greu” | Apare o singură dată, la grila sau la cerința cu cea mai mică parte din puncte; deloc când toți au tot |
+| 5 | O problemă fără cerințe | Un singur rând: bara și câți au punctaj maxim |
+| 6 | Fila **Pe elevi** | „Greșite: III.1 b), III.2 a) și c)”; doar „III.2” când s-au pierdut puncte la toate cerințele |
+| 7 | O problemă cu cerințe din capitole diferite, greșită doar la b) | La „ce are de îmbunătățit” apare capitolul lui b), nu și al lui a) |
+
+**Teste automate:** `ProblemStats.test.tsx`, `quizStats.test.ts`, `AdminQuizStatsPage.test.tsx`; backend:
+`QuizStatsServiceTest`, `QuizStatsControllerIntegrationTest`, `StudentFocusTest`, `QuizStudentsServiceTest`.

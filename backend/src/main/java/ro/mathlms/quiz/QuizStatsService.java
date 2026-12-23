@@ -10,6 +10,7 @@ import ro.mathlms.quiz.QuizStatsDtos.BucketDto;
 import ro.mathlms.quiz.QuizStatsDtos.ItemStatDto;
 import ro.mathlms.quiz.QuizStatsDtos.NumericStatDto;
 import ro.mathlms.quiz.QuizStatsDtos.OptionStatDto;
+import ro.mathlms.quiz.QuizStatsDtos.PartStatDto;
 import ro.mathlms.quiz.QuizStatsDtos.QuizStatsDto;
 
 import java.util.ArrayList;
@@ -22,7 +23,8 @@ import java.util.stream.Collectors;
 /**
  * Teacher analytics for one quiz, computed over the attempt that counts for each student (their highest grade), so a
  * student who retook it counts once: the average, the distribution by grade groups and, per item, how often it was
- * answered right (single choice), who chose which option, whether the marked answer looks wrong, and the average points.
+ * answered right (single choice), who chose which option, whether the marked answer looks wrong, the average points, and
+ * at a problem how each requirement a), b) went.
  * A few queries for the whole quiz — never one per attempt.
  */
 @Service
@@ -39,6 +41,7 @@ public class QuizStatsService {
     private final QuizAttemptRepository attemptRepository;
     private final ItemResponseRepository responseRepository;
     private final QuizOptionRepository optionRepository;
+    private final QuizItemPartRepository partRepository;
 
     private final ExplanationRequests explanationRequests;
     private final LessonLinks lessonLinks;
@@ -46,11 +49,12 @@ public class QuizStatsService {
     @Autowired
     public QuizStatsService(QuizRepository quizRepository, QuizItemRepository itemRepository,
                             QuizAttemptRepository attemptRepository, ItemResponseRepository responseRepository,
-                            QuizOptionRepository optionRepository, ExplanationRequests explanationRequests,
-                            LessonLinks lessonLinks) {
+                            QuizOptionRepository optionRepository, QuizItemPartRepository partRepository,
+                            ExplanationRequests explanationRequests, LessonLinks lessonLinks) {
         this.explanationRequests = explanationRequests;
         this.lessonLinks = lessonLinks;
         this.optionRepository = optionRepository;
+        this.partRepository = partRepository;
         this.quizRepository = quizRepository;
         this.itemRepository = itemRepository;
         this.attemptRepository = attemptRepository;
@@ -60,8 +64,9 @@ public class QuizStatsService {
     /** For tests of the numbers only: no „De ce am greșit?" requests and no lesson links. */
     QuizStatsService(QuizRepository quizRepository, QuizItemRepository itemRepository,
                      QuizAttemptRepository attemptRepository, ItemResponseRepository responseRepository,
-                     QuizOptionRepository optionRepository) {
-        this(quizRepository, itemRepository, attemptRepository, responseRepository, optionRepository, null, null);
+                     QuizOptionRepository optionRepository, QuizItemPartRepository partRepository) {
+        this(quizRepository, itemRepository, attemptRepository, responseRepository, optionRepository, partRepository,
+                null, null);
     }
 
     /** Cached per quiz id; evicted when an attempt of the quiz is graded or its items change. */
@@ -93,6 +98,7 @@ public class QuizStatsService {
         Map<Long, List<QuizOption>> options = items.isEmpty() ? Map.of()
                 : optionRepository.findByItemIdInOrderByItemIdAscPositionAsc(items.stream().map(QuizItem::getId).toList())
                         .stream().collect(Collectors.groupingBy(o -> o.getItem().getId()));
+        Map<Long, List<PartStatDto>> parts = partStats(items, attemptIds);
         Map<Long, Integer> requests = explanationRequests == null ? Map.of() : explanationRequests.countsForQuiz(quizId);
         List<ItemStatDto> itemStats = new ArrayList<>();
         for (QuizItem item : items) {
@@ -108,10 +114,49 @@ public class QuizStatsService {
                     item.getPoints(), correctRate, averagePoints, item.getSection(), optionStats(itemOptions, itemChoices, requests),
                     SuspectAnswer.find(itemOptions, itemChoices, counted, item.getPoints()).orElse(null),
                     item.getNumericAnswer(), numberStats(numbers.getOrDefault(item.getId(), List.of())),
-                    GuessedRight.find(itemOptions, itemChoices).orElse(null)));
+                    GuessedRight.find(itemOptions, itemChoices).orElse(null), parts.get(item.getId())));
         }
         return new QuizStatsDto(quiz.getId(), quiz.getTitle(), graded, maxScore, averageScore, averagePercent,
                 distribution(scores, maxScore), itemStats);
+    }
+
+    /** Where each problem lost its points, by question id. A test without problems asks the database nothing more. */
+    private Map<Long, List<PartStatDto>> partStats(List<QuizItem> items, List<Long> attemptIds) {
+        List<QuizItem> problems = items.stream().filter(i -> i.getType() == QuizItemType.OPEN).toList();
+        if (problems.isEmpty() || attemptIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, List<QuizItemPart>> parts = partRepository
+                .findByItemIdInOrderByItemIdAscPositionAsc(problems.stream().map(QuizItem::getId).toList()).stream()
+                .collect(Collectors.groupingBy(p -> p.getItem().getId()));
+        Map<Long, List<Integer>> perPart = responseRepository.findPartPointsByAttemptIds(attemptIds).stream()
+                .collect(Collectors.groupingBy(PartPoints::partId,
+                        Collectors.mapping(PartPoints::points, Collectors.toList())));
+        Map<Long, List<Integer>> perProblem = responseRepository.findAwardedByAttemptIds(attemptIds).stream()
+                .filter(a -> a.points() != null)
+                .collect(Collectors.groupingBy(AwardedPoints::itemId,
+                        Collectors.mapping(AwardedPoints::points, Collectors.toList())));
+        int papers = attemptIds.size();
+        return problems.stream().collect(Collectors.toMap(QuizItem::getId, problem -> {
+            List<QuizItemPart> own = parts.getOrDefault(problem.getId(), List.of());
+            if (own.isEmpty()) {
+                return List.of(partStat(null, null, null, problem.getPoints(),
+                        perProblem.getOrDefault(problem.getId(), List.of()), papers));
+            }
+            return own.stream()
+                    .map(p -> partStat(p.getId(), p.label(), p.getStatement(), p.getPoints(),
+                            perPart.getOrDefault(p.getId(), List.of()), papers))
+                    .toList();
+        }));
+    }
+
+    /** {@code given} = the points of the papers that have some written down; the others left it blank. */
+    private static PartStatDto partStat(Long partId, String label, String statement, int points, List<Integer> given,
+                                        int papers) {
+        int total = given.stream().mapToInt(Integer::intValue).sum();
+        int full = (int) given.stream().filter(p -> p >= points).count();
+        int some = (int) given.stream().filter(p -> p > 0).count();
+        return new PartStatDto(partId, label, statement, points, (double) total / papers, full, papers - some);
     }
 
     /** The numbers typed, the same value counted once however it was written, most typed first. */

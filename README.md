@@ -86,7 +86,7 @@ Tailwind CSS 4 · KaTeX + MathLive · Python 3.13 (FastAPI, LangChain) · Gemini
   optional AI grade proposals that the teacher accepts or changes.
 - **Live mode:** the teacher projects a question, students answer from their phones, results appear as they come in
   (Server-Sent Events).
-- Statistics per test and per student, option analysis that flags a suspect answer key, a class gradebook exported
+- Statistics per test, per requirement and per student, option analysis that flags a suspect answer key, a class gradebook exported
   to Excel, CSV or PDF, and printable progress reports.
 - **Typical mistakes:** a catalogue of the misconceptions behind wrong options. The teacher tags a wrong answer with
   one while grading, and sees a class map of who makes which mistake, with catch-up homework for them. Only test

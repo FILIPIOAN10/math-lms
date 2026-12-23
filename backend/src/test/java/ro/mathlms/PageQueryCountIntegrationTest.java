@@ -37,6 +37,8 @@ import ro.mathlms.quiz.QuizItemType;
 import ro.mathlms.quiz.QuizOption;
 import ro.mathlms.quiz.QuizOptionRepository;
 import ro.mathlms.quiz.QuizRepository;
+import ro.mathlms.quiz.QuizStatsService;
+import ro.mathlms.quiz.QuizStudentsService;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
@@ -78,12 +80,15 @@ class PageQueryCountIntegrationTest {
     @Autowired private MessagingService messagingService;
     @Autowired private AttemptGradingService gradingService;
     @Autowired private QuizAttemptService attemptService;
+    @Autowired private QuizStatsService statsService;
+    @Autowired private QuizStudentsService studentsService;
     @Autowired private EnMasteryService enMasteryService;
 
     private final List<User> students = new ArrayList<>();
     private User teacher;
     private SchoolClass schoolClass;
     private Long paperId;
+    private Long testId;
 
     @BeforeEach
     void setUp() {
@@ -115,7 +120,7 @@ class PageQueryCountIntegrationTest {
         quiz.assignToClass(schoolClass);
         quiz.ownedBy(teacher.getId());
         quiz.publish();
-        quizRepository.save(quiz);
+        testId = quizRepository.save(quiz).getId();
         List<QuizItem> items = new ArrayList<>();
         List<List<QuizOption>> options = new ArrayList<>();
         for (int i = 0; i < QUESTIONS - PROBLEMS; i++) {
@@ -160,6 +165,8 @@ class PageQueryCountIntegrationTest {
             atMost(softly, STUDENTS + 10, "the message list", () -> messagingService.list(teacher.getEmail(), "all", 0));
             atMost(softly, 25, "a student's result", () -> attemptService.getResult(paperId, last.getEmail()));
             atMost(softly, 20, "a paper opened for grading", () -> gradingService.getAttemptForGrading(paperId));
+            atMost(softly, 15, "a test's statistics", () -> statsService.getStats(testId));
+            atMost(softly, 15, "a test's statistics per student", () -> studentsService.forQuiz(testId));
             atMost(softly, 25, "a student's EN chapters", () -> enMasteryService.forStudent(last));
             atMost(softly, 35, "a student's weak spots", () -> enMasteryService.weakSpots(last));
             atMost(softly, 50, "the class's EN chapters", () -> enMasteryService.forClass(schoolClass.getId()));

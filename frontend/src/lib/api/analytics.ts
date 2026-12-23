@@ -46,6 +46,20 @@ export interface GuessedRight {
   rated: number
 }
 
+/** How one requirement a), b)... of a problem went over every graded paper, a blank one being 0 points. */
+export interface PartStat {
+  /** Null, like the label and the statement, for a problem without requirements: the row is the whole problem. */
+  partId: number | null
+  label: string | null
+  statement: string | null
+  points: number
+  averagePoints: number
+  /** Students with all its points... */
+  full: number
+  /** ...and students with none of them. */
+  none: number
+}
+
 export interface QuizItemStat {
   itemId: number
   position: number
@@ -65,6 +79,8 @@ export interface QuizItemStat {
   /** A numeric question: the right answer, and the numbers typed, the same value counted once. */
   numericAnswer: string | null
   numbers: NumberStat[]
+  /** Where a problem lost its points; empty for the other types and until something is graded. */
+  parts: PartStat[]
 }
 
 /** One number students typed, however they wrote it. */
@@ -485,7 +501,10 @@ export interface ClassTopic {
   percent: number
 }
 
-/** One student's paper that counts (highest grade): the question numbers where points were lost, what to work on. */
+/**
+ * One student's paper that counts (highest grade): the numbers of the questions where points were lost, with the
+ * requirements when only some lost them ("III.1 b)"), and what to work on.
+ */
 export interface StudentFocusRow {
   studentId: number
   fullName: string

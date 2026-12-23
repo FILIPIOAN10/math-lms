@@ -17,16 +17,26 @@ const stats = (over: Partial<QuizStatsDto> = {}): QuizStatsDto => ({
   distribution: [
     { label: 'sub 5', count: 0 }, { label: '5 – 6,99', count: 1 }, { label: '7 – 8,99', count: 2 }, { label: '9 – 10', count: 1 },
   ],
-  items: [{ itemId: 1, position: 0, type: 'OPEN', statement: 'Rezolvă.', points: 10, correctRate: null, averagePoints: 7.5, options: [], suspect: null, numericAnswer: null, numbers: [] }],
+  items: [{ itemId: 1, position: 0, type: 'OPEN', statement: 'Rezolvă.', points: 10, correctRate: null, averagePoints: 7.5, options: [], suspect: null, numericAnswer: null, numbers: [], parts: [] }],
   ...over,
 })
 
 const grila = (suspect: QuizStatsDto['items'][number]['suspect'] = null): QuizStatsDto['items'][number] => ({
   itemId: 2, position: 0, type: 'SINGLE_CHOICE', statement: 'Cât face 1/2 + 1/4?', points: 5, correctRate: 0.25, averagePoints: 1.3,
-  suspect, numericAnswer: null, numbers: [],
+  suspect, numericAnswer: null, numbers: [], parts: [],
   options: [
     { id: 20, letter: 'a', text: '2/6', correct: true, chosen: 1, mistake: null },
     { id: 21, letter: 'b', text: '3/4', correct: false, chosen: 2, mistake: null },
+  ],
+})
+
+/** A problem whose b) went badly. */
+const problem = (): QuizStatsDto['items'][number] => ({
+  itemId: 5, position: 1, type: 'OPEN', statement: 'Un triunghi.', points: 5, correctRate: null, averagePoints: 2.7,
+  options: [], suspect: null, numericAnswer: null, numbers: [],
+  parts: [
+    { partId: 11, label: 'a', statement: 'Arată că x = 25.', points: 2, averagePoints: 1.8, full: 3, none: 0 },
+    { partId: 12, label: 'b', statement: 'Calculează aria.', points: 5, averagePoints: 0.9, full: 0, none: 3 },
   ],
 })
 
@@ -239,11 +249,48 @@ describe('AdminQuizStatsPage', () => {
     expect(common).toHaveTextContent('Ai adunat numitorii.')
   })
 
+  it('says at which requirement of a problem the class lost points, the hardest of the test marked', async () => {
+    api.getQuizStats.mockResolvedValue(stats({ items: [grila(), problem()] }))
+    renderPage()
+
+    const [first, second] = await screen.findAllByTestId('stats-item')
+    expect(within(first).queryByTestId('stats-parts')).not.toBeInTheDocument()
+    expect(within(first).queryByText('cel mai greu')).not.toBeInTheDocument() // 25%, and b) of the problem has 18%
+    const [a, b] = within(second).getAllByTestId('stats-part')
+    expect(a).toHaveTextContent('3 din 4 cu punctaj maxim')
+    expect(within(b).getByText('cel mai greu')).toBeInTheDocument()
+    expect(within(second).getAllByText('cel mai greu')).toHaveLength(1)
+  })
+
+  it('leads with the requirements where most points were lost; each opens its question', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    api.getQuizStats.mockResolvedValue(stats({ items: [grila(), problem()] }))
+    renderPage()
+
+    const lost = await screen.findByTestId('stats-lost')
+    expect(within(lost).getAllByRole('listitem')).toHaveLength(1) // a) went well
+    expect(lost).toHaveTextContent('Întrebarea 2, cerința b): în medie 0,9 / 5 p · 3 din 4 cu 0 puncte')
+
+    await userEvent.click(within(lost).getByRole('button', { name: 'Întrebarea 2, cerința b)' }))
+
+    expect(document.activeElement).toHaveTextContent('Întrebarea 2')
+  })
+
+  it('says nothing about lost points when the problems went well', async () => {
+    const good = problem()
+    good.parts[1] = { ...good.parts[1], averagePoints: 4.5, none: 0 }
+    api.getQuizStats.mockResolvedValue(stats({ items: [good] }))
+    renderPage()
+
+    expect(await screen.findAllByTestId('stats-part')).toHaveLength(2)
+    expect(screen.queryByTestId('stats-lost')).not.toBeInTheDocument()
+  })
+
   it('shows the numbers typed for a numeric question and can correct its answer', async () => {
     api.correctAnswerNumber.mockResolvedValue({ changedGrades: 1 })
     api.getQuizStats.mockResolvedValue(stats({ items: [{
       itemId: 3, position: 0, type: 'NUMERIC', statement: 'Cât face 1/2 + 1/4?', points: 5, correctRate: 0.75, averagePoints: 3.8,
-      options: [], suspect: null, numericAnswer: '3/4',
+      options: [], suspect: null, numericAnswer: '3/4', parts: [],
       numbers: [
         { value: '3/4', chosen: 3, correct: true },
         { value: '1', chosen: 1, correct: false },

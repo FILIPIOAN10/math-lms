@@ -18,24 +18,18 @@ import { PageHeader } from '@/components/PageHeader'
 import { LoadingCards } from '@/components/LoadingCards'
 import { MistakeEditor } from '@/components/MistakeEditor'
 import { MisconceptionTagSelect } from '@/components/misconceptions/MisconceptionTag'
+import { Bar, HardestBadge } from '@/components/stats/Bar'
+import { LostPointsCard } from '@/components/stats/LostPointsCard'
+import { ProblemStats } from '@/components/stats/ProblemStats'
 import { useMisconceptionTagging, type MisconceptionTagging } from '@/lib/useMisconceptionTagging'
 import { useConfirm } from '@/components/useConfirm'
-import { commonMistakes } from '@/lib/quizStats'
+import { commonMistakes, hardest as findHardest, lostPoints } from '@/lib/quizStats'
 import { guessedRightLine, optionConfidenceLine } from '@/lib/confidence'
 import { roCount } from '@/lib/format'
 import { formatGrade, formatPoints, GRADE_FILL, GRADE_TEXT, gradeBand, romanianGrade, type GradeBand } from '@/lib/grades'
 import { cn } from '@/lib/utils'
 import { useQuizStats } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
-
-/** A horizontal bar: `fraction` (0..1) of the track is filled, in `fill` (the brand colour by default). */
-function Bar({ fraction, fill = 'bg-primary' }: { fraction: number; fill?: string }) {
-  return (
-    <div className="h-2 w-full rounded-full bg-muted" aria-hidden="true">
-      <div className={cn('h-2 rounded-full', fill)} style={{ width: `${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%` }} />
-    </div>
-  )
-}
 
 /** The colour of each grade group the server sends: under 5, 5 – 6,99, 7 – 8,99, 9 – 10. */
 const BUCKET_BANDS: GradeBand[] = ['low', 'mid', 'high', 'high']
@@ -168,8 +162,8 @@ type StatsTab = 'elevi' | 'intrebari'
 
 /**
  * Teacher analytics for one quiz: the average and the distribution on top, then two tabs - „Pe elevi” (each student
- * with what to work on, the default) and „Pe întrebări” (options, common mistakes, the answer key). The tab is in the
- * URL (`?vezi=intrebari`), so a link or a reload keeps it.
+ * with what to work on, the default) and „Pe întrebări” (options, common mistakes, the answer key, and at a problem how
+ * each requirement went). The tab is in the URL (`?vezi=intrebari`), so a link or a reload keeps it.
  */
 export function AdminQuizStatsPage() {
   const { quizId } = useParams<{ quizId: string }>()
@@ -248,13 +242,12 @@ export function AdminQuizStatsPage() {
   }
 
   const maxBucket = stats ? Math.max(1, ...stats.distribution.map((b) => b.count)) : 1
-  // The hardest single-choice item = the lowest correct rate (only meaningful once something is graded).
-  const rated = stats?.items.filter((i) => i.correctRate !== null) ?? []
-  const hardest = rated.length > 1 ? rated.reduce((a, b) => ((b.correctRate ?? 1) < (a.correctRate ?? 1) ? b : a)) : null
+  const hardest = stats ? findHardest(stats.items) : null
   const averageGrade = stats?.averageScore != null ? romanianGrade(stats.averageScore, stats.maxScore) : null
   const numbered = stats ? numberItems(stats.items) : []
   const suspects = numbered.filter(({ item }) => item.suspect !== null)
   const common = stats ? commonMistakes(numbered, stats.gradedAttempts) : []
+  const lost = stats ? lostPoints(numbered, stats.gradedAttempts) : []
 
   return (
     <>
@@ -366,6 +359,8 @@ export function AdminQuizStatsPage() {
                   </Card>
                 )}
 
+                <LostPointsCard lost={lost} graded={stats.gradedAttempts} onOpen={goToItem} />
+
                 <section className="space-y-2">
                   <h2 className="sr-only">Pe întrebări</h2>
                   {numbered.map(({ item, label, heading }) => (
@@ -377,11 +372,7 @@ export function AdminQuizStatsPage() {
                           <span id={itemTitleId(item.itemId)} tabIndex={-1} className="scroll-mt-32 font-medium outline-none">
                             Întrebarea {label} · {itemTypeLabel(item.type)} · {item.points} p
                           </span>
-                          {hardest?.itemId === item.itemId && (
-                            <span className="rounded bg-destructive/15 px-1.5 py-0.5 text-xs text-destructive">
-                              cel mai greu
-                            </span>
-                          )}
+                          {hardest?.itemId === item.itemId && hardest.partId === null && <HardestBadge />}
                         </div>
                         <MathContent className="text-sm">{item.statement}</MathContent>
                         {item.suspect && (
@@ -419,6 +410,13 @@ export function AdminQuizStatsPage() {
                             graded={stats.gradedAttempts}
                             keyOpen={keyOpen.has(item.itemId)}
                             onMakeCorrect={(number) => void makeCorrect(label, number.value, () => correctAnswerNumber(item.itemId, number.value))}
+                          />
+                        )}
+                        {item.parts.length > 0 && (
+                          <ProblemStats
+                            parts={item.parts}
+                            graded={stats.gradedAttempts}
+                            hardestPartId={hardest?.itemId === item.itemId ? hardest.partId : null}
                           />
                         )}
                         <div className="flex flex-wrap items-center justify-between gap-2">

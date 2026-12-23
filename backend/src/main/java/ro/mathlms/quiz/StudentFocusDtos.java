@@ -20,8 +20,8 @@ public final class StudentFocusDtos {
     }
 
     /**
-     * One student's paper that counts (their highest grade): the numbers of the questions where points were lost and the
-     * chapters to work on, the weakest first.
+     * One student's paper that counts (their highest grade): the numbers of the questions where points were lost, with the
+     * requirements when only some lost them ("III.1 b)"), and the chapters to work on, the weakest first.
      */
     public record StudentRowDto(Long studentId, String fullName, Long attemptId, int score,
                                 List<String> missed, List<FocusTopicDto> focus) {

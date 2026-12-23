@@ -23,8 +23,9 @@ class QuizStatsServiceTest {
     private final QuizAttemptRepository attemptRepository = mock(QuizAttemptRepository.class);
     private final ItemResponseRepository responseRepository = mock(ItemResponseRepository.class);
     private final QuizOptionRepository optionRepository = mock(QuizOptionRepository.class);
-    private final QuizStatsService service =
-            new QuizStatsService(quizRepository, itemRepository, attemptRepository, responseRepository, optionRepository);
+    private final QuizItemPartRepository partRepository = mock(QuizItemPartRepository.class);
+    private final QuizStatsService service = new QuizStatsService(quizRepository, itemRepository, attemptRepository,
+            responseRepository, optionRepository, partRepository);
 
     private final Quiz quiz = withId(new Quiz("Simulare EN", null), 10L);
     private final QuizItem grila = withId(new QuizItem(quiz, 1, QuizItemType.SINGLE_CHOICE, "g", 5, null), 100L);
@@ -133,6 +134,45 @@ class QuizStatsServiceTest {
         assertThat(items.get(0).averagePoints()).isEqualTo(2.5);    // 10 / 4
         assertThat(items.get(1).correctRate()).isNull();            // open items have no right/wrong
         assertThat(items.get(1).averagePoints()).isEqualTo(7.5);    // 30 / 4
+    }
+
+    @Test
+    void aProblemSaysHowEachRequirementWent() {
+        givenGradedScores(15, 9, 7, 0);
+        QuizItemPart a = withId(new QuizItemPart(deschis, 0, "Arată că x = 25.", 4, "barem a"), 300L);
+        QuizItemPart b = withId(new QuizItemPart(deschis, 1, "Calculează aria.", 6, "barem b"), 301L);
+        when(partRepository.findByItemIdInOrderByItemIdAscPositionAsc(List.of(101L))).thenReturn(List.of(a, b));
+        when(responseRepository.findPartPointsByAttemptIds(List.of(1L, 2L, 3L, 4L))).thenReturn(List.of(
+                new PartPoints(1L, 300L, 4), new PartPoints(1L, 301L, 6),
+                new PartPoints(2L, 300L, 4), new PartPoints(2L, 301L, 0),
+                new PartPoints(3L, 300L, 2), new PartPoints(3L, 301L, 0))); // the fourth left the problem blank
+
+        List<ItemStatDto> items = service.getStats(10L).items();
+
+        assertThat(items.get(1).parts()).containsExactly(
+                new QuizStatsDtos.PartStatDto(300L, "a", "Arată că x = 25.", 4, 2.5, 2, 1),
+                new QuizStatsDtos.PartStatDto(301L, "b", "Calculează aria.", 6, 1.5, 1, 3));
+        assertThat(items.get(0).parts()).isEmpty(); // a grilă has its options instead
+    }
+
+    @Test
+    void aProblemWithoutRequirementsIsOneRow() {
+        givenGradedScores(15, 9, 0);
+        when(responseRepository.findAwardedByAttemptIds(List.of(1L, 2L, 3L))).thenReturn(List.of(
+                new AwardedPoints(1L, 100L, 5), new AwardedPoints(1L, 101L, 10),
+                new AwardedPoints(2L, 100L, 5), new AwardedPoints(2L, 101L, 4),
+                new AwardedPoints(3L, 101L, 0)));
+
+        assertThat(service.getStats(10L).items().get(1).parts()).containsExactly(
+                new QuizStatsDtos.PartStatDto(null, null, null, 10, 14 / 3.0, 1, 1));
+    }
+
+    @Test
+    void withoutPapersAProblemHasNothingToSayYet() {
+        givenGradedScores();
+
+        assertThat(service.getStats(10L).items().get(1).parts()).isEmpty();
+        verify(responseRepository, never()).findPartPointsByAttemptIds(any()); // an empty IN list is not portable
     }
 
     @Test

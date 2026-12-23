@@ -3,6 +3,7 @@ package ro.mathlms.quiz;
 import org.junit.jupiter.api.Test;
 import ro.mathlms.quiz.StudentFocus.ItemInfo;
 import ro.mathlms.quiz.StudentFocus.Paper;
+import ro.mathlms.quiz.StudentFocus.PartInfo;
 import ro.mathlms.quiz.StudentFocus.Topic;
 import ro.mathlms.quiz.StudentFocusDtos.QuizStudentsDto;
 import ro.mathlms.quiz.StudentFocusDtos.StudentRowDto;
@@ -87,6 +88,43 @@ class StudentFocusTest {
         assertThat(result.classFocus())
                 .extracting(t -> t.code() + " " + t.students() + " " + t.percent())
                 .containsExactly("G4 2 33", "A6 1 67");
+    }
+
+    /** III.1: a) 2p Fracții, b) 3p Arii; III.2: a) 1p, b) 2p, c) 2p, all Procente. */
+    private static final List<ItemInfo> PROBLEMS = List.of(
+            new ItemInfo(21L, "III.1", 5, FRACTII, List.of(
+                    new PartInfo(31L, "a", 2, FRACTII), new PartInfo(32L, "b", 3, ARII))),
+            new ItemInfo(22L, "III.2", 5, PROCENTE, List.of(new PartInfo(41L, "a", 1, PROCENTE),
+                    new PartInfo(42L, "b", 2, PROCENTE), new PartInfo(43L, "c", 2, PROCENTE))));
+
+    private static Paper paper(String name, Map<Long, Integer> partPoints) {
+        return new Paper(7L, name, 70L, partPoints.values().stream().mapToInt(Integer::intValue).sum(), Map.of(), partPoints);
+    }
+
+    @Test
+    void aProblemSaysAtWhichRequirementsPointsWereLost() {
+        QuizStudentsDto result = StudentFocus.build(PROBLEMS, List.of(
+                paper("Ana", Map.of(31L, 2, 32L, 1, 41L, 1, 42L, 2, 43L, 2)),
+                paper("Bogdan", Map.of(31L, 1, 32L, 1, 41L, 1, 42L, 1, 43L, 0)),
+                paper("Cora", Map.of(31L, 2, 32L, 3, 41L, 1, 42L, 2, 43L, 2)),
+                paper("Dan", Map.of()))); // a blank paper
+
+        assertThat(result.students()).extracting(s -> s.fullName() + " " + s.missed()).containsExactly(
+                "Dan [III.1, III.2]",                 // all of it: the problem's number is enough
+                "Bogdan [III.1, III.2 b) și c)]",
+                "Ana [III.1 b)]",
+                "Cora []");
+    }
+
+    /** A problem about two chapters: what was lost at b) is not a gap in the chapter of a). */
+    @Test
+    void eachRequirementCountsForItsOwnChapter() {
+        QuizStudentsDto result = StudentFocus.build(PROBLEMS, List.of(
+                paper("Ana", Map.of(31L, 2, 32L, 0, 41L, 1, 42L, 2, 43L, 2))));
+
+        assertThat(result.students().getFirst().focus())
+                .extracting(t -> t.code() + " " + t.earned() + "/" + t.possible()).containsExactly("G4 0/3");
+        assertThat(result.classFocus()).extracting(t -> t.code() + " " + t.percent()).containsExactly("G4 0");
     }
 
     @Test

@@ -38,19 +38,30 @@ public final class QuizStatsDtos {
     }
 
     /**
+     * How one requirement a), b)... of a problem went over every graded paper, a blank one being 0 points: its average,
+     * how many students have all its points and how many have none. {@code partId}, {@code label} and {@code statement}
+     * are null for a problem without requirements: its one row is the whole problem.
+     */
+    public record PartStatDto(Long partId, String label, String statement, int points, double averagePoints,
+                              int full, int none) {
+    }
+
+    /**
      * How one item went. {@code correctRate} (0..1) only for single-choice items — the lowest rate is the
      * hardest question; {@code averagePoints} for every item. Both are null until something is graded.
      * {@code options} are empty for an open item, {@code suspect} null unless the answer key needs a second look,
      * {@code guessedRight} null unless the right answers were mostly guesses (the correct rate then says too much).
+     * {@code parts} say where a problem lost its points; empty for the other types and until something is graded.
      */
     public record ItemStatDto(Long itemId, int position, QuizItemType type, String statement, int points,
                               Double correctRate, Double averagePoints, String section,
                               List<OptionStatDto> options, SuspectDto suspect,
                               String numericAnswer, List<NumericStatDto> numbers,
-                              GuessedRightDto guessedRight) {
+                              GuessedRightDto guessedRight, List<PartStatDto> parts) {
         public ItemStatDto {
             options = options == null ? List.of() : options; // a value cached before these existed has none
             numbers = numbers == null ? List.of() : numbers;
+            parts = parts == null ? List.of() : parts;
         }
     }
 

@@ -17,6 +17,9 @@ import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 
+import java.util.List;
+import java.util.Map;
+
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -26,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * The statistics endpoints over HTTP (the marking rules are in AnswerKeyCorrectionIntegrationTest): the per-student
- * list, correcting a grilă key and a numeric answer (a second identical correction changes nothing), and a request
+ * list, how each requirement of a problem went, correcting a grilă key and a numeric answer (a second identical correction changes nothing), and a request
  * without the new answer is a 400.
  */
 @Import(TestcontainersConfiguration.class)
@@ -36,9 +39,11 @@ class QuizStatsControllerIntegrationTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private QuizAttemptService attemptService;
+    @Autowired private AttemptGradingService gradingService;
     @Autowired private QuizRepository quizRepository;
     @Autowired private QuizItemRepository itemRepository;
     @Autowired private QuizOptionRepository optionRepository;
+    @Autowired private QuizItemPartRepository partRepository;
     @Autowired private UserRepository userRepository;
 
     private User admin;
@@ -105,6 +110,57 @@ class QuizStatsControllerIntegrationTest {
                 .andExpect(jsonPath("$.items[0].options[1].sure").value(1))
                 .andExpect(jsonPath("$.items[0].guessedRight.guessed").value(3))
                 .andExpect(jsonPath("$.items[0].guessedRight.rated").value(4));
+    }
+
+    /** A paper of two problems, one with requirements: the points the teacher gave, then the grade. */
+    private void graded(QuizItem parted, Map<Long, Integer> partPoints, QuizItem whole, int points) {
+        User student = userRepository.save(new User("elev" + System.nanoTime() + "@scoala.ro",
+                "Elev cu " + points + " p", Role.STUDENT));
+        Long attemptId = attemptService.startAttempt(parted.getQuiz().getId(), student.getEmail()).attemptId();
+        attemptService.submit(attemptId, student.getEmail());
+        gradingService.gradeOpenResponseParts(attemptId, parted.getId(), partPoints, null);
+        gradingService.gradeOpenResponse(attemptId, whole.getId(), points, null);
+        gradingService.finalizeGrading(attemptId);
+    }
+
+    @Test
+    void aProblemSaysAtWhichRequirementTheClassLostPoints() throws Exception {
+        Quiz test = new Quiz("Probleme " + System.nanoTime(), null);
+        test.publish();
+        test = quizRepository.save(test);
+        QuizItem parted = itemRepository.save(new QuizItem(test, 0, QuizItemType.OPEN, "Un triunghi", 5, null));
+        Long a = partRepository.save(new QuizItemPart(parted, 0, "Arată că x = 25.", 2, null)).getId();
+        Long b = partRepository.save(new QuizItemPart(parted, 1, "Calculează aria.", 3, null)).getId();
+        QuizItem whole = itemRepository.save(new QuizItem(test, 1, QuizItemType.OPEN, "Rezolvă ecuația.", 10, null));
+        graded(parted, Map.of(a, 2, b, 3), whole, 10);
+        graded(parted, Map.of(a, 2, b, 0), whole, 4);
+        graded(parted, Map.of(a, 1, b, 0), whole, 1);
+        graded(parted, Map.of(a, 0, b, 0), whole, 0);
+
+        for (String read : List.of("computed", "from the cache")) {
+            mockMvc.perform(get("/api/admin/quizzes/" + test.getId() + "/stats").with(asAdmin()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[0].parts.length()", read).value(2))
+                    .andExpect(jsonPath("$.items[0].parts[0].label").value("a"))
+                    .andExpect(jsonPath("$.items[0].parts[0].statement").value("Arată că x = 25."))
+                    .andExpect(jsonPath("$.items[0].parts[0].averagePoints").value(1.25))
+                    .andExpect(jsonPath("$.items[0].parts[0].full").value(2))
+                    .andExpect(jsonPath("$.items[0].parts[0].none").value(1))
+                    .andExpect(jsonPath("$.items[0].parts[1].partId").value(b))
+                    .andExpect(jsonPath("$.items[0].parts[1].averagePoints").value(0.75))
+                    .andExpect(jsonPath("$.items[0].parts[1].full").value(1))
+                    .andExpect(jsonPath("$.items[0].parts[1].none").value(3))
+                    .andExpect(jsonPath("$.items[1].parts.length()").value(1)) // no requirements: the whole problem
+                    .andExpect(jsonPath("$.items[1].parts[0].label").isEmpty())
+                    .andExpect(jsonPath("$.items[1].parts[0].averagePoints").value(3.75))
+                    .andExpect(jsonPath("$.items[1].parts[0].none").value(1));
+        }
+
+        mockMvc.perform(get("/api/admin/quizzes/" + test.getId() + "/students").with(asAdmin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.students[2].missed[0]").value("1 b)")) // a) was all right
+                .andExpect(jsonPath("$.students[2].missed[1]").value("2"))
+                .andExpect(jsonPath("$.students[3].missed").isEmpty());
     }
 
     @Test

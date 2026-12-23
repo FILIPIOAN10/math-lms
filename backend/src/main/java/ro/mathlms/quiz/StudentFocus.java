@@ -14,8 +14,9 @@ import java.util.Map;
 /**
  * „Pe elevi": per student of one test, what to work on - pure arithmetic over the papers that count, no model is asked.
  * A chapter is to work on below {@value #WEAK_BELOW}% of its points in this test (the bar of „La ce stau prost?"), the
- * chapters where most points were lost first, at most {@value #MAX_TOPICS}. A question with no answer earns 0. The class
- * line lists the chapters where most students are under the bar, at most {@value #MAX_CLASS_TOPICS}.
+ * chapters where most points were lost first, at most {@value #MAX_TOPICS}. A question with no answer earns 0. A problem
+ * with requirements a), b) counts requirement by requirement, each for its own chapter. The class line lists the chapters
+ * where most students are under the bar, at most {@value #MAX_CLASS_TOPICS}.
  */
 final class StudentFocus {
 
@@ -27,12 +28,23 @@ final class StudentFocus {
     record Topic(Long enChapterId, String code, String title) {
     }
 
-    /** One question: its on-screen number, its points and its chapter (null = none). */
-    record ItemInfo(Long itemId, String number, int points, Topic topic) {
+    /** One question: its on-screen number, its points, its chapter (null = none) and its requirements, if any. */
+    record ItemInfo(Long itemId, String number, int points, Topic topic, List<PartInfo> parts) {
+        ItemInfo(Long itemId, String number, int points, Topic topic) {
+            this(itemId, number, points, topic, List.of());
+        }
     }
 
-    /** One paper that counts: the points per question id (a question with no row was left blank). */
-    record Paper(Long studentId, String fullName, Long attemptId, int score, Map<Long, Integer> awarded) {
+    /** One requirement: "b", its points and its own chapter (null = none). */
+    record PartInfo(Long partId, String label, int points, Topic topic) {
+    }
+
+    /** One paper that counts: the points per question id and per requirement id (one with no row was left blank). */
+    record Paper(Long studentId, String fullName, Long attemptId, int score, Map<Long, Integer> awarded,
+                 Map<Long, Integer> partPoints) {
+        Paper(Long studentId, String fullName, Long attemptId, int score, Map<Long, Integer> awarded) {
+            this(studentId, fullName, attemptId, score, awarded, Map.of());
+        }
     }
 
     private StudentFocus() {
@@ -50,14 +62,24 @@ final class StudentFocus {
             List<String> missed = new ArrayList<>();
             Map<Topic, int[]> mine = new LinkedHashMap<>(); // topic -> {earned, possible}
             for (ItemInfo item : items) {
-                int earned = paper.awarded().getOrDefault(item.itemId(), 0);
-                if (earned < item.points()) {
-                    missed.add(item.number());
+                if (item.parts().isEmpty()) {
+                    int earned = paper.awarded().getOrDefault(item.itemId(), 0);
+                    if (earned < item.points()) {
+                        missed.add(item.number());
+                    }
+                    count(mine, item.topic(), earned, item.points());
+                    continue;
                 }
-                if (item.topic() != null) {
-                    int[] t = mine.computeIfAbsent(item.topic(), k -> new int[2]);
-                    t[0] += earned;
-                    t[1] += item.points();
+                List<String> lost = new ArrayList<>(); // the requirements where points were lost
+                for (PartInfo part : item.parts()) {
+                    int earned = paper.partPoints().getOrDefault(part.partId(), 0);
+                    if (earned < part.points()) {
+                        lost.add(part.label() + ")");
+                    }
+                    count(mine, part.topic(), earned, part.points());
+                }
+                if (!lost.isEmpty()) { // at every requirement = the whole problem
+                    missed.add(lost.size() == item.parts().size() ? item.number() : item.number() + " " + listed(lost));
                 }
             }
             List<FocusTopicDto> focus = new ArrayList<>();
@@ -89,6 +111,21 @@ final class StudentFocus {
                 .limit(MAX_CLASS_TOPICS)
                 .toList();
         return new QuizStudentsDto(quizId, maxScore, rows, classFocus);
+    }
+
+    /** Adds these points to the student's total at the chapter; a question about none (null) counts for none. */
+    private static void count(Map<Topic, int[]> totals, Topic topic, int earned, int possible) {
+        if (topic != null) {
+            int[] t = totals.computeIfAbsent(topic, k -> new int[2]);
+            t[0] += earned;
+            t[1] += possible;
+        }
+    }
+
+    /** "b)", "a) și c)", "a), b) și d)". */
+    private static String listed(List<String> labels) {
+        String last = labels.getLast();
+        return labels.size() == 1 ? last : String.join(", ", labels.subList(0, labels.size() - 1)) + " și " + last;
     }
 
     /** Under the bar; a chapter worth 0 points says nothing. */
