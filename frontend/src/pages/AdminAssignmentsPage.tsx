@@ -15,6 +15,7 @@ import {
   deleteAssignment,
   getAssignmentStatus,
   grantExtraAttempt,
+  publishAndAssign,
   rescheduleAssignment,
   setAssignmentOverride,
   setAssignmentRelease,
@@ -27,7 +28,10 @@ import {
 } from '@/lib/api'
 import { DifferentiatedHomeworkDialog } from '@/components/DifferentiatedHomeworkDialog'
 import { DifferentiatedSection } from '@/components/DifferentiatedSection'
+import { EarlierQuestions } from '@/components/EarlierQuestions'
+import { useEarlierPicks } from '@/components/useEarlierPicks'
 import { dueCountdown, isoToLocalInput, localInputToIso, releaseOf } from '@/lib/assignments'
+import { earlierNote } from '@/lib/earlierQuestions'
 import { errorMessage } from '@/lib/errors'
 import { formatDate, roCount } from '@/lib/format'
 import { PageHeader } from '@/components/PageHeader'
@@ -62,6 +66,9 @@ type DialogProps =
       studentName?: string
     }
 
+/** What the dialog asks for; `earlierItemIds`: older questions to ask again (only with a single class). */
+type HomeworkChoice = AssignmentInput & { earlierItemIds: number[] }
+
 /**
  * Create a homework (pick a published quiz, a class and a deadline) or just move the deadline of an existing one.
  * The deadline is checked here first so a typo is caught before the round trip; the server checks it again.
@@ -71,7 +78,7 @@ export function AssignmentDialog({
   onClose,
   onSubmit,
   ...props
-}: { open: boolean; onClose: () => void; onSubmit: (input: AssignmentInput) => Promise<void> } & DialogProps) {
+}: { open: boolean; onClose: () => void; onSubmit: (input: HomeworkChoice) => Promise<void> } & DialogProps) {
   const [quizId, setQuizId] = useState(props.initialQuizId ? String(props.initialQuizId) : '')
   // Several classes at once (Canvas: one assignment, several sections); with a single class it is already ticked.
   const [classIds, setClassIds] = useState<number[]>(
@@ -87,6 +94,10 @@ export function AssignmentDialog({
   // A quiz reserved for one class can only go to that class.
   const reservedFor = props.quizzes?.find((q) => String(q.id) === quizId)?.schoolClassId ?? null
   const classChoices = (props.classes ?? []).filter((c) => reservedFor === null || c.id === reservedFor)
+  // In the order the classes are listed, whatever order they were ticked in.
+  const chosen = classChoices.map((c) => c.id).filter((id) => classIds.includes(id))
+  // Each class has its own past and the test is one: only a homework for a single class can ask older questions again.
+  const earlier = useEarlierPicks(quizId !== '' && chosen.length === 1 ? { classId: chosen[0], quizId: Number(quizId) } : null)
 
   function pickQuiz(id: string) {
     setQuizId(id)
@@ -114,9 +125,9 @@ export function AssignmentDialog({
     }
     setBusy(true)
     try {
-      // In the order the classes are listed, whatever order they were ticked in.
-      const chosen = classChoices.map((c) => c.id).filter((id) => classIds.includes(id))
-      await onSubmit({ quizId: Number(quizId), schoolClassIds: chosen, dueAt: iso, availableFrom: released.iso })
+      await onSubmit({
+        quizId: Number(quizId), schoolClassIds: chosen, dueAt: iso, availableFrom: released.iso, earlierItemIds: earlier.ids,
+      })
       onClose()
     } catch (err) {
       setError(errorMessage(err))
@@ -183,6 +194,7 @@ export function AssignmentDialog({
           )}
         </div>
         {create && <ReleaseField id="arelease" value={release} onChange={setRelease} />}
+        {create && <EarlierQuestions picks={earlier} />}
         {error && <p className="text-sm text-destructive">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>Anulează</Button>
@@ -651,14 +663,17 @@ export function AdminAssignmentsPage() {
             setCreating(false)
             if (preselectedQuizId) setSearchParams({}, { replace: true })
           }}
-          onSubmit={async (input) => {
-            const created = await createAssignments(input)
+          onSubmit={async ({ earlierItemIds, ...input }) => {
+            const { quizId, schoolClassIds, dueAt, availableFrom } = input
+            const created = earlierItemIds.length > 0
+              ? [await publishAndAssign(quizId, { schoolClassId: schoolClassIds[0], dueAt, availableFrom, earlierItemIds })]
+              : await createAssignments(input)
             const [first] = created
             const appears = first.availableFrom ? ` Elevii o văd de la ${formatDate(first.availableFrom)}.` : ''
             setNotice((created.length === 1
               ? `Tema „${first.quizTitle}” a fost dată clasei ${first.schoolClassName}, termen ${formatDate(first.dueAt)}.`
               : `Tema „${first.quizTitle}” a fost dată claselor ${created.map((a) => a.schoolClassName).join(', ')}, termen ${formatDate(first.dueAt)}.`)
-              + appears)
+              + appears + earlierNote(earlierItemIds.length))
             await reload()
           }}
         />

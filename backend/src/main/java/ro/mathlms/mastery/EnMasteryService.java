@@ -326,7 +326,7 @@ public class EnMasteryService {
                     EnChapter chapter = quizLinks.itemChapter(item);
                     Integer earned = MasteryService.earned(attempt, item, response);
                     if (chapter != null && earned != null) {
-                        answers.add(new Answer(studentId, item.getId(), chapter.getId(), item.getPoints(), earned, at));
+                        answers.add(new Answer(studentId, item.questionId(), chapter.getId(), item.getPoints(), earned, at));
                     }
                     continue;
                 }
@@ -345,7 +345,7 @@ public class EnMasteryService {
             EnChapterLinks.Resolved quizLinks = linksByQuiz.get(item.getQuiz().getId());
             EnChapter chapter = quizLinks == null ? null : quizLinks.itemChapter(item);
             if (chapter != null) {
-                answers.add(new Answer(review.getStudent().getId(), item.getId(), chapter.getId(), item.getPoints(),
+                answers.add(new Answer(review.getStudent().getId(), item.questionId(), chapter.getId(), item.getPoints(),
                         review.isCorrect() ? item.getPoints() : 0, review.getAnsweredAt()));
             }
         }

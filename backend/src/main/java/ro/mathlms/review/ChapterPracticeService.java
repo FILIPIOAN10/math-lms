@@ -204,14 +204,16 @@ public class ChapterPracticeService {
         if (quizIds.isEmpty()) {
             return;
         }
-        Map<Long, List<QuizItem>> byQuiz = itemRepository.findByQuizIdIn(quizIds).stream()
-                .collect(Collectors.groupingBy(i -> i.getQuiz().getId()));
+        List<QuizItem> all = itemRepository.findByQuizIdIn(quizIds);
+        Set<QuizItem> once = Set.copyOf(QuizItem.once(all)); // one asked again in a later homework is not two questions
+        Map<Long, List<QuizItem>> byQuiz = all.stream().collect(Collectors.groupingBy(i -> i.getQuiz().getId()));
         EnChapterLinks.Snapshot links = enChapterLinks.snapshot();
         for (List<QuizItem> items : byQuiz.values()) {
             List<QuizItem> ordered = items.stream().sorted(Comparator.comparingInt(QuizItem::getPosition)).toList();
             EnChapterLinks.Resolved resolved = links.resolve(ordered); // the numbering needs every question of the quiz
             for (QuizItem item : ordered) {
                 if (item.getType() != QuizItemType.SINGLE_CHOICE) continue; // checked at once only when it is a grilă
+                if (!once.contains(item)) continue;
                 EnChapter linked = resolved.itemChapter(item);
                 if (linked != null) {
                     each.accept(item, linked);

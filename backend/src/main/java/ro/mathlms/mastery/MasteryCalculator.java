@@ -17,7 +17,10 @@ public final class MasteryCalculator {
     private MasteryCalculator() {
     }
 
-    /** One answer to one question. {@code earned == null} = waiting for the teacher: ignored. */
+    /**
+     * One answer to one question. {@code earned == null} = waiting for the teacher: ignored. {@code itemId} is the same
+     * for a question and its copies in later homework, so the latest of them counts.
+     */
     public record Answer(Long studentId, Long itemId, Long chapterId, int points, Integer earned, Instant at) {
     }
 

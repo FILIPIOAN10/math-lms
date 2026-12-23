@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { numberItems, parseSection } from '@/lib/sections'
+import { isEnSubject, numberItems, parseSection } from '@/lib/sections'
 
 describe('numberItems', () => {
   it('keeps 1, 2, 3 for a test without headings', () => {
@@ -23,6 +23,15 @@ describe('numberItems', () => {
   it('numbers a heading without a roman numeral by its place', () => {
     const numbered = numberItems([{ section: 'Partea A' }, { section: 'Partea B' }])
     expect(numbered.map((n) => n.label)).toEqual(['1.1', '2.1'])
+  })
+})
+
+describe('isEnSubject', () => {
+  it('knows the headings of an EN paper from any other', () => {
+    expect(isEnSubject('SUBIECTUL I')).toBe(true)
+    expect(isEnSubject('Subiectul al II-lea\nAlege răspunsul corect.')).toBe(true)
+    expect(isEnSubject('Recapitulare\nÎntrebări din capitole mai vechi, ca să nu le uiți.')).toBe(false)
+    expect(isEnSubject(null)).toBe(false)
   })
 })
 

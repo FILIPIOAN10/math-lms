@@ -25,6 +25,9 @@ export interface NumberedItem<T> {
 
 const ROMAN = /^subiectul\s+(?:al\s+)?([ivxlc]+)\b/i
 
+/** Whether this heading is a part of an EN paper. */
+export const isEnSubject = (section: string | null | undefined): boolean => ROMAN.test(parseSection(section ?? '').title)
+
 export function parseSection(section: string): SectionHeading {
   const [first, ...rest] = section.split('\n')
   const note = rest.join('\n').trim()

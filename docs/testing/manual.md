@@ -1450,3 +1450,31 @@ nu le-a început; exercițiile aprobate din **Culegere**. Ce se află într-un t
 
 **Teste automate:** `DailyProblem.test.tsx`, `ReviewPage.test.tsx`, `baremSteps.test.ts`; backend: `DailyProblemIntegrationTest`,
 `DailyProblemPickerTest`, `OwnershipTest`.
+
+### 83. Întrebări din capitole mai vechi, la finalul temei — ca profesor, apoi ca elev
+Când dai o temă unei clase, aplicația propune până la 3 întrebări din testele ei mai vechi, din alte capitole, ca elevii să
+nu le uite. Vin din testele predate de cel puțin jumătate din clasă, din capitole la care clasa n-a mai lucrat de cel puțin
+două săptămâni; întâi cele de mult timp nelucrate și cele la care a stat slab. Sunt doar grile și întrebări cu răspuns un
+număr, deci nu ai nimic în plus de corectat. Nu se propune o întrebare pe care n-a știut-o aproape nimeni sau al cărei
+răspuns marcat pare greșit. Alese, ele rămân în test: dacă îl dai apoi și altei clase, le primește și ea. Nu folosește AI.
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Profesor, cu o clasă care a predat teste acum peste două săptămâni → **Teste** → o ciornă → **Publică**, alege clasa | Bifat: „Adaugă la final 3 întrebări din capitole mai vechi”; dedesubt, capitolele lor |
+| 2 | **Vezi întrebările** | La fiecare: capitolul, data, câți au știut-o („au știut-o 3 din 8”) și enunțul |
+| 3 | **Altă întrebare** la una, **Scoate** la alta | Prima se schimbă pe loc; în titlu rămân 2 întrebări |
+| 4 | **Publică și dă tema** | Confirmarea se termină cu „La final are și 2 întrebări din capitole mai vechi.” |
+| 5 | Deschide testul | Întrebările sunt ultimele, sub titlul **Recapitulare**, cu punctajul obișnuit al grilelor din test |
+| 6 | **Teme** → **Dă o temă**: un test publicat, care nu e temă la nicio clasă și pe care nu l-a început nimeni, și o singură clasă | Aceeași propunere |
+| 7 | Bifează și a doua clasă | Propunerea dispare: fiecare clasă are alte teste în urmă |
+| 8 | Un test cu limită de timp | Propunerea e nebifată: „Testul are limită de timp: bifează doar dacă le ajunge timpul.” |
+| 9 | O simulare EN (SUBIECTUL I–III), un test pe care un elev l-a deschis deja sau unul care e deja temă la altă clasă | Fără propunere |
+| 10 | **Test nou** → **Din poze (AI)**, apoi **Dă-l și ca temă** | Aceeași propunere, fără capitolele testului citit |
+| 11 | O clasă fără teste mai vechi de două săptămâni | Nimic în plus în fereastră |
+| 12 | Elev: deschide tema | La final, titlul **Recapitulare** și „Întrebări din capitole mai vechi, ca să nu le uiți.” |
+| 13 | Elev: greșește una pe care o greșise și în testul vechi → **Caiet de greșeli** | Un singur rând pentru ea, la „De lucrat” |
+| 14 | Elev: **Recapitulare**, în zilele următoare | Întrebarea vine o singură dată, nu și din testul vechi |
+| 15 | Profesor: **Banca de întrebări** → caută enunțul | Apare o dată, din testul vechi |
+
+**Teste automate:** `EarlierQuestions.test.tsx`, `PublishDialog.test.tsx`, `AssignmentDialog.test.tsx`, `ImportReview.test.tsx`;
+backend: `EarlierQuestionsTest`, `EarlierQuestionsIntegrationTest`, `OwnershipTest`.

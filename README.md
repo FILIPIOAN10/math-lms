@@ -78,6 +78,8 @@ Tailwind CSS 4 · KaTeX + MathLive · Python 3.13 (FastAPI, LangChain) · Gemini
 ### Teaching and assessment
 - Classes, homework with deadlines (also scheduled for later), differentiated homework by level, catch-up homework
   for weak students, reminders, and an iCalendar feed.
+- **Old chapters in new homework:** a homework for a class comes with three questions it had weeks ago, from other
+  chapters, the most overdue first. The teacher keeps, swaps or removes them. Search, not AI.
 - Timed tests with a server-side deadline, autosave and an offline answer queue that syncs when the connection returns.
 - Open answers with up to 5 photos per question, straight from the phone camera.
 - Grading per attempt or per question across a class, with autosave, keyboard shortcuts, a comment bank, undo, and

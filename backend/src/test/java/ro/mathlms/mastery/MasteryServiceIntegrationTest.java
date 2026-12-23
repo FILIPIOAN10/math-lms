@@ -146,6 +146,31 @@ class MasteryServiceIntegrationTest {
         assertThat(chapter(rows, "Geometrie").questions()).isZero();
     }
 
+    /** A question asked again in a later homework (V124): the later answer replaces the older one. */
+    @Test
+    void aQuestionAskedAgainInALaterTestCountsOnceWithItsLatestAnswer() {
+        World w = seed("again");
+        Instant october = Instant.parse("2026-10-01T10:00:00Z");
+        Quiz autumn = quizRepository.save(new Quiz("Toamnă again", null));
+        QuizItem older = grila(autumn, 0, 2, w.fractii());
+        QuizAttempt first = attempt(autumn, w.ana(), AttemptMode.TEST, october);
+        answer(first, older, false);
+        handIn(first, october.plusSeconds(600), 0);
+        Quiz winter = quizRepository.save(new Quiz("Iarnă again", null));
+        QuizItem copy = grila(winter, 0, 1, w.fractii());
+        copy.repeat(older);
+        copy = itemRepository.save(copy);
+        QuizAttempt second = attempt(winter, w.ana(), AttemptMode.TEST, october.plusSeconds(60 * 86_400));
+        answer(second, copy, true);
+        handIn(second, october.plusSeconds(60 * 86_400 + 600), 1);
+
+        ChapterMasteryDto fractii = chapter(service.forStudent(w.ana().getEmail()), "Fracții");
+
+        assertThat(fractii.questions()).isEqualTo(1);
+        assertThat(fractii.earned()).isEqualTo(1);
+        assertThat(fractii.possible()).isEqualTo(1);
+    }
+
     @Test
     void aTestStillBeingWrittenDoesNotCountButAPracticeDoes() {
         World w = seed("m2");

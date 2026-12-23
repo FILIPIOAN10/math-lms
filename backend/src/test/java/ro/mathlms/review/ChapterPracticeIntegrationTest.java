@@ -152,6 +152,27 @@ class ChapterPracticeIntegrationTest {
                 .containsEntry(radicali.getId(), 1);
     }
 
+    /** A question asked again in a later homework (V124) is one grilă, not two: the round and the count agree. */
+    @Test
+    void aQuestionAskedAgainInALaterTestIsAskedOnce() {
+        Quiz autumn = test("Toamnă", false);
+        QuizItem older = grila(autumn, 1, fractii);
+        QuizItem other = grila(autumn, 2, fractii);
+        handIn(autumn, older, other);
+        Quiz winter = test("Iarnă", false);
+        QuizItem again = grila(winter, 1, fractii);
+        again.repeat(older);
+        again = itemRepository.save(again);
+        QuizItem fresh = grila(winter, 2, radicali);
+        handIn(winter, again, fresh);
+
+        ChapterPracticeDto practice = service.practice(ana.getEmail(), fractii.getId(), 0);
+
+        assertThat(practice.available()).isEqualTo(2);
+        assertThat(ids(practice)).containsExactly(other.getId(), again.getId());
+        assertThat(service.practiceCounts(ana)).containsEntry(fractii.getId(), 2);
+    }
+
     @Test
     void aTestNotYetWrittenOrStillRunningGivesNothingAway() {
         Quiz notYet = test("Tema de mâine", false);

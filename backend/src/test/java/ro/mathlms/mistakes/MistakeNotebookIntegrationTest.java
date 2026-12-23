@@ -156,6 +156,64 @@ class MistakeNotebookIntegrationTest {
         assertThat(notebook.notebook(ana.getEmail(), "open", null).open()).isZero();
     }
 
+    /** A question asked again in a later homework (V124): one mistake, whichever copy is answered. */
+    @Test
+    void aQuestionAskedAgainInALaterTestStaysOneMistake() {
+        Quiz autumn = test(1);
+        QuizItem older = grila(autumn, 1);
+        handIn(autumn, older, false);
+        Quiz winter = test(1);
+        QuizItem again = grila(winter, 1);
+        again.repeat(older);
+        again = itemRepository.save(again);
+
+        handIn(winter, again, true);
+        assertThat(entries(all())).singleElement().satisfies(entry -> {
+            assertThat(entry.itemId()).isEqualTo(older.getId());
+            assertThat(entry.correctStreak()).isEqualTo(1);
+        });
+
+        Long copy = again.getId();
+        tx.executeWithoutResult(s -> on(LocalDate.of(2027, 3, 1))
+                .recordWrong(ana.getId(), copy, MistakeSource.REVIEW, null));
+        assertThat(entries(all())).singleElement().satisfies(entry -> assertThat(entry.correctStreak()).isZero());
+
+        QuizItem other = grila(winter, 2); // a question of its own still gets its own row
+        tx.executeWithoutResult(s -> on(LocalDate.of(2027, 3, 1))
+                .recordWrong(ana.getId(), other.getId(), MistakeSource.REVIEW, null));
+        assertThat(entries(all())).extracting(MistakeDto::itemId).containsExactlyInAnyOrder(older.getId(), other.getId());
+    }
+
+    /** The same when the copy was the first one got wrong: another copy, or the older question, is that mistake too. */
+    @Test
+    void aMistakeMadeOnACopyIsTheSameOneInAnyOther() {
+        Quiz autumn = test(1);
+        QuizItem older = grila(autumn, 1);
+        handIn(autumn, older, true);
+        Quiz winter = test(1);
+        QuizItem copy = grila(winter, 1);
+        copy.repeat(older);
+        Long firstWrong = itemRepository.save(copy).getId();
+        handIn(winter, copy, false);
+        Quiz spring = test(1);
+        QuizItem another = grila(spring, 1);
+        another.repeat(copy);
+        another = itemRepository.save(another);
+
+        handIn(spring, another, true);
+        assertThat(entries(all())).singleElement().satisfies(entry -> {
+            assertThat(entry.itemId()).isEqualTo(firstWrong);
+            assertThat(entry.correctStreak()).isEqualTo(1);
+        });
+
+        tx.executeWithoutResult(s -> on(LocalDate.of(2027, 3, 1))
+                .recordWrong(ana.getId(), older.getId(), MistakeSource.REVIEW, null));
+        assertThat(entries(all())).singleElement().satisfies(entry -> {
+            assertThat(entry.itemId()).isEqualTo(firstWrong);
+            assertThat(entry.correctStreak()).isZero();
+        });
+    }
+
     @Test
     void aWrongAnswerAfterLearnedBringsItBack() {
         Quiz quiz = test(1);

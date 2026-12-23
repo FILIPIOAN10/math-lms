@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { EarlierQuestions } from '@/components/EarlierQuestions'
+import { useEarlierPicks } from '@/components/useEarlierPicks'
 import { PhotoPages } from '@/components/PhotoPages'
 import {
   aiImportPageUrl, createQuizFromAiImport, type EnChapterSummary, publishAndAssign, type AiImport,
@@ -14,10 +16,12 @@ import {
   type DraftItem,
 } from '@/lib/aiImport'
 import { defaultHomeworkDue, localInputToIso } from '@/lib/assignments'
+import { earlierNote } from '@/lib/earlierQuestions'
 import { errorMessage } from '@/lib/errors'
 import { useAiGradingOn } from '@/lib/queries'
 import { formatDate, roCount } from '@/lib/format'
 import { selectClass } from '@/lib/formClasses'
+import { isEnSubject } from '@/lib/sections'
 import { DraftCard } from '@/components/aiImport/DraftCard'
 
 /** "12 octombrie 2026": the default title names the day the pages were photographed. */
@@ -90,6 +94,11 @@ export function Review({ ai, classes, chapters, enChapters, onDiscard }: {
   const homeworkClass = classes.find((c) => c.id === classId) ?? null
   const canAssign = homeworkClass !== null && unanswered === 0
   const assigning = assign && canAssign
+  // Older questions to ask again: the test does not exist yet, so the server is told what it is about. Not on an EN paper.
+  const included = drafts.filter((d) => d.include)
+  const about = [...new Set(included.map((d) => d.enChapter))].flatMap((code) => enChapters.find((c) => c.code === code)?.id ?? [])
+  const earlier = useEarlierPicks(assigning && !included.some((d) => isEnSubject(d.section))
+    ? { classId: homeworkClass!.id, quizId: null, enChapterIds: about, chapterId } : null)
   const places = draftPlaces(drafts)
   const chapterChoices = classId === null ? chapters : chapters.filter((c) => c.schoolClassId === classId)
   const update = (key: number, change: Partial<DraftItem>) =>
@@ -121,9 +130,11 @@ export function Review({ ai, classes, chapters, enChapters, onDiscard }: {
     // The test exists by now: whatever the homework's fate, the teacher goes on in its editor (not here, where
     // trying again would make a second test).
     try {
-      const assigned = await publishAndAssign(quizId, { schoolClassId: homeworkClass!.id, dueAt: localInputToIso(due) })
+      const assigned = await publishAndAssign(quizId, {
+        schoolClassId: homeworkClass!.id, dueAt: localInputToIso(due), earlierItemIds: earlier.ids,
+      })
       navigate(`/admin/quizzes/${quizId}`, { state: { notice: {
-        text: `„${title.trim()}” e publicat și dat ca temă clasei ${assigned.schoolClassName}, termen ${formatDate(assigned.dueAt)}.`,
+        text: `„${title.trim()}” e publicat și dat ca temă clasei ${assigned.schoolClassName}, termen ${formatDate(assigned.dueAt)}.${earlierNote(earlier.ids.length)}`,
         homework: true,
       } } })
     } catch (e) {
@@ -260,6 +271,7 @@ export function Review({ ai, classes, chapters, enChapters, onDiscard }: {
             <Input id="ai-due" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
           </div>
         )}
+        {assigning && <EarlierQuestions picks={earlier} />}
       </div>
 
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

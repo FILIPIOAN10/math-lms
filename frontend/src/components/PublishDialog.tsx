@@ -8,10 +8,13 @@ import {
   setFocusTracking as setFocusTrackingRequest,
   setQuizPublished as setQuizPublishedRequest,
   type AssignmentSummary,
+  type getEarlierQuestions,
   type SchoolClass,
 } from '@/lib/api'
 import { defaultHomeworkDue, localInputToIso, releaseOf } from '@/lib/assignments'
 import { errorMessage } from '@/lib/errors'
+import { EarlierQuestions } from '@/components/EarlierQuestions'
+import { useEarlierPicks } from '@/components/useEarlierPicks'
 import { ReleaseField } from '@/components/ReleaseField'
 import { selectClass } from '@/lib/formClasses'
 
@@ -22,12 +25,16 @@ interface Props {
   /** The class the quiz is reserved for (it can only be homework there), or null for a quiz for every student. */
   quizClassId: number | null
   classes: SchoolClass[]
-  /** Called once published, with the homework given at the same time (null = published only). */
-  onPublished: (assigned: AssignmentSummary | null) => Promise<void> | void
+  /**
+   * Called once published, with the homework given at the same time (null = published only) and how many older
+   * questions it asks again.
+   */
+  onPublished: (assigned: AssignmentSummary | null, earlier: number) => Promise<void> | void
   /** Injected in tests; default to the real API calls. */
   publishAndAssign?: typeof publishAndAssignRequest
   setQuizPublished?: typeof setQuizPublishedRequest
   setFocusTracking?: typeof setFocusTrackingRequest
+  loadEarlier?: typeof getEarlierQuestions
 }
 
 /**
@@ -45,6 +52,7 @@ export function PublishDialog({
   publishAndAssign = publishAndAssignRequest,
   setQuizPublished = setQuizPublishedRequest,
   setFocusTracking = setFocusTrackingRequest,
+  loadEarlier,
 }: Props) {
   const [trackFocus, setTrackFocus] = useState(false)
   const [assign, setAssign] = useState(classes.length > 0)
@@ -53,6 +61,8 @@ export function PublishDialog({
   const [release, setRelease] = useState('') // "Programează": '' = visible now
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const earlier = useEarlierPicks(assign && classId !== '' ? { classId: Number(classId), quizId: quiz.id } : null, loadEarlier)
 
   const ready = !assign || (classId !== '' && due !== '')
 
@@ -76,12 +86,13 @@ export function PublishDialog({
       if (assign) {
         assigned = await publishAndAssign(quiz.id, {
           schoolClassId: Number(classId), dueAt: localInputToIso(due), availableFrom: released.iso,
+          earlierItemIds: earlier.ids,
         })
       } else {
         await setQuizPublished(quiz.id, true)
       }
       if (trackFocus) await setFocusTracking(quiz.id, true)
-      await onPublished(assigned)
+      await onPublished(assigned, earlier.ids.length)
       onClose()
     } catch (err) {
       setError(errorMessage(err))
@@ -131,6 +142,7 @@ export function PublishDialog({
               </p>
             </div>
             <ReleaseField id="publish-release" value={release} onChange={setRelease} testHidden />
+            <EarlierQuestions picks={earlier} />
           </>
         )}
 

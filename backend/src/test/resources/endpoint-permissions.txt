@@ -42,6 +42,7 @@
 /api/admin/classes/{classId}/books POST | TEACHER ADMIN
 /api/admin/classes/{classId}/differentiated POST | TEACHER ADMIN
 /api/admin/classes/{classId}/differentiated/preview POST | TEACHER ADMIN
+/api/admin/classes/{classId}/earlier-questions GET | TEACHER ADMIN
 /api/admin/classes/{classId}/en-goals GET | TEACHER ADMIN
 /api/admin/classes/{classId}/en-mastery GET | TEACHER ADMIN
 /api/admin/classes/{classId}/enrollments GET | TEACHER ADMIN

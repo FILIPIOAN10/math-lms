@@ -16,6 +16,9 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
     /** Whether the quiz is already whole-class homework of the class (catch-up homework does not count). */
     boolean existsByQuizIdAndSchoolClassIdAndCatchUpFalse(Long quizId, Long schoolClassId);
 
+    /** Whether any class, or any student of one, has the quiz as homework. */
+    boolean existsByQuizId(Long quizId);
+
     /**
      * Every assignment with its quiz, class and catch-up students loaded in this one query (open-in-view is off), the
      * latest deadline first - the homework list reads all three for each row. A Simulare EN's one-student homework
@@ -37,6 +40,10 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
     /** The assignments of the given classes, quiz and class loaded - what a student's homework list is built from. */
     @Query("select a from Assignment a join fetch a.quiz join fetch a.schoolClass where a.schoolClass.id in :classIds")
     List<Assignment> findBySchoolClassIdsFetched(@Param("classIds") Collection<Long> classIds);
+
+    /** The tests the whole class has as homework due after {@code after}, scheduled ones too: what it works on now. */
+    @Query("select a.quiz.id from Assignment a where a.schoolClass.id = :classId and a.catchUp = false and a.dueAt > :after")
+    List<Long> findQuizIdsDueAfter(@Param("classId") Long classId, @Param("after") Instant after);
 
     /** Row lock, so two reminder runs (or two app instances) can never queue the same assignment's reminders twice. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

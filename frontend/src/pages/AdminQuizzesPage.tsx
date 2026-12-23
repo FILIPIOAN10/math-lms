@@ -56,6 +56,7 @@ import { FigureCropEditor } from '@/components/FigureCropEditor'
 import { boxToPhoto, photoToBox } from '@/lib/aiImport'
 import { attemptsLabel } from '@/lib/attempts'
 import { formatDate, roCount } from '@/lib/format'
+import { earlierNote } from '@/lib/earlierQuestions'
 import { errorMessage } from '@/lib/errors'
 import { undoToast } from '@/lib/undo'
 import { toast } from '@/lib/toast'
@@ -766,10 +767,10 @@ export function AdminQuizzesPage() {
           quiz={publishing}
           quizClassId={publishing.classId}
           classes={classes}
-          onPublished={async (assigned) => {
+          onPublished={async (assigned, earlier) => {
             setNotice(assigned
               ? {
-                  text: `„${publishing.title}” e publicat și dat ca temă clasei ${assigned.schoolClassName}, termen ${formatDate(assigned.dueAt)}.`,
+                  text: `„${publishing.title}” e publicat și dat ca temă clasei ${assigned.schoolClassName}, termen ${formatDate(assigned.dueAt)}.${earlierNote(earlier)}`,
                   homework: true,
                 }
               : { text: `„${publishing.title}” e publicat — elevii îl văd la „Testele mele”.`, homework: false })

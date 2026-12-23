@@ -45,11 +45,13 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -63,7 +65,8 @@ import java.util.stream.Collectors;
  *   <li>before "Verifică" the student may say how sure they are ({@link Confidence}, V68): never graded, but a right
  *       answer tapped "Am ghicit" keeps its box, and the "Știu sigur" ones feed the calibration line;</li>
  *   <li>today's questions come mixed ({@link Interleaving}): two from the same test or EN chapter do not follow each
- *       other when it can be avoided - which ones come is not changed, only their order.</li>
+ *       other when it can be avoided - which ones come is not changed, only their order;</li>
+ *   <li>a question asked again in a later homework (V124) stays one card, whichever copy was answered.</li>
  * </ul>
  * Nothing about the queue is stored: each question's box and due date are replayed from the answers, so they can never
  * disagree with them. Only the review answers themselves are written ({@code review_answers}, V22).
@@ -264,7 +267,8 @@ public class ReviewService {
 
     private Map<Long, State> stateOf(List<Long> studentIds) {
         LocalDate today = today();
-        Map<Long, List<Event>> events = new HashMap<>();
+        Map<Long, List<Event>> events = new HashMap<>(); // by question: its copies share one card
+        Map<Long, Map<Long, Set<Long>>> copies = new HashMap<>(); // student → question → the copies they answered
         Map<Long, QuizItem> items = new HashMap<>();
         Map<Long, List<LocalDate>> reviewDays = new HashMap<>();
         // Calibration: per student, how many review answers were tapped "Știu sigur" and how many of those were right.
@@ -272,6 +276,7 @@ public class ReviewService {
         studentIds.forEach(id -> {
             sure.put(id, new int[2]);
             events.put(id, new ArrayList<>());
+            copies.put(id, new HashMap<>());
             reviewDays.put(id, new ArrayList<>());
         });
 
@@ -291,21 +296,26 @@ public class ReviewService {
             Map<Long, QuizAttempt> byId = attempts.stream().collect(Collectors.toMap(QuizAttempt::getId, Function.identity()));
             for (ItemResponse r : responseRepository.findByAttemptIdIn(byId.keySet())) {
                 QuizAttempt attempt = byId.get(r.getAttempt().getId());
-                if (!quizItems.containsKey(r.getItem().getId()) || r.getSelectedOption() == null || r.getCorrect() == null) {
+                QuizItem item = quizItems.get(r.getItem().getId());
+                if (item == null || r.getSelectedOption() == null || r.getCorrect() == null) {
                     continue; // an open item, a hint-only row, or a test answer not marked yet
                 }
                 Instant at = attempt.getMode() == AttemptMode.TEST && attempt.getSubmittedAt() != null
                         ? attempt.getSubmittedAt() : attempt.getStartedAt();
-                events.get(attempt.getStudent().getId()).add(new Event(r.getItem().getId(), r.getCorrect(), at));
+                Long studentId = attempt.getStudent().getId();
+                events.get(studentId).add(new Event(item.questionId(), r.getCorrect(), at));
+                copies.get(studentId).computeIfAbsent(item.questionId(), q -> new HashSet<>()).add(item.getId());
             }
         }
 
         // 2. The reviews themselves.
         for (ReviewAnswer answer : reviewAnswerRepository.findByStudentIdIn(studentIds)) {
             Long studentId = answer.getStudent().getId();
-            items.putIfAbsent(answer.getItem().getId(), answer.getItem());
-            events.get(studentId).add(new Event(answer.getItem().getId(), answer.isCorrect(), answer.getAnsweredAt(),
+            QuizItem item = answer.getItem();
+            items.putIfAbsent(item.getId(), item);
+            events.get(studentId).add(new Event(item.questionId(), answer.isCorrect(), answer.getAnsweredAt(),
                     answer.getConfidence() == Confidence.GUESS));
+            copies.get(studentId).computeIfAbsent(item.questionId(), q -> new HashSet<>()).add(item.getId());
             reviewDays.get(studentId).add(answer.getAnsweredAt().atZone(ZONE).toLocalDate());
             if (answer.getConfidence() == Confidence.SURE) {
                 sure.get(studentId)[0]++;
@@ -318,15 +328,20 @@ public class ReviewService {
         Set<Long> unpublishedQuizzes = unpublishedQuizIds(items.values());
         Map<Long, State> states = new HashMap<>();
         for (Long studentId : studentIds) {
-            Map<Long, Card> cards = LeitnerEngine.replay(events.get(studentId), ZONE);
             Set<Long> hiddenQuizzes = keyHidden.getOrDefault(studentId, Set.of());
+            Predicate<Long> shown = itemId -> {
+                Long quizId = items.get(itemId).getQuiz().getId();
+                return !unpublishedQuizzes.contains(quizId) && !hiddenQuizzes.contains(quizId);
+            };
+            Map<Long, Card> cards = new HashMap<>(); // under the latest copy the student may see
+            LeitnerEngine.replay(events.get(studentId), ZONE).forEach((questionId, card) -> cards.put(
+                    copies.get(studentId).get(questionId).stream()
+                            .max(Comparator.comparing(shown::test).thenComparing(Comparator.naturalOrder())).orElseThrow(),
+                    card));
             List<LocalDate> days = reviewDays.get(studentId);
             int doneToday = (int) days.stream().filter(today::equals).count();
             List<Map.Entry<Long, Card>> eligible = cards.entrySet().stream()
-                    .filter(e -> items.containsKey(e.getKey())
-                            && !unpublishedQuizzes.contains(items.get(e.getKey()).getQuiz().getId())
-                            && !hiddenQuizzes.contains(items.get(e.getKey()).getQuiz().getId()))
-                    .toList();
+                    .filter(e -> shown.test(e.getKey())).toList();
             List<Long> due = eligible.stream()
                     .filter(e -> e.getValue().isDue(today))
                     .sorted(Comparator.comparing((Map.Entry<Long, Card> e) -> e.getValue().dueOn())

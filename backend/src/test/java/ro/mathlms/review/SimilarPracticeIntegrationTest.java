@@ -200,6 +200,26 @@ class SimilarPracticeIntegrationTest {
         assertThat(shown.get("lesson").get("chapterCode").asString()).isEqualTo(chapter.getCode());
     }
 
+    /** A question asked again in a later homework (V124) is one suggestion, not two. */
+    @Test
+    void aSimilarQuestionAskedInTwoTestsIsShownOnce() throws Exception {
+        Quiz written = test(false);
+        QuizItem source = grila(written, 0, "Calculează $2 + 3 \\cdot 4$.");
+        QuizItem near = grila(written, 1, "Calculează $5 + 2 \\cdot 3$.");
+        handIn(written, source, near);
+        QuizItem again = grila(test(true), 0, "Calculează $5 + 2 \\cdot 3$.");
+        again.repeat(near);
+        again = itemRepository.save(again);
+        index(source, vector(0, 0));
+        index(near, vector(1, 0.3));
+        index(again, vector(1, 0.3));
+
+        JsonNode entries = similar(source).get("entries");
+
+        assertThat(entries).hasSize(1);
+        assertThat(entries.get(0).get("question").get("itemId").asLong()).isEqualTo(again.getId());
+    }
+
     @Test
     void neitherTheQuestionItselfNorACopyOfItComesBack() throws Exception {
         Quiz written = test(false);

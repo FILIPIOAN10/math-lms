@@ -440,7 +440,7 @@ describe('AdminAiImportPage', () => {
     await user.click(screen.getByRole('button', { name: 'Creează și dă ca temă (2 întrebări)' }))
 
     await waitFor(() => expect(api.publishAndAssign).toHaveBeenCalledWith(9, {
-      schoolClassId: 8, dueAt: new Date('2030-01-10T20:00').toISOString(),
+      schoolClassId: 8, dueAt: new Date('2030-01-10T20:00').toISOString(), earlierItemIds: [],
     }))
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/admin/quizzes/9'))
     expect(screen.getByTestId('where-state')).toHaveTextContent('dat ca temă clasei Clasa a 8-a')

@@ -2,6 +2,7 @@ package ro.mathlms.assignment;
 
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import ro.mathlms.assignment.AssignmentProgress.State;
 
 import java.time.Instant;
@@ -43,8 +44,24 @@ public final class AssignmentDtos {
     public record OverrideRequest(Instant dueAt, boolean excused) {
     }
 
-    /** T3: the class and deadline of the homework given together with publishing (the quiz is in the path). */
-    public record PublishAndAssignRequest(@NotNull Long schoolClassId, @NotNull Instant dueAt, Instant availableFrom) {
+    /**
+     * T3: the class and deadline of the homework given together with publishing (the quiz is in the path).
+     * {@code earlierItemIds}: questions of older tests to ask again at its end, null/absent = none.
+     */
+    public record PublishAndAssignRequest(@NotNull Long schoolClassId, @NotNull Instant dueAt, Instant availableFrom,
+                                          @Size(max = 5) List<@NotNull Long> earlierItemIds) {
+    }
+
+    /**
+     * What a homework for one class can bring back from its older tests, best first; empty = nothing old enough, or a
+     * test that takes no more questions. {@code timed}: the test has a time limit, so more questions leave less for each.
+     */
+    public record EarlierQuestionsDto(boolean timed, List<EarlierQuestionDto> questions) {
+    }
+
+    /** One of them: what it is about, when the class had it last and how many of those who handed it in knew it. */
+    public record EarlierQuestionDto(Long itemId, String statement, String image, String chapter, Instant metAt,
+                                     int knew, int students) {
     }
 
     /** One assignment as the teacher's list shows it, with how the class is doing. */

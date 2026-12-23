@@ -21,6 +21,7 @@ import {
   getChildMistakeSummary,
   getClassAnnouncements,
   getClassTutorQuestions,
+  getEarlierQuestions,
   getEnExamDate,
   getClassLeaderboard,
   getChildAssignments,
@@ -126,6 +127,7 @@ import {
   type AiImport,
   type AuditQuery,
   type MistakeStatus,
+  type EarlierQuestionsTarget,
   type FollowUpProposal,
   type MyAttemptDto,
   type OfferedQuiz,
@@ -350,6 +352,13 @@ export const useGradingQueue = (status: QuizAttemptStatus, enabled = true) =>
  */
 export const useFollowUpProposal = (attemptId: number, load: (attemptId: number) => Promise<FollowUpProposal>) =>
   useQuery({ queryKey: queryKeys.grading.followUp(attemptId), queryFn: () => load(attemptId), ...SESSION }, useAppQueryClient())
+/**
+ * Questions of older tests a homework can ask again: read once per class and test while the dialog is open, since the
+ * teacher picks from this list. No target (no class chosen yet) = nothing asked for.
+ */
+export const useEarlierQuestions = (target: EarlierQuestionsTarget | null, load = getEarlierQuestions) =>
+  useQuery({ queryKey: queryKeys.assignments.earlier(target), queryFn: () => load(target!), enabled: target !== null, ...SESSION },
+    useAppQueryClient())
 /** Accounts waiting for approval: only an admin may ask, so nothing is asked for otherwise. */
 export const usePendingUsers = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.users.pending(), queryFn: () => listPendingUsers(), enabled }, useAppQueryClient())

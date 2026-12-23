@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   listClasses: vi.fn(),
   getAssignmentStatus: vi.fn(),
   createAssignments: vi.fn(),
+  publishAndAssign: vi.fn(),
+  getEarlierQuestions: vi.fn(),
   setAssignmentOverride: vi.fn(),
   grantExtraAttempt: vi.fn(),
   setAssignmentRelease: vi.fn(),
@@ -47,6 +49,7 @@ describe('AdminAssignmentsPage', () => {
     api.listQuizzes.mockResolvedValue([])
     api.listClasses.mockResolvedValue([])
     api.listDifferentiated.mockResolvedValue([])
+    api.getEarlierQuestions.mockResolvedValue({ timed: false, questions: [] })
     api.getAssignmentStatus.mockResolvedValue([status(7, 'Radu Marin', 'NOT_STARTED'), status(8, 'Ana', 'GRADED')])
   })
 
@@ -242,6 +245,33 @@ describe('AdminAssignmentsPage', () => {
       quizId: 3, schoolClassIds: [1, 2], dueAt: new Date('2099-01-15T20:00').toISOString(), availableFrom: null,
     })
     expect(await screen.findByText(/a fost dată claselor Clasa a 8-a A, Clasa a 8-a B/)).toBeInTheDocument()
+  })
+
+  it('a homework that asks older questions again is given together with them, and says so', async () => {
+    const user = userEvent.setup()
+    api.listQuizzes.mockResolvedValue([{
+      id: 3, title: 'Procente', description: null, status: 'PUBLISHED', schoolClassId: null, schoolClassName: null,
+      timeLimitMinutes: null, practiceAllowed: false, chapterId: null, maxAttempts: null,
+    }])
+    api.listClasses.mockResolvedValue([{ id: 1, name: 'Clasa a 8-a A', description: null, teacherId: 1 }])
+    api.getEarlierQuestions.mockResolvedValue({ timed: false, questions: [31, 32].map((itemId) => ({
+      itemId, statement: 'Cât face $2+3$?', image: null, chapter: 'A1 · Fracții', metAt: '2026-11-12T10:00:00Z', knew: 1, students: 4,
+    })) })
+    api.publishAndAssign.mockResolvedValue(summary(3, 'Procente'))
+    renderPage('/admin/assignments')
+    await screen.findAllByTestId('assignment-row')
+
+    await user.click(screen.getByTestId('assignment-new'))
+    await user.selectOptions(screen.getByLabelText('Test'), '3')
+    await screen.findByRole('checkbox', { name: 'Adaugă la final 2 întrebări din capitole mai vechi' })
+    await user.type(screen.getByLabelText('Termen'), '2099-01-15T20:00')
+    await user.click(screen.getByRole('button', { name: 'Dă tema' }))
+
+    expect(await screen.findByText(/a fost dată clasei Clasa a 8-a A.* La final are și 2 întrebări din capitole mai vechi\./)).toBeInTheDocument()
+    expect(api.publishAndAssign).toHaveBeenCalledWith(3, {
+      schoolClassId: 1, dueAt: new Date('2099-01-15T20:00').toISOString(), availableFrom: null, earlierItemIds: [31, 32],
+    })
+    expect(api.createAssignments).not.toHaveBeenCalled()
   })
 
   it('marks a scheduled homework and gives it to the students now from its menu', async () => {

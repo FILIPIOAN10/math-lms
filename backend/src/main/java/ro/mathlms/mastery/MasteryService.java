@@ -176,7 +176,7 @@ public class MasteryService {
                 }
                 Integer earned = earned(attempt, item, mine.get(item.getId()));
                 if (earned != null) {
-                    answers.add(new Answer(attempt.getStudent().getId(), item.getId(), chapter, item.getPoints(), earned, at));
+                    answers.add(new Answer(attempt.getStudent().getId(), item.questionId(), chapter, item.getPoints(), earned, at));
                 }
             }
         }
@@ -190,7 +190,7 @@ public class MasteryService {
             QuizItem item = r.getItem();
             Long chapter = item.getChapter() != null ? item.getChapter().getId()
                     : item.getQuiz().getChapter() == null ? null : item.getQuiz().getChapter().getId();
-            answers.add(new Answer(r.getStudent().getId(), item.getId(), chapter, item.getPoints(),
+            answers.add(new Answer(r.getStudent().getId(), item.questionId(), chapter, item.getPoints(),
                     r.isCorrect() ? item.getPoints() : 0, r.getAnsweredAt()));
         }
         return answers;

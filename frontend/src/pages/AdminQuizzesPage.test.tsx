@@ -16,6 +16,8 @@ const api = vi.hoisted(() => ({
   setQuizSharing: vi.fn(),
   getQuiz: vi.fn(),
   setQuizPublished: vi.fn(),
+  publishAndAssign: vi.fn(),
+  getEarlierQuestions: vi.fn(),
   getQuizActivity: vi.fn(),
   copyQuiz: vi.fn(),
   deleteQuiz: vi.fn(),
@@ -477,6 +479,23 @@ describe('AdminQuizzesPage', () => {
     const draft = await row('Ciornă nouă')
     expect(within(draft).getByRole('button', { name: 'Publică' })).toBeInTheDocument()
     expect(within(draft).queryByRole('link', { name: 'Dă ca temă' })).not.toBeInTheDocument()
+  })
+
+  it('publishing a homework with older questions says so in the confirmation', async () => {
+    api.getEarlierQuestions.mockResolvedValue({ timed: false, questions: [{
+      itemId: 31, statement: 'Cât face $2+3$?', image: null, chapter: 'A1 · Fracții', metAt: '2026-11-12T10:00:00Z', knew: 1, students: 4,
+    }] })
+    api.publishAndAssign.mockResolvedValue({ schoolClassName: 'Clasa a 8-a', dueAt: '2099-01-15T18:00:00Z' })
+    renderAt('/admin/quizzes')
+    await userEvent.click(within(await row('Ciornă nouă')).getByRole('button', { name: 'Publică' }))
+    const dialog = await screen.findByRole('dialog')
+    const classes = within(dialog).getByLabelText('Clasa') as HTMLSelectElement
+    await userEvent.selectOptions(classes, classes.options[1])
+    await within(dialog).findByRole('checkbox', { name: 'Adaugă la final 1 întrebare din capitole mai vechi' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Publică și dă tema' }))
+
+    expect(await screen.findByText(/dat ca temă clasei Clasa a 8-a.* La final are și 1 întrebare din capitole mai vechi\./)).toBeInTheDocument()
+    expect(api.publishAndAssign.mock.calls[0][1]).toMatchObject({ earlierItemIds: [31] })
   })
 
   it('"Anulează" right after publishing takes the test back, unless a student already started it', async () => {

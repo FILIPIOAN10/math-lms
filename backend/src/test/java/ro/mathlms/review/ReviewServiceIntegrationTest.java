@@ -356,6 +356,51 @@ class ReviewServiceIntegrationTest {
         assertThat(later.questions()).hasSize(9); // 11 still due, but 10 a day
     }
 
+    /** A question asked again in a later homework (V124): one card, moved by both answers, shown as the latest copy. */
+    @Test
+    void aQuestionAskedAgainInALaterTestIsOneCard() {
+        User ana = student("again");
+        Quiz autumn = quiz("Toamnă again", true);
+        QuizItem older = grila(autumn, 0);
+        answer(practice(autumn, ana, D1), older, true); // box 2, due D1+3
+        Quiz winter = quiz("Iarnă again", true);
+        QuizItem again = grila(winter, 0);
+        again.repeat(older);
+        again = itemRepository.save(again);
+
+        // Not answered yet in the later test: the older one is still the card.
+        assertThat(ids(at(D1.plusDays(3)).today(ana.getEmail()))).containsExactly(older.getId());
+
+        answer(practice(winter, ana, D1.plusDays(3)), again, true); // box 3, due 7 days later
+
+        assertThat(at(D1.plusDays(3)).today(ana.getEmail()).questions()).isEmpty();
+        ReviewTodayDto later = at(D1.plusDays(10)).today(ana.getEmail());
+        assertThat(ids(later)).containsExactly(again.getId());
+        assertThat(later.questions().getFirst().box()).isEqualTo(3);
+        assertThat(later.totalCards()).isEqualTo(1);
+
+        // Answering the copy moves the same card on.
+        at(D1.plusDays(10)).answer(ana.getEmail(), again.getId(), option(again, true).getId());
+        assertThat(at(D1.plusDays(11)).status(ana.getId()).totalCards()).isEqualTo(1);
+        assertThat(at(D1.plusDays(11)).today(ana.getEmail()).questions()).isEmpty();
+    }
+
+    /** The later test was taken back: the student still has the question, from the older one. */
+    @Test
+    void aQuestionAskedAgainFallsBackToTheCopyTheStudentMaySee() {
+        User ana = student("again2");
+        Quiz autumn = quiz("Toamnă again2", true);
+        QuizItem older = grila(autumn, 0);
+        answer(practice(autumn, ana, D1), older, false);
+        Quiz withdrawn = quiz("Iarnă again2", false);
+        QuizItem again = grila(withdrawn, 0);
+        again.repeat(older);
+        again = itemRepository.save(again);
+        answer(practice(withdrawn, ana, D1.plusDays(1)), again, false);
+
+        assertThat(ids(at(D1.plusDays(2)).today(ana.getEmail()))).containsExactly(older.getId());
+    }
+
     @Test
     void aQuizTheTeacherUnpublishedLeavesTheQueue() {
         User ana = student("r5");

@@ -1,9 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AssignmentDialog } from '@/pages/AdminAssignmentsPage'
 import type { AssignmentInput, QuizSummary, SchoolClass } from '@/lib/api'
 import { isoToLocalInput } from '@/lib/assignments'
+
+const api = vi.hoisted(() => ({ getEarlierQuestions: vi.fn() }))
+vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
 const quiz = (id: number, title: string, status: QuizSummary['status'] = 'PUBLISHED'): QuizSummary => ({
   id, title, description: null, status, schoolClassId: null, schoolClassName: null, timeLimitMinutes: null, practiceAllowed: false, chapterId: null, maxAttempts: null,
@@ -24,6 +27,34 @@ function renderCreate(onSubmit = vi.fn().mockResolvedValue(undefined)) {
 }
 
 describe('AssignmentDialog (create)', () => {
+  beforeEach(() => {
+    api.getEarlierQuestions.mockReset()
+    api.getEarlierQuestions.mockResolvedValue({ timed: false, questions: [] })
+  })
+
+  it('offers older questions for one class, and none once a second class is ticked', async () => {
+    api.getEarlierQuestions.mockResolvedValue({ timed: false, questions: [{
+      itemId: 31, statement: 'Cât face $2+3$?', image: null, chapter: 'A1 · Fracții', metAt: '2026-11-12T10:00:00Z', knew: 1, students: 4,
+    }] })
+    const onSubmit = renderCreate()
+    await userEvent.selectOptions(screen.getByLabelText('Test'), '10')
+    expect(api.getEarlierQuestions).not.toHaveBeenCalled() // whose past, is not known yet
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Clasa a 9-a' }))
+
+    const older = { name: 'Adaugă la final 1 întrebare din capitole mai vechi' }
+    expect(await screen.findByRole('checkbox', older)).toBeChecked()
+    expect(api.getEarlierQuestions).toHaveBeenCalledExactlyOnceWith({ classId: 5, quizId: 10 })
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Clasa a 10-a' }))
+    expect(screen.queryByRole('checkbox', older)).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Clasa a 10-a' }))
+    await screen.findByRole('checkbox', older)
+    await userEvent.type(screen.getByLabelText('Termen'), inDays(3))
+    await userEvent.click(screen.getByRole('button', { name: 'Dă tema' }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ quizId: 10, schoolClassIds: [5], earlierItemIds: [31] })))
+  })
+
   it('offers only published quizzes', () => {
     renderCreate()
 

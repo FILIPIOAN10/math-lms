@@ -10,9 +10,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import ro.mathlms.assignment.AssignmentDtos.AssignmentRequest;
 import ro.mathlms.assignment.AssignmentDtos.AssignmentSummaryDto;
+import ro.mathlms.assignment.AssignmentDtos.EarlierQuestionsDto;
 import ro.mathlms.assignment.AssignmentDtos.MultiClassAssignmentRequest;
 import ro.mathlms.assignment.AssignmentDtos.OverrideRequest;
 import ro.mathlms.assignment.AssignmentDtos.PublishAndAssignRequest;
@@ -31,12 +33,14 @@ public class AssignmentAdminController {
 
     private final AssignmentService service;
     private final PublishAndAssignService publishAndAssignService;
+    private final EarlierQuestionsService earlierQuestions;
     private final TeacherScope scope;
 
     public AssignmentAdminController(AssignmentService service, PublishAndAssignService publishAndAssignService,
-                                     TeacherScope scope) {
+                                     EarlierQuestionsService earlierQuestions, TeacherScope scope) {
         this.service = service;
         this.publishAndAssignService = publishAndAssignService;
+        this.earlierQuestions = earlierQuestions;
         this.scope = scope;
     }
 
@@ -79,14 +83,32 @@ public class AssignmentAdminController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.summaryOf(created.getId()));
     }
 
+    /**
+     * Questions of the class's older tests that a homework can ask again: for a test ({@code quizId}), or for one still
+     * being made, by the chapters it is about ({@code chapterId} = the class's own). Give the chosen ones to
+     * {@link #publishAndAssign}.
+     */
+    @GetMapping("/api/admin/classes/{classId}/earlier-questions")
+    public EarlierQuestionsDto earlierQuestions(@PathVariable Long classId, @RequestParam(required = false) Long quizId,
+                                                @RequestParam(defaultValue = "") List<Long> enChapterIds,
+                                                @RequestParam(required = false) Long chapterId) {
+        scope.requireClass(classId);
+        if (quizId != null) {
+            scope.requireQuiz(quizId);
+        }
+        return earlierQuestions.propose(classId, quizId, enChapterIds, chapterId);
+    }
+
     /** T3: publishes a draft quiz and gives it as homework, all or nothing. */
     @PostMapping("/api/admin/quizzes/{quizId}/publish-and-assign")
     public ResponseEntity<AssignmentSummaryDto> publishAndAssign(@PathVariable Long quizId,
                                                                  @Valid @RequestBody PublishAndAssignRequest request) {
         scope.requireQuiz(quizId);
         scope.requireClass(request.schoolClassId());
+        List<Long> earlier = request.earlierItemIds() == null ? List.of() : request.earlierItemIds();
+        earlier.forEach(scope::requireQuizItem);
         Assignment created = publishAndAssignService.publishAndAssign(quizId, request.schoolClassId(), request.dueAt(),
-                request.availableFrom());
+                request.availableFrom(), earlier);
         return ResponseEntity.status(HttpStatus.CREATED).body(service.summaryOf(created.getId()));
     }
 

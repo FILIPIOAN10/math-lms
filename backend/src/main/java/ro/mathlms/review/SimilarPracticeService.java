@@ -104,8 +104,9 @@ public class SimilarPracticeService {
             return new SimilarPracticeDto(false, List.of());
         }
         Set<Long> quizIds = practicePool.quizIds(student, attempts, null);
-        List<Long> pool = quizIds.isEmpty() ? List.of() : itemRepository.findByQuizIdIn(quizIds).stream()
-                .filter(item -> item.getType() == QuizItemType.SINGLE_CHOICE && !item.getId().equals(source.getId()))
+        List<Long> pool = quizIds.isEmpty() ? List.of() : QuizItem.once(itemRepository.findByQuizIdIn(quizIds)).stream()
+                .filter(item -> item.getType() == QuizItemType.SINGLE_CHOICE
+                        && !item.questionId().equals(source.questionId())) // nor the same one asked in another test
                 .map(QuizItem::getId).toList();
         List<Hit> hits = nearest(source.getId(), pool);
 

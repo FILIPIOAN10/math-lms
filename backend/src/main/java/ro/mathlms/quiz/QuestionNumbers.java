@@ -20,6 +20,11 @@ public final class QuestionNumbers {
     private QuestionNumbers() {
     }
 
+    /** Whether this heading is a part of an EN paper ("SUBIECTUL al II-lea"). */
+    public static boolean isEnSubject(String section) {
+        return section != null && ROMAN.matcher(section.strip()).find();
+    }
+
     /** Item id → its on-screen number, for the items of one quiz in position order. */
     public static Map<Long, String> of(List<QuizItem> items) {
         Map<Long, String> numbers = new HashMap<>();

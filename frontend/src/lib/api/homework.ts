@@ -76,6 +76,44 @@ export interface AssignmentInput {
   availableFrom?: string | null
 }
 
+/** A question of an older test that a homework can ask again, and how the class did when it had it. */
+export interface EarlierQuestion {
+  itemId: number
+  statement: string
+  image: string | null
+  /** "A5 · Numere prime", else the class's own chapter, else the older test's title. */
+  chapter: string
+  metAt: string
+  /** How many of the `students` who handed that test in knew it. */
+  knew: number
+  students: number
+}
+
+export interface EarlierQuestions {
+  /** The test has a time limit: more questions leave less time for each. */
+  timed: boolean
+  /** Best first; empty = nothing old enough, or a test that takes no more questions. */
+  questions: EarlierQuestion[]
+}
+
+/** The homework they are for: one class, and a test or (`quizId` null) one still being made, by its chapters. */
+export interface EarlierQuestionsTarget {
+  classId: number
+  quizId: number | null
+  enChapterIds?: number[]
+  /** The chapter of the class's own book. */
+  chapterId?: number | null
+}
+
+export async function getEarlierQuestions(target: EarlierQuestionsTarget): Promise<EarlierQuestions> {
+  const params = new URLSearchParams()
+  if (target.quizId !== null) params.set('quizId', String(target.quizId))
+  if (target.enChapterIds?.length) params.set('enChapterIds', target.enChapterIds.join(','))
+  if (target.chapterId) params.set('chapterId', String(target.chapterId))
+  const response = await apiFetch(`/admin/classes/${target.classId}/earlier-questions?${params}`)
+  return response.json()
+}
+
 export async function listAssignments(): Promise<AssignmentSummary[]> {
   const response = await apiFetch('/admin/assignments')
   return response.json()
@@ -83,11 +121,12 @@ export async function listAssignments(): Promise<AssignmentSummary[]> {
 
 /**
  * T3: publishes a draft quiz and gives it as homework in one step. All or nothing: if the homework is refused (past
- * deadline, another class's quiz) the quiz stays a draft.
+ * deadline, another class's quiz) the quiz stays a draft. `earlierItemIds`: questions of older tests to ask again at
+ * its end ({@link getEarlierQuestions}).
  */
 export async function publishAndAssign(
   quizId: number,
-  input: { schoolClassId: number; dueAt: string; availableFrom?: string | null },
+  input: { schoolClassId: number; dueAt: string; availableFrom?: string | null; earlierItemIds?: number[] },
 ): Promise<AssignmentSummary> {
   const response = await postJson(`/admin/quizzes/${quizId}/publish-and-assign`, input)
   return response.json()

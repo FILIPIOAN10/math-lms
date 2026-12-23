@@ -65,6 +65,7 @@ import java.util.stream.Collectors;
  *       the mistake is "Învățat". Two right answers the same day count once. A question never got wrong has no row
  *       and gets none.</li>
  * </ul>
+ * A question asked again in a later homework (V124) is one mistake, whichever copy was answered.
  * The key of a question (right option, number, barem) shows only when the student may see the test's key
  * ({@link AnswerKeys}: no retake left); until then "Reîncearcă" is refused too, since checking an answer gives it away.
  */
@@ -132,16 +133,23 @@ public class MistakeNotebookService {
 
     // ---------------------------------------------------------------- recording (called inside the caller's transaction)
 
+    /** The question id the student's mistake on this question, or on another copy of it, is kept under; null = none. */
+    private static final String THEIR_ITEM = """
+            (SELECT m.item_id FROM mistake_entries m JOIN quiz_items i ON i.id = m.item_id
+              WHERE m.student_id = :student AND COALESCE(i.repeats_item_id, i.id) =
+                    (SELECT COALESCE(q.repeats_item_id, q.id) FROM quiz_items q WHERE q.id = :item)
+              ORDER BY m.item_id = :item DESC, m.id LIMIT 1)""";
+
     /** A wrong answer: adds the mistake, or brings it back to "De lucrat". */
     @Transactional
     public void recordWrong(Long studentId, Long itemId, MistakeSource source, Long attemptId) {
         Timestamp now = Timestamp.from(Instant.now(clock));
         jdbc.update("""
                 INSERT INTO mistake_entries (student_id, item_id, source, first_attempt_id, first_wrong_at, last_wrong_at)
-                VALUES (:student, :item, :source, :attempt, :now, :now)
+                VALUES (:student, COALESCE(%s, :item), :source, :attempt, :now, :now)
                 ON CONFLICT (student_id, item_id) DO UPDATE
                     SET last_wrong_at = EXCLUDED.last_wrong_at, correct_streak = 0, last_correct_on = NULL,
-                        learned_at = NULL""",
+                        learned_at = NULL""".formatted(THEIR_ITEM),
                 new MapSqlParameterSource().addValue("student", studentId).addValue("item", itemId)
                         .addValue("source", source.name()).addValue("attempt", attemptId).addValue("now", now));
     }
@@ -158,17 +166,18 @@ public class MistakeNotebookService {
                 UPDATE mistake_entries
                 SET correct_streak = correct_streak + 1, last_correct_on = CAST(:today AS DATE),
                     learned_at = CASE WHEN correct_streak + 1 >= :after THEN CAST(:now AS TIMESTAMPTZ) ELSE NULL END
-                WHERE student_id = :student AND item_id = :item AND learned_at IS NULL
+                WHERE student_id = :student AND item_id = %s AND learned_at IS NULL
                   AND (last_correct_on IS NULL OR last_correct_on <> CAST(:today AS DATE))
-                RETURNING correct_streak, learned_at""", params,
+                RETURNING correct_streak, learned_at""".formatted(THEIR_ITEM), params,
                 (rs, n) -> new Outcome(rs.getInt("correct_streak"), rs.getTimestamp("learned_at") != null,
                         rs.getTimestamp("learned_at") != null));
         if (!updated.isEmpty()) {
             return updated.get(0);
         }
         List<Outcome> current = jdbc.query("""
-                SELECT correct_streak, learned_at FROM mistake_entries WHERE student_id = :student AND item_id = :item""",
-                params, (rs, n) -> new Outcome(rs.getInt("correct_streak"), rs.getTimestamp("learned_at") != null, false));
+                SELECT correct_streak, learned_at FROM mistake_entries WHERE student_id = :student AND item_id = %s"""
+                .formatted(THEIR_ITEM), params,
+                (rs, n) -> new Outcome(rs.getInt("correct_streak"), rs.getTimestamp("learned_at") != null, false));
         return current.isEmpty() ? Outcome.NONE : current.get(0);
     }
 

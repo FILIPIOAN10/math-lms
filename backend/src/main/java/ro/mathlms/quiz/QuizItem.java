@@ -19,8 +19,11 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -113,6 +116,10 @@ public class QuizItem {
     /** In a „Test asemănător” (V85): the question of the old paper this one stands in for; null = none. */
     @Column(name = "follow_up_of_item_id")
     private Long followUpOfItemId;
+
+    /** Asked again in a later homework (V124): the older question this is a copy of; null = a question of its own. */
+    @Column(name = "repeats_item_id")
+    private Long repeatsItemId;
 
     /** The most characters a section heading (with its instruction) may have - the column's length. */
     public static final int MAX_SECTION = 300;
@@ -232,6 +239,22 @@ public class QuizItem {
     /** Stands in for this question of the paper the test follows up (V85). */
     public void standInFor(Long itemId) {
         this.followUpOfItemId = itemId;
+    }
+
+    /** This is {@code older} asked again: to the student the two are one question. */
+    public void repeat(QuizItem older) {
+        this.repeatsItemId = older.questionId();
+    }
+
+    /** The same for a question and for every time it was asked again. */
+    public Long questionId() {
+        return repeatsItemId != null ? repeatsItemId : id;
+    }
+
+    /** Each question once: of one asked again, only the latest copy. */
+    public static Collection<QuizItem> once(Collection<QuizItem> items) {
+        return items.stream().collect(Collectors.toMap(QuizItem::questionId, Function.identity(),
+                (a, b) -> a.getId() > b.getId() ? a : b, LinkedHashMap::new)).values();
     }
 
     /** Puts this question under a heading; blank = no heading. */

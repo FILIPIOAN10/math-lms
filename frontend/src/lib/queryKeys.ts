@@ -1,4 +1,4 @@
-import type { AuditQuery, MistakeStatus, QuizAttemptStatus, Role } from '@/lib/api'
+import type { AuditQuery, EarlierQuestionsTarget, MistakeStatus, QuizAttemptStatus, Role } from '@/lib/api'
 
 /**
  * The keys of the query cache (lib/queryClient), one group per domain. A key holds everything its answer depends on;
@@ -138,6 +138,8 @@ export const queryKeys = {
     status: (id: number) => ['assignments', 'status', id] as const,
     /** A differentiated homework's result per level. */
     levels: (id: number) => ['assignments', 'levels', id] as const,
+    /** Questions of older tests a homework can ask again (read once per class and test, while its dialog is open). */
+    earlier: (target: EarlierQuestionsTarget | null) => ['assignments', 'earlier', target] as const,
   },
   grading: {
     all: ['grading'] as const,
