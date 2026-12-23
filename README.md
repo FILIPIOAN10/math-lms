@@ -225,7 +225,7 @@ proposals (`-De2e.aiGrading=true`), both with the fake AI, and the weekly digest
 last because it needs the digest job every minute. Who may call each endpoint is written down in
 [`endpoint-permissions.txt`](backend/src/test/resources/endpoint-permissions.txt); a new endpoint needs a line there. A manual test script per feature: [`docs/testing/manual.md`](docs/testing/manual.md)
 (index: [`docs/TESTING.md`](docs/TESTING.md)). The tests added in December 2026 are listed in
-[`TESTE-NOI.md`](TESTE-NOI.md).
+[`docs/testing/TESTE-NOI.md`](docs/testing/TESTE-NOI.md).
 
 ---
 
@@ -273,7 +273,7 @@ ROADMAP.md    backlog and history
 Most documents are in Romanian.
 
 - [docs/TESTING.md](docs/TESTING.md): running the stack, test accounts, automated tests, and a manual test per feature
-- [TESTE-NOI.md](TESTE-NOI.md): the automated tests added in December 2026, what each one checks
+- [docs/testing/TESTE-NOI.md](docs/testing/TESTE-NOI.md): the automated tests added in December 2026, what each one checks
 - [docs/GHID-MODIFICARI.md](docs/GHID-MODIFICARI.md): from a change on your computer to the live site
 - [docs/MIGRARE-TANSTACK-QUERY.md](docs/MIGRARE-TANSTACK-QUERY.md): how the frontend moved to TanStack Query, and its rules
 - [docs/DEPLOY.md](docs/DEPLOY.md): production deployment, backups, S3, AI providers, the tutor

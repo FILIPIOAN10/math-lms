@@ -3,17 +3,20 @@
 # LOCAL: the backend runs on the host (`mvnw spring-boot:run`), so Prometheus reaches it at host.docker.internal:8080.
 #   1. put a token in backend/.env  ->  METRICS_TOKEN=<openssl rand -hex 32>
 #   2. the SAME string (no trailing newline) in monitoring/secrets/metrics-token
-#   3. docker compose -f docker-compose.monitoring.yml up -d
+#   3. docker compose -f monitoring/docker-compose.monitoring.yml up -d
 #   Prometheus http://localhost:9090 (Status > Targets: math-lms must be UP) · Grafana http://localhost:3000 (admin/admin)
 #
 # PRODUCTION: use docker-compose.prod.yml (it includes these services on the app network, scraping backend:8080).
+# The project name keeps the containers and data volumes the stack had when this file was in the repo root.
+name: math-lms
+
 services:
   prometheus:
     image: prom/prometheus:v3.1.0
     volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./monitoring/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
-      - ./monitoring/secrets/metrics-token:/etc/prometheus/secrets/metrics-token:ro
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - ./secrets/metrics-token:/etc/prometheus/secrets/metrics-token:ro
       - prometheus-data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
@@ -32,8 +35,8 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - grafana-data:/var/lib/grafana
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
       - "3000:3000"
     depends_on:
@@ -43,7 +46,7 @@ services:
   alertmanager:
     image: prom/alertmanager:v0.28.0
     volumes:
-      - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
     ports:
       - "9093:9093"
     restart: unless-stopped

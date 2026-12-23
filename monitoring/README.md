@@ -9,7 +9,7 @@ Prometheus scrapes `/actuator/prometheus` (bearer token), evaluates `alert-rules
 openssl rand -hex 32
 #    -> backend/.env : METRICS_TOKEN=<token>        (restart the backend)
 #    -> monitoring/secrets/metrics-token : <token>  (gitignored)
-docker compose -f docker-compose.monitoring.yml up -d
+docker compose -f monitoring/docker-compose.monitoring.yml up -d
 ```
 - Prometheus <http://localhost:9090> → **Status → Targets**: `math-lms` must be **UP**
 - Grafana <http://localhost:3000> (admin / admin) → dashboard *Math LMS — Service Overview*
