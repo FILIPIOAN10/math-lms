@@ -187,6 +187,7 @@ export const queryKeys = {
     review: () => ['student', 'review'] as const,
     /** The review page's queue: a session, apart from the home's count so it always starts from the server. */
     reviewSession: () => ['student', 'reviewSession'] as const,
+    dailyProblem: () => ['student', 'dailyProblem'] as const,
     simulations: () => ['student', 'simulations'] as const,
     selfGrade: (attemptId: number) => ['student', 'selfGrade', attemptId] as const,
     gamification: () => ['student', 'gamification'] as const,

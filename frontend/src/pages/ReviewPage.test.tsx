@@ -9,7 +9,7 @@ import { ApiError, type ReviewToday } from '@/lib/api'
 
 const api = vi.hoisted(() => ({
   getReviewToday: vi.fn(), answerReview: vi.fn(), getReviewExtra: vi.fn(), answerReviewExtra: vi.fn(),
-  getGamification: vi.fn(),
+  getGamification: vi.fn(), getDailyProblem: vi.fn(), finishDailyProblem: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -21,6 +21,11 @@ const today = (over: Partial<ReviewToday> = {}): ReviewToday => ({
   limit: 10, doneToday: 0, remainingToday: 2, streak: 3, totalCards: 8, mastered: 1,
   questions: [question(1, 'Cât face 1+1?'), question(2, 'Cât face 2+2?', 2)], ...over,
 })
+
+const problem = {
+  id: 7, itemId: null, again: false, chapter: null, statement: 'Un preț crește cu 10%.', image: null, points: null,
+  solution: 'Calculăm $20$\nRăspuns: 220 lei', parts: [], hints: [],
+}
 
 function renderPage() {
   return renderWithQuery(
@@ -37,6 +42,77 @@ describe('ReviewPage', () => {
     api.getReviewExtra.mockReset()
     api.answerReviewExtra.mockReset()
     api.getGamification.mockReset().mockRejectedValue(new Error('off'))
+    api.getDailyProblem.mockReset().mockResolvedValue({ doneToday: false, problem: null })
+    api.finishDailyProblem.mockReset().mockResolvedValue(undefined)
+  })
+
+  describe('„Problema zilei”', () => {
+    const noGrile = { doneToday: 2, remainingToday: 0, questions: [] }
+
+    it('is asked for only once the grile of the day are done', async () => {
+      renderPage()
+      expect(await screen.findByText('Cât face 1+1?')).toBeInTheDocument()
+      expect(api.getDailyProblem).not.toHaveBeenCalled()
+    })
+
+    it('ends the day: the page says it waits, then that everything is done, and reads the goal again', async () => {
+      api.getReviewToday.mockResolvedValue(today(noGrile))
+      api.getDailyProblem.mockResolvedValue({ doneToday: false, problem })
+      renderPage()
+
+      const card = await screen.findByTestId('daily-problem')
+      expect(screen.getByText(/Grilele de azi sunt gata! 🎉 Mai ai problema de mai sus\./)).toBeInTheDocument()
+      expect(screen.queryByText(/Gata pe azi!/)).not.toBeInTheDocument()
+      const goalReads = api.getGamification.mock.calls.length
+      await userEvent.click(within(card).getByRole('button', { name: 'Arată baremul' }))
+      await userEvent.click(within(card).getByRole('button', { name: 'Bifează tot' }))
+      await userEvent.click(within(card).getByRole('button', { name: 'Gata, mi-a ieșit toată' }))
+
+      expect(await screen.findByText('Gata pe azi! 🎉 Revino mâine pentru următoarele.')).toBeInTheDocument()
+      expect(api.finishDailyProblem).toHaveBeenCalledWith(7, 'CORRECT')
+      expect(api.getGamification.mock.calls.length).toBeGreaterThan(goalReads)
+    })
+
+    it('keeps its ticks while "Încă 5" is on screen', async () => {
+      api.getReviewToday.mockResolvedValue(today(noGrile))
+      api.getDailyProblem.mockResolvedValue({ doneToday: false, problem })
+      api.getReviewExtra.mockResolvedValue([question(3, 'Cât face 3+3?')])
+      api.answerReviewExtra.mockResolvedValue({
+        correct: true, correctOptionId: 30, solution: null, boxBefore: 1, boxAfter: 1, nextDueOn: '2026-10-14',
+      })
+      renderPage()
+      await userEvent.click(await screen.findByRole('button', { name: 'Arată baremul' }))
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Răspuns: 220 lei' }))
+
+      await userEvent.click(screen.getByRole('button', { name: 'Încă 5 întrebări' }))
+      expect(await screen.findByText('Cât face 3+3?')).toBeInTheDocument()
+      expect(screen.getByTestId('daily-problem')).not.toBeVisible()
+      await userEvent.click(screen.getByLabelText('a) corect'))
+      await userEvent.click(screen.getByRole('button', { name: 'Verifică' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Termină' }))
+
+      expect(screen.getByTestId('daily-problem')).toBeVisible()
+      expect(screen.getByRole('checkbox', { name: 'Răspuns: 220 lei' })).toBeChecked()
+    })
+
+    it('done earlier today, the day is done even without any grilă', async () => {
+      api.getReviewToday.mockResolvedValue(today({ ...noGrile, doneToday: 0 }))
+      api.getDailyProblem.mockResolvedValue({ doneToday: true, problem: null })
+      renderPage()
+      expect(await screen.findByText(/Gata pe azi!/)).toBeInTheDocument()
+    })
+
+    it('that cannot be loaded takes nothing else away, and can be tried again', async () => {
+      api.getReviewToday.mockResolvedValue(today(noGrile))
+      api.getDailyProblem.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ doneToday: false, problem })
+      renderPage()
+
+      const note = await screen.findByTestId('daily-problem-failed')
+      expect(screen.getByText(/Gata pe azi!/)).toBeInTheDocument()
+      await userEvent.click(within(note).getByRole('button', { name: 'Încearcă din nou' }))
+      expect(await screen.findByTestId('daily-problem')).toBeInTheDocument()
+      expect(screen.queryByTestId('daily-problem-failed')).not.toBeInTheDocument()
+    })
   })
 
   it('with a daily goal shows its bar and reads it again after a stored answer', async () => {

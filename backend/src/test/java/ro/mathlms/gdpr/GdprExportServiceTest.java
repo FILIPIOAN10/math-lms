@@ -61,6 +61,7 @@ class GdprExportServiceTest {
                     mock(ro.mathlms.push.PushSubscriptionRepository.class),
                     mock(ro.mathlms.push.NotificationPreferenceRepository.class),
                     mock(ro.mathlms.formulas.FormulaSheetService.class),
+                    mock(ro.mathlms.dailyproblem.DailyProblemLog.class),
                     mock(ro.mathlms.reports.ProgressReportService.class)));
 
     private static <T> T withId(T entity, long id) {

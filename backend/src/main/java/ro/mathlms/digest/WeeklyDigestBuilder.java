@@ -55,6 +55,9 @@ public class WeeklyDigestBuilder {
                     UNION
                     SELECT (submitted_at AT TIME ZONE 'Europe/Bucharest')::date FROM quiz_attempts
                      WHERE student_id = :s AND submitted_at >= :from AND submitted_at < :to
+                    UNION
+                    SELECT (answered_at AT TIME ZONE 'Europe/Bucharest')::date FROM daily_problems
+                     WHERE student_id = :s AND answered_at >= :from AND answered_at < :to
                 ) days
                 """, p, Integer.class);
         Integer handedIn = jdbc.queryForObject("""

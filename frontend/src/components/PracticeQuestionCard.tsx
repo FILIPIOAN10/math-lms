@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Progress } from '@/components/ui/progress'
+import { Hints } from '@/components/Hints'
 import { MathContent } from '@/components/MathContent'
 import { MistakeNote } from '@/components/MistakeNote'
 import { OptionLetter } from '@/components/OptionLetter'
@@ -79,9 +80,7 @@ export function PracticeQuestionCard({
   const [secondPick, setSecondPick] = useState<number | null>(null)
   const [secondChecked, setSecondChecked] = useState(false)
   const [gaveUp, setGaveUp] = useState(false)
-  const [hintsShown, setHintsShown] = useState(0)
 
-  const hints = question.hints ?? []
   // A wrong first answer whose right option we know: one more try before the answer is shown.
   const retrying = result !== null && !result.correct && result.correctOptionId !== null && !secondChecked && !gaveUp
   const revealed = result !== null && !retrying
@@ -134,21 +133,7 @@ export function PracticeQuestionCard({
           })}
         </div>
 
-        {!revealed && hints.length > 0 && (
-          <div data-testid={`${name}-hints`} className="space-y-2">
-            {hints.slice(0, hintsShown).map((hint, i) => (
-              <div key={i} className="rounded-lg border border-info/40 bg-info/10 p-3 text-sm">
-                <p className="text-xs font-medium text-info-foreground">Indiciul {i + 1}</p>
-                <MathContent>{hint}</MathContent>
-              </div>
-            ))}
-            {hintsShown < hints.length && (
-              <Button size="sm" variant="outline" onClick={() => setHintsShown((n) => n + 1)}>
-                {hints.length === 1 ? 'Arată un indiciu' : `Arată indiciul ${hintsShown + 1} din ${hints.length}`}
-              </Button>
-            )}
-          </div>
-        )}
+        {!revealed && <Hints hints={question.hints ?? []} testId={`${name}-hints`} />}
 
         {retrying && result && (
           <VerdictPanel testId={`${name}-retry`} right={false} title="Nu e corect. Mai încearcă o dată — prima încercare s-a socotit deja.">

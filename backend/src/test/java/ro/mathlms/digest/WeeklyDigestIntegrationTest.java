@@ -180,6 +180,25 @@ class WeeklyDigestIntegrationTest {
     }
 
     @Test
+    void aProblemaZileiMakesItsDayAnActiveOne() {
+        jdbc.update("""
+                insert into recap_exercises (source_key, tema, number, statement, ai_status, review)
+                values (?, 1, 1, 'Problemă', 'AGREE', 'APPROVED')""", "W" + stamp);
+        jdbc.update("""
+                insert into daily_problems (student_id, exercise_id, chapter_id, again, given_at, result, answered_at)
+                select ?, e.id, (select min(id) from en_chapters), false, ?, 'CORRECT', ?
+                  from recap_exercises e where e.source_key = ?""", ana.getId(),
+                java.sql.Timestamp.from(at(WEEK.plusDays(3), 17)), java.sql.Timestamp.from(at(WEEK.plusDays(3), 18)),
+                "W" + stamp);
+
+        WeeklyDigestDto week = builder.build(ana, WEEK);
+
+        assertThat(week.activeDays()).isEqualTo(1);
+        assertThat(week.questions()).isEqualTo(1);
+        assertThat(week.quiet()).isFalse();
+    }
+
+    @Test
     void aQuickTestStillCountsOneMinute() {
         graded("Rapid", at(WEEK.plusDays(1), 10), 4, 18);
         assertThat((Boolean) tx.execute(s -> service.publish(ana, WEEK))).isTrue();

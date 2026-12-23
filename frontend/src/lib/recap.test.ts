@@ -5,7 +5,7 @@ import { recapMatches, recapStatusLabel, weakEnStudentIds } from '@/lib/recap'
 const base: RecapExercise = {
   id: 1, key: 'T8-19', tema: 8, number: 19, statement: 'Pătratul $ABCD$ are latura 7 cm.', solution: null,
   answer: '7', result: '7', aiStatus: 'AGREE', verified: true, hasImage: true, figureMissing: false, enChapterId: 5,
-  enChapterCode: 'G5', enChapterTitle: 'Patrulatere', review: 'DRAFT', usedIn: 0,
+  enChapterCode: 'G5', enChapterTitle: 'Patrulatere', review: 'DRAFT', usedIn: 0, seenBy: 0,
   parts: [{ label: 'a', statement: 'Aflați distanța.', solution: null, answer: '7', result: '7', verified: true }],
 }
 

@@ -13,6 +13,7 @@ import ro.mathlms.TestcontainersConfiguration;
 import ro.mathlms.enchapter.EnArea;
 import ro.mathlms.enchapter.EnChapter;
 import ro.mathlms.enchapter.EnChapterRepository;
+import ro.mathlms.mastery.EnMasteryService.ChapterToWorkOn;
 import ro.mathlms.quiz.AttemptMode;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAttemptService;
@@ -65,6 +66,7 @@ class WeakSpotsIntegrationTest {
     @Autowired private QuizAttemptService attemptService;
     @Autowired private EnChapterRepository chapterRepository;
     @Autowired private ReviewAnswerRepository reviewAnswerRepository;
+    @Autowired private EnMasteryService mastery;
 
     private User ana;
     private EnChapter fractii;
@@ -152,6 +154,22 @@ class WeakSpotsIntegrationTest {
         assertThat(spots.get(1).get("chapterId").asLong()).isEqualTo(fractii.getId());
         assertThat(spots.get(1).get("percent").asInt()).isEqualTo(50);
         assertThat(spots.get(1).get("lessonSectionId").isNull()).isTrue();
+    }
+
+    @Test
+    void theWorkOrderHasEveryChapterMetTheWeakOnesFirst() {
+        Quiz quiz = test();
+        QuizItem f1 = grila(quiz, 0, fractii);
+        QuizItem f2 = grila(quiz, 1, fractii);
+        QuizItem p1 = grila(quiz, 2, puteri);
+        QuizItem p2 = grila(quiz, 3, puteri);
+        QuizItem r1 = grila(quiz, 4, radicali);
+        assertThat(mastery.workOrder(ana)).isEmpty();
+
+        handIn(Map.of(f1, true, f2, false, p1, false, p2, false, r1, false)); // one answer is too little to call weak
+
+        assertThat(mastery.workOrder(ana)).containsExactly(new ChapterToWorkOn(puteri.getId(), true),
+                new ChapterToWorkOn(fractii.getId(), true), new ChapterToWorkOn(radicali.getId(), false));
     }
 
     @Test

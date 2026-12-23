@@ -6,6 +6,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import ro.mathlms.content.Enrollment;
 import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.content.SchoolClass;
+import ro.mathlms.dailyproblem.DailyProblemLog;
 import ro.mathlms.digest.WeeklyDigestDto;
 import ro.mathlms.digest.WeeklyDigestService;
 import ro.mathlms.formulas.FormulaDtos;
@@ -17,6 +18,7 @@ import ro.mathlms.messaging.Conversation;
 import ro.mathlms.messaging.ConversationRepository;
 import ro.mathlms.messaging.Message;
 import ro.mathlms.messaging.MessageRepository;
+import ro.mathlms.mistakes.MistakeDtos.SelfGrade;
 import ro.mathlms.mistakes.MistakeNotebookService;
 import ro.mathlms.notification.NotificationDtos;
 import ro.mathlms.notification.NotificationService;
@@ -100,13 +102,14 @@ class GdprExportManifestTest {
     private final FormulaSheetService formulas = mock(FormulaSheetService.class);
     private final MistakeNotebookService mistakes = mock(MistakeNotebookService.class);
     private final ChapterPracticeLog practice = mock(ChapterPracticeLog.class);
+    private final DailyProblemLog dailyProblems = mock(DailyProblemLog.class);
     private final ProgressReportService reports = mock(ProgressReportService.class);
 
     private final GdprExportService service = new GdprExportService(users, files,
             JsonMapper.builderWithJackson2Defaults().build(), // as the app: spring.jackson.use-jackson2-defaults
             ExportSections.over(users, enrollments, attempts, responses, reviews, tutor, explanations, parts, goals,
                     notifications, badges, dailyGoals, digests, devices, preferences, conversations, messages, formulas,
-                    mistakes, practice, reports,
+                    mistakes, practice, dailyProblems, reports,
                     new StorageProperties("uploads/quiz-photos", null, null, "uploads/messages")));
 
     @Test
@@ -204,6 +207,10 @@ class GdprExportManifestTest {
                 "Aria pătratului", "A = l^2", "de repetat", 0, 2, DAY, false)));
         when(mistakes.export(1L)).thenReturn(List.of(new MistakeNotebookService.ExportEntry(
                 7L, 100L, "TEST", 50L, WHEN, WHEN, 2, DAY, null, "Am uitat semnul minus.")));
+        when(dailyProblems.of(1L)).thenReturn(List.of(
+                new DailyProblemLog.Given(5L, 1L, null, 77L, 3L, false, WHEN, SelfGrade.PARTIAL, WHEN.plusSeconds(900),
+                        "Aflați aria."),
+                new DailyProblemLog.Given(6L, 1L, 101L, null, 3L, true, WHEN, null, null, "Rezolvă.")));
         when(reports.storedFor(1L)).thenReturn(List.of(new ProgressReportService.StoredReport("IX A", DAY, DAY.plusDays(30),
                 "Progres bun.", WHEN, JsonMapper.builder().build().readTree("{\"average\":8.5}"))));
     }

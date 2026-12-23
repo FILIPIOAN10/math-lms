@@ -28,6 +28,42 @@ export function parseBaremSteps(barem: string | null | undefined, max: number): 
   return steps.reduce((s, x) => s + x.points, 0) === max ? steps : null
 }
 
+/** Any barem as steps to tick; `points` null where it does not say how much a step is worth. */
+export interface TickStep {
+  text: string
+  points: number | null
+}
+
+/**
+ * The steps a student ticks against their own paper: the "(Np)" marks when the barem has them, otherwise one step per
+ * line. A line break inside a formula or before a table's row does not end a step.
+ */
+export function tickSteps(barem: string | null | undefined, max: number | null): TickStep[] {
+  const marked = max === null ? null : parseBaremSteps(barem, max)
+  if (marked) return marked
+  const steps: string[] = []
+  for (const line of (barem ?? '').split(/\r?\n/)) {
+    const last = steps.length - 1
+    if (last >= 0 && (/^\s*\|.*\|\s*$/.test(line) || endsInsideMath(steps[last]))) steps[last] += `\n${line}`
+    else if (line.trim() !== '') steps.push(line.trim())
+  }
+  return steps.map((text) => ({ text, points: null }))
+}
+
+/** Whether a `$…$`, `$$…$$`, `\(…\)`, `\[…\]` or `\begin{…}…\end{…}` is still open at the end of `text`. */
+function endsInsideMath(text: string): boolean {
+  let open: string | null = null
+  let environments = 0
+  for (const [token] of text.matchAll(/\\\\|\\\$|\$\$|\$|\\[[\]()]|\\(?:begin|end)\{/g)) {
+    if (token === '\\begin{') environments++
+    else if (token === '\\end{') environments--
+    else if (token === '$' || token === '$$') open = open === null ? token : open === token ? null : open
+    else if (token === '\\(' || token === '\\[') open ??= token
+    else if (token === '\\)' || token === '\\]') open = null
+  }
+  return open !== null || environments > 0
+}
+
 export const sumOf = (steps: BaremStep[], ticked: boolean[]): number =>
   steps.reduce((sum, s, i) => sum + (ticked[i] ? s.points : 0), 0)
 

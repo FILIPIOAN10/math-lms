@@ -161,11 +161,14 @@ class GdprErasureServiceTest {
         jdbc.update("insert into student_badges (student_id, code) values (?, 'FIRST_TEST')", id);
         jdbc.update("insert into daily_goals (student_id, kind, target) values (?, 'QUESTIONS', 10)", id);
         jdbc.update("insert into weekly_digests (student_id, week_start, payload) values (?, current_date, '{}'::jsonb)", id);
+        jdbc.update("insert into daily_problems (student_id, item_id, chapter_id, again, given_at)"
+                + " select ?, r.item_id, (select min(id) from en_chapters), false, now() from item_responses r where r.id = ?",
+                id, seed.responseId());
 
         service.confirmErasure(tokenService.generate("elev-urme@scoala.ro", TokenPurpose.ERASE_ACCOUNT));
 
         for (String table : java.util.List.of("notifications where user_id", "student_badges where student_id",
-                "daily_goals where student_id", "weekly_digests where student_id")) {
+                "daily_goals where student_id", "weekly_digests where student_id", "daily_problems where student_id")) {
             assertThat(jdbc.queryForObject("select count(*) from " + table + " = ?", Integer.class, id))
                     .as(table).isZero();
         }

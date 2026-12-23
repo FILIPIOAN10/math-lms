@@ -15,12 +15,15 @@ import java.util.Map;
  * time) and the answers of the tests handed in (an answer has no time of its own: it counts when its test was handed
  * in). Minutes are an estimate - a handed-in test's time from start to hand-in (at most two hours), plus one minute per
  * review answer. A test handed in counts at least one minute (a quick one would otherwise read "1 test, 0 minutes").
+ * A finished „Problema zilei” is one question and ten minutes: it is solved on paper.
  */
 @Component
 public class ActivityCounter {
 
     /** A test left open all night is not two days of work. */
     static final int MAX_TEST_MINUTES = 120;
+    /** What a problem with a full solution takes, more or less. */
+    static final int PROBLEM_MINUTES = 10;
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -41,6 +44,9 @@ public class ActivityCounter {
                     UNION ALL
                     SELECT qa.student_id FROM item_responses ir JOIN quiz_attempts qa ON qa.id = ir.attempt_id
                      WHERE qa.student_id IN (:ids) AND qa.submitted_at >= :from AND qa.submitted_at < :to
+                    UNION ALL
+                    SELECT dp.student_id FROM daily_problems dp
+                     WHERE dp.student_id IN (:ids) AND dp.answered_at >= :from AND dp.answered_at < :to
                 ) answers GROUP BY student_id
                 """, params(studentIds, from, to),
                 rs -> {
@@ -63,8 +69,11 @@ public class ActivityCounter {
                     SELECT qa.student_id, greatest(least(extract(epoch FROM qa.submitted_at - qa.started_at) / 60.0, :cap), 1) AS m
                       FROM quiz_attempts qa
                      WHERE qa.student_id IN (:ids) AND qa.submitted_at >= :from AND qa.submitted_at < :to
+                    UNION ALL
+                    SELECT dp.student_id, :problem AS m FROM daily_problems dp
+                     WHERE dp.student_id IN (:ids) AND dp.answered_at >= :from AND dp.answered_at < :to
                 ) work GROUP BY student_id
-                """, params(studentIds, from, to).addValue("cap", MAX_TEST_MINUTES),
+                """, params(studentIds, from, to).addValue("cap", MAX_TEST_MINUTES).addValue("problem", PROBLEM_MINUTES),
                 rs -> {
                     minutes.put(rs.getLong("student_id"), rs.getInt("n"));
                 });

@@ -1423,3 +1423,30 @@ rezumatul săptămânii se găsesc în Exersez și Progresul meu.
 | 18 | Tabul **Rezultate** | Fosta pagină „Pe capitole”: capitolele EN, nota estimată și ținta, greșelile tipice, capitolele clasei, **Descarcă notele** |
 | 19 | Tabul **Cărți** → o carte → un capitol | Ca înainte; taburile se văd doar la lista de cărți |
 | 20 | „⋯” pe clasă | Doar profesorii clasei, simulările EN, editarea și ștergerea (la admin și „Schimbă profesorul”) |
+
+### 82. Problema zilei — ca profesor, apoi ca elev
+Recapitularea zilnică are doar grile, așa că după ele vine o problemă de rezolvat pe foaie, dintr-un capitol la care elevul
+a mai lucrat (întâi cele la care stă slab, pe rând). Elevul o compară cu baremul și bifează pașii pe care îi are. Bifele nu
+intră în nicio notă, în nivelul pe capitole sau în pagina clasei. Nu folosește AI.
+
+Problemele vin, în ordinea asta: cele care nu i-au ieșit, după o săptămână; cele din testele cu **Permite exersarea** pe care
+nu le-a început; exercițiile aprobate din **Culegere**. Ce se află într-un test al clasei (chiar ciornă) nu se dă.
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Profesor → **Culegere** → **Aprobă** un exercițiu dintr-un capitol la care elevul are deja răspunsuri | Descrierea paginii: „Elevii le pot primi și ca „Problema zilei”, cu barem.” |
+| 2 | Elev → **Exersez** → **Recapitulare**, până la ultima grilă | Cardul **Problema zilei**, fără numele capitolului; sub el „Grilele de azi sunt gata! 🎉 Mai ai problema de mai sus.” |
+| 3 | **Arată baremul** | Numele capitolului și câte o căsuță la fiecare pas, separat la a), b)… |
+| 4 | Bifează câțiva pași → **Gata, am 2 din 4 pași** | „Ai 2 din 4 pași. Problema revine peste o săptămână.”, cu lecția în altă filă; jos „Gata pe azi! 🎉” |
+| 5 | Reîncarcă pagina | Fără problemă, „Gata pe azi! 🎉”; următoarea vine a doua zi |
+| 6 | Altă zi: **Bifează tot** → **Gata, mi-a ieșit toată** | „Bravo, ai toți pașii!”; problema nu mai revine |
+| 7 | Reîncarcă pagina fără să apeși „Gata” | Aceeași problemă, și în zilele următoare |
+| 8 | Cu baremul deschis, **Încă 5 întrebări**, apoi înapoi | Bifele au rămas |
+| 9 | Elev → **Progresul meu**; profesor → clasa → **Rezultate** | Nivelul pe capitole e cel dinainte; obiectivul zilnic a crescut (o întrebare sau 10 minute) |
+| 10 | Problemă dintr-un test cu **Permite exersarea** → **Nu mi-a ieșit** | Apare în **Caiet de greșeli** |
+| 11 | Profesor: pune exercițiul primit de elev într-un test al clasei | Elevul primește altă problemă, sau niciuna |
+| 12 | Profesor → **Culegere** | La exercițiul dat: „Problema zilei la 1 elev” |
+| 13 | Elev fără nicio problemă potrivită | Pagina de dinainte: doar „Gata pe azi! 🎉” |
+
+**Teste automate:** `DailyProblem.test.tsx`, `ReviewPage.test.tsx`, `baremSteps.test.ts`; backend: `DailyProblemIntegrationTest`,
+`DailyProblemPickerTest`, `OwnershipTest`.

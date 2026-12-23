@@ -16,21 +16,21 @@ import java.util.stream.Collectors;
 /**
  * Which tests a student may practise questions of, outside the test itself: published tests they can see that allow
  * practice, or that they handed in and cannot hand in again (their result already shows the answers, see
- * {@link AnswerKeys}) - never one with a test of theirs still running on it. Shared by a chapter's practice and by
- * „Dă-mi una asemănătoare", so neither can give away a test still to be written.
+ * {@link AnswerKeys}) - never one with a test of theirs still running on it. Shared by a chapter's practice, by
+ * „Dă-mi una asemănătoare" and by „Problema zilei”, so none can give away a test still to be written.
  */
-final class PracticePool {
+public final class PracticePool {
 
     private final QuizAttemptService quizAttemptService;
     private final AnswerKeys answerKeys;
 
-    PracticePool(QuizAttemptService quizAttemptService, QuizRepository quizRepository) {
+    public PracticePool(QuizAttemptService quizAttemptService, QuizRepository quizRepository) {
         this.quizAttemptService = quizAttemptService;
         this.answerKeys = new AnswerKeys(quizRepository);
     }
 
     /** The ids of those tests; {@code onlyQuizId} = just that one, if it qualifies (checking one answer). */
-    Set<Long> quizIds(User student, List<QuizAttempt> attempts, Long onlyQuizId) {
+    public Set<Long> quizIds(User student, List<QuizAttempt> attempts, Long onlyQuizId) {
         Set<Long> handedIn = attempts.stream()
                 .filter(a -> a.getMode() == AttemptMode.TEST && a.getStatus() != QuizAttemptStatus.IN_PROGRESS)
                 .map(a -> a.getQuiz().getId()).collect(Collectors.toSet());

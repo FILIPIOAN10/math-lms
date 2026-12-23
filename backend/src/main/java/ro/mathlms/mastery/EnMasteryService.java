@@ -39,6 +39,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -166,6 +167,33 @@ public class EnMasteryService {
         return sureWrong(student);
     }
 
+    /** A chapter the student has answers at; {@code weak} as in {@link WeakSpots}. */
+    public record ChapterToWorkOn(Long chapterId, boolean weak) {
+    }
+
+    /**
+     * Every EN chapter the student has met, in the order to work on them: the weak ones in the "start here" order of
+     * {@link #weakSpots}, then the others, the lowest level first.
+     */
+    @Transactional(readOnly = true)
+    public List<ChapterToWorkOn> workOrder(User student) {
+        List<Answer> answers = answersOf(List.of(student.getId()));
+        List<EnChapterMasteryDto> levels = levels(List.of(student), answers).get(student.getId());
+        Set<Long> weak = WeakSpots.rankAll(answers, sureWrong(student), gradeGains(levels), clock.instant()).stream()
+                .map(WeakSpots.Spot::chapterId).collect(Collectors.toCollection(LinkedHashSet::new));
+        List<ChapterToWorkOn> order = new ArrayList<>(weak.stream().map(id -> new ChapterToWorkOn(id, true)).toList());
+        levels.stream().filter(l -> l.percent() != null && !weak.contains(l.chapterId()))
+                .sorted(Comparator.comparing(EnChapterMasteryDto::percent))
+                .forEach(l -> order.add(new ChapterToWorkOn(l.chapterId(), false)));
+        return order;
+    }
+
+    /** How much the estimated EN grade would rise with each chapter mastered. */
+    private Map<Long, Double> gradeGains(List<EnChapterMasteryDto> levels) {
+        return EnPredictionCalculator.gainPerChapter(levels, examPoints()).stream()
+                .collect(Collectors.toMap(EnPrediction.Gain::chapterId, EnPrediction.Gain::gradeGain, (a, b) -> a));
+    }
+
     /**
      * „La ce stau prost?": the student's weak EN chapters ({@link WeakSpots}) in the app's one "start here" order - the
      * biggest rise of the estimated EN grade first - with their lessons.
@@ -173,9 +201,7 @@ public class EnMasteryService {
     @Transactional(readOnly = true)
     public List<WeakSpotDto> weakSpots(User student) {
         List<Answer> answers = answersOf(List.of(student.getId())); // the levels and the ranking share one read
-        Map<Long, Double> gains = EnPredictionCalculator
-                .gainPerChapter(levels(List.of(student), answers).get(student.getId()), examPoints()).stream()
-                .collect(Collectors.toMap(EnPrediction.Gain::chapterId, EnPrediction.Gain::gradeGain, (a, b) -> a));
+        Map<Long, Double> gains = gradeGains(levels(List.of(student), answers).get(student.getId()));
         List<WeakSpots.Spot> spots = WeakSpots.rank(answers, sureWrong(student), gains, clock.instant());
         if (spots.isEmpty()) {
             return List.of();

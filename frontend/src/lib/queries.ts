@@ -89,6 +89,7 @@ import {
   getPrincipalClass,
   getPushPublicKey,
   getQuiz,
+  getDailyProblem,
   getReviewToday,
   getSelfGradeSheet,
   getSimulationHistory,
@@ -268,6 +269,10 @@ export const useChapterPracticeRound = (chapterId: number, round: number) =>
   }, useAppQueryClient())
 export const useReviewSession = () =>
   useQuery({ queryKey: queryKeys.student.reviewSession(), queryFn: () => getReviewToday(), ...SESSION }, useAppQueryClient())
+/** „Problema zilei”, read once today's grile are done; then it stays as it is while the student works on it. */
+export const useDailyProblem = (grileDone: boolean) =>
+  useQuery({ queryKey: queryKeys.student.dailyProblem(), queryFn: () => getDailyProblem(), enabled: grileDone, ...SESSION },
+    useAppQueryClient())
 export const useFormulaDrill = () =>
   useQuery({ queryKey: queryKeys.formulas.drill(), queryFn: () => getFormulaDrill(), ...SESSION }, useAppQueryClient())
 /**

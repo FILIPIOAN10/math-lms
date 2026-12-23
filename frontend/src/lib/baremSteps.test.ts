@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseBaremSteps, stepsTicked, sumOf } from '@/lib/baremSteps'
+import { parseBaremSteps, stepsTicked, sumOf, tickSteps } from '@/lib/baremSteps'
 
 const D = 'R: $(12x^2 + 1) - (3x^2 + 4)$ (2p); $= 6x^2 + 8x\\sqrt{3} + 2$ (3p)'
 
@@ -30,6 +30,34 @@ describe('parseBaremSteps', () => {
       { text: 'Notăm $t$', points: 1 },
       { text: 'calcul', points: 2 },
     ])
+  })
+})
+
+describe('tickSteps', () => {
+  const texts = (barem: string | null, max: number | null = null) => tickSteps(barem, max).map((s) => s.text)
+
+  it('keeps the marks of the barem, with their points, when they add up', () => {
+    expect(tickSteps(D, 5)).toEqual(parseBaremSteps(D, 5))
+  })
+
+  it('takes one step per line otherwise, without points and without the blank lines', () => {
+    expect(tickSteps('Calculăm $10\\% \\cdot 200 = 20$\n\n  Răspuns: 20 lei ', null)).toEqual([
+      { text: 'Calculăm $10\\% \\cdot 200 = 20$', points: null },
+      { text: 'Răspuns: 20 lei', points: null },
+    ])
+    expect(texts(D, 6)).toEqual([D]) // marks that do not add up are the teacher's own wording
+  })
+
+  it('does not cut a formula, a system or a table that takes several lines', () => {
+    expect(texts('$$x = 1\n+ 2$$\nDeci $x = 3$')).toEqual(['$$x = 1\n+ 2$$', 'Deci $x = 3$'])
+    expect(texts('$\\begin{cases} x = 1 \\\\[2pt]\ny = 2 \\end{cases}$\nGata')).toHaveLength(2)
+    expect(texts('Tabelul:\n| a | b |\n|---|---|\n| 1 | 2 |\nDeci $a < b$'))
+      .toEqual(['Tabelul:\n| a | b |\n|---|---|\n| 1 | 2 |', 'Deci $a < b$'])
+  })
+
+  it('is empty without a barem', () => {
+    expect(texts(null)).toEqual([])
+    expect(texts(' \n ')).toEqual([])
   })
 })
 

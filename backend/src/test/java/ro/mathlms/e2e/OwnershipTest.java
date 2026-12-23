@@ -7,9 +7,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import ro.mathlms.TestcontainersConfiguration;
+import ro.mathlms.enchapter.EnChapterRepository;
 import ro.mathlms.push.PushSubscriptionService;
+import ro.mathlms.recap.RecapExercise;
+import ro.mathlms.recap.RecapExerciseRepository;
+import ro.mathlms.recap.RecapReview;
+import ro.mathlms.recap.RecapService;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
@@ -72,6 +78,9 @@ class OwnershipTest {
     @Autowired private UserRepository users;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private PushSubscriptionService pushSubscriptions; // PUSH_ENABLED is off: no endpoint makes one
+    @Autowired private RecapExerciseRepository recapExercises; // they come from a zip made outside the app
+    @Autowired private RecapService recapService;
+    @Autowired private EnChapterRepository enChapters;
 
     /** The id for "{x}", by the path segment before it (or by its own name). */
     private final Map<String, String> ids = new HashMap<>();
@@ -179,6 +188,14 @@ class OwnershipTest {
         long notification = firstId(elev.send("GET", "/api/notifications", null));
         long photo = firstPhoto(elev.send("GET", "/api/quiz/attempts/" + attemptId + "/result", null));
 
+        RecapExercise exercise = new RecapExercise("own-" + classId, 1, 1, RecapExercise.AI_AGREED);
+        exercise.write("Problema zilei, cu desen.", "Pașii.", null, null, List.of());
+        exercise.pointToEnChapter(enChapters.findById(lesson).orElseThrow());
+        exercise.review(RecapReview.APPROVED, null, Instant.now());
+        recapService.attachImage(recapExercises.save(exercise).getId(),
+                new MockMultipartFile("file", "desen.png", "image/png", Files.readAllBytes(png)));
+        long dailyProblem = elev.send("GET", "/api/quiz/daily-problem", null).get("problem").get("id").asLong();
+
         pushSubscriptions.subscribe(student.email(), "https://fcm.googleapis.com/fcm/send/" + studentId, "cheie", "secret", "Chrome");
         long subscription = firstId(elev.send("GET", "/api/push/subscriptions", null));
 
@@ -226,6 +243,7 @@ class OwnershipTest {
         put("paper-attempt", paperAttempt);
         put("question-barem", questionBarem);
         put("subscriptions", subscription);
+        put("daily-problem", dailyProblem);
         ids.put("paper", print.get("token").asString());
         ids.put("letter", "A");
     }
@@ -439,7 +457,8 @@ class OwnershipTest {
         body.putAll(Map.of("classId", strangersClass, "schoolClassId", strangersClass, "studentId", strangersStudent,
                 "studentIds", List.of(strangersStudent), "quizId", strangersQuiz, "enabled", true, "letter", "A"));
         body.putAll(Map.of("chapterIds", List.of(1), "exerciseIds", List.of(1), "itemIds", List.of(1), "itemId", 1,
-                "optionId", 1, "percent", 25, "value", "7", "email", "cineva@scoala.ro", "permission", "FULL"));
+                "optionId", 1, "percent", 25, "value", "7", "email", "cineva@scoala.ro", "permission", "FULL",
+                "result", "CORRECT"));
         body.putAll(Map.of("from", LocalDate.now().minusDays(30).toString(), "to", LocalDate.now().toString(),
                 "picks", List.of(Map.of("itemId", 1, "kind", "QUESTION", "id", 1)),
                 "items", List.of(Map.of("itemId", 1, "type", "OPEN", "position", 0, "statement", "Ceva", "points", 1))));

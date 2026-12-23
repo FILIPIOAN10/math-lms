@@ -123,7 +123,7 @@ export function AdminRecapPage() {
   const header = (
     <PageHeader
       title="Culegere"
-      description="Teme recapitulative: exerciții rezolvate de două ori de AI. Citește, corectează și aprobă; doar cele aprobate intră în teste."
+      description="Teme recapitulative: exerciții rezolvate de două ori de AI. Citește, corectează și aprobă; doar cele aprobate intră în teste. Elevii le pot primi și ca „Problema zilei”, cu barem."
       actions={isAdmin ? <ImportButton onDone={(text) => { setNotice(text); void load() }} /> : undefined}
     />
   )
@@ -322,6 +322,9 @@ function ExerciseCard({ exercise, imageVersion, selected, canDelete, onSelect, o
             {REVIEW_LABELS[exercise.review]}
           </Badge>
           {exercise.usedIn > 0 && <span className="text-xs text-muted-foreground">în {roCount(exercise.usedIn, 'test', 'teste')}</span>}
+          {exercise.seenBy > 0 && (
+            <span className="text-xs text-muted-foreground">Problema zilei la {roCount(exercise.seenBy, 'elev', 'elevi')}</span>
+          )}
         </div>
         <MathContent className="whitespace-pre-line">{exercise.statement}</MathContent>
         {exercise.hasImage && (

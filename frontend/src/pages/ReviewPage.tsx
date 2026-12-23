@@ -3,6 +3,7 @@ import { GoalProgressBar } from '@/components/Gamification'
 import { useState } from 'react'
 import { Flame } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { DailyProblem } from '@/components/DailyProblem'
 import { EmptyArt } from '@/components/EmptyArt'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -25,7 +26,7 @@ import { LoadingCards } from '@/components/LoadingCards'
 import { ErrorState } from '@/components/ErrorState'
 import { StaleNote } from '@/components/StaleNote'
 import { PageRetryContext } from '@/lib/pageRetry'
-import { useGamification, useReviewSession } from '@/lib/queries'
+import { useDailyProblem, useGamification, useReviewSession } from '@/lib/queries'
 
 /** "12 oct." from the server's "2026-10-12" (a calendar day, not an instant: no time-zone shift). */
 function shortDay(isoDay: string): string {
@@ -42,7 +43,8 @@ function whereNext(result: ReviewResult): string {
  * student answered before, those answered wrong coming back sooner. Check → the verdict, the explanation and which box
  * the question moves to → next. At most 10 a day; when they are done, "Gata pe azi" - and "Încă 5" for whoever wants to
  * keep going: more of their own questions, the weakest first, checked but not stored (no box moves, the plan stays, and
- * the daily goal does not count them - the page says so, and counts them apart for this visit).
+ * the daily goal does not count them - the page says so, and counts them apart for this visit). When there is one, the
+ * day ends with „Problema zilei”, a problem solved on paper.
  *
  * A load that fails with nothing on screen yet takes the page (with "Reîncearcă", here, without reloading the app); a
  * later refresh that fails keeps what is shown, with a note and "Încearcă din nou".
@@ -71,6 +73,11 @@ export function ReviewPage() {
   const gamification = useGamification()
   const goal = gamification.data?.dailyGoal ?? null
   const refreshGoal = () => void gamification.refetch()
+  // The last step: one problem on paper, once today's grile are done.
+  const daily = useDailyProblem(today !== null && today.questions.length === 0)
+  const [problemDone, setProblemDone] = useState(false)
+  const problem = daily.data?.problem ?? null
+  const problemWaits = problem !== null && !problemDone
 
   /** The server's view again; the queue on screen starts over only once it has arrived (a failure keeps it). */
   async function load() {
@@ -191,16 +198,36 @@ export function ReviewPage() {
         <p data-testid="review-calibration" className="text-sm text-muted-foreground">{calibration}</p>
       )}
 
-      {finished && today && (
+      {finished && daily.isLoading && <LoadingCards />}
+      {problem && (
+        <div hidden={!finished}> {/* its ticks stay while "Încă 5" is on screen */}
+          <DailyProblem key={problem.id} problem={problem} onDone={() => { setProblemDone(true); refreshGoal() }} />
+        </div>
+      )}
+      {finished && daily.isError && !daily.isFetching && (
+        <p role="status" data-testid="daily-problem-failed" className="text-sm text-muted-foreground">
+          Problema zilei nu s-a încărcat.{' '}
+          <button type="button" className="underline hover:text-foreground" onClick={() => void daily.refetch()}>
+            Încearcă din nou
+          </button>
+        </p>
+      )}
+
+      {finished && today && !daily.isLoading && (
         <Card>
           <CardContent className="flex flex-col items-center space-y-3 py-6 text-center">
             <EmptyArt symbol={today.totalCards === 0 ? '↻' : '✓'} />
-            {today.totalCards === 0 ? (
+            {problemWaits ? (
+              <p className="text-muted-foreground">
+                {today.doneToday > 0 ? 'Grilele de azi sunt gata! 🎉' : 'Azi nu ai nicio grilă de recapitulat.'} Mai ai
+                problema de mai sus.
+              </p>
+            ) : today.doneToday > 0 || problemDone || daily.data?.doneToday ? (
+              <p className="text-lg font-medium">Gata pe azi! 🎉 Revino mâine pentru următoarele.</p>
+            ) : today.totalCards === 0 ? (
               <p className="text-muted-foreground">
                 Încă nu ai nimic de recapitulat. Întrebările apar aici după ce exersezi sau predai un test.
               </p>
-            ) : today.doneToday > 0 ? (
-              <p className="text-lg font-medium">Gata pe azi! 🎉 Revino mâine pentru următoarele.</p>
             ) : (
               <p className="text-muted-foreground">Nimic de recapitulat azi. Ești la zi!</p>
             )}

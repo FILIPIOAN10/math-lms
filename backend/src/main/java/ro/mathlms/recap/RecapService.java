@@ -336,20 +336,11 @@ public class RecapService {
     private static ItemRequest item(RecapExercise e, int position) {
         Long chapter = e.getEnChapter() == null ? null : e.getEnChapter().getId();
         List<PartRequest> parts = e.getParts().stream()
-                .map(p -> new PartRequest(p.getStatement(), POINTS_PER_PART, barem(p.getSolution(), p.getAnswer()),
+                .map(p -> new PartRequest(p.getStatement(), POINTS_PER_PART, p.barem(),
                         null, p.getResult()))
                 .toList();
-        String solution = parts.isEmpty() ? barem(e.getSolution(), e.getAnswer()) : e.getSolution();
         return new ItemRequest(QuizItemType.OPEN, position, e.getStatement(), parts.isEmpty() ? POINTS_WHOLE : 0,
-                solution, null, null, null, null, null, parts.isEmpty() ? null : parts, chapter);
-    }
-
-    private static String barem(String steps, String answer) {
-        String text = steps == null ? "" : steps;
-        if (answer != null) {
-            text = text.isEmpty() ? "Răspuns: " + answer : text + "\nRăspuns: " + answer;
-        }
-        return text.isEmpty() ? null : text;
+                e.barem(), null, null, null, null, null, parts.isEmpty() ? null : parts, chapter);
     }
 
     private List<RecapExercise> approved(List<Long> ids) {

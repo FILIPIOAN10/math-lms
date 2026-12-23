@@ -25,6 +25,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * The EN chapter pages: the list (seeded by V33, editable by the teacher) and each page's theory photos and worked
@@ -74,6 +75,14 @@ public class EnChapterService {
         return chapterRepository.findAllByOrderByPositionAscIdAsc().stream()
                 .map(c -> EnChapterSummaryDto.of(c, photos.getOrDefault(c.getId(), 0L), examples.getOrDefault(c.getId(), 0L)))
                 .toList();
+    }
+
+    /** Page id → the chapter that holds it: the page itself, or the one its section or point is under. */
+    @Transactional(readOnly = true)
+    public Map<Long, Long> chapterOfEachPage() {
+        List<EnChapter> pages = chapterRepository.findAllByOrderByPositionAscIdAsc();
+        EnChapterTree tree = new EnChapterTree(pages);
+        return pages.stream().collect(Collectors.toMap(EnChapter::getId, page -> tree.rootOf(page).getId()));
     }
 
     /**

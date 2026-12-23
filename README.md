@@ -96,7 +96,8 @@ Tailwind CSS 4 · KaTeX + MathLive · Python 3.13 (FastAPI, LangChain) · Gemini
 
 ### For students
 - Practice mode, "practise only what you got wrong", a mistakes notebook, and a spaced-repetition daily review
-  (Leitner boxes 1–5) with a streak.
+  (Leitner boxes 1–5) with a streak. The review ends with one problem solved on paper, from the student's weak chapters,
+  which they check against its barem themselves; it enters no grade.
 - **EN target and study plan:** the student picks a target grade, and a weekly plan is worked out from their own
   answers (chapters that raise the estimate most, then lesson → practice → mini test, then mock papers near the exam).
   The estimate is tracked day by day against the target. A plan step is ticked only on answers the server checked.

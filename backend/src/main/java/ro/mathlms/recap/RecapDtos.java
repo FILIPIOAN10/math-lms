@@ -25,12 +25,12 @@ public final class RecapDtos {
 
     /**
      * One exercise for the teacher. {@code verified} = the two AI runs agreed on every requirement (AGREE);
-     * {@code usedIn} = how many tests it was put in.
+     * {@code usedIn} = how many tests it was put in, {@code seenBy} = how many students had it as „Problema zilei”.
      */
     public record RecapExerciseDto(Long id, String key, int tema, int number, String statement, String solution,
                                    String answer, String result, String aiStatus, boolean verified, boolean hasImage,
                                    boolean figureMissing, Long enChapterId, String enChapterCode, String enChapterTitle,
-                                   RecapReview review, int usedIn, List<RecapPartDto> parts) {
+                                   RecapReview review, int usedIn, int seenBy, List<RecapPartDto> parts) {
         static RecapExerciseDto of(RecapExercise e) {
             List<RecapPart> parts = e.getParts();
             List<RecapPartDto> partDtos = IntStream.range(0, parts.size())
@@ -43,7 +43,7 @@ public final class RecapDtos {
                     e.getSolution(), e.getAnswer(), e.getResult(), e.getAiStatus(), "AGREE".equals(e.getAiStatus()),
                     e.getImageKey() != null, e.isFigureMissing(), chapter == null ? null : chapter.getId(),
                     chapter == null ? null : chapter.getCode(), chapter == null ? null : chapter.getTitle(),
-                    e.getReview(), e.getQuizIds().size(), partDtos);
+                    e.getReview(), e.getQuizIds().size(), e.getSeenBy(), partDtos);
         }
     }
 

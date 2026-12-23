@@ -67,6 +67,13 @@ class ActivityCounterIntegrationTest {
                 who.getId(), items.get(0).getId(), Timestamp.from(at));
     }
 
+    private void problem(User who, Instant given, Instant finished) {
+        jdbc.update("""
+                INSERT INTO daily_problems (student_id, item_id, chapter_id, again, given_at, result, answered_at)
+                VALUES (?, ?, (SELECT min(id) FROM en_chapters), false, ?, ?, ?)""", who.getId(), items.get(0).getId(),
+                Timestamp.from(given), finished == null ? null : "PARTIAL", finished == null ? null : Timestamp.from(finished));
+    }
+
     /** A test with `answers` answers, started and handed in at the given moments (null = still open). */
     private void test(User who, int answers, Instant started, Instant submitted) {
         QuizAttempt attempt = attemptRepository.save(new QuizAttempt(quiz, who, started, AttemptMode.TEST));
@@ -112,6 +119,18 @@ class ActivityCounterIntegrationTest {
         test(ana, 1, Instant.parse("2026-12-17T09:00:00Z"), Instant.parse("2026-12-17T09:00:10Z"));  // 10 s: 1
 
         assertThat(counter.minutes(List.of(ana.getId()), FROM, TO)).isEqualTo(Map.of(ana.getId(), 2 + 25 + 120 + 1));
+    }
+
+    @Test
+    void aFinishedProblemaZileiIsOneQuestionAndTenMinutes() {
+        User ana = student("ana");
+        review(ana, Instant.parse("2026-12-16T10:00:00Z"));
+        problem(ana, Instant.parse("2026-12-15T10:00:00Z"), Instant.parse("2026-12-16T10:20:00Z"));
+        problem(ana, Instant.parse("2026-12-13T10:00:00Z"), Instant.parse("2026-12-13T10:20:00Z")); // before
+        problem(ana, Instant.parse("2026-12-17T10:00:00Z"), null); // not finished
+
+        assertThat(counter.questions(List.of(ana.getId()), FROM, TO)).isEqualTo(Map.of(ana.getId(), 2));
+        assertThat(counter.minutes(List.of(ana.getId()), FROM, TO)).isEqualTo(Map.of(ana.getId(), 1 + 10));
     }
 
     @Test

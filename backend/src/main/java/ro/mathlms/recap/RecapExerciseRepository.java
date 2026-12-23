@@ -24,6 +24,10 @@ public interface RecapExerciseRepository extends JpaRepository<RecapExercise, Lo
     @EntityGraph(attributePaths = "enChapter")
     List<RecapExercise> findByEnChapterIdAndReviewOrderByTemaAscNumberAscIdAsc(Long enChapterId, RecapReview review);
 
+    /** Those the teachers approved, in book order. */
+    @EntityGraph(attributePaths = "enChapter")
+    List<RecapExercise> findByReviewOrderByTemaAscNumberAscIdAsc(RecapReview review);
+
     /** The tests of a class, for "not used with this class yet". Native: the quiz package is not this one's to read. */
     @Query(value = "select id from quizzes where school_class_id = :classId", nativeQuery = true)
     Set<Long> findQuizIdsOfClass(@Param("classId") Long classId);

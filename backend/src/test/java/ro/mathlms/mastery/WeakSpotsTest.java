@@ -44,6 +44,8 @@ class WeakSpotsTest {
         List<WeakSpots.Spot> spots = WeakSpots.rank(all, Map.of(), NOW);
 
         assertThat(spots).extracting(WeakSpots.Spot::chapterId).containsExactly(20L, 10L, 40L);
+        assertThat(WeakSpots.rankAll(all, Map.of(), Map.of(), NOW)).extracting(WeakSpots.Spot::chapterId)
+                .containsExactly(20L, 10L, 40L, 30L);
         assertThat(spots.getFirst().percent()).isZero();
         assertThat(spots.getFirst().questions()).isEqualTo(2);
     }

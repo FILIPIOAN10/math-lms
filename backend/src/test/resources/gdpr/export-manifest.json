@@ -165,6 +165,17 @@
     "learnedAt" : null,
     "studentNote" : "Am uitat semnul minus."
   } ],
+  "dailyProblems" : [ {
+    "statement" : "Aflați aria.",
+    "givenAt" : "2026-12-01T10:00:00Z",
+    "result" : "PARTIAL",
+    "answeredAt" : "2026-12-01T10:15:00Z"
+  }, {
+    "statement" : "Rezolvă.",
+    "givenAt" : "2026-12-01T10:00:00Z",
+    "result" : null,
+    "answeredAt" : null
+  } ],
   "progressReports" : [ {
     "className" : "IX A",
     "from" : "2026-12-01",

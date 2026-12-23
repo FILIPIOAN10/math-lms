@@ -28,7 +28,7 @@ vi.mock('@/lib/image', () => image)
 const exercise = (id: number, key: string, extra: Partial<RecapExercise> = {}): RecapExercise => ({
   id, key, tema: 3, number: id, statement: `Enunțul ${key}`, solution: 'Pașii', answer: '20 lei', result: '20',
   aiStatus: 'AGREE', verified: true, hasImage: false, figureMissing: false, enChapterId: 12, enChapterCode: 'A3',
-  enChapterTitle: 'Procente', review: 'DRAFT', usedIn: 0, parts: [], ...extra,
+  enChapterTitle: 'Procente', review: 'DRAFT', usedIn: 0, seenBy: 0, parts: [], ...extra,
 })
 
 function renderPage() {
@@ -68,6 +68,15 @@ describe('AdminRecapPage', () => {
     expect(within(screen.getByTestId('recap-T3-2')).getByText(/Fără răspuns propus/)).toBeInTheDocument()
     expect(within(screen.getByTestId('recap-T9-4')).getByText(/desen care nu a fost găsit/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Încarcă culegerea (.zip)' })).toBeInTheDocument()
+  })
+
+  it('says which exercises the students already had, before they go in a test', async () => {
+    api.listRecapExercises.mockResolvedValue([exercise(1, 'T3-1', { usedIn: 2, seenBy: 1 }), exercise(2, 'T3-2')])
+    renderPage()
+
+    expect(await screen.findByTestId('recap-T3-1')).toHaveTextContent('în 2 teste')
+    expect(screen.getByTestId('recap-T3-1')).toHaveTextContent('Problema zilei la 1 elev')
+    expect(screen.getByTestId('recap-T3-2')).not.toHaveTextContent('Problema zilei')
   })
 
   it('approves an exercise, which then leaves the list of those to check', async () => {

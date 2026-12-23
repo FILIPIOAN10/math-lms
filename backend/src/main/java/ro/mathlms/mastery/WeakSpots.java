@@ -39,11 +39,18 @@ final class WeakSpots {
         return rank(answers, sureWrong, Map.of(), now);
     }
 
-    /**
-     * {@code sureWrong}: per chapter, the review answers given with "Știu sigur" that were wrong; {@code gradeGain}: per
-     * chapter, how much the estimated EN grade would rise if it were mastered (absent = 0, not on the paper).
-     */
+    /** The first {@value #SIZE} of {@link #rankAll}. */
     static List<Spot> rank(List<Answer> answers, Map<Long, Integer> sureWrong, Map<Long, Double> gradeGain, Instant now) {
+        return rankAll(answers, sureWrong, gradeGain, now).stream().limit(SIZE).toList();
+    }
+
+    /**
+     * Every weak chapter, in order. {@code sureWrong}: per chapter, the review answers given with "Știu sigur" that were
+     * wrong; {@code gradeGain}: per chapter, how much the estimated EN grade would rise if it were mastered (absent = 0,
+     * not on the paper).
+     */
+    static List<Spot> rankAll(List<Answer> answers, Map<Long, Integer> sureWrong, Map<Long, Double> gradeGain,
+                              Instant now) {
         Map<Long, Tally> levels = MasteryCalculator.latestPerQuestion(answers).values().stream()
                 .findFirst().orElse(Map.of()); // one student
         Instant since = now.minus(Duration.ofDays(RECENT_DAYS));
@@ -75,7 +82,6 @@ final class WeakSpots {
                         .thenComparing(Comparator.comparingInt(Spot::sureWrong).reversed())
                         .thenComparing(Comparator.comparingInt(Spot::questions).reversed())
                         .thenComparing(Spot::chapterId))
-                .limit(SIZE)
                 .toList();
     }
 }

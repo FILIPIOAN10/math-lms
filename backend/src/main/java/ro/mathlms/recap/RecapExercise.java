@@ -18,6 +18,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.Formula;
 import ro.mathlms.enchapter.EnChapter;
 
 import java.time.Instant;
@@ -110,6 +111,10 @@ public class RecapExercise {
     @BatchSize(size = 100)
     private Set<Long> quizIds = new HashSet<>();
 
+    /** How many students had it as „Problema zilei”, barem included: worth knowing before it goes in a test. */
+    @Formula("(select count(distinct d.student_id) from daily_problems d where d.exercise_id = id)")
+    private int seenBy;
+
     public RecapExercise(String sourceKey, int tema, int number, String aiStatus) {
         this.sourceKey = requireText(sourceKey, "sourceKey");
         this.tema = tema;
@@ -171,6 +176,20 @@ public class RecapExercise {
 
     public void usedIn(Long quizId) {
         quizIds.add(quizId);
+    }
+
+    /** The barem of the whole exercise, or null; with requirements, what is common to them ({@link RecapPart#barem()}). */
+    public String barem() {
+        return parts.isEmpty() ? RecapPart.barem(solution, answer) : solution;
+    }
+
+    /**
+     * Whether a student may be given it on its own („Problema zilei”): approved, its drawing in place, a barem for all of
+     * it and an EN chapter.
+     */
+    public boolean readyForStudents() {
+        return review == RecapReview.APPROVED && !figureMissing && enChapter != null
+                && (barem() != null || !parts.isEmpty() && parts.stream().allMatch(p -> p.barem() != null));
     }
 
     /** The statement with its requirements, for recognising the EN chapter. */

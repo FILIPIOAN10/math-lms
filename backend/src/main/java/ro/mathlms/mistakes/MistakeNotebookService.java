@@ -116,6 +116,20 @@ public class MistakeNotebookService {
         }
     }
 
+    /**
+     * The problems whose last try did not go well, before {@code before}, the longest left alone first: what „Problema
+     * zilei” may bring back.
+     */
+    @Transactional(readOnly = true)
+    public List<Long> problemsToRedo(Long studentId, Instant before) {
+        return jdbc.queryForList("""
+                SELECT m.item_id FROM mistake_entries m JOIN quiz_items i ON i.id = m.item_id
+                WHERE m.student_id = :student AND m.correct_streak = 0 AND m.learned_at IS NULL
+                  AND m.last_wrong_at < :before AND i.type = 'OPEN' AND i.deleted_at IS NULL
+                ORDER BY m.last_wrong_at, m.id""",
+                new MapSqlParameterSource("student", studentId).addValue("before", Timestamp.from(before)), Long.class);
+    }
+
     // ---------------------------------------------------------------- recording (called inside the caller's transaction)
 
     /** A wrong answer: adds the mistake, or brings it back to "De lucrat". */

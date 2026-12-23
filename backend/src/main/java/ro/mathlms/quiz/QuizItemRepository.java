@@ -67,6 +67,25 @@ public interface QuizItemRepository extends JpaRepository<QuizItem, Long> {
     /** All items of these quizzes, in one query (the mastery map, E6). */
     List<QuizItem> findByQuizIdIn(Collection<Long> quizIds);
 
+    /** A problem of a test: where it is and its words. */
+    interface ProblemStatement {
+        Long getQuizId();
+        String getStatement();
+    }
+
+    /** The problems (questions solved on paper) of these tests. */
+    @Query("select i.quiz.id as quizId, i.statement as statement from QuizItem i"
+            + " where i.type = ro.mathlms.quiz.QuizItemType.OPEN and i.quiz.id in :quizIds")
+    List<ProblemStatement> findProblemsOf(@Param("quizIds") Collection<Long> quizIds);
+
+    /**
+     * The problems of every test the students of these classes have or may still get: the classes' own and those for
+     * everyone (their homework is always one of these), drafts too. {@code classIds} must not be empty.
+     */
+    @Query("select q.id as quizId, i.statement as statement from QuizItem i join i.quiz q left join q.schoolClass c"
+            + " where i.type = ro.mathlms.quiz.QuizItemType.OPEN and (c is null or c.id in :classIds)")
+    List<ProblemStatement> findProblemsForClasses(@Param("classIds") Collection<Long> classIds);
+
     interface QuizItemCount {
         Long getQuizId();
         long getTotal();

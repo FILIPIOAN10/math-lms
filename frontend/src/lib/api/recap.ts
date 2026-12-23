@@ -33,6 +33,8 @@ export interface RecapExercise {
   enChapterTitle: string | null
   review: RecapReview
   usedIn: number
+  /** How many students had it as „Problema zilei”, barem included. */
+  seenBy: number
   parts: RecapPart[]
 }
 

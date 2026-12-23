@@ -39,6 +39,19 @@ public class RecapPart {
         this.verified = verified;
     }
 
+    /** The steps with the answer under them; null when there is neither. */
+    public String barem() {
+        return barem(solution, answer);
+    }
+
+    static String barem(String steps, String answer) {
+        String text = steps == null ? "" : steps;
+        if (answer != null) {
+            text = text.isEmpty() ? "Răspuns: " + answer : text + "\nRăspuns: " + answer;
+        }
+        return text.isEmpty() ? null : text;
+    }
+
     /** "a", "b", "c"... */
     public static String label(int position) {
         return String.valueOf((char) ('a' + position));
