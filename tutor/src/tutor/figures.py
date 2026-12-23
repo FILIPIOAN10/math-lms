@@ -12,6 +12,7 @@ import io
 import math
 import re
 import threading
+from typing import NamedTuple
 
 import matplotlib
 
@@ -19,6 +20,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import sympy  # noqa: E402
+from matplotlib.font_manager import FontProperties  # noqa: E402
 from matplotlib.mathtext import MathTextParser  # noqa: E402
 
 from tutor import safe_math  # noqa: E402
@@ -149,6 +151,31 @@ def stated_values(statement: str) -> tuple[list[tuple], list[tuple]]:
     return lengths, angles
 
 
+def _own_names(figure: dict) -> dict:
+    """The same figure, each point under a name of its own and `shown` = the name as it is printed. Names are compared
+    without braces and spaces ("A_{1}" is "A_1"), so the "+" of the second axis, or the A' that a cylinder cut open shows
+    again, would otherwise replace the first one and move its lines."""
+    points, taken, own = [], set(), {}
+    for p in figure["points"]:
+        name = _norm(p["name"])
+        while name in taken:
+            name += "*"
+        taken.add(name)
+        own.setdefault(p["name"], name)
+        points.append({**p, "name": name, "shown": p["name"]})
+
+    def renamed(parts, *keys) -> list[dict]:
+        return [{**part, **{key: own.get(part[key], part[key]) for key in keys}} for part in parts or []]
+
+    def corners(parts) -> list[dict]:
+        return [{**part, "points": [own.get(n, n) for n in part["points"]]} for part in parts or []]
+
+    return {**figure, "points": points, "segments": renamed(figure["segments"], "a", "b"),
+            "circles": renamed(figure["circles"], "center", "through"),
+            "arcs": renamed(figure.get("arcs"), "center", "start", "end"),
+            "regions": corners(figure.get("regions")), "marks": corners(figure["marks"])}
+
+
 def _points(figure: dict) -> tuple[dict, list[str]]:
     exact, problems = {}, []
     for p in figure["points"]:
@@ -166,6 +193,7 @@ def check(figure: dict, statement: str) -> dict:
         venn = figure.get("venn") or {}
         problems = [] if len(venn.get("sets") or []) == 2 else ["o diagramă Venn are aici exact două mulțimi"]
         return {"ok": not problems, "problems": problems, "warnings": []}
+    figure = _own_names(figure)
     exact, problems = _points(figure)
     warnings: list[str] = []
     for interval in figure.get("intervals") or []:
@@ -251,12 +279,25 @@ def check(figure: dict, statement: str) -> dict:
     return {"ok": not problems, "problems": problems, "warnings": warnings}
 
 
+# A word of a label ("și", "catete"): not a name like AB, not a LaTeX command, not a subscript.
+_WORD = r"(?<![\\\w{])(?=[^\W\d_]{2})[^\W\d_]*[a-zăâîșț][^\W\d_]*"
+
+
 def _label(text: str) -> str:
-    unit = re.match(r"^\$?(.*?)\$?\s*(cm|dm|mm|km|m)\.?$", text.strip())
-    if unit:
-        return f"{_label(unit.group(1))} {unit.group(2)}"
-    text = re.sub(r"_([A-Za-z0-9]{2,})", r"_{\1}", text)  # M_AB is M with the subscript AB, not M_A then B
-    candidate = text if text.startswith("$") else f"${text}$"
+    text = text.strip()
+    unit = re.match(r"^\$?(.+?)\$?(\s*)(cm|dm|mm|km|m)\.?$", text)
+    if unit and (unit.group(2) or unit.group(1)[-1] in "0123456789})"):  # not the end of "l_m" or of "u.m."
+        return f"{_label(unit.group(1))} {unit.group(3)}"
+    if re.fullmatch(r"([^\W\d_]+\.)+", text):
+        return text  # an abbreviation, "u.m.": math mode would put a space after each full stop
+    candidate = re.sub(r"_([A-Za-z0-9]{2,})", r"_{\1}", text)  # M_AB is M with the subscript AB, not M_A then B
+    candidate = candidate.replace("...", "\\ldots ")
+    if not re.search(r"\([^()]*,[^()]*\)", candidate):
+        candidate = re.sub(r"(?<=\d),(?=\d)", "{,}", candidate)  # 2,4 is one number; (2,4) is a pair
+    if "\\text" not in candidate and re.search(rf"\s{_WORD}|{_WORD}\s", candidate):
+        # Math mode drops the spaces between words.
+        candidate = re.sub(rf"\s*{_WORD}(\s+{_WORD})*\s*", lambda words: f"\\text{{{words.group()}}}", candidate)
+    candidate = candidate if candidate.startswith("$") else f"${candidate}$"
     try:
         MathTextParser("path").parse(candidate)
         return candidate
@@ -420,20 +461,298 @@ def _lines_through(figure: dict, pts: dict, span: float) -> dict[str, list[float
     return out
 
 
-def _free_direction(angles: list[float], away) -> np.ndarray:
-    """The middle of the widest empty angle around a point; among equal ones, the one facing away from the figure."""
+def _free_directions(angles: list[float], away) -> list[np.ndarray]:
+    """The middles of the empty angles around a point, the widest first; among equal ones, the one facing away from the
+    figure first."""
     if not angles:
-        return away
+        return [away]
     angles = sorted(a % (2 * math.pi) for a in angles)
-    best, best_score = None, None
+    found = []
     for i, start in enumerate(angles):
         end = angles[i + 1] if i + 1 < len(angles) else angles[0] + 2 * math.pi
-        middle = (start + end) / 2
-        direction = np.array([math.cos(middle), math.sin(middle)])
-        score = (round(end - start, 3), round(float(np.dot(direction, away)), 3), direction[1])  # last tie: above
-        if best_score is None or score > best_score:
-            best, best_score = direction, score
-    return best
+        direction = _at((start + end) / 2)
+        found.append((round(end - start, 3), round(float(np.dot(direction, away)), 3), direction[1], i, direction))
+    return [entry[-1] for entry in sorted(found, key=lambda entry: entry[:3], reverse=True) if entry[0] > 0]
+
+
+def _at(angle: float) -> np.ndarray:
+    return np.array([math.cos(angle), math.sin(angle)])
+
+
+class _Place(NamedTuple):
+    """Where a text may stand: centred on q, or beside q, `gap` away from it in the direction u; turned by `angle`
+    degrees. The better the place, the smaller its penalty."""
+    q: np.ndarray
+    u: np.ndarray | None = None
+    gap: float = 0.0
+    angle: float = 0.0
+    penalty: float = 0.0
+
+
+class _Box(NamedTuple):
+    """The letters of a text: the point it is centred on, its angle, half its width, how far it goes below and above."""
+    centre: np.ndarray
+    angle: float
+    half: float
+    low: float
+    high: float
+
+    def seen(self, xy: np.ndarray) -> np.ndarray:
+        """Points of the drawing as the text sees them: x along its letters, y across them."""
+        a = math.radians(self.angle)
+        return (xy - self.centre) @ np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]])
+
+    def corners(self) -> np.ndarray:
+        a = math.radians(self.angle)
+        mine = [[-self.half, self.low], [self.half, self.low], [self.half, self.high], [-self.half, self.high]]
+        return self.centre + np.array(mine) @ np.array([[math.cos(a), math.sin(a)], [-math.sin(a), math.cos(a)]])
+
+    def inside(self, lines: np.ndarray) -> np.ndarray:
+        """How much of each of these lines (rows of x0, y0, x1, y1) runs through the text."""
+        p, q = self.seen(lines[:, :2]), self.seen(lines[:, 2:])
+        enter, leave = np.zeros(len(lines)), np.ones(len(lines))
+        for axis, lo, hi in ((0, -self.half, self.half), (1, self.low, self.high)):
+            step = q[:, axis] - p[:, axis]
+            step = np.where(np.abs(step) < 1e-12, 1e-12, step)
+            first, second = (lo - p[:, axis]) / step, (hi - p[:, axis]) / step
+            enter = np.maximum(enter, np.minimum(first, second))
+            leave = np.minimum(leave, np.maximum(first, second))
+        return np.clip(leave - enter, 0, None) * np.linalg.norm(q - p, axis=1)
+
+    def grown(self, air: float) -> "_Box":
+        return _Box(self.centre, self.angle, self.half + air, self.low - air, self.high + air)
+
+    def away(self, p: np.ndarray) -> float:
+        """How far the letters are from a point."""
+        x, y = self.seen(p)
+        return math.hypot(max(abs(x) - self.half, 0), max(self.low - y, y - self.high, 0))
+
+    def near(self, p: np.ndarray, reach: float) -> bool:
+        """Whether something that goes at most `reach` around p may touch the letters at all: quick to tell."""
+        return math.dist(self.centre, p) < reach + math.hypot(self.half, max(self.high, -self.low))
+
+    def overlaps(self, other: "_Box") -> bool:
+        if not self.near(other.centre, math.hypot(other.half, max(other.high, -other.low))):
+            return False
+        for box, points in ((self, other.corners()), (other, self.corners())):
+            x, y = box.seen(points).T
+            if x.max() <= -box.half or x.min() >= box.half or y.max() <= box.low or y.min() >= box.high:
+                return False
+        return True
+
+
+def _sizes(size: float) -> list[float]:
+    """The sizes a text may have, the best first; 7 points is the smallest that reads well."""
+    return [size] + [part * size for part in (0.8, 0.65) if part * size >= 7]
+
+
+class _Writer:
+    """Writes the texts of a drawing so that every one can be read. The lines are drawn first; then each text comes with
+    the places where it may stand and takes the best one that has no line and no other text on it. Where there is none,
+    a smaller text or, last, a white patch over the lines under it. `dots` = the points that have a name."""
+
+    def __init__(self, ax, axes: tuple = (), dots: tuple = ()):
+        ax.autoscale(False)  # a bracket drawn later must not change the scale the texts were measured at
+        ax.apply_aspect()
+        self.ax, self.renderer = ax, ax.figure.canvas.get_renderer()
+        zero, one = ax.transData.transform([(0.0, 0.0), (1.0, 0.0)])
+        self.pixel = 1 / float(one[0] - zero[0])  # one pixel in the units of the drawing
+        self.air = 3.5 * self.pixel  # the least space around a text (a line is 3 pixels thick)
+        self.dots = dots
+        self.texts: list[_Box] = []
+        paths = [np.array(axis, dtype=float) for axis in axes]  # the arrows of a graph are not among its lines
+        for line in ax.lines:
+            xy = np.asarray(line.get_xydata(), dtype=float)
+            r = line.get_markersize() / 2 * ax.figure.dpi / 72 * self.pixel
+            paths += [xy] if len(xy) > 1 else [xy + [[-r, 0], [r, 0]], xy + [[0, -r], [0, r]]]  # a dot is a small cross
+        for patch in ax.patches:
+            if patch.get_linewidth():  # not the grey of a region
+                outline = patch.get_transform().transform_path(patch.get_path())
+                paths += [ax.transData.inverted().transform(piece) for piece in outline.to_polygons(closed_only=False)]
+        self.lines, self.share, self.path = np.empty((0, 4)), np.empty(0), np.empty(0, dtype=int)
+        for path in paths:
+            self._add(path)
+
+    def _add(self, path: np.ndarray) -> None:
+        """A line that the texts must keep clear of, as straight pieces. For each piece: `path` = which line it is part
+        of, `share` = 1 / the length of that line, to tell how much of it a text would hide."""
+        pieces = np.hstack([path[:-1], path[1:]])
+        pieces = pieces[~np.isnan(pieces).any(axis=1)]
+        length = np.linalg.norm(pieces[:, 2:] - pieces[:, :2], axis=1).sum()
+        self.lines = np.vstack([self.lines, pieces])
+        self.path = np.append(self.path, np.full(len(pieces), self.path.max(initial=-1) + 1))
+        self.share = np.append(self.share, np.full(len(pieces), 1 / (length or 1)))
+
+    def _letters(self, text: str, size: float) -> tuple[float, float, float]:
+        """Half the width, the bottom and the top of a text, around the point it is centred on."""
+        em = size * self.ax.figure.dpi / 72
+        width, height, below = self.renderer.get_text_width_height_descent(text, FontProperties(size=size), "$" in text)
+        above = height - below
+        base = (max(below, 0.24 * em) - max(above, 0.76 * em)) / 2  # matplotlib centres the whole line of the font
+        return width / 2 * self.pixel, (base - below) * self.pixel, (base + above) * self.pixel
+
+    def _between(self, p: np.ndarray, q: np.ndarray) -> float:
+        """What separates a text from the thing it names: lines, or worse, another text. To go round the end of a line,
+        close to it, is to cross it: the name of a plane stays inside the plane."""
+        way, lines = q - p, self.lines
+        along = lines[:, 2:] - lines[:, :2]
+        cross = way[0] * along[:, 1] - way[1] * along[:, 0]
+        cross = np.where(np.abs(cross) < 1e-12, np.nan, cross)
+        start = lines[:, :2] - p
+        t = (start[:, 0] * along[:, 1] - start[:, 1] * along[:, 0]) / cross
+        s = (start[:, 0] * way[1] - start[:, 1] * way[0]) / cross
+        middle, reach = (p + q) / 2, math.dist(p, q) / 2
+        end = self.air / np.maximum(np.linalg.norm(along, axis=1), 1e-12)
+        crossed = (2 * reach * t > self.pixel) & (t <= 1) & (s > -end) & (s < 1 + end)  # not the lines through p itself
+        texts = [box for box in self.texts if box.near(middle, reach) and box.inside(np.array([[*p, *q]])).any()]
+        return 5 * len(set(self.path[crossed])) + 100 * len(texts)
+
+    def _place(self, text: str, size: float, places: list[_Place], names, crowding: float, least: float = math.inf):
+        """The best place of a text at this size, if it is better than `least`: (what is wrong with it, the box of the
+        text, whether a line runs under it)."""
+        half, low, high = self._letters(text, size)
+        named = any(dot is names for dot in self.dots)
+        centres = np.array([place.q for place in places])
+        margin = max(place.gap for place in places) + 2 * (math.hypot(half, max(high, -low)) + self.air)
+        first, last = np.minimum(self.lines[:, :2], self.lines[:, 2:]), np.maximum(self.lines[:, :2], self.lines[:, 2:])
+        close = ((last > centres.min(axis=0) - margin) & (first < centres.max(axis=0) + margin)).all(axis=1)
+        lines, share = self.lines[close], self.share[close]
+        best = least, None, False
+        for place in sorted(places, key=lambda place: place.penalty):
+            cost = place.penalty
+            if cost >= best[0]:
+                break  # the places left are no better, even free
+            centre = np.asarray(place.q, dtype=float)
+            if place.u is not None:
+                a = math.radians(place.angle)
+                along, up = float(place.u @ _at(a)), float(place.u @ _at(a + math.pi / 2))
+                reach = abs(along) * half + (-low * up if up > 0 else -high * up)
+                centre = centre + (reach + self.air + place.gap) * place.u
+            box = _Box(centre, place.angle, half, low, high)
+            room = box.grown(self.air)
+            cost += 1000 * sum(map(room.overlaps, self.texts))
+            if cost >= best[0]:
+                continue
+            if crowding and any(map(room.grown(self.air).overlaps, self.texts)):
+                cost += crowding
+            hidden = room.inside(lines)
+            covers = bool(hidden.any())
+            if covers:
+                cost += 5 + 20 * float(hidden @ share)
+            if cost < best[0] and names is not None:
+                cost += self._between(names, centre)
+                if named and any(box.away(dot) < 1.2 * box.away(names) for dot in self.dots if dot is not names):
+                    cost += 6  # it would read as the name of that other point
+            if cost < best[0]:
+                best = cost, box, covers
+        return best
+
+    def _put(self, text: str, size: float, box: _Box, color: str, covers: bool) -> None:
+        self.texts.append(box)
+        self.ax.text(*box.centre, text, ha="center", va="center", fontsize=size, color=color, rotation=box.angle,
+                     rotation_mode="anchor", bbox={"fc": "white", "ec": "none", "pad": 0.5} if covers else None)
+
+    def write(self, text: str, size: float, places: list[_Place], color: str = "black", names=None, crowding: float = 3) -> None:
+        """`names` = the point that the text belongs to; `crowding` = what it costs to stand right beside another text."""
+        cost, box, covers = math.inf, None, False
+        for step, points in enumerate(_sizes(size)):
+            found = self._place(text, points, places, names, crowding, cost - 2.5 * step)
+            if found[1] is not None:
+                size, (cost, box, covers) = points, (found[0] + 2.5 * step, *found[1:])
+        self._put(text, size, box, color, covers)
+
+    def write_alike(self, texts: list[tuple], size: float) -> None:
+        """Numbers that belong together (text, places, the point it belongs to), all of one size: a smaller one if they
+        stand better at it."""
+        before, best = self.texts, None
+        for step, points in enumerate(_sizes(size)):
+            self.texts, found = list(before), []
+            for text, places, names in texts:
+                found.append(self._place(text, points, places, names, 0))
+                self.texts.append(found[-1][1])
+            cost = sum(found_cost for found_cost, _, _ in found) + 2.5 * step
+            if best is None or cost < best[0]:
+                best = cost, points, found
+        self.texts = before
+        for (text, _, _), (_, box, covers) in zip(texts, best[2]):
+            self._put(text, best[1], box, "black", covers)
+
+    def bracket(self, a: np.ndarray, b: np.ndarray, outwards: np.ndarray, span: float, color: str):
+        """A bracket along the whole of ab, as a textbook draws it: (its two ends, the side it is on), or None where
+        lines leave no room for it."""
+        d = b - a
+        for side in (outwards, -outwards):
+            for far in (0.1, 0.125, 0.15, 0.175, 0.2):
+                angle = math.degrees(math.atan2(-side[0], side[1]))  # `side` points up for a text at this angle
+                room = _Box((a + b) / 2, angle, 0.49 * float(np.linalg.norm(d)), 0.01 * span, (far + 0.01) * span)
+                corners = np.array([a + (far - 0.03) * span * side, a + far * span * side, b + far * span * side,
+                                    b + (far - 0.03) * span * side])
+                pieces = np.hstack([corners[:-1], corners[1:]])
+                if room.inside(self.lines).any() or any(box.grown(self.air).inside(pieces).any() for box in self.texts):
+                    continue
+                self.ax.plot(corners[:, 0], corners[:, 1], color=color, lw=0.9, clip_on=False)
+                self._add(corners)
+                return corners[1], corners[2], side
+        return None
+
+
+def _around(p: np.ndarray, directions: list[np.ndarray], span: float) -> list[_Place]:
+    """The name of a point: in the widest empty angle around it, else in another one, else turned as little as can be."""
+    first = math.atan2(directions[0][1], directions[0][0])
+    turned = [(1 + 1.5 * i, u) for i, u in enumerate(directions)]
+    turned += [(2 + abs(turn), _at(first + turn * math.pi / 8)) for turn in range(-7, 9)]
+    return [_Place(p + 0.055 * span * directions[0])] + [
+        _Place(p, u, gap * span, penalty=worse + further) for worse, u in turned
+        for gap, further in ((0.03, 0), (0.018, 1), (0.055, 2), (0.08, 4))]
+
+
+def _near(p: np.ndarray, span: float) -> list[_Place]:
+    """A label that the figure places itself: there, else as near as it can be read, straight below, above or beside it
+    rather than aslant."""
+    steps = [(i, j) for i in range(-9, 10) for j in range(-9, 10) if 0 < abs(i) + abs(j) <= 10]
+    return [_Place(p)] + [_Place(p + 0.0125 * span * np.array([i, j]), penalty=0.6 + 0.4 * (abs(i) + abs(j))) for i, j in steps]
+
+
+def _in_angle(vertex: np.ndarray, start: float, end: float, r: float) -> list[_Place]:
+    """The measure of an angle: just outside its arc, else further out between the sides, or inside the arc."""
+    middle, opening = math.radians((start + end) / 2), math.radians(end - start)
+    return [_Place(vertex + far * r * _at(middle + turn * opening), penalty=worse)
+            for far, turn, worse in ((1.9, 0, 0), (1.7, 0, 0.5), (1.9, 0.12, 1), (1.9, -0.12, 1), (1.53, 0, 1), (2.1, 0, 1),
+                                     (2.3, 0, 1.3), (2.6, 0, 1.6), (3, 0, 2), (3.5, 0, 3), (4.1, 0, 4), (5, 0, 5),
+                                     (0.55, 0, -2))]  # the last one also costs what it takes to cross the arc
+
+
+def _ahead(figure: dict, pts: dict, vertex: np.ndarray, direction: np.ndarray) -> float:
+    """How far one sees from the vertex of an angle in this direction, up to the first segment."""
+    first = math.inf
+    for s in figure["segments"]:
+        a, b = pts.get(_norm(s["a"])), pts.get(_norm(s["b"]))
+        if a is None or b is None:
+            continue
+        side = b - a
+        cross = direction[0] * side[1] - direction[1] * side[0]
+        if abs(cross) > 1e-9:
+            far = ((a - vertex)[0] * side[1] - (a - vertex)[1] * side[0]) / cross
+            t = ((a - vertex)[0] * direction[1] - (a - vertex)[1] * direction[0]) / cross
+            if far > 1e-6 and 0 <= t <= 1:
+                first = min(first, far)
+    return first
+
+
+def _along(a: np.ndarray, b: np.ndarray, sides: tuple, upright: bool, span: float) -> list[_Place]:
+    """The length of ab: written along the middle of it, as in a textbook, on the first of these sides if it can be;
+    never upside down, and upright next to a nearly vertical line."""
+    d = b - a
+    angle = math.degrees(math.atan2(d[1], d[0]))
+    angle = angle - 180 if angle > 90 else angle + 180 if angle <= -90 else angle
+    if upright or abs(angle) > 75:
+        angle = 0
+    places = []
+    for i, side in enumerate(sides):
+        for t, worse in ((0.5, 0), (0.72, 1), (0.28, 1.2), (0.6, 2), (0.4, 2.2)):
+            places += [_Place(a + t * d + 0.04 * span * side, angle=angle, penalty=2.5 * i + worse),
+                       _Place(a + t * d, side, 0.012 * span, angle, 2.5 * i + worse + 0.5)]
+    return places
 
 
 _LOCK = threading.Lock()  # pyplot keeps global state: one drawing at a time, even with several workers
@@ -454,17 +773,18 @@ def _save(fig) -> tuple[bytes, bytes]:
 
 
 def _render_numberline(figure: dict) -> tuple[bytes, bytes]:
-    marks = {}  # what is printed under the mark (as given, "\sqrt{2}" keeps its braces) -> its value
+    marks = []  # what is printed, its value, and whether it is a label: above the line, without a mark
     for p in figure["points"]:
         value = parse(p.get("x"))
-        if value is not None and value.is_finite:
-            marks[p["name"]] = float(sympy.N(value))
+        if value is not None and p.get("style") != "helper":
+            marks.append((p["name"], value, p.get("style") == "label" and value.is_finite))
     intervals = []
     for interval in figure.get("intervals") or []:
         a, b = parse(interval["from"]), parse(interval["to"])
         if a is not None and b is not None:
             intervals.append((a, b, interval))
-    finite = list(marks.values()) + [float(e) for a, b, _ in intervals for e in (a, b) if e.is_finite]
+    finite = [float(sympy.N(e)) for e in [value for _, value, _ in marks] + [e for a, b, _ in intervals for e in (a, b)]
+              if e.is_finite]
     lo, hi = (min(finite), max(finite)) if finite else (-1.0, 1.0)
     width = (hi - lo) or 2.0
     left, right = lo - 0.25 * width, hi + 0.25 * width
@@ -473,24 +793,33 @@ def _render_numberline(figure: dict) -> tuple[bytes, bytes]:
     ax.annotate("", xy=(right, 0), xytext=(left, 0), arrowprops={"arrowstyle": "-|>", "color": "black", "lw": 1.1},
                 annotation_clip=False)
     tick = 0.06 * width
-    for name, x in marks.items():
-        ax.plot([x, x], [-tick / 2, tick / 2], color="black", lw=1.1)
-        ax.text(x, -tick, _label(name), ha="center", va="top", fontsize=11)
+    down, up = np.array([0.0, -1.0]), np.array([0.0, 1.0])
+    texts = []
+    for name, value, above in marks:
+        x = float(sympy.N(value)) if value.is_finite else right if value > 0 else left
+        if value.is_finite and not above:
+            ax.plot([x, x], [-tick / 2, tick / 2], color="black", lw=1.1)
+        texts.append((_label(name), [_Place(np.array([x, 0]), up if above else down, tick)], None))
+    names = []
     for level, (a, b, interval) in enumerate(intervals):
         y = (0.18 + 0.16 * level) * width
         x0 = float(a) if a.is_finite else left
         x1 = float(b) if b.is_finite else right
         ax.plot([x0, x1], [y, y], color="#1f4e9c", lw=3, solid_capstyle="butt")
         for end, closed, finite_end in ((x0, interval["from_closed"], a.is_finite), (x1, interval["to_closed"], b.is_finite)):
-            ax.plot([end, end], [0, y], color="#1f4e9c", lw=0.8, ls=(0, (3, 2)))
-            if finite_end:
+            if finite_end:  # an interval that goes on has no end to mark
+                ax.plot([end, end], [0, y], color="#1f4e9c", lw=0.8, ls=(0, (3, 2)))
                 ax.plot(end, y, "o", ms=7, mec="#1f4e9c", mfc="#1f4e9c" if closed else "white", mew=1.6)
-        if interval.get("label"):
-            ax.text((x0 + x1) / 2, y + 0.05 * width, _label(interval["label"]), ha="center", va="bottom",
-                    color="#1f4e9c", fontsize=10)
+        if interval.get("label"):  # over the middle of the interval, or as near to it as the ends of the others allow
+            names.append((interval["label"], [_Place(np.array([(x0 + x1) / 2 + 0.03 * k * width, y]), up, 0.05 * width,
+                                                     penalty=abs(k) / 4) for k in range(-12, 13)]))
     ax.set_xlim(left - 0.02 * width, right + 0.02 * width)
     ax.set_ylim(-0.25 * width, (0.3 + 0.16 * len(intervals)) * width)
     ax.set_aspect("equal")
+    writer = _Writer(ax, (((left, 0), (right, 0)),))
+    writer.write_alike(texts, 11)
+    for text, places in names:
+        writer.write(_label(text), 10, places, "#1f4e9c")
     return _save(fig)
 
 
@@ -535,6 +864,7 @@ def _render(figure: dict) -> tuple[bytes, bytes]:
         return _render_numberline(figure)
     if figure.get("type") == "venn":
         return _render_venn(figure)
+    figure = _own_names(figure)
     exact, problems = _points(figure)
     if problems and not exact:
         raise ValueError("; ".join(problems))
@@ -557,7 +887,11 @@ def _render(figure: dict) -> tuple[bytes, bytes]:
     fig, ax = plt.subplots(figsize=(5.2, 4.2), dpi=160)
     ax.set_aspect("equal")
     ax.axis("off")
+    shown = {p["name"]: p["shown"] for p in figure["points"]}
+    labels = {name: p for name, p in pts.items() if styles[name] == "label" and not name.startswith("_")}
+    axes, axis_texts, numbers = (), [], []
     if figure["type"] == "graph":
+        labels = {name: p for name, p in labels.items() if shown[name].strip() not in ("x", "y", "O")}  # the axes' own
         curves = []
         x = sympy.Symbol("x")
         for f in figure["functions"]:
@@ -577,32 +911,47 @@ def _render(figure: dict) -> tuple[bytes, bytes]:
         x0, x1, y0, y1 = min(x0, -pad), max(x1, pad), min(y0, -pad), max(y1, pad)
         ax.set_xlim(x0, x1)
         ax.set_ylim(y0, y1)
+        span = float(max(x1 - x0, y1 - y0))
         arrow = {"arrowstyle": "-|>", "color": "black", "lw": 1.0}
         ax.annotate("", xy=(x1, 0), xytext=(x0, 0), arrowprops=arrow, annotation_clip=False)
         ax.annotate("", xy=(0, y1), xytext=(0, y0), arrowprops=arrow, annotation_clip=False)
-        ax.text(x1, -0.04 * span, "$x$", ha="right", va="top")
-        ax.text(0.03 * span, y1, "$y$", ha="left", va="top")
-        if "O" not in pts:
-            ax.text(-0.03 * span, -0.03 * span, "$O$", ha="right", va="top")
-        if figure.get("units"):
-            reach = max(x1 - x0, y1 - y0)
-            step = 1 if reach <= 24 else 2 if reach <= 48 else 5
-            tick = 0.012 * reach
-            for k in range(math.ceil(x0 / step) * step, math.floor(x1) + 1, step):
-                if k and x0 < k < x1 - 0.3 * step:
-                    ax.plot([k, k], [-tick, tick], color="black", lw=0.9)
-                    ax.text(k, -2.2 * tick, f"${k}$", ha="center", va="top", fontsize=7)
-            for k in range(math.ceil(y0 / step) * step, math.floor(y1) + 1, step):
-                if k and y0 < k < y1 - 0.3 * step:
-                    ax.plot([-tick, tick], [k, k], color="black", lw=0.9)
-                    ax.text(-2.2 * tick, k, f"${k}$", ha="right", va="center", fontsize=7)
+        axes = (((x0, 0), (x1, 0)), ((0, y0), (0, y1)))
+        right, up = np.array([1.0, 0.0]), np.array([0.0, 1.0])
         for xs, ys, label in curves:
             keep = (ys >= y0) & (ys <= y1)
             ax.plot(np.where(keep, xs, np.nan), np.where(keep, ys, np.nan), color="#1f4e9c", lw=1.6)
             if label:
                 i = int(np.nanargmax(np.where(keep, xs, np.nan)))
-                ax.text(xs[i], ys[i], " " + _label(label), color="#1f4e9c", va="bottom")
-        span = float(max(x1 - x0, y1 - y0))
+                end = np.array([xs[i], ys[i]])
+                axis_texts.append((label, [_Place(end, _at(math.radians(a)), 0.01 * span, penalty=i)
+                                           for i, a in enumerate((25, 0, 155, 180, -25, 90))], "#1f4e9c"))
+        axis_texts.append(("x", [_Place(np.array([x1, 0]), u, 0.02 * span, penalty=i)
+                                 for i, u in enumerate((-up, up))], "black"))
+        axis_texts.append(("y", [_Place(np.array([0, y1 - 0.02 * span]), u, 0.02 * span, penalty=i)
+                                 for i, u in enumerate((right, -right))], "black"))
+        if styles.get("O") != "point":
+            axis_texts.append(("O", [_Place(np.zeros(2), _at(math.radians(a)), 0.01 * span, penalty=i)
+                                     for i, a in enumerate((225, 315, 135, 45))], "black"))
+        if figure.get("units"):
+            step = 1 if span <= 24 else 2 if span <= 48 else 5
+            tick = 0.012 * span
+
+            def number(k: int, along, away) -> None:
+                """The mark of k on an axis, and its number unless the figure brings that one itself."""
+                at = k * along
+                ax.plot(*np.array([at - tick * away, at + tick * away]).T, color="black", lw=0.9)
+                if not any(latex_value(shown[name]) == k and abs(p @ along - k) < 0.5 * step and abs(p @ away) < 0.12 * span
+                           for name, p in labels.items()):
+                    numbers.append((f"${k}$", [_Place(at, u / np.linalg.norm(u), 1.2 * tick, penalty=worse)
+                                               for worse, u in enumerate((away, -away, away - along, away + along,
+                                                                          -away - along, along - away))]))
+
+            for k in range(math.ceil(x0 / step) * step, math.floor(x1) + 1, step):
+                if k and x0 < k < x1 - 0.3 * step:
+                    number(k, right, -up)
+            for k in range(math.ceil(y0 / step) * step, math.floor(y1) + 1, step):
+                if k and y0 < k < y1 - 0.3 * step:
+                    number(k, up, -right)
 
     dashed = (0, (4, 3))
     for region in figure.get("regions") or []:  # under the lines
@@ -647,6 +996,7 @@ def _render(figure: dict) -> tuple[bytes, bytes]:
             for end in (drawn_arc[0], drawn_arc[-1]):
                 ax.plot([flat(o3)[0], end[0]], [flat(o3)[1], end[1]], color="black", lw=1.4)
     arcs_here: dict[str, int] = {}
+    angles, lengths = [], []
     for mark in figure["marks"]:
         p = [pts.get(_norm(n)) for n in mark["points"]]
         if any(q is None for q in p):
@@ -667,25 +1017,13 @@ def _render(figure: dict) -> tuple[bytes, bytes]:
                 c = (p[0] + p[1]) / 2 + (k - (count - 1) / 2) * 0.018 * span * unit
                 stroke = np.array([c - 0.022 * span * normal, c + 0.022 * span * normal])
                 ax.plot(stroke[:, 0], stroke[:, 1], color="black", lw=1.1)
-        elif mark["kind"] == "length" and len(p) == 2:
-            mid, d = (p[0] + p[1]) / 2, p[1] - p[0]
-            this = {_norm(n) for n in mark["points"]}
-            crossed = any(_distance_to_segment(mid, pts[_norm(s["a"])], pts[_norm(s["b"])]) < 0.03 * span
-                          for s in figure["segments"] if {_norm(s["a"]), _norm(s["b"])} != this
-                          and _norm(s["a"]) in pts and _norm(s["b"]) in pts)
-            if crossed or any(np.linalg.norm(q - mid) < 0.08 * span for q in pts.values()):
-                mid = p[0] + 0.72 * d  # a point or another line (the other diagonal) sits in the middle
-            normal = np.array([-d[1], d[0]]) / (np.linalg.norm(d) or 1)
-            if np.dot(normal, mid - centre) < 0:
-                normal = -normal
-            # Written along the segment, as in a textbook (a diagonal's length lies on the diagonal), never upside down.
-            angle = math.degrees(math.atan2(d[1], d[0]))
-            angle = angle - 180 if angle > 90 else angle + 180 if angle <= -90 else angle
-            letter = re.fullmatch(r"\$?\s*(\\[A-Za-z]+|[A-Za-z])('+|_\{?\w+\}?)?\s*\$?", mark["text"].strip())
-            if letter or abs(angle) > 75:
-                angle = 0  # a letter ("h", "\alpha") or a nearly vertical side reads best upright
-            ax.text(*(mid + 0.04 * span * normal), _label(mark["text"]), ha="center", va="center", fontsize=10,
-                    color="#9c2b1f", rotation=angle, rotation_mode="anchor")
+        elif mark["kind"] == "length" and len(p) == 2 and mark["text"].strip():
+            a, b = (space[_norm(n)] for n in mark["points"])
+            divided = any(style == "point" and not name.startswith("_") and name in space
+                          and _distance_to_segment(space[name], a, b) < 1e-6 * span
+                          and min(np.linalg.norm(space[name] - end) for end in (a, b)) > 0.02 * np.linalg.norm(b - a)
+                          for name, style in styles.items())
+            lengths.append((divided, mark, *p))
         elif mark["kind"] == "angle" and len(p) == 3:
             a1 = math.degrees(math.atan2(*(p[0] - p[1])[::-1]))
             a2 = math.degrees(math.atan2(*(p[2] - p[1])[::-1]))
@@ -696,30 +1034,56 @@ def _render(figure: dict) -> tuple[bytes, bytes]:
             vertex = _norm(mark["points"][1])
             arcs_here[vertex] = arcs_here.get(vertex, -1) + 1
             r = (0.08 + 0.035 * arcs_here[vertex]) * span
+            room = _ahead(figure, pts, p[1], _at(math.radians((start + end) / 2)))
+            if mark["text"].strip() and 1.6 * r < room < 2.1 * r:
+                r = 0.35 * room  # or its value does not fit between the arc and the next line
             ax.add_patch(matplotlib.patches.Arc(p[1], 2 * r, 2 * r, theta1=start, theta2=end, color="#9c2b1f", lw=1.0))
-            mid_angle = math.radians((start + end) / 2)
-            ax.text(p[1][0] + 1.9 * r * math.cos(mid_angle), p[1][1] + 1.9 * r * math.sin(mid_angle),
-                    _label(mark["text"]), ha="center", va="center", fontsize=9, color="#9c2b1f")
-    lines = _lines_through(figure, pts, span)
-    for name, p in pts.items():
-        style = styles.get(name, "point")
-        if style == "helper":
-            continue  # the far end of a line, a corner of a region: not drawn
-        if style == "label":
-            ax.text(*p, _label(name), ha="center", va="center", fontsize=11)  # a line "d", a circle "C": the name only
-            continue
-        away = p - centre
-        away = away / np.linalg.norm(away) if np.linalg.norm(away) > 1e-9 else np.array([0.6, 0.8])
+            if mark["text"].strip():
+                angles.append((mark["text"], _in_angle(p[1], start, end, r),
+                               p[1] + 1.05 * r * _at(math.radians((start + end) / 2))))
+    named = {name: p for name, p in pts.items() if styles[name] == "point"}
+    for p in named.values():
         ax.plot(*p, "o", color="black", ms=2.4)
-        if name.startswith("_"):
-            continue  # an unnamed point the book shows as a dot only
-        direction = _free_direction(lines.get(name, []), away)
-        ax.text(*(p + 0.055 * span * direction), _label(name), ha="center", va="center", fontsize=11)
-
     if figure["type"] != "graph":
         ax.autoscale_view()
-    png, jpeg = io.BytesIO(), io.BytesIO()
-    fig.savefig(png, format="png", bbox_inches="tight", pad_inches=0.15, facecolor="white")
-    fig.savefig(jpeg, format="jpeg", bbox_inches="tight", pad_inches=0.15, facecolor="white")
-    plt.close(fig)
-    return png.getvalue(), jpeg.getvalue()
+
+    # Every line is drawn: now the texts, those with the least choice of a place first.
+    writer = _Writer(ax, axes, tuple(p for name, p in named.items() if not name.startswith("_")))
+    for label, places, color in axis_texts:
+        writer.write(_label(label), 10, places, color)
+    numeric = {name: p for name, p in labels.items() if latex_value(shown[name]) is not None}
+    writer.write_alike([(_label(shown[name]), _near(p, span), p) for name, p in numeric.items()], 11)
+    for name, p in labels.items():
+        if name not in numeric:
+            writer.write(_label(shown[name]), 11, _near(p, span), names=p, crowding=0)
+    for label, places in numbers:
+        writer.write(label, 7, places, crowding=0)
+    lines = _lines_through(figure, pts, span)
+    for name, p in named.items():
+        if name.startswith("_"):
+            continue  # an unnamed point the book shows as a dot only
+        away = p - centre
+        away = away / np.linalg.norm(away) if np.linalg.norm(away) > 1e-9 else np.array([0.6, 0.8])
+        writer.write(_label(shown[name]), 11, _around(p, _free_directions(lines.get(name, []), away), span), names=p)
+    red = "#9c2b1f"
+    for label, places, near in angles:
+        writer.write(_label(label), 9, places, red, names=near)
+    for divided, mark, a, b in sorted(lengths, key=lambda length: length[0]):  # a bracket goes around the other lengths
+        label = mark["text"]
+        # A letter ("h", "\\alpha") reads best upright.
+        letter = bool(re.fullmatch(r"\$?\s*(\\[A-Za-z]+|[A-Za-z])('+|_\{?\w+\}?)?\s*\$?", label.strip()))
+        normal = np.array([a[1] - b[1], b[0] - a[0]]) / (np.linalg.norm(b - a) or 1)
+        if np.dot(normal, (a + b) / 2 - centre) < 0:
+            normal = -normal
+        sides = (normal, -normal)
+        if divided:
+            # Next to a side with a point on it, a length reads as the length of a part: the whole side gets a bracket,
+            # and where there is no room for one (a diagonal) the text says which segment it measures.
+            bracket = writer.bracket(a, b, normal, span, red)
+            if bracket:
+                a, b, sides = bracket[0], bracket[1], bracket[2:]
+            else:
+                ends = "".join(re.sub(r"_(\w+)", r"_{\1}", shown[_norm(n)]) for n in mark["points"])
+                label = f"{ends} = {label}"
+        writer.write(_label(label), 10, _along(a, b, sides, letter, span), red)
+    return _save(fig)

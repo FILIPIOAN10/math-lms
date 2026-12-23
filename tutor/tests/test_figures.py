@@ -1,6 +1,11 @@
 """Figures drawn by our code from the coordinates the model gives, and the free checks that they match the statement."""
 
+import io
+
 import numpy as np
+import pytest
+from matplotlib.path import Path
+from matplotlib.transforms import Bbox
 
 from tutor import figures
 
@@ -217,3 +222,293 @@ def test_a_power_tower_on_a_figure_is_refused_before_anything_computes_it():
     assert figures.parse("4*sqrt(3)") == 4 * figures.sympy.sqrt(3)
     assert figures.parse("x^2", allow_x=True) == figures.sympy.Symbol("x") ** 2
 
+
+# --- What is written on a drawing can be read ---
+
+
+@pytest.fixture
+def drawn(monkeypatch):
+    """Draws a figure and gives back its axes, still open, so a test can look at every line and text on it."""
+    kept, close = [], figures.plt.close
+    monkeypatch.setattr(figures.plt, "close", kept.append)
+
+    def draw(figure):
+        figures.render(figure)
+        return kept[-1].axes[0]
+
+    yield draw
+    for page in kept:
+        close(page)
+
+
+def written(ax) -> list[str]:
+    return [t.get_text() for t in ax.texts if t.get_text()]
+
+
+def ink(ax, *parts) -> np.ndarray:
+    """The pixels that these parts of the drawing make dark, with everything else hidden."""
+    for part in [*ax.lines, *ax.patches, *ax.texts]:
+        part.set_visible(any(part is p for p in parts))
+    page = io.BytesIO()
+    ax.figure.savefig(page, format="rgba", facecolor="white", bbox_inches=Bbox([[-1, -1], [6, 5]]))
+    pixels = np.frombuffer(page.getvalue(), np.uint8).reshape(-1, round(7 * ax.figure.dpi), 4)
+    return pixels[..., :3].mean(axis=2) < 150
+
+
+def unreadable(ax) -> list[str]:
+    """The texts with a letter on a line or on another text."""
+    texts = [t for t in ax.texts if t.get_text()]
+    axes = [t for t in ax.texts if not t.get_text()]  # matplotlib keeps the arrow of an axis as an empty text
+    lines = ink(ax, *ax.lines, *ax.patches, *axes)
+    letters = [ink(ax, t) for t in texts]
+    return [t.get_text() for t, mine in zip(texts, letters, strict=True)
+            if (mine & lines).any() or any((mine & other).any() for other in letters if other is not mine)]
+
+
+def L(name, x, y, z="0"):
+    return P(name, x, y, z) | {"style": "label"}
+
+
+def H(name, x, y, z="0"):
+    return P(name, x, y, z) | {"style": "helper"}
+
+
+def length(a, b, text):
+    return {"kind": "length", "points": [a, b], "text": text}
+
+
+def angle(a, v, b, text):
+    return {"kind": "angle", "points": [a, v, b], "text": text}
+
+
+def test_a_name_in_latex_is_written_as_math(drawn):
+    ax = drawn(plane([P("\\sqrt{2}", "0", "0"), L("-\\frac{3}{2}", "4", "1"), L("A \\in d", "2", "3"),
+                      H("_end", "5", "0")], [S("\\sqrt{2}", "_end")]))
+
+    assert sorted(written(ax)) == ["$-\\frac{3}{2}$", "$A \\in d$", "$\\sqrt{2}$"]
+
+
+def test_words_keep_the_spaces_that_math_mode_drops():
+    assert figures._label("AB și AC=catete") == "$AB\\text{ și }AC=\\text{catete}$"
+    assert figures._label("numere negative (\\mathbb{Z}_-)") == "$\\text{numere negative }(\\mathbb{Z}_-)$"
+    assert figures._label("AB = AC") == "$AB = AC$"
+    assert figures._label("catetă") == "$catetă$"  # one word has no space to lose
+
+
+def test_only_a_quantity_has_a_unit():
+    assert figures._label("3\\sqrt{3} cm") == "$3\\sqrt{3}$ cm"
+    assert figures._label("12cm") == "$12$ cm"
+    assert figures._label("u.m.") == "u.m."  # "unitate de măsură", not "u." metres
+    assert figures._label("l_m") == "$l_m$"
+    assert figures._label("m") == "$m$"  # a line called m
+
+
+def test_a_decimal_comma_has_no_space_after_it_and_a_pair_does():
+    assert figures._label("-0,8(4)") == "$-0{,}8(4)$"
+    assert figures._label("A(-2,18)") == "$A(-2,18)$"
+
+
+def test_labels_written_alike_are_all_drawn(drawn):
+    # "+" at the end of both axes, and the same number on each of them.
+    ax = drawn(plane([L("+", "5", "0.4"), L("+ ", "-0.4", "5"), L("1", "1", "-0.4"), L("1", "-0.4", "1"),
+                      H("_o", "0", "0"), H("_x", "5", "0"), H("_y", "0", "5")], [S("_o", "_x"), S("_o", "_y")]))
+
+    assert sorted(written(ax)) == ["$+$", "$+$", "$1$", "$1$"]
+
+
+def test_two_points_written_alike_are_two_points(drawn):
+    # A cylinder cut open shows A' at both ends; the second one is told apart by its braces only.
+    sheet = plane([P("A", "0", "0"), P("A_1", "6", "0"), P("A'", "0", "4"), P("{A'}", "6", "4")],
+                  [S("A", "A'"), S("A_1", "{A'}")],
+                  [{"kind": "right_angle", "points": ["A_1", "A", "A'"], "text": ""}])
+
+    ax = drawn(sheet)
+
+    sides = [line.get_xydata().tolist() for line in ax.lines if len(line.get_xydata()) == 2]
+    assert sides == [[[0, 0], [0, 4]], [[6, 0], [6, 4]]]
+    assert {"$A'$", "${A'}$"} <= set(written(ax))
+    assert figures.check(sheet, "")["ok"]
+
+
+def test_a_name_that_only_the_code_uses_is_never_written(drawn):
+    ax = drawn(plane([P("O", "0", "0"), L("_O_label", "1", "1"), P("_foot", "2", "0")], []))
+
+    assert written(ax) == ["$O$"]
+
+
+def test_the_length_of_a_side_with_a_point_on_it_stands_on_a_bracket(drawn):
+    # Written next to the side, "12 cm" would read as the length of DC.
+    isosceles = plane([P("A", "6", "8"), P("B", "0", "0"), P("C", "12", "0"), P("D", "6", "0")],
+                      [S("A", "B"), S("B", "C"), S("C", "A"), S("A", "D")],
+                      [length("B", "C", "12 cm"), length("A", "B", "10 cm")])
+
+    ax = drawn(isosceles)
+
+    brackets = [line.get_xydata() for line in ax.lines if len(line.get_xydata()) == 4]
+    assert len(brackets) == 1  # no point lies on AB
+    assert sorted({x for x, _ in brackets[0]}) == [0, 12] and max(y for _, y in brackets[0]) < 0
+    x, y = next(t.get_position() for t in ax.texts if t.get_text() == "$12$ cm")
+    assert x == pytest.approx(6) and y < min(y for _, y in brackets[0])
+    assert unreadable(ax) == []
+
+
+def test_the_length_of_a_diagonal_with_a_point_on_it_names_the_diagonal(drawn):
+    # Inside the figure there is no room for a bracket, and "18 cm" alone would read as the length of AO.
+    rectangle = plane([P("A", "0", "0"), P("B", "9*sqrt(3)", "0"), P("C", "9*sqrt(3)", "9"), P("D", "0", "9"),
+                       P("O", "9*sqrt(3)/2", "9/2")],
+                      [S("A", "B"), S("B", "C"), S("C", "D"), S("D", "A"), S("A", "C"), S("B", "D")],
+                      [length("A", "C", "18 cm")])
+
+    ax = drawn(rectangle)
+
+    assert "$AC = 18$ cm" in written(ax) and "$18$ cm" not in written(ax)
+    assert unreadable(ax) == []
+
+
+def test_a_graph_names_its_axes_once_and_writes_each_number_once(drawn):
+    # The figure brings its own x, y, O and the numbers it wants seen; the axes used to add them again.
+    graph = {"type": "graph", "units": True, "segments": [], "circles": [], "functions": [], "marks": [],
+             "points": [P("A", "1", "2"), L("x", "4", "-0.4"), L("y", "0.4", "3"), L("O", "0", "0"),
+                        L("1", "1", "-0.5"), L("2", "-0.5", "2")]}
+
+    ax = drawn(graph)
+
+    count = {text: written(ax).count(text) for text in ("$x$", "$y$", "$O$", "$1$", "$2$")}
+    assert count == {"$x$": 1, "$y$": 1, "$O$": 1, "$1$": 2, "$2$": 2}  # a number once on each axis
+    assert unreadable(ax) == []
+
+
+def test_a_text_that_touches_nothing_stays_at_its_usual_place(drawn):
+    ax = drawn(EQUILATERAL)
+
+    place = {t.get_text(): t.get_position() for t in ax.texts}
+    assert place["$A$"] == pytest.approx((3, 3 * 3 ** 0.5 + 0.055 * 6))  # straight above the top corner
+    assert unreadable(ax) == []
+
+
+RIGHT_TRIANGLE = plane([P("A", "0", "0"), P("B", "5*sqrt(3)", "0"), P("C", "0", "15")],
+                       [S("A", "B"), S("B", "C"), S("C", "A")],
+                       [angle("A", "C", "B", "30^\\circ"), length("A", "C", "15 cm")])
+TWO_TRIANGLES = plane([P("M", "0.9", "11"), P("N", "0", "6"), P("P", "3.9", "6"), P("A", "0.6", "3.4"),
+                       P("B", "0", "0"), P("C", "2.6", "0")],
+                      [S("M", "N"), S("N", "P"), S("P", "M"), S("A", "B"), S("B", "C"), S("C", "A")],
+                      [length("M", "P", "x cm"), length("A", "C", "y cm"), angle("P", "N", "M", "80°"),
+                       angle("N", "M", "P", "40°"), angle("C", "B", "A", "80°"), angle("B", "A", "C", "40°")])
+MANY_ARCS = plane([P("O", "0", "0"), P("A", "-24/5", "7/5"), P("B", "3", "-4"), P("C", "-3", "-4"), P("D", "4", "3"),
+                   H("_A", "-132/25", "77/50"), H("_B", "33/10", "-22/5"), H("_C", "-33/10", "-22/5"),
+                   H("_D", "22/5", "33/10")],
+                  [S("O", "A"), S("O", "B"), S("C", "D")], circles=[{"center": "O", "through": "A"}])
+MANY_ARCS["arcs"] = [{"center": "O", "start": "_A", "end": "_C", "hidden": True},
+                     {"center": "O", "start": "_B", "end": "_D", "hidden": True}]
+POINTS_ON_AXES = {"type": "graph", "units": True, "circles": [], "marks": [],
+                  "points": [P("O", "0", "0"), P("A", "2", "1"), P("B", "-4", "0"), P("C", "-2", "4"),
+                             P("E", "0", "-3"), H("_Cx", "-2", "0"), H("_Cy", "0", "4"), L("+", "0", "5")],
+                  "segments": [S("A", "B"), S("B", "C"), S("C", "A"), S("C", "_Cx", True), S("C", "_Cy", True)],
+                  "functions": [{"expr": "2*x + 8", "x_from": "-5", "x_to": "-1", "label": "G_f"}]}
+PLANES = {"type": "solid", "circles": [], "functions": [], "marks": [],
+          "points": [H("_1", "2", "2"), H("_2", "12", "2"), H("_3", "5", "5", "3"), H("_4", "15", "5", "3"),
+                     H("_5", "3.5", "3.5", "1.5"), H("_6", "13.5", "3.5", "1.5"), L("a", "8.5", "3.5", "1.5"),
+                     L("c", "7", "2"), L("\\alpha", "3", "2.2", "0.2")],
+          "segments": [S("_1", "_2"), S("_1", "_3"), S("_3", "_4"), S("_4", "_2"), S("_5", "_6")]}
+
+
+@pytest.mark.parametrize("figure", [RIGHT_TRIANGLE, TWO_TRIANGLES, MANY_ARCS, POINTS_ON_AXES, PLANES],
+                         ids=["upright side and narrow angle", "two small triangles", "arcs around a circle",
+                              "points on numbered axes", "names on their own lines"])
+def test_no_text_lies_on_a_line_or_on_another_text(drawn, figure):
+    assert unreadable(drawn(figure)) == []
+
+
+def test_where_no_place_is_free_a_text_covers_a_piece_of_a_line_never_a_dot_or_another_text(drawn):
+    # The sets of numbers as rings: the names of the numbers are wider than the ring they are in.
+    ring = plane([H("_O", "0", "0"), H("_r", "2", "0"), H("_R", "3", "0"), P("-8", "-2.2", "0"), P("-23", "0", "-2.2"),
+                  P("-0,8(4)", "1.8", "1.8"), P("-\\sqrt{23}", "-1.8", "-1.8"), P("-\\frac{12}{31}", "1.8", "-1.8"),
+                  P("7", "-0.5", "0.2"), P("14", "0.8", "0.2"), P("0", "0.2", "-0.5")], [],
+                 circles=[{"center": "_O", "through": "_r"}, {"center": "_O", "through": "_R"}])
+
+    ax = drawn(ring)
+
+    texts, dots = list(ax.texts), [line for line in ax.lines if line.get_marker() == "o"]
+    assert any(t.get_bbox_patch() for t in texts)  # or this figure is not crowded enough to test anything
+    everything = ink(ax, *ax.lines, *ax.patches, *texts)
+    assert not any((ink(ax, part) & ~everything).any() for part in dots + texts)
+    assert sum(ink(ax, t).astype(int) for t in texts).max() == 1
+
+
+def test_a_name_stands_nearer_to_its_own_point_than_to_any_other(drawn):
+    # P is the foot of the perpendicular from O on the line, right next to A, and the numbers stand under the axis.
+    graph = {"type": "graph", "units": True, "circles": [], "functions": [{"expr": "3*x+6", "x_from": "-5/2", "x_to": "1/2", "label": ""}],
+             "points": [P("A", "-2", "0"), P("B", "0", "6"), P("P", "-9/5", "3/5"), P("O", "0", "0"), L("-2", "-1.6", "-0.6")],
+             "segments": [S("O", "P")], "marks": [{"kind": "right_angle", "points": ["O", "P", "B"], "text": ""}]}
+
+    ax = drawn(graph)
+
+    dots = {"$A$": (-2, 0), "$B$": (0, 6), "$P$": (-1.8, 0.6), "$O$": (0, 0)}
+    for t in ax.texts:
+        if t.get_text() in dots:
+            assert min(dots, key=lambda name: np.hypot(*np.subtract(dots[name], t.get_position()))) == t.get_text()
+
+
+def test_numbers_that_belong_together_have_one_size(drawn):
+    ax = drawn(plane([H("_O", "0", "0"), H("_r", "1", "0"), H("_R", "4", "0"), L("0", "-0.6", "-0.2"), L("1", "-0.2", "-0.2"),
+                      L("2", "0.2", "-0.2"), L("25", "0.6", "-0.2")], [],
+                     circles=[{"center": "_O", "through": "_r"}, {"center": "_O", "through": "_R"}]))
+
+    assert len({t.get_fontsize() for t in ax.texts}) == 1
+    assert unreadable(ax) == []
+
+
+def test_the_value_of_an_angle_fits_between_its_arc_and_the_side_across(drawn):
+    small = plane([P("A", "-9", "3*sqrt(3)"), P("B", "-6", "0"), P("C", "0", "0"), P("D", "6", "6*sqrt(3)"), P("E", "12", "0")],
+                  [S("A", "B"), S("B", "E"), S("C", "A"), S("C", "D"), S("D", "E"), S("A", "D")],
+                  [angle("C", "B", "A", "120^\\circ")])
+
+    ax = drawn(small)
+
+    value = next(t for t in ax.texts if "120" in t.get_text())
+    assert Path([(-9, 3 * 3 ** 0.5), (-6, 0), (0, 0)]).contains_point(value.get_position())
+    assert unreadable(ax) == []
+
+
+def test_the_name_of_a_plane_stays_inside_it(drawn):
+    corners = [(0, 0), (8, 0), (11, 1), (3, 1)]
+    thin = plane([H(f"_{i}", str(x), str(y)) for i, (x, y) in enumerate(corners)] + [L("\\alpha", "0.7", "0.2")],
+                 [S("_0", "_1"), S("_1", "_2"), S("_2", "_3"), S("_3", "_0")])
+
+    ax = drawn(thin)
+
+    assert Path(corners).contains_point(ax.texts[0].get_position())
+    assert unreadable(ax) == []
+
+
+def test_a_label_moves_straight_away_from_the_lines_under_it(drawn):
+    # The number of a coordinate, given exactly on the axis, and the one of a unit mark, given a little too close to it.
+    ax = drawn(plane([H("_o", "0", "0"), H("_x", "6", "0"), H("_y", "0", "6"), P("M", "4", "5"), H("_Mx", "4", "0"),
+                      H("_My", "0", "5"), L("4", "4", "0"), L("5", "0", "5"), H("_t", "-0.1", "2"), H("_u", "0.1", "2"),
+                      L("2", "0.2", "2")],
+                     [S("_o", "_x"), S("_o", "_y"), S("M", "_Mx", True), S("M", "_My", True), S("_t", "_u")]))
+
+    place = {t.get_text(): t.get_position() for t in ax.texts}
+    assert place["$4$"][0] == pytest.approx(4) and place["$4$"][1] < 0
+    assert place["$5$"][1] == pytest.approx(5) and place["$5$"][0] < 0
+    assert place["$2$"][1] == pytest.approx(2) and place["$2$"][0] < 0.3
+    assert unreadable(ax) == []
+
+
+def test_a_number_line_has_its_labels_above_and_its_infinities_at_the_ends(drawn):
+    line = {"type": "numberline", "segments": [], "circles": [], "functions": [], "marks": [],
+            "points": [P("0", "0", "0"), P("2", "2", "0"), L("O", "0", "0.5"), L("-\\infty", "-oo", "0"),
+                       L("+\\infty", "oo", "0")],
+            "intervals": [{"from": "2", "to": "oo", "from_closed": True, "to_closed": False}]}
+
+    ax = drawn(line)
+
+    place = {t.get_text(): t.get_position() for t in ax.texts}
+    assert place["$0$"][1] < 0 < place["$O$"][1]
+    assert place["$-\\infty$"][0] < 0 and place["$+\\infty$"][0] > 2
+    dashed = [line.get_xdata()[0] for line in ax.lines if line.get_linestyle() == "--"]
+    assert dashed == [2]  # an interval that goes on has no end to mark
+    assert unreadable(ax) == []
+    axis, zero, letter = (np.flatnonzero(ink(ax, *(t for t in ax.texts if t.get_text() == text)).any(axis=1))
+                          for text in ("", "$0$", "$O$"))
+    assert abs((axis.mean() - letter.max()) - (zero.min() - axis.mean())) < 3  # as close above the line as below it
