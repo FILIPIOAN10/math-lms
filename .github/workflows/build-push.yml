@@ -35,12 +35,14 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest
             type=sha
-      - name: Build & push
+      # Scanned before it is published: an image with a version number (or "latest") is always one that passed. The
+      # push below only sends the layers built here, it does not build again.
+      - name: Build
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: ./backend
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          load: true
+          tags: math-lms-backend:scan
           labels: ${{ steps.meta.outputs.labels }}
           # New value per run: the "apk upgrade" layer is rebuilt, never reused stale from the gha cache.
           build-args: APK_CACHE_BUST=${{ github.run_id }}-${{ github.run_attempt }}
@@ -49,11 +51,20 @@ jobs:
       - name: Trivy image scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-backend:latest
+          image-ref: math-lms-backend:scan
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           trivyignores: .trivyignore
           exit-code: "1"
+      - name: Push
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ./backend
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: APK_CACHE_BUST=${{ github.run_id }}-${{ github.run_attempt }} # the same, so nothing is rebuilt
+          cache-from: type=gha,scope=backend
 
   frontend:
     name: Frontend image
@@ -81,12 +92,12 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest
             type=sha
-      - name: Build & push
+      - name: Build
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: ./frontend
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          load: true
+          tags: math-lms-frontend:scan
           labels: ${{ steps.meta.outputs.labels }}
           # New value per run: the "apk upgrade" layer is rebuilt, never reused stale from the gha cache.
           build-args: APK_CACHE_BUST=${{ github.run_id }}-${{ github.run_attempt }}
@@ -95,11 +106,20 @@ jobs:
       - name: Trivy image scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-frontend:latest
+          image-ref: math-lms-frontend:scan
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           trivyignores: .trivyignore
           exit-code: "1"
+      - name: Push
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ./frontend
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: APK_CACHE_BUST=${{ github.run_id }}-${{ github.run_attempt }} # the same, so nothing is rebuilt
+          cache-from: type=gha,scope=frontend
 
   tutor:
     name: Tutor image
@@ -127,12 +147,12 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest
             type=sha
-      - name: Build & push
+      - name: Build
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: ./tutor
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          load: true
+          tags: math-lms-tutor:scan
           labels: ${{ steps.meta.outputs.labels }}
           # New value per run: the "apt-get upgrade" layer is rebuilt, never reused stale from the gha cache.
           build-args: APT_CACHE_BUST=${{ github.run_id }}-${{ github.run_attempt }}
@@ -141,8 +161,17 @@ jobs:
       - name: Trivy image scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}-tutor:latest
+          image-ref: math-lms-tutor:scan
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           trivyignores: .trivyignore
           exit-code: "1"
+      - name: Push
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ./tutor
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: APT_CACHE_BUST=${{ github.run_id }}-${{ github.run_attempt }} # the same, so nothing is rebuilt
+          cache-from: type=gha,scope=tutor

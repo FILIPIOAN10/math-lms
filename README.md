@@ -239,8 +239,8 @@ GitHub Actions (`.github/workflows/`):
 | `codeql.yml` | push, PR, weekly | CodeQL static analysis |
 | `e2e-smoke.yml` | every push to `main` | the same stack as `e2e.yml`, running only sign-in, the core loop (take a test, grade it, see the grade) and the page crawl (every page, every role, computer and phone) |
 | `e2e.yml` | nightly, called by `deploy.yml`, manual | builds the images and runs the whole Selenium suite against `docker-compose.prod.yml` + Mailpit |
-| `build-push.yml` | called by `deploy.yml`, manual | builds the images and pushes them to GHCR |
-| `deploy.yml` | a `v*` tag | waits for a green CI on the commit and the whole E2E suite, then builds the backend, frontend and tutor images, pushes them to GHCR, scans them with Trivy, deploys over SSH |
+| `build-push.yml` | called by `deploy.yml`, manual | builds the images, scans them with Trivy and pushes them to GHCR |
+| `deploy.yml` | a `v*` tag | waits for a green CI on the commit and the whole E2E suite, then builds the backend, frontend and tutor images, scans them with Trivy, pushes them to GHCR, deploys over SSH |
 | `trivy-production-weekly.yml` | weekly | scans the images running in production |
 | `restore-test.yml` | monthly | restores the latest encrypted off-server backup to prove it works |
 
@@ -249,9 +249,8 @@ Alertmanager, Grafana) behind a TLS proxy. Secrets live in `.env.prod` on the se
 secrets, uploads can live in S3, and backups are encrypted with age and copied to S3-compatible storage off the
 server. [`docs/DEPLOY.md`](docs/DEPLOY.md) covers server setup, secrets, backups and rollback (`deploy/`).
 
-The app ran on AWS EC2 until December 2026 (last release `v0.30.11`). It is moving to a cheaper VPS:
-[`docs/MIGRARE-CONTABO.md`](docs/MIGRARE-CONTABO.md) has the steps (and
-[`docs/MIGRARE-DIGITALOCEAN.md`](docs/MIGRARE-DIGITALOCEAN.md) the DigitalOcean variant).
+The app ran on AWS EC2 until December 2026 (last release `v0.30.11`). It is moving to a cheaper VPS (Contabo); the
+step-by-step guide has the server's own details, so it is kept out of this repository.
 
 ---
 
