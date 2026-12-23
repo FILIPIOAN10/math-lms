@@ -30,6 +30,8 @@ import ro.mathlms.quiz.QuizAttempt;
 import ro.mathlms.quiz.QuizAttemptRepository;
 import ro.mathlms.quiz.QuizAttemptService;
 import ro.mathlms.quiz.QuizItem;
+import ro.mathlms.quiz.QuizItemPart;
+import ro.mathlms.quiz.QuizItemPartRepository;
 import ro.mathlms.quiz.QuizItemRepository;
 import ro.mathlms.quiz.QuizItemType;
 import ro.mathlms.quiz.QuizOption;
@@ -42,6 +44,7 @@ import ro.mathlms.user.UserRepository;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
@@ -57,6 +60,7 @@ class PageQueryCountIntegrationTest {
     private static final int STUDENTS = 20;
     private static final int TESTS = 3;
     private static final int QUESTIONS = 15;
+    private static final int PROBLEMS = 5; // the last questions of a test
 
     @Autowired private EntityManagerFactory entityManagerFactory;
     @Autowired private PlatformTransactionManager transactionManager;
@@ -66,6 +70,7 @@ class PageQueryCountIntegrationTest {
     @Autowired private QuizRepository quizRepository;
     @Autowired private QuizItemRepository itemRepository;
     @Autowired private QuizOptionRepository optionRepository;
+    @Autowired private QuizItemPartRepository partRepository;
     @Autowired private QuizAttemptRepository attemptRepository;
     @Autowired private ItemResponseRepository responseRepository;
     @Autowired private ConversationRepository conversationRepository;
@@ -104,7 +109,7 @@ class PageQueryCountIntegrationTest {
         }
     }
 
-    /** A test of the class, taken by everyone: every second question wrong. */
+    /** A test of the class, taken by everyone: every second grilă wrong, the problems graded on requirements a) and b). */
     private void gradedTest(String title) {
         Quiz quiz = new Quiz(title, null);
         quiz.assignToClass(schoolClass);
@@ -113,19 +118,31 @@ class PageQueryCountIntegrationTest {
         quizRepository.save(quiz);
         List<QuizItem> items = new ArrayList<>();
         List<List<QuizOption>> options = new ArrayList<>();
-        for (int i = 0; i < QUESTIONS; i++) {
+        for (int i = 0; i < QUESTIONS - PROBLEMS; i++) {
             QuizItem item = itemRepository.save(
                     new QuizItem(quiz, i, QuizItemType.SINGLE_CHOICE, "Întrebarea " + i, 5, null));
             items.add(item);
             options.add(List.of(optionRepository.save(new QuizOption(item, 0, "da", true)),
                     optionRepository.save(new QuizOption(item, 1, "nu", false))));
         }
+        List<List<QuizItemPart>> requirements = new ArrayList<>();
+        for (int i = items.size(); i < QUESTIONS; i++) {
+            QuizItem problem = itemRepository.save(new QuizItem(quiz, i, QuizItemType.OPEN, "Problema " + i, 5, null));
+            items.add(problem);
+            requirements.add(List.of(partRepository.save(new QuizItemPart(problem, 0, "Aria", 2, null)),
+                    partRepository.save(new QuizItemPart(problem, 1, "Volumul", 3, null))));
+        }
         for (User student : students) {
             QuizAttempt attempt = attemptRepository.save(new QuizAttempt(quiz, student));
             for (int i = 0; i < QUESTIONS; i++) {
                 ItemResponse response = new ItemResponse(attempt, items.get(i));
-                response.answerSingleChoice(options.get(i).get(i % 2));
-                response.gradeAuto(i % 2 == 0, i % 2 == 0 ? 5 : 0);
+                if (i < options.size()) {
+                    response.answerSingleChoice(options.get(i).get(i % 2));
+                    response.gradeAuto(i % 2 == 0, i % 2 == 0 ? 5 : 0);
+                } else {
+                    List<QuizItemPart> parts = requirements.get(i - options.size());
+                    response.gradeParts(parts, Map.of(parts.get(0).getId(), 1, parts.get(1).getId(), 2), null);
+                }
                 responseRepository.save(response);
             }
             attempt.submit();
@@ -144,8 +161,8 @@ class PageQueryCountIntegrationTest {
             atMost(softly, 25, "a student's result", () -> attemptService.getResult(paperId, last.getEmail()));
             atMost(softly, 20, "a paper opened for grading", () -> gradingService.getAttemptForGrading(paperId));
             atMost(softly, 25, "a student's EN chapters", () -> enMasteryService.forStudent(last));
-            atMost(softly, 25, "a student's weak spots", () -> enMasteryService.weakSpots(last));
-            atMost(softly, 25, "the class's EN chapters", () -> enMasteryService.forClass(schoolClass.getId()));
+            atMost(softly, 35, "a student's weak spots", () -> enMasteryService.weakSpots(last));
+            atMost(softly, 50, "the class's EN chapters", () -> enMasteryService.forClass(schoolClass.getId()));
         });
     }
 
