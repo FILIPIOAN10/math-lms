@@ -318,7 +318,7 @@ public class LiveSessionService {
         return scope.keepOwnedClasses(jdbc.query("""
                 select s.id, q.title, s.school_class_id, c.name, s.started_at
                   from live_sessions s join school_classes c on c.id = s.school_class_id join quizzes q on q.id = s.quiz_id
-                 where s.teacher_id = :teacher and s.ended_at is null and s.started_at > :since
+                 where s.teacher_id = :teacher and s.ended_at is null and s.started_at > :since and c.archived_at is null
                  order by s.started_at desc
                 """, new MapSqlParameterSource("teacher", scope.currentUserId()).addValue("since", oldestRunning()),
                 (rs, n) -> new RunningDto(rs.getLong("id"), rs.getString("title"), rs.getLong("school_class_id"),
@@ -642,7 +642,7 @@ public class LiveSessionService {
         }
         Session session = session(id).orElseThrow(LiveSessionService::notFound);
         if (session.endedAt() != null
-                || !enrollmentRepository.existsByStudentIdAndSchoolClassId(student.getId(), session.classId())) {
+                || !enrollmentRepository.attends(student.getId(), session.classId())) {
             throw notFound();
         }
         Long added = redis.opsForSet().add(joinedKey(id), student.getId().toString());

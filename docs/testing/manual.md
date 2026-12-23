@@ -1516,3 +1516,28 @@ QR și la importul din poze.
 
 **Teste automate:** `photoCheck.test.ts`, `useQuizPhotos.test.ts`, `ResponsePhotos.test.tsx`, `TakeQuizPage.test.tsx`; backend:
 `ResponsePhotosIntegrationTest`, `QuizAttemptServiceTest`.
+
+### 86. An școlar nou și arhiva de clase — ca profesor, apoi ca elev
+La sfârșitul anului clasa veche intră în arhivă, cu note cu tot, iar clasa nouă pornește cu aceiași elevi și cu catalogul
+gol. În arhivă clasa primește lângă nume anul școlar („8A (2026–2027)”; în septembrie și octombrie, anul care tocmai s-a
+încheiat), ca „8A” să poată fi folosit din nou. Elevii și părinții nu mai văd clasa arhivată, dar rezultatele elevilor rămân
+ale lor. Cărțile și temele nu trec la clasa nouă, iar testele se copiază din **Teste**.
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Profesor → **Clase** → sub listă, **An școlar nou** | Un rând de fiecare clasă: 5A „trec în clasa… 6A”, a 8-a și a 12-a „au terminat”, un nume fără clasă („Olimpici”) „rămân în ea”. Jos scrie câte intră în arhivă și câte se deschid |
+| 2 | Șterge numele clasei noi | **Începe anul nou** nu se poate apăsa până nu scrii un nume |
+| 3 | Dă clasei noi numele altei clase, care rămâne → **Începe anul nou** | „Există deja o clasă cu numele … Nu s-a schimbat nimic.”, iar lista e la fel ca înainte |
+| 4 | **Începe anul nou** cu nume bune | „Anul școlar nou a început: …”. Clasa 6A are aceiași elevi și coprofesori și nicio notă; sub listă apare **Arhivă** |
+| 5 | **Arhivă** → **Deschide** la „5A (2026–2027)” | Catalogul clasei vechi, doar de citit. **Descarcă notele** pornește de la „Toate notele” și are semestrele acelui an |
+| 6 | Elev din fosta 5A | Vede 6A; clasa veche, temele, testele și anunțurile ei nu mai apar, dar lucrările deja date sunt tot la rezultatele lui |
+| 7 | Elev care începuse un test înainte de arhivare | Îl poate termina și preda, iar profesorul îl corectează |
+| 8 | Profesor → **Teste** | Testele clasei vechi nu apar; jos, „Testele claselor din arhivă (n) nu apar aici.” cu **Arată-le** |
+| 9 | La un test din arhivă → **Copiază** | Copia e a clasei de anul acesta cu același nume. Dacă nu există una, testul copiat cere altă clasă: **Alege clasa** |
+| 10 | **Clase** → ⋯ la o clasă → **Arhivează** | O întrebare, apoi „Clasa „…” e în arhivă.” cu **Anulează**, care o aduce înapoi |
+| 11 | **Arhivă** → ⋯ → **Scoate din arhivă** | Clasa revine cu teme, teste și numele ei; dacă numele e luat între timp, rămâne cu anul lângă el |
+| 12 | Coprofesor cu „Doar corectare” | Clasa nu are **Arhivează** și nu apare în **An școlar nou**; în arhivă o poate deschide și citi |
+
+**Teste automate:** `schoolYear.test.ts`, `AdminContentPage.test.tsx`, `AdminClassPage.test.tsx`, `AdminQuizzesPage.test.tsx`,
+`GradebookExportDialog.test.tsx`; backend: `ClassArchiveIntegrationTest`, `SchoolYearTest`, `OwnershipTest`,
+`QuizAdminServiceTest`.

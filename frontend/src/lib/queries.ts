@@ -20,6 +20,7 @@ import {
   getAutoProposals,
   getChildMistakeSummary,
   getClassAnnouncements,
+  getClassGradebook,
   getClassTutorQuestions,
   getEarlierQuestions,
   getEnExamDate,
@@ -100,6 +101,7 @@ import {
   listAdminInvites,
   listNotifications,
   listAiImports,
+  listArchivedClasses,
   listAssignments,
   listAttemptsForGrading,
   listBooks,
@@ -185,6 +187,11 @@ export const useClasses = (enabled = true) =>
   useQuery({ queryKey: queryKeys.classes.list(), queryFn: () => listClasses(), enabled }, useAppQueryClient())
 export const useClassSummaries = () =>
   useQuery({ queryKey: queryKeys.classes.summaries(), queryFn: () => listClassSummaries() }, useAppQueryClient())
+/** The classes in the archive: apart from the list above, so nothing is given to one of them by mistake. */
+export const useArchivedClasses = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.classes.archived(), queryFn: () => listArchivedClasses(), enabled }, useAppQueryClient())
+export const useClassGradebook = (classId: number) =>
+  useQuery({ queryKey: queryKeys.classes.gradebook(classId), queryFn: () => getClassGradebook(classId) }, useAppQueryClient())
 export const useChapterOptions = () =>
   useQuery({ queryKey: queryKeys.chapters.options(), queryFn: () => listChapterOptions() }, useAppQueryClient())
 /** The EN chapters; `load` lets a test hand in its own answer. */

@@ -141,6 +141,8 @@ export function AdminQuizzesPage() {
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [classFilter, setClassFilter] = useState('')
+  // The tests of the classes in the archive wait behind a click: with them the list would only grow, year after year.
+  const [showArchived, setShowArchived] = useState(false)
   // The numbers on each row; a row simply shows none if they could not be loaded.
   const [printing, setPrinting] = useState<{ id: number; title: string; schoolClassId: number | null } | null>(null)
   // 7.5: which of the tests are shared with the school, and the colleagues' shared tests
@@ -189,9 +191,11 @@ export function AdminQuizzesPage() {
       .map(({ label }) => label)
     : []
   const filtering = query.trim() !== '' || statusFilter !== '' || classFilter !== ''
-  const classNames = [...new Set(quizzes.map((q) => q.schoolClassName).filter((n): n is string => n !== null))]
+  const archivedCount = quizzes.filter((q) => q.classArchived).length
+  const listed = showArchived ? quizzes : quizzes.filter((q) => !q.classArchived)
+  const classNames = [...new Set(listed.map((q) => q.schoolClassName).filter((n): n is string => n !== null))]
     .sort((a, b) => a.localeCompare(b, 'ro', { numeric: true }))
-  const visibleQuizzes = quizzes.filter((q) =>
+  const visibleQuizzes = listed.filter((q) =>
     matchesQuery(query, q.title, q.schoolClassName, q.description)
     && (statusFilter === '' || q.status === statusFilter)
     && (classFilter === '' || q.schoolClassName === classFilter))
@@ -251,6 +255,8 @@ export function AdminQuizzesPage() {
   }
   // A question of a class quiz may only use that class's chapters.
   const quizClassId = quiz ? quizzes.find((q) => q.id === quiz.id)?.schoolClassId ?? null : null
+  // The open test, when its class is in the archive: it needs another class (or a copy) before anyone gets it.
+  const ofArchive = quiz ? quizzes.find((q) => q.id === quiz.id && q.classArchived) ?? null : null
   const chaptersForQuiz = quizClassId === null ? chapters : chapters.filter((c) => c.schoolClassId === quizClassId)
   /** Asks the server for the test again; throws its refusal, like any save. */
   const reloadQuiz = (id: number) => client.fetchQuery({ ...quizQuery(id), staleTime: 0 }).then(() => undefined)
@@ -453,7 +459,7 @@ export function AdminQuizzesPage() {
                 }
                 actions={
                   <>
-                    {quiz.status !== 'PUBLISHED' && (
+                    {quiz.status !== 'PUBLISHED' && !ofArchive && (
                       <Button size="sm" variant="outline"
                               onClick={() => setPublishing({ id: quiz.id, title: quiz.title, classId: quizClassId })}
                               disabled={quiz.items.length === 0}
@@ -488,7 +494,21 @@ export function AdminQuizzesPage() {
 
               {notice && <PublishedNotice notice={notice} onClose={() => setNotice(null)} />}
               {quiz.items.length > 1 && <ShuffleSwitches key={quiz.id} quizId={quiz.id} />}
-              {quiz.taken && (
+              {ofArchive && (
+                <div data-testid="quiz-archived"
+                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+                  <p className="min-w-0 flex-1 basis-56">
+                    Testul e al clasei „{ofArchive.schoolClassName}”, care e în arhivă.{' '}
+                    {quiz.taken
+                      ? 'Elevii l-au dat deja, așa că îi mai poți corecta doar textele. Ca să-l dai altei clase, copiază-l.'
+                      : 'Ca să-l dai, alege-i altă clasă.'}
+                  </p>
+                  {quiz.taken
+                    ? <Button size="sm" onClick={() => void duplicate(quiz)}>Copiază și editează</Button>
+                    : <Button size="sm" onClick={() => setDialog({ kind: 'quiz', quiz: ofArchive })}>Alege clasa</Button>}
+                </div>
+              )}
+              {quiz.taken && !ofArchive && (
                 <div data-testid="quiz-taken"
                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
                   <p className="min-w-0 flex-1 basis-56">
@@ -559,8 +579,8 @@ export function AdminQuizzesPage() {
             {listError && <ErrorState message={listError} />}
             {error && <p className="text-sm text-destructive">{error}</p>}
             {loading && <ListCard label="Teste" loading />}
-            {!loading && !listError && quizzes.length === 0 && <EmptyState text={EMPTY.teacher.noQuizzes} />}
-            {quizzes.length >= FILTER_FROM && (
+            {!loading && !listError && listed.length === 0 && <EmptyState text={EMPTY.teacher.noQuizzes} />}
+            {listed.length >= FILTER_FROM && (
               <FilterBar
                 label="Caută test sau clasă"
                 search={query}
@@ -568,7 +588,7 @@ export function AdminQuizzesPage() {
                 active={filtering}
                 onClear={clearFilters}
                 shown={visibleQuizzes.length}
-                total={quizzes.length}
+                total={listed.length}
               >
                 <FilterSelect
                   label="Stare"
@@ -586,7 +606,7 @@ export function AdminQuizzesPage() {
                 )}
               </FilterBar>
             )}
-            {quizzes.length > 0 && visibleQuizzes.length === 0 && <NoMatches onClear={clearFilters} />}
+            {listed.length > 0 && visibleQuizzes.length === 0 && <NoMatches onClear={clearFilters} />}
             {visibleQuizzes.length > 0 && (
               <div className="flex min-h-9 flex-wrap items-center gap-3 px-4 text-sm">
                 <label className="flex items-center gap-2">
@@ -623,6 +643,7 @@ export function AdminQuizzesPage() {
                     )
                   }
                   const q = entry.quiz
+                  const taken = (summaries[q.id]?.papers ?? 0) > 0
                   return (
                     <ListRow key={q.id} data-testid="quiz-row">
                       <input
@@ -651,6 +672,7 @@ export function AdminQuizzesPage() {
                         </p>
                         <p className="truncate text-xs text-muted-foreground" data-testid="quiz-audience">
                           {q.schoolClassName ? `Clasa: ${q.schoolClassName}` : 'Toți elevii'}
+                          {q.classArchived && ' · în arhivă'}
                           {q.timeLimitMinutes !== null && ` · ⏱ ${q.timeLimitMinutes} min`}
                           {` · ${attemptsLabel(q.maxAttempts)}`}
                           {q.practiceAllowed && ' · exersare permisă'}
@@ -659,7 +681,7 @@ export function AdminQuizzesPage() {
                         {summaries[q.id] && <QuizRowNumbers summary={summaries[q.id]} />}
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
-                        {(q.status === 'PUBLISHED' || (summaries[q.id]?.papers ?? 0) > 0) && (
+                        {(q.status === 'PUBLISHED' || taken) && (
                           <Link
                             to={`/admin/quizzes/${q.id}/stats`}
                             data-testid="quiz-stats"
@@ -668,7 +690,12 @@ export function AdminQuizzesPage() {
                             Statistici
                           </Link>
                         )}
-                        {q.status === 'PUBLISHED' ? (
+                        {q.classArchived ? (
+                          // nobody is left to give it to: one that was used is copied, a draft gets another class
+                          q.status === 'PUBLISHED' || taken
+                            ? <Button size="sm" variant="outline" onClick={() => void duplicate(q)}>Copiază</Button>
+                            : <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'quiz', quiz: q })}>Alege clasa</Button>
+                        ) : q.status === 'PUBLISHED' ? (
                           <Link to={`/admin/assignments?quizId=${q.id}`} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
                             Dă ca temă
                           </Link>
@@ -683,9 +710,11 @@ export function AdminQuizzesPage() {
                             { label: 'Editează detaliile', onClick: () => setDialog({ kind: 'quiz', quiz: q }) },
                             { label: 'Copiază', onClick: () => void duplicate(q) },
                             { label: 'Salvează ca șablon', onClick: () => void keepAsTemplate(q) },
-                            { label: 'Tipărește', onClick: () => setPrinting({ id: q.id, title: q.title, schoolClassId: q.schoolClassId }) },
+                            ...(q.classArchived ? []
+                              : [{ label: 'Tipărește', onClick: () => setPrinting({ id: q.id, title: q.title, schoolClassId: q.schoolClassId }) }]),
                             { label: sharedIds.has(q.id) ? 'Nu mai partaja cu școala' : 'Partajează cu școala', onClick: () => void toggleSharing(q) },
-                            { label: 'Pornește la clasă', onClick: () => setGoingLive({ id: q.id, title: q.title, schoolClassId: q.schoolClassId }) },
+                            ...(q.classArchived ? []
+                              : [{ label: 'Pornește la clasă', onClick: () => setGoingLive({ id: q.id, title: q.title, schoolClassId: q.schoolClassId }) }]),
                             ...(q.status === 'PUBLISHED' ? [{ label: 'Depublică', onClick: () => void unpublish(q) }] : []),
                             { label: 'Șterge', onClick: () => void removeQuiz(q), destructive: true },
                           ]}
@@ -695,6 +724,15 @@ export function AdminQuizzesPage() {
                   )
                 })}
               </ListCard>
+            )}
+            {!loading && archivedCount > 0 && (
+              <p data-testid="archived-tests" className="flex flex-wrap items-center gap-x-2 px-4 text-sm text-muted-foreground">
+                {showArchived ? `Lista are și testele claselor din arhivă (${archivedCount}).`
+                  : `Testele claselor din arhivă (${archivedCount}) nu apar aici.`}
+                <Button size="sm" variant="ghost" onClick={() => { setShowArchived(!showArchived); setClassFilter('') }}>
+                  {showArchived ? 'Ascunde-le' : 'Arată-le'}
+                </Button>
+              </p>
             )}
           </>
         )}
@@ -745,12 +783,14 @@ export function AdminQuizzesPage() {
           initialPracticeAllowed={dialog.quiz?.practiceAllowed ?? false}
           initialMaxAttempts={dialog.quiz ? dialog.quiz.maxAttempts : ATTEMPT_CHOICES[0]}
           initialChapterId={dialog.quiz?.chapterId ?? null}
+          archivedClassName={dialog.quiz?.classArchived ? dialog.quiz.schoolClassName : null}
           classes={classes}
           chapters={chapters}
           onSubmit={async (input) => {
             if (dialog.quiz) {
               await updateQuiz(dialog.quiz.id, input)
               await reloadList()
+              if (quiz && quiz.id === dialog.quiz.id) await reloadQuiz(quiz.id)
             } else {
               const created = await createQuiz(input)
               await reloadList()

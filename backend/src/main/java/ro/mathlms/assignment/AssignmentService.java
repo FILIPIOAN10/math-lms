@@ -13,6 +13,7 @@ import ro.mathlms.audit.AuditLog;
 import ro.mathlms.notification.NotificationService;
 import ro.mathlms.notification.NotificationType;
 import ro.mathlms.audit.AuditText;
+import ro.mathlms.content.ClassArchiveException;
 import ro.mathlms.content.Enrollment;
 import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.content.SchoolClass;
@@ -143,6 +144,9 @@ public class AssignmentService {
         Quiz quiz = quizRepository.findById(quizId).orElseThrow(() -> new QuizNotFoundException("Quiz", quizId));
         SchoolClass schoolClass = schoolClassRepository.findById(schoolClassId)
                 .orElseThrow(() -> new QuizNotFoundException("SchoolClass", schoolClassId));
+        if (schoolClass.isArchived()) {
+            throw ClassArchiveException.readOnly(schoolClass.getName());
+        }
         if (quiz.getStatus() != QuizStatus.PUBLISHED) {
             throw new InvalidAssignmentException("Doar un test publicat poate fi dat ca temă");
         }
@@ -529,8 +533,7 @@ public class AssignmentService {
         }
         User student = override.getStudent();
         boolean given = !student.isErased() && assignment.isFor(student.getId())
-                && enrollmentRepository.existsByStudentIdAndSchoolClassId(student.getId(),
-                assignment.getSchoolClass().getId());
+                && enrollmentRepository.attends(student.getId(), assignment.getSchoolClass().getId());
         if (given && !AssignmentProgress.of(assignment, attemptRepository.findForAssignment(
                 assignment.getQuiz().getId(), List.of(student.getId()), assignment.opensAt())).isDone()) {
             publishReminder(assignment, student, override.getDueAt(), emailReminders);

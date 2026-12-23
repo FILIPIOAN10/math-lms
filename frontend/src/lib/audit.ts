@@ -15,6 +15,8 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   CLASS_CREATED: 'Clasă creată',
   CLASS_UPDATED: 'Clasă modificată',
   CLASS_DELETED: 'Clasă ștearsă',
+  CLASS_ARCHIVED: 'Clasă arhivată',
+  CLASS_RESTORED: 'Clasă scoasă din arhivă',
   BOOK_CREATED: 'Carte adăugată',
   BOOK_UPDATED: 'Carte modificată',
   BOOK_DELETED: 'Carte ștearsă',

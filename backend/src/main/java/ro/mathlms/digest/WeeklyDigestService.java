@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.notification.NotificationService;
 import ro.mathlms.notification.NotificationType;
 import ro.mathlms.outbox.OutboxEventPublisher;
@@ -39,12 +40,14 @@ public class WeeklyDigestService {
     private final Clock clock;
     private final boolean emails;
     private final UserRepository userRepository;
+    private final EnrollmentRepository enrollments;
 
     public WeeklyDigestService(NamedParameterJdbcTemplate jdbc, WeeklyDigestBuilder builder,
                                NotificationService notifications, OutboxEventPublisher outbox, ObjectMapper json,
                                Clock clock, @Value("${app.notifications.weekly-digest.enabled:false}") boolean emails,
-                               UserRepository userRepository) {
+                               UserRepository userRepository, EnrollmentRepository enrollments) {
         this.userRepository = userRepository;
+        this.enrollments = enrollments;
         this.jdbc = jdbc;
         this.builder = builder;
         this.notifications = notifications;
@@ -60,7 +63,10 @@ public class WeeklyDigestService {
         return today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(1);
     }
 
-    /** Builds, keeps and announces one student's week; false when it was done already. */
+    /**
+     * Builds, keeps and announces one student's week; false when it was done already, or when there is nothing to say
+     * about a student who left: every class of theirs in the archive and nothing worked on that week.
+     */
     @Transactional
     public boolean publish(User detached, LocalDate weekStart) {
         // Read again in this transaction: the job's list was loaded outside it, and the parent link is lazy.
@@ -69,6 +75,9 @@ public class WeeklyDigestService {
             return false;
         }
         WeeklyDigestDto digest = builder.build(student, weekStart);
+        if (digest.quiet() && enrollments.hasOnlyArchivedClasses(student.getId())) {
+            return false;
+        }
         int kept = jdbc.update("""
                 INSERT INTO weekly_digests (student_id, week_start, payload) VALUES (:s, :w, CAST(:p AS jsonb))
                 ON CONFLICT (student_id, week_start) DO NOTHING

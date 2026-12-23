@@ -87,8 +87,8 @@ class SchoolClassControllerTest {
 
     @Test
     void summariesPassTheServiceRowsThrough() {
-        when(service.summaries()).thenReturn(List.of(new ClassSummaryDto(3L, 24, 5, 7.42)));
+        when(service.summaries()).thenReturn(List.of(new ClassSummaryDto(3L, 24, 5, 7.42, true)));
 
-        assertThat(controller.summaries()).containsExactly(new ClassSummaryDto(3L, 24, 5, 7.42));
+        assertThat(controller.summaries()).containsExactly(new ClassSummaryDto(3L, 24, 5, 7.42, true));
     }
 }

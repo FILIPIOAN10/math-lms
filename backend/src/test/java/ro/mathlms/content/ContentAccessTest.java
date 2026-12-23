@@ -46,7 +46,7 @@ class ContentAccessTest {
 
     private void anaIsEnrolledIn(long classId, boolean enrolled) {
         when(userRepository.findByEmail("ana@scoala.ro")).thenReturn(Optional.of(ana));
-        when(enrollmentRepository.existsByStudentIdAndSchoolClassId(7L, classId)).thenReturn(enrolled);
+        when(enrollmentRepository.attends(7L, classId)).thenReturn(enrolled);
     }
 
     // --- class ---
@@ -79,7 +79,7 @@ class ContentAccessTest {
 
     private void aChildOfMariaIsEnrolledIn(long classId, boolean enrolled) {
         when(userRepository.findByEmail("maria@scoala.ro")).thenReturn(Optional.of(maria));
-        when(enrollmentRepository.existsByStudentParentIdAndSchoolClassId(3L, classId)).thenReturn(enrolled);
+        when(enrollmentRepository.childAttends(3L, classId)).thenReturn(enrolled);
     }
 
     @Test

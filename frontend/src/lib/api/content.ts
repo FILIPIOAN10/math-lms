@@ -10,6 +10,8 @@ export interface SchoolClass {
   description: string | null
   /** Who owns the class (a TEACHER sees only theirs); null = only admins see it. */
   teacherId: number | null
+  /** When it went in the archive; null = a class of this school year. */
+  archivedAt?: string | null
 }
 
 export interface Book {
@@ -73,12 +75,16 @@ export async function updateClass(id: number, name: string, description: string 
   return response.json()
 }
 
-/** The numbers on a class card; `average` is the mean 1–10 grade of its graded tests, null until one is graded. */
+/**
+ * The numbers on a class card; `average` is the mean 1–10 grade of its graded tests, null until one is graded.
+ * `managed`: false for a co-teacher who only grades there (lib/school managesClass).
+ */
 export interface ClassSummary {
   classId: number
   students: number
   quizzes: number
   average: number | null
+  managed: boolean
 }
 
 /** Staff: students, tests and mean grade of every class they see. */
@@ -104,6 +110,38 @@ export async function deleteClass(id: number, withContents = false, stopOpenAtte
 export function classContents(error: unknown): { books: number; quizzes: number } | null {
   if (!(error instanceof ApiError) || !error.headers?.has('X-Class-Books')) return null
   return { books: Number(error.headers.get('X-Class-Books')), quizzes: Number(error.headers.get('X-Class-Quizzes') ?? 0) }
+}
+
+// --- The archive and the new school year ---
+
+/** Staff: the classes in the archive, the last one put away first. Their teachers read the grades, nobody changes them. */
+export async function listArchivedClasses(): Promise<SchoolClass[]> {
+  const response = await apiFetch('/admin/classes/archived')
+  return response.json()
+}
+
+/** Out of its students' sight, with its grades kept; the school year is added to its name, so another class can take it. */
+export async function archiveClass(id: number): Promise<SchoolClass> {
+  const response = await postJson(`/admin/classes/${id}/archive`, {})
+  return response.json()
+}
+
+/** Out of the archive, as it was; with its old name, unless another class has it by now. */
+export async function restoreClass(id: number): Promise<SchoolClass> {
+  const response = await postJson(`/admin/classes/${id}/restore`, {})
+  return response.json()
+}
+
+/** A class that ends with the school year; `nextName` = the new class its students go to, null = none (they finished). */
+export interface ClassMove {
+  classId: number
+  nextName: string | null
+}
+
+/** „An școlar nou”, all or nothing: every class named here goes in the archive. Answers the new classes. */
+export async function startSchoolYear(classes: ClassMove[]): Promise<SchoolClass[]> {
+  const response = await postJson('/admin/classes/school-year', { classes })
+  return response.json()
 }
 
 export async function createBook(classId: number, title: string, description: string | null): Promise<Book> {

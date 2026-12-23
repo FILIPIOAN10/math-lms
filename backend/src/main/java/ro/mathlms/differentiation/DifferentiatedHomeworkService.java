@@ -445,6 +445,7 @@ public class DifferentiatedHomeworkService {
         Long me = scope.currentUserId();
         return jdbc.query("""
                 select h.id, h.title, h.school_class_id, c.name as class_name, h.due_at,
+                       c.archived_at is not null as class_archived,
                        count(q.student_id) as students,
                        count(q.student_id) filter (where exists (
                            select 1 from quiz_attempts a where a.quiz_id = q.quiz_id and a.student_id = q.student_id
@@ -457,13 +458,13 @@ public class DifferentiatedHomeworkService {
                   join school_classes c on c.id = h.school_class_id
                   left join assignment_student_quizzes q on q.homework_id = h.id
                  where :everyone or c.teacher_id = :me
-                 group by h.id, c.name
+                 group by h.id, c.id
                  order by h.created_at desc, h.id desc
                 """, new MapSqlParameterSource("everyone", everyone).addValue("me", me == null ? -1L : me),
                 (rs, n) -> new HomeworkDto(rs.getLong("id"), rs.getString("title"), rs.getLong("school_class_id"),
                         rs.getString("class_name"), rs.getTimestamp("due_at").toInstant(), rs.getInt("students"),
                         rs.getInt("handed_in"), List.of((Long[]) rs.getArray("assignment_ids").getArray()),
-                        List.of((Long[]) rs.getArray("quiz_ids").getArray())));
+                        List.of((Long[]) rs.getArray("quiz_ids").getArray()), rs.getBoolean("class_archived")));
     }
 
     /**

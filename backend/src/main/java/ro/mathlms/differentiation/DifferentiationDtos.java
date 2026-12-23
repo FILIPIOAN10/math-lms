@@ -53,10 +53,11 @@ public final class DifferentiationDtos {
 
     /**
      * A differentiated homework in the teacher's homework list: its per-student homeworks ({@code assignmentIds}) and
-     * tests ({@code quizIds}) are folded into it, on the Teme and the Teste lists and the teacher's home.
+     * tests ({@code quizIds}) are folded into it, on the Teme and the Teste lists and the teacher's home. One of a class
+     * in the archive ({@code classArchived}) only folds its tests: Teme leaves it out.
      */
     public record HomeworkDto(Long id, String title, Long classId, String className, Instant dueAt, int students,
-                              int handedIn, List<Long> assignmentIds, List<Long> quizIds) {
+                              int handedIn, List<Long> assignmentIds, List<Long> quizIds, boolean classArchived) {
     }
 
     /** One student's result on their own set. */

@@ -14,6 +14,7 @@ import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 
+import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -118,8 +119,8 @@ class EnrollmentRepositoryTest {
 
         assertThat(enrollmentRepository.findClassesOfChildrenOf(maria.getId()))
                 .extracting(SchoolClass::getName).containsExactly("Clasa a 10-a", "Clasa a 9-a");
-        assertThat(enrollmentRepository.existsByStudentParentIdAndSchoolClassId(maria.getId(), ninth.getId())).isTrue();
-        assertThat(enrollmentRepository.existsByStudentParentIdAndSchoolClassId(maria.getId(), eighth.getId())).isFalse();
+        assertThat(enrollmentRepository.childAttends(maria.getId(), ninth.getId())).isTrue();
+        assertThat(enrollmentRepository.childAttends(maria.getId(), eighth.getId())).isFalse();
     }
 
     @Test
@@ -130,5 +131,48 @@ class EnrollmentRepositoryTest {
 
         assertThat(enrollmentRepository
                 .existsByStudentIdAndSchoolClassId(ana.getId(), ninth.getId())).isTrue();
+        assertThat(enrollmentRepository.attends(ana.getId(), ninth.getId())).isTrue();
+    }
+
+    /** What a student and a parent may see is asked with these; the class's own list keeps everybody. */
+    @Test
+    void nobodyAttendsAClassInTheArchiveButItsListStays() {
+        SchoolClass last = schoolClassRepository.save(new SchoolClass("7A", null));
+        SchoolClass now = schoolClassRepository.save(new SchoolClass("8A", null));
+        User teacher = userRepository.save(new User("prof@scoala.ro", "Prof", Role.TEACHER));
+        last.assignTeacher(teacher.getId());
+        User maria = userRepository.save(new User("maria@scoala.ro", "Maria", Role.PARENT));
+        User ana = student("ana@scoala.ro");
+        User dan = student("dan@scoala.ro");
+        ana.linkParent(maria);
+        enrollmentRepository.save(new Enrollment(ana, last));
+        enrollmentRepository.save(new Enrollment(ana, now));
+        enrollmentRepository.save(new Enrollment(dan, last));
+        assertThat(enrollmentRepository.studentHasTeacher(ana.getId(), teacher.getId())).isTrue();
+        assertThat(enrollmentRepository.hasOnlyArchivedClasses(dan.getId())).isFalse();
+
+        last.archive("7A (2025–2026)", Instant.parse("2026-06-20T09:00:00Z"));
+        schoolClassRepository.flush();
+
+        assertThat(enrollmentRepository.attends(ana.getId(), last.getId())).isFalse();
+        assertThat(enrollmentRepository.attends(ana.getId(), now.getId())).isTrue();
+        assertThat(enrollmentRepository.childAttends(maria.getId(), last.getId())).isFalse();
+        assertThat(enrollmentRepository.findClassIdsByStudentId(ana.getId())).containsExactly(now.getId());
+        assertThat(enrollmentRepository.findByStudentIdFetchClass(ana.getId()))
+                .extracting(e -> e.getSchoolClass().getName()).containsExactly("8A");
+        assertThat(enrollmentRepository.findClassesOfChildrenOf(maria.getId()))
+                .extracting(SchoolClass::getName).containsExactly("8A");
+        assertThat(enrollmentRepository.findAllStudentClasses())
+                .extracting(EnrollmentRepository.StudentClassRow::getClassName).containsExactly("8A");
+        assertThat(enrollmentRepository.findStudentClassesOf(List.of(ana.getId(), dan.getId())))
+                .extracting(EnrollmentRepository.StudentClassRow::getClassName).containsExactly("8A");
+        assertThat(enrollmentRepository.studentHasTeacher(ana.getId(), teacher.getId())).isFalse();
+        assertThat(enrollmentRepository.studentHasOrHadTeacher(ana.getId(), teacher.getId())).isTrue();
+        assertThat(enrollmentRepository.hasOnlyArchivedClasses(dan.getId())).isTrue();
+        assertThat(enrollmentRepository.hasOnlyArchivedClasses(ana.getId())).isFalse();
+        assertThat(enrollmentRepository.hasOnlyArchivedClasses(maria.getId())).as("never in a class").isFalse();
+
+        assertThat(enrollmentRepository.findBySchoolClassIdFetchStudent(last.getId())).hasSize(2);
+        assertThat(enrollmentRepository.existsByStudentIdAndSchoolClassId(ana.getId(), last.getId())).isTrue();
     }
 }

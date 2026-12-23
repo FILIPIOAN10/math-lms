@@ -328,7 +328,7 @@ public class PaperService {
 
     private void requireInClass(PaperPrint print, User student) {
         if (print.getSchoolClassId() == null
-                || !enrollments.existsByStudentIdAndSchoolClassId(student.getId(), print.getSchoolClassId())
+                || !enrollments.attends(student.getId(), print.getSchoolClassId())
                 || !Objects.equals(student.getRole(), ro.mathlms.user.Role.STUDENT)) {
             throw new QuizNotFoundException("PaperPrint", print.getId());
         }

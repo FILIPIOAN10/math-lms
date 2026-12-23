@@ -241,6 +241,8 @@ export interface DifferentiatedHomework {
   /** Its per-student homeworks and tests, folded into this one row on Teme, Teste and the teacher's home. */
   assignmentIds: number[]
   quizIds: number[]
+  /** Its class is in the archive: it only folds the tests on Teste. */
+  classArchived?: boolean
 }
 
 export interface DifferentiatedLevels {

@@ -1,6 +1,7 @@
 package ro.mathlms.quiz;
 
 import ro.mathlms.content.EnrollmentRepository;
+import ro.mathlms.content.SchoolClass;
 import ro.mathlms.quiz.StudentQuizDtos.OfferedQuizDto;
 import ro.mathlms.quiz.StudentQuizDtos.OpenAttemptDto;
 import ro.mathlms.quiz.StudentQuizDtos.QuizPreviewDto;
@@ -110,11 +111,14 @@ final class OfferedQuizzes {
 
     /**
      * A quiz is open to everyone unless assigned to a class — then only to that class's students — and never while it
-     * waits for the release of the homework it was published for ({@link #notYetReleased}).
+     * waits for the release of the homework it was published for ({@link #notYetReleased}). Once the class is in the
+     * archive only whoever had started it comes back to it, to finish.
      */
     private boolean isVisibleTo(Quiz quiz, User student) {
-        boolean inClass = quiz.getSchoolClass() == null
-                || enrollmentRepository.existsByStudentIdAndSchoolClassId(student.getId(), quiz.getSchoolClass().getId());
+        SchoolClass schoolClass = quiz.getSchoolClass();
+        boolean inClass = schoolClass == null || (schoolClass.isArchived()
+                ? attemptRepository.existsByStudentIdAndQuizIdAndStatus(student.getId(), quiz.getId(), QuizAttemptStatus.IN_PROGRESS)
+                : enrollmentRepository.attends(student.getId(), schoolClass.getId()));
         return inClass && !notYetReleased(student, enrollmentRepository.findClassIdsByStudentId(student.getId()))
                 .contains(quiz.getId())
                 && !quizRepository.isPersonalQuizOfAnother(quiz.getId(), student.getId()); // 7.2: theirs alone

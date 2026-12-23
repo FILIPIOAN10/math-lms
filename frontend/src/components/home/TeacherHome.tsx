@@ -143,10 +143,12 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
   const classes = useClasses().data
   const students = useActiveUsers('STUDENT').data
   const summaries = useQuizSummaries().data
-  const firstRun: FirstRunStep[] | null = quizzes && classes && students && assignments
+  // With tests of a class in the archive the teacher is not new here, even before this year's first class.
+  const newHere = quizzes !== undefined && !quizzes.some((q) => q.classArchived)
+  const firstRun: FirstRunStep[] | null = quizzes && newHere && classes && students && assignments
     ? firstRunSteps({ classes: classes.length, students: students.length, quizzes: quizzes.length, assignments: assignments.length })
     : null
-  const titles = new Map((quizzes ?? []).map((q) => [q.id, q.title]))
+  const titles = new Map((quizzes ?? []).filter((q) => !q.classArchived).map((q) => [q.id, q.title]))
   const keysToCheck: KeyToCheck[] = quizzes && summaries
     ? summaries
       .filter((s) => s.toCheck > 0 && titles.has(s.quizId))

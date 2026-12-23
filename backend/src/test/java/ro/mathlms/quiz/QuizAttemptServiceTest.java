@@ -216,7 +216,7 @@ class QuizAttemptServiceTest {
                 .thenReturn(List.of(quiz, scheduled));
         when(quizRepository.findQuizIdsHiddenUntilRelease(any())).thenReturn(List.of(12L));
         when(quizRepository.findById(12L)).thenReturn(Optional.of(scheduled));
-        when(enrollmentRepository.existsByStudentIdAndSchoolClassId(1L, 5L)).thenReturn(true);
+        when(enrollmentRepository.attends(1L, 5L)).thenReturn(true);
 
         assertThat(service.listPublished(EMAIL)).containsExactly(quiz);
         // 404 like any quiz the student may not see: the id must not confirm a test is coming
@@ -272,7 +272,7 @@ class QuizAttemptServiceTest {
         Quiz otherClass = assignedTo(published(withId(new Quiz("Alta clasă", null), 13L)), 9L);
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(student));
         when(quizRepository.findById(13L)).thenReturn(Optional.of(otherClass));
-        when(enrollmentRepository.existsByStudentIdAndSchoolClassId(1L, 9L)).thenReturn(false);
+        when(enrollmentRepository.attends(1L, 9L)).thenReturn(false);
 
         // 404, not 403: a guessed quiz id must not confirm that the quiz exists
         assertThatThrownBy(() -> service.startAttempt(13L, EMAIL))
@@ -285,7 +285,7 @@ class QuizAttemptServiceTest {
         Quiz mine = assignedTo(published(withId(new Quiz("Clasa mea", null), 12L)), 5L);
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(student));
         when(quizRepository.findById(12L)).thenReturn(Optional.of(mine));
-        when(enrollmentRepository.existsByStudentIdAndSchoolClassId(1L, 5L)).thenReturn(true);
+        when(enrollmentRepository.attends(1L, 5L)).thenReturn(true);
         when(attemptRepository.findByQuizIdAndStudentIdAndStatusAndMode(12L, 1L, QuizAttemptStatus.IN_PROGRESS, AttemptMode.TEST))
                 .thenReturn(Optional.empty());
         when(attemptRepository.save(any(QuizAttempt.class))).thenAnswer(i -> withId(i.getArgument(0), 60L));

@@ -76,6 +76,22 @@ describe('AdminAssignmentsPage', () => {
     expect(screen.getAllByTestId('assignment-row')).toHaveLength(1)
   })
 
+  it('leaves out the tests and the homework of a class in the archive', async () => {
+    const test = { description: null, status: 'PUBLISHED', schoolClassId: null, schoolClassName: null }
+    api.listQuizzes.mockResolvedValue([{ ...test, id: 1, title: 'Fracții' },
+      { ...test, id: 9, title: 'Teză veche', schoolClassId: 5, schoolClassName: '8A (2025–2026)', classArchived: true }])
+    api.listClasses.mockResolvedValue([{ id: 1, name: 'Clasa a 8-a A', description: null }])
+    api.listDifferentiated.mockResolvedValue([{ id: 3, title: 'Recapitulare veche', classId: 5, className: '8A (2025–2026)',
+      dueAt: '2026-05-20T18:00:00Z', students: 3, handedIn: 0, assignmentIds: [31], quizIds: [21], classArchived: true }])
+    renderPage('/admin/assignments')
+    await screen.findByText('Ecuații')
+    expect(screen.queryByText('Recapitulare veche')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Dă o temă' }))
+    const tests = within(await screen.findByRole('dialog', { name: 'Dă o temă' })).getByRole('combobox', { name: 'Test' })
+    expect(within(tests).getAllByRole('option').map((o) => o.textContent)).toEqual(['Alege un test publicat…', 'Fracții'])
+  })
+
   it('keeps changing and deleting a homework behind the ⋯ menu, deleting last', async () => {
     renderPage('/admin/assignments')
     const row = (await screen.findAllByTestId('assignment-row'))[0]

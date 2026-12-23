@@ -36,6 +36,8 @@
 /api/admin/chapters/{id} PUT | TEACHER ADMIN
 /api/admin/chapters/{id}/move POST | TEACHER ADMIN
 /api/admin/classes POST | TEACHER ADMIN
+/api/admin/classes/archived GET | TEACHER ADMIN
+/api/admin/classes/school-year POST | TEACHER ADMIN
 /api/admin/classes/summary GET | TEACHER ADMIN
 /api/admin/classes/{classId}/announcements GET | TEACHER ADMIN
 /api/admin/classes/{classId}/announcements POST | TEACHER ADMIN
@@ -49,6 +51,7 @@
 /api/admin/classes/{classId}/enrollments POST | TEACHER ADMIN
 /api/admin/classes/{classId}/formula-sheet GET | TEACHER ADMIN
 /api/admin/classes/{classId}/formula-sheet PUT | TEACHER ADMIN
+/api/admin/classes/{classId}/grades GET | TEACHER ADMIN
 /api/admin/classes/{classId}/grades.csv GET | TEACHER ADMIN
 /api/admin/classes/{classId}/grades.pdf GET | TEACHER ADMIN
 /api/admin/classes/{classId}/grades.xlsx GET | TEACHER ADMIN
@@ -66,6 +69,8 @@
 /api/admin/classes/{classId}/tutor-questions GET | TEACHER ADMIN
 /api/admin/classes/{id} DELETE | TEACHER ADMIN
 /api/admin/classes/{id} PUT | TEACHER ADMIN
+/api/admin/classes/{id}/archive POST | TEACHER ADMIN
+/api/admin/classes/{id}/restore POST | TEACHER ADMIN
 /api/admin/classes/{id}/teacher PUT | ADMIN
 /api/admin/classes/{id}/teachers GET | TEACHER ADMIN
 /api/admin/classes/{id}/teachers POST | TEACHER ADMIN

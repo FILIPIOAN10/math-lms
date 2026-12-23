@@ -17,6 +17,7 @@ import ro.mathlms.auth.EmailService;
 import ro.mathlms.auth.InviteTokenService;
 import ro.mathlms.auth.TokenPurpose;
 import ro.mathlms.auth.VerificationTokenService;
+import ro.mathlms.content.ClassArchiveService;
 import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.content.SchoolClass;
 import ro.mathlms.content.SchoolClassRepository;
@@ -68,6 +69,7 @@ class InviteLinkIntegrationTest {
     @Autowired private VerificationTokenService verificationTokenService;
     @Autowired private SchoolClassRepository schoolClassRepository;
     @Autowired private EnrollmentRepository enrollmentRepository;
+    @Autowired private ClassArchiveService classArchive;
     @Autowired private UserRepository userRepository;
     @Autowired private AdminInviteUsedEmailHandler adminInviteUsedEmailHandler;
     @Autowired private OutboxPayloadCodec codec;
@@ -271,6 +273,21 @@ class InviteLinkIntegrationTest {
                 .andExpect(status().isGone())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("expirat")));
         assertThat(inviteLinkService.activeClassInvites(schoolClass.getId())).isEmpty();
+    }
+
+    @Test
+    void theLinkOfAnArchivedClassTurnsNewcomersAwayAndWhoeverRegisteredBeforeWaitsForApproval() throws Exception {
+        InviteLinkDto link = inviteLinkService.createClassInvite(schoolClass.getId(), null);
+        register(email("ana"), code(link)).andExpect(status().isCreated());
+
+        classArchive.archive(schoolClass.getId());
+
+        mockMvc.perform(get("/api/public/invites/preview").param("token", code(link)))
+                .andExpect(status().isGone())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("s-a încheiat")));
+        register(email("strain"), code(link)).andExpect(status().isGone());
+        confirmEmail(email("ana")).andExpect(jsonPath("$.status").value("PENDING_APPROVAL"));
+        assertThat(enrollmentRepository.findBySchoolClassId(schoolClass.getId())).isEmpty();
     }
 
     @Test

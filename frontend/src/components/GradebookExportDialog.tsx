@@ -13,8 +13,11 @@ interface Props {
   onClose: () => void
   classId: number
   className: string | null
-  /** Injected in tests. */
+  /** The period chosen at first; without it, the semester we are in. */
+  initialPeriod?: PeriodChoice
+  /** A day of the school year whose semesters are offered. */
   today?: Date
+  /** Injected in tests. */
   downloadClassGrades?: typeof downloadRequest
 }
 
@@ -28,9 +31,10 @@ const FORMATS: { value: GradebookFormat; label: string; hint: string }[] = [
  * 4.3 "Descarcă notele": which days (a semester of the current school year, everything, or a custom range - by the day
  * each paper was handed in) and which file (Excel, PDF, CSV). The file is named after the class and the period.
  */
-export function GradebookExportDialog({ open, onClose, classId, className, today = new Date(),
+export function GradebookExportDialog({ open, onClose, classId, className, initialPeriod, today = new Date(),
   downloadClassGrades = downloadRequest }: Props) {
-  const [choice, setChoice] = useState<PeriodChoice>(() => (today.getMonth() >= 1 && today.getMonth() <= 7 ? 'sem2' : 'sem1'))
+  const [choice, setChoice] = useState<PeriodChoice>(
+    () => initialPeriod ?? (today.getMonth() >= 1 && today.getMonth() <= 7 ? 'sem2' : 'sem1'))
   const [custom, setCustom] = useState({ from: '', to: '' })
   const [format, setFormat] = useState<GradebookFormat>('xlsx')
   const [busy, setBusy] = useState(false)

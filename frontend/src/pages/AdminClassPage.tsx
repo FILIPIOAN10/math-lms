@@ -12,6 +12,7 @@ import { LoadFailed } from '@/components/LoadFailed'
 import { LoadingCards } from '@/components/LoadingCards'
 import { Page } from '@/components/Page'
 import { PageHeader } from '@/components/PageHeader'
+import { ArchivedClass, ClassProblem } from '@/components/content/ArchivedClass'
 import { EnrollDialog } from '@/components/content/ContentDialogs'
 import { HomeRow, HomeSection } from '@/components/home/HomeBits'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -32,7 +33,8 @@ const HOMEWORK_SHOWN = 3
 
 /**
  * One class as the teacher works with it: the homework running now, its students (the latest grade, today's review)
- * and what is set for all of them. The other tabs hold the chapters map, the books and the reports for parents.
+ * and what is set for all of them. The other tabs hold the chapters map, the books and the reports for parents. A class
+ * in the archive shows its gradebook instead.
  */
 export function AdminClassPage() {
   const id = Number(useParams().classId)
@@ -54,16 +56,8 @@ export function AdminClassPage() {
   const extrasFailed = rowsQuery.error !== null || homeworkQuery.error !== null
   const [dialog, setDialog] = useState<'invite' | 'enroll' | null>(null)
 
-  const missing = classesQuery.data !== undefined && schoolClass === null
-  const failed = classesQuery.error !== null && !classesQuery.data ? errorMessage(classesQuery.error) : null
-  if (missing || failed) {
-    return (
-      <Page width="work">
-        <PageHeader title="Clasă" breadcrumbs={[{ label: 'Clase', to: '/admin/content' }, { label: 'Clasă' }]} />
-        <ErrorState message={failed ?? 'Clasa nu există sau nu e a ta.'} />
-      </Page>
-    )
-  }
+  if (classesQuery.data !== undefined && schoolClass === null) return <ArchivedClass id={id} />
+  if (classesQuery.error !== null && !classesQuery.data) return <ClassProblem message={errorMessage(classesQuery.error)} />
 
   return (
     <Page width="work">

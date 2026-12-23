@@ -685,6 +685,80 @@ describe('AdminQuizzesPage', () => {
     expect(api.deleteQuiz.mock.calls.map(([id]) => id).sort()).toEqual([21, 22, 23])
   })
 
+  describe('the tests of a class in the archive', () => {
+    const old = (id: number, title: string, status: QuizSummary['status'] = 'PUBLISHED'): QuizSummary => ({
+      ...summary(id, title, status), schoolClassId: 5, schoolClassName: '8A (2025–2026)', classArchived: true,
+    })
+
+    it('wait behind „Arată-le”, and can only be copied', async () => {
+      api.listQuizzes.mockResolvedValue([summary(7, 'Simulare EN'), old(17, 'Teză veche')])
+      api.copyQuiz.mockResolvedValue(old(18, 'Teză veche (copie)', 'DRAFT'))
+      renderAt('/admin/quizzes')
+      await row('Simulare EN')
+      expect(screen.queryByText('Teză veche')).not.toBeInTheDocument()
+      expect(screen.getByTestId('archived-tests')).toHaveTextContent('Testele claselor din arhivă (1) nu apar aici.')
+
+      await userEvent.click(screen.getByRole('button', { name: 'Arată-le' }))
+      const teza = await row('Teză veche')
+      expect(teza).toHaveTextContent('Clasa: 8A (2025–2026) · în arhivă')
+      expect(within(teza).queryByRole('link', { name: 'Dă ca temă' })).not.toBeInTheDocument()
+      await userEvent.click(within(teza).getByRole('button', { name: 'Mai multe acțiuni pentru Teză veche' }))
+      const items = (await screen.findAllByRole('menuitem')).map((i) => i.textContent)
+      expect(items).not.toContain('Tipărește')
+      expect(items).not.toContain('Pornește la clasă')
+      expect(items).toContain('Salvează ca șablon')
+      await userEvent.keyboard('{Escape}')
+
+      await userEvent.click(within(await row('Teză veche')).getByRole('button', { name: 'Copiază' }))
+      await waitFor(() => expect(api.copyQuiz).toHaveBeenCalledWith(17))
+      expect(await screen.findByTestId('where')).toHaveTextContent('/admin/quizzes/18')
+    })
+
+    it('hide again with one click; a teacher with only such tests is told where they are', async () => {
+      api.listQuizzes.mockResolvedValue([old(17, 'Teză veche')])
+      renderAt('/admin/quizzes')
+      expect(await screen.findByText('Niciun test încă.')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Arată-le' }))
+      expect(await row('Teză veche')).toBeDefined()
+      await userEvent.click(screen.getByRole('button', { name: 'Ascunde-le' }))
+      expect(screen.queryByTestId('quiz-row')).not.toBeInTheDocument()
+    })
+
+    it('a draft among them asks for its new class first, not for „Publică”', async () => {
+      api.listQuizzes.mockResolvedValue([old(7, 'Teză (copie)', 'DRAFT')])
+      api.getQuiz.mockResolvedValue(detail({ status: 'DRAFT' }))
+      api.updateQuiz.mockResolvedValue(summary(7, 'Teză (copie)', 'DRAFT'))
+      renderAt('/admin/quizzes/7')
+      const notice = await screen.findByTestId('quiz-archived')
+      expect(notice).toHaveTextContent('Testul e al clasei „8A (2025–2026)”, care e în arhivă. Ca să-l dai, alege-i altă clasă.')
+      expect(screen.queryByRole('button', { name: 'Publică' })).not.toBeInTheDocument()
+
+      await userEvent.click(within(notice).getByRole('button', { name: 'Alege clasa' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Editează testul' })
+      const choice = within(dialog).getByLabelText('Pentru clasa')
+      expect(choice).toHaveDisplayValue('8A (2025–2026) · în arhivă')
+      await userEvent.selectOptions(choice, 'Clasa a 8-a')
+      api.listQuizzes.mockResolvedValue([{ ...summary(7, 'Teză (copie)', 'DRAFT'), schoolClassId: 8, schoolClassName: 'Clasa a 8-a' }])
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Salvează' }))
+
+      await waitFor(() => expect(api.updateQuiz).toHaveBeenCalledWith(7, expect.objectContaining({ schoolClassId: 8 })))
+      expect(await screen.findByRole('button', { name: 'Publică' })).toBeInTheDocument()
+      expect(screen.queryByTestId('quiz-archived')).not.toBeInTheDocument()
+    })
+
+    it('one students took is copied from its own page', async () => {
+      api.listQuizzes.mockResolvedValue([old(7, 'Teză')])
+      api.getQuiz.mockResolvedValue(detail({ taken: true }))
+      api.copyQuiz.mockResolvedValue(summary(18, 'Teză (copie)', 'DRAFT'))
+      renderAt('/admin/quizzes/7')
+      const notice = await screen.findByTestId('quiz-archived')
+      expect(notice).toHaveTextContent('Elevii l-au dat deja')
+      expect(screen.queryByTestId('quiz-taken')).not.toBeInTheDocument() // one notice, not two
+      await userEvent.click(within(notice).getByRole('button', { name: 'Copiază și editează' }))
+      await waitFor(() => expect(api.copyQuiz).toHaveBeenCalledWith(7))
+    })
+  })
+
   it('in a bulk delete, tests students handed in lose their grades only after a second, explicit yes', async () => {
     const { ApiError } = await import('@/lib/api')
     api.deleteQuiz.mockImplementation(async (id: number, withResults?: boolean) => {

@@ -18,6 +18,8 @@ export interface QuizSummary {
   /** The one class this quiz is for; null = every student may take it. */
   schoolClassId: number | null
   schoolClassName: string | null
+  /** That class is in the archive: no student sees the test any more, and it can only be copied for another class. */
+  classArchived?: boolean
   /** Minutes a student has once an attempt starts; null = untimed. */
   timeLimitMinutes: number | null
   /** Whether students may also practise this quiz (immediate feedback, no grade). */
@@ -32,7 +34,7 @@ export interface QuizSummary {
 export type RetakeBlock = 'NO_ATTEMPTS_LEFT' | 'WAITING_FOR_GRADE'
 
 /** A quiz on the student's list, with what they may still do with it. */
-export interface OfferedQuiz extends QuizSummary {
+export interface OfferedQuiz extends Omit<QuizSummary, 'classArchived'> {
   attemptsUsed: number
   /** null = the student may start it. */
   blockedBy: RetakeBlock | null

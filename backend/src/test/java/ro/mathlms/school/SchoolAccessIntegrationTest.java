@@ -19,6 +19,7 @@ import ro.mathlms.content.Book;
 import ro.mathlms.content.BookRepository;
 import ro.mathlms.content.Chapter;
 import ro.mathlms.content.ChapterRepository;
+import ro.mathlms.content.ClassArchiveService;
 import ro.mathlms.content.Enrollment;
 import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.content.SchoolClass;
@@ -66,6 +67,7 @@ class SchoolAccessIntegrationTest {
     @Autowired private BookRepository bookRepository;
     @Autowired private ChapterRepository chapterRepository;
     @Autowired private EnrollmentRepository enrollmentRepository;
+    @Autowired private ClassArchiveService classArchive;
     @Autowired private QuizRepository quizRepository;
     @Autowired private QuizItemRepository itemRepository;
     @Autowired private QuizAttemptRepository attemptRepository;
@@ -378,6 +380,17 @@ class SchoolAccessIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Director " + stamp + "\"}"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/principal/classes").with(teacher(owner))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aPrincipalSeesOnlyTheClassesOfThisYear() throws Exception {
+        classArchive.archive(schoolClass.getId());
+
+        mockMvc.perform(get("/api/principal/classes").with(as(principalA, "PRINCIPAL")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", not(hasItem(schoolClass.getId().intValue()))));
+        mockMvc.perform(get("/api/principal/classes/" + schoolClass.getId()).with(as(principalA, "PRINCIPAL")))
+                .andExpect(status().isNotFound());
     }
 
     @Test

@@ -93,14 +93,14 @@ public class ContentAccess {
 
     /**
      * Throws "No {what} with id {id}" — identical to a genuinely missing row — unless the caller may
-     * read the class: a student must be enrolled in it, a parent must have a child enrolled in it.
+     * read the class: a student must attend it, a parent must have a child who does (not once it is in the archive).
      */
     private void requireEnrolled(Long classId, Authentication authentication, String what, Long id) {
         User user = userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new ContentNotFoundException(what, id));
         boolean allowed = isStudent(authentication)
-                ? enrollmentRepository.existsByStudentIdAndSchoolClassId(user.getId(), classId)
-                : enrollmentRepository.existsByStudentParentIdAndSchoolClassId(user.getId(), classId);
+                ? enrollmentRepository.attends(user.getId(), classId)
+                : enrollmentRepository.childAttends(user.getId(), classId);
         if (!allowed) {
             throw new ContentNotFoundException(what, id);
         }

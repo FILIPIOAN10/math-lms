@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import ro.mathlms.TestcontainersConfiguration;
 import ro.mathlms.audit.AuditAction;
 import ro.mathlms.audit.AuditEntryRepository;
+import ro.mathlms.content.ClassArchiveService;
 import ro.mathlms.content.Enrollment;
 import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.content.SchoolClass;
@@ -70,6 +71,7 @@ class DifferentiatedHomeworkIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private SchoolClassRepository classRepository;
     @Autowired private EnrollmentRepository enrollmentRepository;
+    @Autowired private ClassArchiveService classArchive;
     @Autowired private EnChapterRepository chapterRepository;
     @Autowired private QuizRepository quizRepository;
     @Autowired private QuizItemRepository itemRepository;
@@ -321,6 +323,28 @@ class DifferentiatedHomeworkIntegrationTest {
         assertThat(one.get("average").asInt()).isEqualTo(100);
         assertThat(one.get("students").get(0).get("suggestUp").asBoolean()).isTrue();
         assertThat(one.get("students").get(0).get("handedIn").asBoolean()).isTrue();
+    }
+
+    @Test
+    void theHomeworkOfAnArchivedClassStillFoldsItsTests() throws Exception {
+        long id = json(postJson("/api/admin/classes/" + schoolClass.getId() + "/differentiated", request(4, List.of()),
+                prof, "TEACHER").andExpect(status().isCreated())).get("id").asLong();
+        assertThat(onTheList(id).get("classArchived").asBoolean()).isFalse();
+
+        classArchive.archive(schoolClass.getId());
+
+        assertThat(onTheList(id).get("classArchived").asBoolean()).isTrue();
+        assertThat(onTheList(id).get("quizIds")).hasSize(3);
+    }
+
+    private JsonNode onTheList(long homeworkId) throws Exception {
+        for (JsonNode h : json(mockMvc.perform(get("/api/admin/differentiated").with(as(prof, "TEACHER")))
+                .andExpect(status().isOk()))) {
+            if (h.get("id").asLong() == homeworkId) {
+                return h;
+            }
+        }
+        throw new AssertionError("homework " + homeworkId + " is not on the list");
     }
 
     @Test

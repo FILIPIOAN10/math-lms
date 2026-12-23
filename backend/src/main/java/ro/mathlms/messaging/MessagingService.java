@@ -106,7 +106,7 @@ public class MessagingService {
         } else if (isTeacher(actor.getRole())) {
             // Parents only while this teacher takes messages from them: a conversation with one is refused otherwise
             boolean parents = actor.isMessagesFromParents();
-            for (SchoolClass schoolClass : schoolClasses.findAllTaughtBy(actor.getId())) {
+            for (SchoolClass schoolClass : schoolClasses.findCurrentTaughtBy(actor.getId())) {
                 for (Enrollment enrollment : enrollments.findBySchoolClassIdFetchStudent(schoolClass.getId())) {
                     User student = enrollment.getStudent();
                     addContact(result, student, student.getId(), null);

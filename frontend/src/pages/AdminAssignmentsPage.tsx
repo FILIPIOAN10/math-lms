@@ -271,9 +271,10 @@ export function AdminAssignmentsPage() {
   const stale = assignmentsQuery.error !== null && list !== undefined
 
   const differentiatedQuery = useDifferentiated() // 7.2
-  const differentiated = differentiatedQuery.data ?? []
   const quizzesQuery = useQuizzes()
-  const quizzes = quizzesQuery.data ?? []
+  // Neither the homework nor the tests of a class in the archive: nobody is there to hand anything in.
+  const differentiated = (differentiatedQuery.data ?? []).filter((h) => !h.classArchived)
+  const quizzes = (quizzesQuery.data ?? []).filter((q) => !q.classArchived)
   const classesQuery = useClasses()
   const classes = classesQuery.data ?? []
   const extrasFailed = [differentiatedQuery, quizzesQuery, classesQuery].find((q) => q.error !== null)

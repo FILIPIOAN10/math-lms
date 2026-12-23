@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminContentPage } from '@/pages/AdminContentPage'
-import type { Book, Chapter, SchoolClass, User } from '@/lib/api'
+import type { Book, Chapter, ClassSummary, SchoolClass, User } from '@/lib/api'
+import { clearToasts, readToasts } from '@/lib/toast'
 
 const auth = vi.hoisted(() => ({ value: { user: null as User | null, loading: false } }))
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth.value }))
@@ -17,6 +18,10 @@ const api = vi.hoisted(() => ({
   listChapters: vi.fn(),
   moveChapter: vi.fn(),
   deleteClass: vi.fn(),
+  listArchivedClasses: vi.fn(),
+  archiveClass: vi.fn(),
+  restoreClass: vi.fn(),
+  startSchoolYear: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -46,6 +51,7 @@ async function openTheBook() {
 describe('AdminContentPage — the chapters of a book', () => {
   beforeEach(() => {
     Object.values(api).forEach((fn) => fn.mockReset())
+    api.listArchivedClasses.mockResolvedValue([])
     auth.value = { user: { email: 'a@x.ro', fullName: 'Prof', role: 'ADMIN', status: 'ACTIVE' }, loading: false }
     api.listClasses.mockResolvedValue([cls])
     api.listClassSummaries.mockResolvedValue([])
@@ -76,7 +82,7 @@ describe('AdminContentPage — the chapters of a book', () => {
     unmount()
 
     renderAt('/admin/classes/99/carti')
-    expect(await screen.findByText('Clasa nu există sau nu e a ta.')).toBeInTheDocument()
+    expect(await screen.findByText('Clasa nu există, nu e a ta sau e în arhivă.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Adaugă carte' })).not.toBeInTheDocument()
   })
 
@@ -107,9 +113,153 @@ describe('AdminContentPage — the chapters of a book', () => {
   })
 })
 
+describe('AdminContentPage — the archive and the new school year', () => {
+  const of = (id: number, name: string, archivedAt: string | null = null) => ({ ...cls, id, name, archivedAt })
+  const numbers = (classId: number, students: number, managed = true): ClassSummary =>
+    ({ classId, students, quizzes: 3, average: 7.5, managed })
+  const menuOf = async (name: string) => {
+    await userEvent.click(await screen.findByRole('button', { name: `Mai multe acțiuni pentru ${name}` }))
+    return (await screen.findAllByRole('menuitem')).map((i) => i.textContent)
+  }
+
+  beforeEach(() => {
+    clearToasts()
+    Object.values(api).forEach((fn) => fn.mockReset())
+    auth.value = { user: { email: 'p@x.ro', fullName: 'Prof', role: 'TEACHER', status: 'ACTIVE' }, loading: false }
+    api.listClasses.mockResolvedValue([of(1, '5A'), of(2, '8A'), of(3, 'Olimpici')])
+    api.listArchivedClasses.mockResolvedValue([of(9, '8A (2025–2026)', '2026-06-20T09:00:00Z')])
+    api.listClassSummaries.mockResolvedValue([numbers(1, 24), numbers(2, 1), numbers(9, 26)])
+  })
+
+  it('puts a class in the archive after one question, with a way back', async () => {
+    api.archiveClass.mockResolvedValue(of(2, '8A (2026–2027)', '2027-06-20T09:00:00Z'))
+    api.restoreClass.mockResolvedValue(of(2, '8A'))
+    renderAt('/admin/content')
+    expect(await menuOf('8A')).toContain('Arhivează')
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Arhivează' }))
+    const ask = await screen.findByRole('dialog', { name: 'Muți clasa „8A” în arhivă?' })
+    expect(ask).toHaveTextContent('Notele rămân')
+    expect(ask).toHaveTextContent('Folosește „An școlar nou”')
+    expect(api.archiveClass).not.toHaveBeenCalled()
+
+    await userEvent.click(within(ask).getByRole('button', { name: 'Arhivează' }))
+    await waitFor(() => expect(api.archiveClass).toHaveBeenCalledWith(2))
+    await waitFor(() => expect(api.listArchivedClasses).toHaveBeenCalledTimes(2)) // both lists are asked again
+    expect(api.listClasses).toHaveBeenCalledTimes(2)
+
+    const done = readToasts().find((t) => t.message === 'Clasa „8A” e în arhivă.')
+    done?.action?.onClick() // „Anulează”
+    await waitFor(() => expect(api.restoreClass).toHaveBeenCalledWith(2))
+    await waitFor(() => expect(readToasts().map((t) => t.message)).toContain('„8A” e din nou între clasele tale, iar elevii ei o văd.'))
+  })
+
+  it('keeps the past years folded under the classes, each opening its own page', async () => {
+    api.restoreClass.mockResolvedValue(of(9, '8A (2025–2026)'))
+    renderAt('/admin/content')
+    const archive = await screen.findByTestId('class-archive')
+    expect(archive).not.toHaveAttribute('open')
+    expect(within(archive).getByText('Arhivă')).toHaveTextContent('Arhivă · 1 clasă')
+    expect(screen.getAllByTestId('class-card')).toHaveLength(3)
+    const row = within(archive).getByTestId('archived-class')
+    expect(row).toHaveTextContent('8A (2025–2026)')
+    expect(row).toHaveTextContent('26 de elevi3 testemedia 7,50arhivată pe 20 iun. 2026')
+
+    expect(await menuOf('8A (2025–2026)')).toEqual(['Scoate din arhivă', 'Editează', 'Șterge'])
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Scoate din arhivă' }))
+    await waitFor(() => expect(api.restoreClass).toHaveBeenCalledWith(9))
+
+    await userEvent.click(within(screen.getByTestId('archived-class')).getByRole('button', { name: 'Deschide' }))
+    expect(await screen.findByText('pagina clasei')).toBeInTheDocument()
+  })
+
+  it('says when the archive did not load, and shows none when it is empty', async () => {
+    api.listArchivedClasses.mockRejectedValue(new Error('jos'))
+    const { unmount } = renderAt('/admin/content')
+    expect(await screen.findByText('Clasele din arhivă nu s-au încărcat.')).toBeInTheDocument()
+    unmount()
+
+    api.listArchivedClasses.mockResolvedValue([])
+    renderAt('/admin/content')
+    expect(await screen.findAllByTestId('class-card')).toHaveLength(3)
+    expect(screen.queryByTestId('class-archive')).not.toBeInTheDocument()
+  })
+
+  async function openNewYear() {
+    renderAt('/admin/content')
+    await userEvent.click(await screen.findByRole('button', { name: 'An școlar nou' }))
+    return screen.findByRole('dialog', { name: 'An școlar nou' })
+  }
+
+  it('proposes what every class does and sends it all at once', async () => {
+    api.startSchoolYear.mockResolvedValue([of(11, '6A')])
+    const dialog = await openNewYear()
+    const [fifth, eighth, club] = within(dialog).getAllByTestId('school-year-row')
+    expect(fifth).toHaveTextContent('5A · 24 de elevi')
+    expect(within(fifth).getByRole('combobox')).toHaveDisplayValue('trec în clasa…')
+    expect(within(fifth).getByRole('textbox', { name: 'Clasa în care trec elevii din 5A' })).toHaveValue('6A')
+    expect(within(eighth).getByRole('combobox')).toHaveDisplayValue('au terminat')
+    expect(within(club).getByRole('combobox')).toHaveDisplayValue('rămân în ea')
+    expect(within(dialog).getByRole('status')).toHaveTextContent('2 clase intră în arhivă, 1 clasă nouă se deschide.')
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Începe anul nou' }))
+    await waitFor(() => expect(api.startSchoolYear).toHaveBeenCalledWith([{ classId: 1, nextName: '6A' }, { classId: 2, nextName: null }]))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(readToasts().map((t) => t.message)).toEqual(['Anul școlar nou a început: 1 clasă nouă, 2 clase în arhivă.'])
+    expect(api.listClasses).toHaveBeenCalledTimes(2)
+  })
+
+  it('follows what the teacher changes, and waits for a name', async () => {
+    api.startSchoolYear.mockResolvedValue([])
+    const dialog = await openNewYear()
+    const start = within(dialog).getByRole('button', { name: 'Începe anul nou' })
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Elevii din 8A' }), 'next')
+    const ninth = within(dialog).getByRole('textbox', { name: 'Clasa în care trec elevii din 8A' })
+    expect(ninth).toHaveValue('9A')
+    await userEvent.clear(ninth)
+    expect(start).toBeDisabled()
+    await userEvent.type(ninth, ' 9 Real ')
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Elevii din 5A' }), 'stay')
+    expect(within(dialog).getByRole('status')).toHaveTextContent('1 clasă intră în arhivă, 1 clasă nouă se deschide.')
+    await userEvent.click(start)
+    await waitFor(() => expect(api.startSchoolYear).toHaveBeenCalledWith([{ classId: 2, nextName: '9 Real' }]))
+  })
+
+  it('offers a co-teacher who only grades neither the archive nor the new year of that class', async () => {
+    api.listClassSummaries.mockResolvedValue([numbers(1, 24), numbers(2, 1, false), numbers(9, 26, false)])
+    const dialog = await openNewYear()
+    expect(within(dialog).getAllByTestId('school-year-row').map((r) => r.textContent)).toEqual([
+      expect.stringContaining('5A'), expect.stringContaining('Olimpici')])
+    expect(dialog).toHaveTextContent('Clasele în care doar corectezi le mută profesorul lor.')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Renunță' }))
+
+    expect(await menuOf('8A')).not.toContain('Arhivează')
+    await userEvent.keyboard('{Escape}')
+    const row = within(screen.getByTestId('archived-class'))
+    expect(row.getByRole('button', { name: 'Deschide' })).toBeInTheDocument()
+    expect(row.queryByRole('button', { name: /Mai multe acțiuni/ })).not.toBeInTheDocument()
+  })
+
+  it('has nothing to start while every class stays as it is', async () => {
+    api.listClasses.mockResolvedValue([of(3, 'Olimpici')])
+    const dialog = await openNewYear()
+    expect(within(dialog).getByRole('status')).toHaveTextContent('Nicio clasă nu se schimbă.')
+    expect(within(dialog).getByRole('button', { name: 'Începe anul nou' })).toBeDisabled()
+  })
+
+  it('a refused name keeps the dialog open and says nothing changed', async () => {
+    const { ApiError } = await import('@/lib/api')
+    api.startSchoolYear.mockRejectedValue(new ApiError(409, 'Există deja o clasă cu numele „6A”.'))
+    const dialog = await openNewYear()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Începe anul nou' }))
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Există deja o clasă cu numele „6A”. Nu s-a schimbat nimic.')
+    expect(within(dialog).getByRole('button', { name: 'Începe anul nou' })).toBeEnabled()
+  })
+})
+
 describe('AdminContentPage — deleting a class that still has books and tests', () => {
   beforeEach(() => {
     Object.values(api).forEach((fn) => fn.mockReset())
+    api.listArchivedClasses.mockResolvedValue([])
     auth.value = { user: { email: 'a@x.ro', fullName: 'Prof', role: 'ADMIN', status: 'ACTIVE' }, loading: false }
     api.listClasses.mockResolvedValue([cls])
     api.listClassSummaries.mockResolvedValue([])

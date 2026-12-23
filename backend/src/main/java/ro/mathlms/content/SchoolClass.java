@@ -10,6 +10,8 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.time.Instant;
+
 /**
  * Top of the content hierarchy: a class / study year (e.g. "Clasa a 9-a"). Students
  * enroll into a {@code SchoolClass}; it groups the {@code Book}s taught at that level.
@@ -36,6 +38,14 @@ public class SchoolClass {
     @Column(name = "teacher_id")
     private Long teacherId;
 
+    /** Set once the school year is over and the class is in the archive: only its teachers still read it (V125). */
+    @Column(name = "archived_at")
+    private Instant archivedAt;
+
+    /** What the class was called before the archive put the school year next to its name; null outside the archive. */
+    @Column(name = "name_before_archive", length = 120)
+    private String nameBeforeArchive;
+
     public SchoolClass(String name, String description) {
         this.name = requireNonBlank(name, "name");
         this.description = description;
@@ -50,6 +60,27 @@ public class SchoolClass {
     public void update(String name, String description) {
         this.name = requireNonBlank(name, "name");
         this.description = description;
+    }
+
+    public boolean isArchived() {
+        return archivedAt != null;
+    }
+
+    /** Puts the class in the archive under a name that says its year, so the plain one is free for next year's class. */
+    void archive(String archiveName, Instant now) {
+        if (isArchived()) {
+            throw new IllegalStateException("The class is already in the archive");
+        }
+        nameBeforeArchive = name;
+        name = requireNonBlank(archiveName, "archiveName");
+        archivedAt = now;
+    }
+
+    /** Takes the class out of the archive under this name. */
+    void restore(String name) {
+        this.name = requireNonBlank(name, "name");
+        nameBeforeArchive = null;
+        archivedAt = null;
     }
 
     private static String requireNonBlank(String value, String field) {

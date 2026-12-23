@@ -1,6 +1,5 @@
 package ro.mathlms.content;
 
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ro.mathlms.audit.AuditAction;
@@ -36,12 +35,13 @@ public class SchoolClassService {
         this.userRepository = userRepository;
     }
 
+    /** The classes of this school year; the archive has its own list ({@link ClassArchiveService#archived()}). */
     public List<SchoolClass> list() {
-        return repository.findAll(Sort.by("name")).stream()
+        return repository.findByArchivedAtIsNull().stream()
                 .sorted(Comparator.comparing(SchoolClass::getName, NaturalOrder.BY_NAME)).toList();
     }
 
-    /** The class cards' numbers (see {@link SchoolClassRepository#summaries()}), for every class. */
+    /** The class cards' numbers (see {@link SchoolClassRepository#summaries()}), for every class, archived ones too. */
     public List<ClassSummaryDto> summaries() {
         return repository.summaries().stream().map(ClassSummaryDto::from).toList();
     }

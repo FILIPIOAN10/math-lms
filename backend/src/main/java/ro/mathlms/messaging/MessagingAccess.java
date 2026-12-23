@@ -115,7 +115,7 @@ public class MessagingAccess {
         User teacher = user(conversation.getTeacherId());
         User other = user(conversation.getOtherId());
         if (!isTeacher(teacher.getRole()) || conversation.getStudentId() == null
-                || !enrollments.studentHasTeacher(conversation.getStudentId(), conversation.getTeacherId())) notFound();
+                || !enrollments.studentHasOrHadTeacher(conversation.getStudentId(), conversation.getTeacherId())) notFound();
         if (other.getRole() == Role.STUDENT && !other.getId().equals(conversation.getStudentId())) notFound();
         if (other.getRole() == Role.PARENT
                 && users.findByIdAndParentId(conversation.getStudentId(), other.getId()).isEmpty()) notFound();
@@ -129,6 +129,9 @@ public class MessagingAccess {
 
     public void requireCanSend(User actor, Conversation conversation) {
         requireCanRead(actor, conversation);
+        if (!enrollments.studentHasTeacher(conversation.getStudentId(), conversation.getTeacherId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Clasa e în arhivă: conversația se poate doar citi.");
+        }
         if (actor.getRole() == Role.PARENT) {
             User teacher = user(conversation.getTeacherId());
             // The conversation stays theirs to read; writing waits until the teacher takes parent messages again

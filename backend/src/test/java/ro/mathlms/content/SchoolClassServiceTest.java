@@ -2,7 +2,6 @@ package ro.mathlms.content;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
-import org.springframework.data.domain.Sort;
 import ro.mathlms.audit.AuditAction;
 import ro.mathlms.audit.AuditEvent;
 import ro.mathlms.audit.AuditLog;
@@ -29,7 +28,7 @@ class SchoolClassServiceTest {
 
     @Test
     void classesAreListedInNaturalOrderSoTenthGradeComesAfterNinth() {
-        when(repository.findAll(any(Sort.class))).thenReturn(List.of(
+        when(repository.findByArchivedAtIsNull()).thenReturn(List.of(
                 new SchoolClass("Clasa a 10-a", null), new SchoolClass("Clasa a 9-a", null)));
 
         assertThat(service.list()).extracting(SchoolClass::getName).containsExactly("Clasa a 9-a", "Clasa a 10-a");

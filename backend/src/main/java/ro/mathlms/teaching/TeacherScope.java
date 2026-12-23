@@ -10,6 +10,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import ro.mathlms.audit.AuditAction;
 import ro.mathlms.audit.SecurityAuditLog;
+import ro.mathlms.content.ClassArchiveException;
 import ro.mathlms.content.ContentNotFoundException;
 
 import java.util.HashSet;
@@ -30,6 +31,9 @@ import java.util.regex.Pattern;
  * teachers of that school, never changed. Read or write is told by the request's HTTP method, so each controller keeps
  * calling one {@code requireX}. Every miss is a {@link ContentNotFoundException} (404, same as a missing id): a guessed
  * id must not confirm that another teacher's class exists.
+ *
+ * <p>A class in the archive (V125) is only read, by an ADMIN too: changing it, or anything inside it, is a 409. Its
+ * papers are still graded. Its students are no longer the teacher's: their pages open only through a class of this year.
  *
  * <p>Called by every {@code /api/admin/**} endpoint a TEACHER can reach, before the service runs. Outside a request
  * (scheduled jobs, tests that call services directly) nobody is signed in and nothing is restricted.
@@ -89,7 +93,10 @@ public class TeacherScope {
         requireClassOf("SchoolClass", classId, "select c.id from SchoolClass c where c.id = :id");
     }
 
-    /** Owner, FULL co-teacher or ADMIN, whatever the HTTP method (managing the class's teachers). */
+    /**
+     * Owner, FULL co-teacher or ADMIN, whatever the HTTP method, a class in the archive too: managing the class's
+     * teachers, renaming or deleting it, putting it in the archive and taking it out.
+     */
     public void requireFullClass(Long classId) {
         if (restricted() && level(classId, currentUserId()) != Level.FULL) {
             denied("SchoolClass", classId);
@@ -185,14 +192,14 @@ public class TeacherScope {
         }
     }
 
-    /** A student enrolled in at least one of the teacher's classes (a change needs a FULL right on one of them). */
+    /** A student who attends one of the teacher's classes now (a change needs a FULL right on one of them). */
     public void requireStudent(Long studentId) {
         if (!restricted()) {
             return;
         }
         Long me = currentUserId();
-        List<Long> classes = em.createQuery("select e.schoolClass.id from Enrollment e where e.student.id = :student",
-                Long.class).setParameter("student", studentId).getResultList();
+        List<Long> classes = em.createQuery("select e.schoolClass.id from Enrollment e where e.student.id = :student"
+                + " and e.schoolClass.archivedAt is null", Long.class).setParameter("student", studentId).getResultList();
         if (me == null || !permits(bestLevel(classes, me))) {
             denied("User", studentId);
             throw new ContentNotFoundException("User", studentId);
@@ -242,7 +249,7 @@ public class TeacherScope {
         return items.stream().filter(item -> mine.contains(quizId.apply(item))).toList();
     }
 
-    /** {@code items} unchanged for an ADMIN; for a TEACHER only the students enrolled in one of their classes. */
+    /** {@code items} unchanged for an ADMIN; for a TEACHER only the students of {@link #myStudentIds()}. */
     public <T> List<T> keepOwnedStudents(List<T> items, Function<T, Long> studentId) {
         if (!restricted()) {
             return items;
@@ -251,28 +258,38 @@ public class TeacherScope {
         return items.stream().filter(item -> students.contains(studentId.apply(item))).toList();
     }
 
-    /** The students enrolled in one of the signed-in teacher's classes (owned or co-taught). */
+    /** The students who attend one of the signed-in teacher's classes now (owned or co-taught, not in the archive). */
     public Set<Long> myStudentIds() {
         Set<Long> classes = myClassIds();
         return classes.isEmpty() ? Set.of() : Set.copyOf(em.createQuery(
-                "select e.student.id from Enrollment e where e.schoolClass.id in :classes", Long.class)
+                "select e.student.id from Enrollment e where e.schoolClass.id in :classes"
+                        + " and e.schoolClass.archivedAt is null", Long.class)
                 .setParameter("classes", classes).getResultList());
     }
 
-    /** The classes the signed-in teacher owns or co-teaches (any right). */
+    /** The classes the signed-in teacher owns or co-teaches (any right), the archived ones too. */
     public Set<Long> myClassIds() {
         return classIdsOf(currentUserId());
     }
 
-    /** The classes a teacher owns or co-teaches (any right). */
+    /** The classes the signed-in teacher manages: owned, or co-taught with the FULL right ({@link #requireFullClass}). */
+    public Set<Long> managedClassIds() {
+        return classIds(currentUserId(), true);
+    }
+
+    /** The classes a teacher owns or co-teaches (any right), the archived ones too. */
     public Set<Long> classIdsOf(Long teacherId) {
+        return classIds(teacherId, false);
+    }
+
+    private Set<Long> classIds(Long teacherId, boolean managed) {
         if (teacherId == null) {
             return Set.of();
         }
         Set<Long> ids = new HashSet<>(em.createQuery("select c.id from SchoolClass c where c.teacherId = :me", Long.class)
                 .setParameter("me", teacherId).getResultList());
-        for (Object id : em.createNativeQuery("select school_class_id from class_teachers where teacher_id = :me")
-                .setParameter("me", teacherId).getResultList()) {
+        for (Object id : em.createNativeQuery("select school_class_id from class_teachers where teacher_id = :me"
+                + (managed ? " and permission = 'FULL'" : "")).setParameter("me", teacherId).getResultList()) {
             ids.add(((Number) id).longValue());
         }
         return ids;
@@ -318,11 +335,14 @@ public class TeacherScope {
     // --- helpers ---
 
     private void requireClassOf(String what, Long id, String classQuery) {
-        if (!restricted()) {
+        if (!restricted() && !writing()) {
             return;
         }
         List<Long> classId = em.createQuery(classQuery, Long.class).setParameter("id", id).getResultList();
         if (classId.isEmpty()) {
+            if (!restricted()) {
+                return; // an ADMIN's wrong id: the service says what is missing
+            }
             denied(what, id);
             throw new ContentNotFoundException(what, id);
         }
@@ -330,10 +350,18 @@ public class TeacherScope {
     }
 
     private void requireClassOf(String what, Long id, Long classId) {
-        Long me = currentUserId();
-        if (me == null || !permits(level(classId, me))) {
-            denied(what, id);
-            throw new ContentNotFoundException(what, id);
+        if (restricted()) {
+            Long me = currentUserId();
+            if (me == null || !permits(level(classId, me))) {
+                denied(what, id);
+                throw new ContentNotFoundException(what, id);
+            }
+        }
+        if (writing()) { // after the right: another teacher's archived class stays a 404
+            em.createQuery("select c.name from SchoolClass c where c.id = :id and c.archivedAt is not null", String.class)
+                    .setParameter("id", classId).getResultStream().findFirst().ifPresent(name -> {
+                        throw ClassArchiveException.readOnly(name);
+                    });
         }
     }
 

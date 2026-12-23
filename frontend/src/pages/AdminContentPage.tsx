@@ -16,6 +16,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth } from '@/context/AuthContext'
 import {
+  archiveClass,
   assignClassTeacher,
   createBook,
   createChapter,
@@ -28,6 +29,7 @@ import {
   deleteClass,
   deleteExercise,
   moveChapter,
+  restoreClass,
   updateBook,
   updateChapter,
   updateClass,
@@ -39,16 +41,19 @@ import {
   type Exercise,
   type SchoolClass,
 } from '@/lib/api'
-import { useActiveUsers, useBooks, useClassSummaries, useClasses, useContentChapters, useExercises, useRefresh } from '@/lib/queries'
+import { useActiveUsers, useArchivedClasses, useBooks, useClassSummaries, useClasses, useContentChapters, useExercises, useRefresh } from '@/lib/queries'
 import { queryKeys } from '@/lib/queryKeys'
 import { PageHeader } from '@/components/PageHeader'
 import { useConfirm } from '@/components/useConfirm'
 import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
-import { formatGrade, GRADE_TEXT, gradeBand } from '@/lib/grades'
-import { cn } from '@/lib/utils'
+import { managesClass } from '@/lib/school'
 import { LoadingCards } from '@/components/LoadingCards'
 import { TitleDescriptionDialog, ExerciseDialog, TeacherDialog } from '@/components/content/ContentDialogs'
+import { ClassArchive, ClassNumbers } from '@/components/content/ClassArchive'
+import { SchoolYearDialog } from '@/components/content/SchoolYearDialog'
+import { undoToast } from '@/lib/undo'
+import { toast } from '@/lib/toast'
 
 type Dialogs =
   | { kind: 'class'; item: SchoolClass | null }
@@ -60,11 +65,12 @@ type Dialogs =
   | { kind: 'coteachers'; schoolClass: SchoolClass }
   | { kind: 'simulations'; schoolClass: SchoolClass }
   | { kind: 'chapterQuiz' }
+  | { kind: 'schoolYear' }
   | null
 
 /**
- * Clase: every class, each opening its own page. With a class in the address (`/admin/classes/:classId/carti`) it is that
- * class's "Cărți" tab: its books, then their chapters and exercises.
+ * Clase: every class of this year, each opening its own page, and the archive under them. With a class in the address
+ * (`/admin/classes/:classId/carti`) it is that class's "Cărți" tab: its books, then their chapters and exercises.
  */
 export function AdminContentPage() {
   const { classId } = useParams()
@@ -74,6 +80,8 @@ export function AdminContentPage() {
   const refresh = useRefresh()
   const classesQuery = useClasses()
   const classes = classesQuery.data ?? []
+  const archivedQuery = useArchivedClasses(classId === undefined)
+  const archived = archivedQuery.data ?? []
   const summariesQuery = useClassSummaries()
   const summaries: Record<number, ClassSummary> = Object.fromEntries(
     (summariesQuery.data ?? []).map((row) => [row.classId, row]),
@@ -106,15 +114,49 @@ export function AdminContentPage() {
   const [dialog, setDialog] = useState<Dialogs>(null)
   const stepError = step?.error && !step.data ? errorMessage(step.error) : null
   const missing = classId !== undefined && classesQuery.data !== undefined && cls === null
-  const loadError = missing ? 'Clasa nu există sau nu e a ta.' : stepError ?? (classesQuery.error && !classesQuery.data ? errorMessage(classesQuery.error) : null)
+  const loadError = missing ? 'Clasa nu există, nu e a ta sau e în arhivă.' : stepError ?? (classesQuery.error && !classesQuery.data ? errorMessage(classesQuery.error) : null)
 
   // the per-class numbers and the teacher list are extras: the classes still show, but the page says what is missing
   const summariesFailed = summariesQuery.error !== null
   const teachersFailed = isAdmin && (teacherQuery.error !== null || adminQuery.error !== null)
+  const archiveFailed = archivedQuery.error !== null
   const loadSummaries = () => summariesQuery.refetch()
   const loadTeachers = () => Promise.all([teacherQuery.refetch(), adminQuery.refetch()])
 
   const reloadClasses = () => refresh(queryKeys.classes.all)
+  const teacherOf = (c: SchoolClass) => (isAdmin ? teachers.find((t) => t.id === c.teacherId)?.fullName ?? null : null)
+
+  async function archive(c: SchoolClass) {
+    const yes = await confirm({
+      title: `Muți clasa „${c.name}” în arhivă?`,
+      body: (
+        <span className="block space-y-2">
+          <span className="block">
+            Elevii și părinții nu o mai văd: nici temele, nici testele, nici anunțurile ei. Notele rămân. Clasa o găsești în
+            „Arhivă”, sub listă, și o poți scoate de acolo oricând. Lângă nume apare anul școlar, ca o clasă nouă să se poată
+            numi la fel.
+          </span>
+          <span className="block">Elevii merg mai departe cu tine? Folosește „An școlar nou”: le deschide și clasa următoare.</span>
+        </span>
+      ),
+      confirmLabel: 'Arhivează',
+    })
+    if (!yes) return
+    setError(null)
+    try {
+      await archiveClass(c.id)
+      undoToast(`Clasa „${c.name}” e în arhivă.`, () => putBack(c), `archived-${c.id}`)
+      await reloadClasses()
+    } catch (e) {
+      setError(errorMessage(e))
+    }
+  }
+
+  async function putBack(c: SchoolClass) {
+    const restored = await restoreClass(c.id)
+    toast({ message: `„${restored.name}” e din nou între clasele tale, iar elevii ei o văd.`, tone: 'success' })
+    await reloadClasses()
+  }
 
   async function changeTeacher(c: SchoolClass, teacherId: number) {
     setError(null)
@@ -281,12 +323,14 @@ export function AdminContentPage() {
         {cls && !book && <ClassTabs classId={cls.id} current="books" />}
 
         {loadError && <ErrorState message={loadError} />}
-        {!loadError && (summariesFailed || teachersFailed) && (
+        {!loadError && (summariesFailed || teachersFailed || archiveFailed) && (
           <LoadFailed
-            message={summariesFailed ? 'Cifrele pe clase nu s-au încărcat.' : 'Lista profesorilor nu s-a încărcat.'}
+            message={summariesFailed ? 'Cifrele pe clase nu s-au încărcat.'
+              : teachersFailed ? 'Lista profesorilor nu s-a încărcat.' : 'Clasele din arhivă nu s-au încărcat.'}
             onRetry={() => {
               if (summariesFailed) void loadSummaries()
               if (teachersFailed) void loadTeachers()
+              if (archiveFailed) void archivedQuery.refetch()
             }}
           />
         )}
@@ -400,7 +444,7 @@ export function AdminContentPage() {
                   })}
                   schoolClass={c}
                   summary={summaries[c.id] ?? null}
-                  teacherName={isAdmin ? teachers.find((t) => t.id === c.teacherId)?.fullName ?? null : null}
+                  teacherName={teacherOf(c)}
                   onOpen={() => navigate(`/admin/classes/${c.id}`)}
                   onInvite={() => setDialog({ kind: 'invite', schoolClass: c })}
                   menu={[
@@ -410,6 +454,7 @@ export function AdminContentPage() {
                       ? [{ label: 'Schimbă profesorul', onClick: () => setDialog({ kind: 'teacher', schoolClass: c }), testId: `class-teacher-${c.id}` }]
                       : []),
                     { label: 'Editează', onClick: () => setDialog({ kind: 'class', item: c }) },
+                    ...(managesClass(summaries[c.id]) ? [{ label: 'Arhivează', onClick: () => void archive(c) }] : []),
                     {
                       label: 'Șterge',
                       destructive: true,
@@ -418,8 +463,27 @@ export function AdminContentPage() {
                   ]}
                 />
               ))}
+              {classes.some((c) => managesClass(summaries[c.id])) && (
+                <div className="flex flex-wrap items-center justify-end gap-3 pt-1 text-sm text-muted-foreground">
+                  <span>S-a încheiat anul școlar?</span>
+                  <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'schoolYear' })}>An școlar nou</Button>
+                </div>
+              )}
             </div>
           )
+        )}
+        {!loading && classId === undefined && archived.length > 0 && (
+          <ClassArchive
+            classes={archived}
+            summaries={summaries}
+            teacherOf={teacherOf}
+            onOpen={(c) => navigate(`/admin/classes/${c.id}`)}
+            menuOf={(c) => !managesClass(summaries[c.id]) ? [] : [
+              { label: 'Scoate din arhivă', onClick: () => void putBack(c).catch((e) => setError(errorMessage(e))) },
+              { label: 'Editează', onClick: () => setDialog({ kind: 'class', item: c }) },
+              { label: 'Șterge', destructive: true, onClick: () => void removeClasses([c]) },
+            ]}
+          />
         )}
       </Page>
 
@@ -430,6 +494,20 @@ export function AdminContentPage() {
           heading={dialog.item ? 'Editează clasa' : 'Adaugă clasă'} nameLabel="Nume"
           initialName={dialog.item?.name ?? ''} initialDescription={dialog.item?.description ?? ''}
           onSubmit={async (name, desc) => { if (dialog.item) await updateClass(dialog.item.id, name, desc); else await createClass(name, desc); await reloadClasses() }}
+        />
+      )}
+      {dialog?.kind === 'schoolYear' && (
+        <SchoolYearDialog
+          classes={classes}
+          summaries={summaries}
+          onClose={closeDialog}
+          onStarted={async (opened, ended) => {
+            toast({
+              message: `Anul școlar nou a început: ${opened.length > 0 ? `${roCount(opened.length, 'clasă nouă', 'clase noi')}, ` : ''}${roCount(ended, 'clasă', 'clase')} în arhivă.`,
+              tone: 'success',
+            })
+            await reloadClasses()
+          }}
         />
       )}
       {dialog?.kind === 'book' && cls && (
@@ -553,27 +631,7 @@ function ClassCard({ schoolClass, summary, teacherName, onOpen, onInvite, menu, 
         <div className="min-w-0">
           <p className="truncate font-medium">{schoolClass.name}</p>
           {schoolClass.description && <p className="truncate text-sm text-muted-foreground">{schoolClass.description}</p>}
-          {(summary || teacherName) && (
-            <p data-testid="class-summary" className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
-              {summary && (
-                <>
-                  <span>{roCount(summary.students, 'elev', 'elevi')}</span>
-                  <span>{roCount(summary.quizzes, 'test', 'teste')}</span>
-                  {summary.average === null ? (
-                    <span>fără note încă</span>
-                  ) : (
-                    <span>
-                      media{' '}
-                      <span className={cn('font-semibold tabular-nums', GRADE_TEXT[gradeBand(summary.average)])}>
-                        {formatGrade(summary.average)}
-                      </span>
-                    </span>
-                  )}
-                </>
-              )}
-              {teacherName && <span>Profesor: {teacherName}</span>}
-            </p>
-          )}
+          <ClassNumbers summary={summary} teacherName={teacherName} />
         </div>
         </div>
         <div className="flex items-center gap-2">

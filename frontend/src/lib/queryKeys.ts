@@ -28,6 +28,9 @@ export const queryKeys = {
     all: ['classes'] as const,
     list: () => ['classes', 'list'] as const,
     summaries: () => ['classes', 'summaries'] as const,
+    /** „Arhivă” on Clase, and the gradebook of a class in it. */
+    archived: () => ['classes', 'archived'] as const,
+    gradebook: (classId: number) => ['classes', 'gradebook', classId] as const,
     /** A student's own classes (a parent's and staff's come from `list`, filtered by the server). */
     mine: () => ['classes', 'mine'] as const,
     /** Whether the class's weekly leaderboard is on (the teacher's switch). */

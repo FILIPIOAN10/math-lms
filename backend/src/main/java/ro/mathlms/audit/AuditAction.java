@@ -11,6 +11,9 @@ public enum AuditAction {
     CLASS_CREATED(AuditCategory.CONTENT),
     CLASS_UPDATED(AuditCategory.CONTENT),
     CLASS_DELETED(AuditCategory.CONTENT),
+    /** V125: a class put in the archive at the end of its school year, or taken out of it. */
+    CLASS_ARCHIVED(AuditCategory.CONTENT),
+    CLASS_RESTORED(AuditCategory.CONTENT),
     BOOK_CREATED(AuditCategory.CONTENT),
     BOOK_UPDATED(AuditCategory.CONTENT),
     BOOK_DELETED(AuditCategory.CONTENT),

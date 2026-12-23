@@ -20,6 +20,7 @@ import ro.mathlms.assignment.Assignment;
 import ro.mathlms.assignment.AssignmentRepository;
 import ro.mathlms.audit.AuditAction;
 import ro.mathlms.audit.AuditEntryRepository;
+import ro.mathlms.content.ClassArchiveService;
 import ro.mathlms.content.Enrollment;
 import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.content.SchoolClass;
@@ -81,6 +82,7 @@ class FollowUpTestIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private SchoolClassRepository classRepository;
     @Autowired private EnrollmentRepository enrollmentRepository;
+    @Autowired private ClassArchiveService classArchive;
     @Autowired private EnChapterRepository chapterRepository;
     @Autowired private QuizRepository quizRepository;
     @Autowired private QuizItemRepository itemRepository;
@@ -448,6 +450,22 @@ class FollowUpTestIntegrationTest {
 
         Quiz quiz = quizRepository.findById(created.get("quizId").asLong()).orElseThrow();
         assertThat(quiz.getSchoolClass().getId()).isEqualTo(schoolClass.getId());
+    }
+
+    @Test
+    void aPaperOfAnArchivedClassFollowsUpInTheClassTheStudentIsInNow() throws Exception {
+        classArchive.archive(schoolClass.getId());
+        List<Map<String, Object>> picks = List.of(pick(q1, "QUESTION", b1.getId()));
+        create(asProf(), paper, picks).andExpect(status().isBadRequest()); // in no class of this teacher any more
+
+        SchoolClass now = new SchoolClass("Clasa nouă " + stamp, null);
+        now.assignTeacher(prof.getId());
+        now = classRepository.save(now);
+        enrollmentRepository.save(new Enrollment(ana, now));
+        JsonNode created = json(create(asProf(), paper, picks).andExpect(status().isCreated()));
+
+        assertThat(quizRepository.findById(created.get("quizId").asLong()).orElseThrow().getSchoolClass().getId())
+                .isEqualTo(now.getId());
     }
 
     @Test

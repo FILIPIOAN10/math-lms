@@ -243,8 +243,8 @@ public class StudentTutorService {
 
     /** On the list of the student's teachers; a student in no class has no teacher to see it, so nothing is kept. */
     private boolean sendToTeacher(Long studentId, String question) {
-        Integer classes = jdbc.queryForObject("SELECT count(*) FROM enrollments WHERE student_id = ?", Integer.class,
-                studentId);
+        Integer classes = jdbc.queryForObject("SELECT count(*) FROM enrollments e JOIN school_classes c"
+                + " ON c.id = e.school_class_id WHERE e.student_id = ? AND c.archived_at IS NULL", Integer.class, studentId);
         if (classes == null || classes == 0) {
             return false;
         }

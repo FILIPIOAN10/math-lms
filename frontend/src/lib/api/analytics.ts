@@ -419,7 +419,7 @@ export async function markResultSeen(attemptId: number): Promise<void> {
 export type AuditCategory = 'CONTENT' | 'QUIZ' | 'GRADING' | 'HOMEWORK' | 'PEOPLE' | 'SECURITY'
 
 export type AuditAction =
-  | 'CLASS_CREATED' | 'CLASS_UPDATED' | 'CLASS_DELETED'
+  | 'CLASS_CREATED' | 'CLASS_UPDATED' | 'CLASS_DELETED' | 'CLASS_ARCHIVED' | 'CLASS_RESTORED'
   | 'BOOK_CREATED' | 'BOOK_UPDATED' | 'BOOK_DELETED'
   | 'CHAPTER_CREATED' | 'CHAPTER_UPDATED' | 'CHAPTER_DELETED'
   | 'EXERCISE_CREATED' | 'EXERCISE_UPDATED' | 'EXERCISE_DELETED'

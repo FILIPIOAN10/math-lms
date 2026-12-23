@@ -193,6 +193,8 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
     /** Whether the student ever opened this quiz - then its questions (and their pictures) are theirs to see again. */
     boolean existsByStudentIdAndQuizId(Long studentId, Long quizId);
 
+    boolean existsByStudentIdAndQuizIdAndStatus(Long studentId, Long quizId, QuizAttemptStatus status);
+
     /** Whether any of these students (a parent's children) has an attempt at the quiz. */
     boolean existsByStudentIdInAndQuizId(java.util.Collection<Long> studentIds, Long quizId);
 

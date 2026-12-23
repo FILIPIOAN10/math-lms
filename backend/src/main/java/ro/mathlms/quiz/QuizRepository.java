@@ -38,13 +38,14 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
 
     /**
      * {@link #findHomeworkGiven} for several students at once: when each quiz was last given as homework to each of them -
-     * whole-class homework of one of their classes, or catch-up homework they were chosen for.
+     * whole-class homework of one of the classes they attend now, or catch-up homework they were chosen for.
      */
     // A homework scheduled for later counts too: a retake is coming, so the answer key stays hidden meanwhile.
     @Query("select new ro.mathlms.quiz.StudentHomeworkGiven(e.student.id, a.quiz.id,"
             + " max(coalesce(a.availableFrom, a.createdAt)))"
             + " from Enrollment e, Assignment a"
             + " where a.schoolClass.id = e.schoolClass.id and e.student.id in :studentIds"
+            + " and a.schoolClass.archivedAt is null"
             + " and (a.catchUp = false or e.student.id member of a.studentIds)"
             + " group by e.student.id, a.quiz.id")
     List<StudentHomeworkGiven> findHomeworkGivenTo(@Param("studentIds") Collection<Long> studentIds);
@@ -177,9 +178,12 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
             + " where quiz_id = :quizId and student_id <> :studentId)")
     boolean isPersonalQuizOfAnother(@Param("quizId") Long quizId, @Param("studentId") Long studentId);
 
-    /** Classes this quiz is homework for, other than {@code classId}: moving the quiz there would strand them. */
+    /**
+     * Classes this quiz is homework for, other than {@code classId}: moving the quiz there would strand them. Not the
+     * ones in the archive, whose students no longer open it anyway.
+     */
     @Query("select a.schoolClass.name from Assignment a where a.quiz.id = :quizId and a.schoolClass.id <> :classId"
-            + " order by a.schoolClass.name")
+            + " and a.schoolClass.archivedAt is null order by a.schoolClass.name")
     List<String> findAssignedClassNamesOtherThan(@Param("quizId") Long quizId, @Param("classId") Long classId);
 
     /** Published quizzes open to every student (not assigned to any class). */

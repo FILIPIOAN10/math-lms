@@ -25,6 +25,7 @@ export function QuizDialog({
   initialPracticeAllowed,
   initialMaxAttempts,
   initialChapterId = null,
+  archivedClassName = null,
   classes,
   chapters = [],
   onSubmit,
@@ -39,6 +40,8 @@ export function QuizDialog({
   /** null = no limit */
   initialMaxAttempts: number | null
   initialChapterId?: number | null
+  /** The test's class when it is in the archive: still on the list, so saving does not move the test. */
+  archivedClassName?: string | null
   classes: SchoolClass[]
   chapters?: ChapterOption[]
   onSubmit: (input: QuizInput) => Promise<void>
@@ -114,6 +117,9 @@ export function QuizDialog({
             {classes.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
+            {archivedClassName !== null && initialClassId !== null && (
+              <option value={initialClassId}>{archivedClassName} · în arhivă</option>
+            )}
           </select>
           <p className="text-xs text-muted-foreground">
             „Toți elevii” = orice elev activ îl vede. Altfel, doar elevii înscriși în clasa aleasă.

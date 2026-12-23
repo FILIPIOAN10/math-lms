@@ -848,7 +848,7 @@ class AssignmentServiceTest {
         User bob = student(2L, "Bob Ionescu");
         when(assignmentRepository.findByIdFetched(1L)).thenReturn(Optional.of(assignment));
         when(userRepository.findById(2L)).thenReturn(Optional.of(bob));
-        when(enrollmentRepository.existsByStudentIdAndSchoolClassId(2L, 5L)).thenReturn(true);
+        when(enrollmentRepository.attends(2L, 5L)).thenReturn(true);
 
         assertThatThrownBy(() -> service.setOverride(1L, 2L, null, true))
                 .isInstanceOf(InvalidAssignmentException.class);
@@ -1297,7 +1297,7 @@ class AssignmentServiceTest {
         own.moveDeadline(clock.now.plus(Duration.ofHours(20)));
         when(overrideRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(own));
         when(assignmentRepository.findByIdFetched(1L)).thenReturn(Optional.of(assignment));
-        when(enrollmentRepository.existsByStudentIdAndSchoolClassId(1L, 5L)).thenReturn(true);
+        when(enrollmentRepository.attends(1L, 5L)).thenReturn(true);
         when(attemptRepository.findForAssignment(eq(10L), any(), any())).thenReturn(List.of());
 
         withoutEmails().queueOwnDeadlineReminder(9L);

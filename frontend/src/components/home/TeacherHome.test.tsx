@@ -66,6 +66,25 @@ describe('TeacherHome — a live test nobody ended', () => {
   })
 })
 
+describe('TeacherHome — between two school years', () => {
+  it('a teacher whose classes are in the archive is not taken for a new one, nor asked about last year\'s tests', async () => {
+    api.listClasses.mockResolvedValue([])
+    api.listQuizzes.mockResolvedValue([{ id: 1, title: 'Fracții', classArchived: true }])
+    render(<MemoryRouter><TeacherHome canApprove={false} /></MemoryRouter>)
+
+    expect(await screen.findByRole('region', { name: 'De corectat' })).toBeInTheDocument()
+    expect(screen.queryByText('Creează o clasă')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'De verificat' })).not.toBeInTheDocument()
+  })
+
+  it('a new teacher still gets the first steps', async () => {
+    api.listClasses.mockResolvedValue([])
+    api.listQuizzes.mockResolvedValue([])
+    render(<MemoryRouter><TeacherHome canApprove={false} /></MemoryRouter>)
+    expect(await screen.findByText('Creează o clasă')).toBeInTheDocument()
+  })
+})
+
 describe('TeacherHome — an answer key that looks wrong', () => {
   it('comes before the papers to grade: it would mark every one of them wrong', async () => {
     render(<MemoryRouter><TeacherHome canApprove={false} /></MemoryRouter>)

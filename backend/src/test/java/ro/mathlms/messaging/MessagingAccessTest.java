@@ -16,6 +16,7 @@ import ro.mathlms.user.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -74,6 +75,28 @@ class MessagingAccessTest {
                 new MessagingDtos.ConversationStartRequest(2L, 99L, null, null, null, null));
 
         assertEquals(1L, target.otherId());
+    }
+
+    @Test
+    void theConversationOfAnArchivedClassIsReadButNotContinued() {
+        User student = user(1L, "elev@example.com", Role.STUDENT);
+        User teacher = user(2L, "prof@example.com", Role.TEACHER);
+        Conversation conversation = org.mockito.Mockito.mock(Conversation.class);
+        when(conversation.getTeacherId()).thenReturn(2L);
+        when(conversation.getOtherId()).thenReturn(1L);
+        when(conversation.getStudentId()).thenReturn(1L);
+        when(conversation.getAttemptId()).thenReturn(null); // about no paper: a mock would answer 0
+        when(users.findById(1L)).thenReturn(Optional.of(student));
+        when(users.findById(2L)).thenReturn(Optional.of(teacher));
+        when(enrollments.studentHasOrHadTeacher(1L, 2L)).thenReturn(true);
+        when(enrollments.studentHasTeacher(1L, 2L)).thenReturn(false);
+
+        for (User who : List.of(student, teacher)) {
+            access().requireCanRead(who, conversation);
+            ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                    () -> access().requireCanSend(who, conversation));
+            assertEquals(409, error.getStatusCode().value());
+        }
     }
 
     @Test

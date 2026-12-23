@@ -65,7 +65,7 @@ public class AssignmentReminderEmailHandler implements OutboxHandler {
         AssignmentOverride override = assignment == null || student == null ? null
                 : overrideRepository.findOne(assignment.getId(), student.getId()).orElse(null);
         if (assignment == null || student == null || student.isErased() || !assignment.isFor(student.getId())
-                || !enrollmentRepository.existsByStudentIdAndSchoolClassId(student.getId(), assignment.getSchoolClass().getId())
+                || !enrollmentRepository.attends(student.getId(), assignment.getSchoolClass().getId())
                 || assignment.getQuiz().getStatus() != QuizStatus.PUBLISHED
                 || AssignmentOverride.isExcused(override)
                 || Instant.now(clock).isAfter(AssignmentOverride.dueAtFor(assignment, override))) {

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,6 +8,7 @@ import { renderWithQuery } from '@/test/query'
 
 const api = vi.hoisted(() => ({
   listClasses: vi.fn(), getClassReview: vi.fn(), listStudentRows: vi.fn(), listAssignments: vi.fn(),
+  listArchivedClasses: vi.fn(), getClassGradebook: vi.fn(), restoreClass: vi.fn(), listClassSummaries: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 // The pieces have their own tests; here they only say they are there.
@@ -42,6 +43,8 @@ describe('AdminClassPage', () => {
       { studentId: 5, classes: ['Clasa a 8-a'], lastScore: null, lastMaxScore: null },
     ])
     api.listAssignments.mockReset().mockResolvedValue([])
+    api.listArchivedClasses.mockReset().mockResolvedValue([])
+    api.listClassSummaries.mockReset().mockResolvedValue([])
   })
 
   it('lists the students by name with the latest grade and the daily review, each leading to their page', async () => {
@@ -97,5 +100,79 @@ describe('AdminClassPage', () => {
   it("a class that is not there, or not the teacher's, says so", async () => {
     renderPage(99)
     expect(await screen.findByText('Clasa nu există sau nu e a ta.')).toBeInTheDocument()
+  })
+
+  describe('a class in the archive', () => {
+    const old = { id: 5, name: '8A (2025–2026)', description: null, teacherId: 1, archivedAt: '2026-06-20T09:00:00Z' }
+
+    beforeEach(() => {
+      api.listArchivedClasses.mockResolvedValue([old])
+      api.getClassGradebook.mockReset().mockResolvedValue({
+        className: old.name,
+        tests: [{ quizId: 31, title: 'Teză' }, { quizId: 32, title: 'Radicali' }],
+        students: [
+          { studentId: 4, fullName: 'Ana Pop', grades: [7.75, 10], average: 8.88 },
+          { studentId: 6, fullName: 'Dan Ene', grades: [null, 4], average: 4 },
+        ],
+      })
+      api.restoreClass.mockReset().mockResolvedValue({ ...old, name: '8A', archivedAt: null })
+    })
+
+    it('is its gradebook, to read: no tabs, no homework, no links to students who may have left', async () => {
+      renderPage(5)
+      const table = await screen.findByRole('table', { name: 'Catalogul clasei' })
+      expect(screen.getByRole('heading', { name: '8A (2025–2026)' })).toBeInTheDocument()
+      expect(screen.getByText(/^2 elevi · în arhivă din 20 iun. 2026: se poate doar citi/)).toBeInTheDocument()
+      const [head, ana, dan] = within(table).getAllByRole('row')
+      expect(head).toHaveTextContent('ElevMediaTezăRadicali')
+      expect(ana).toHaveTextContent('Ana Pop8,887,7510')
+      expect(dan).toHaveTextContent('Dan Ene4—4')
+      expect(within(table).getByRole('link', { name: 'Teză' })).toHaveAttribute('href', '/admin/quizzes/31/stats')
+      expect(within(ana).queryByRole('link')).not.toBeInTheDocument()
+      expect(screen.queryByRole('navigation', { name: 'Clasa' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Invită elevi' })).not.toBeInTheDocument()
+    })
+
+    it('downloads the grades of the whole class, or of a semester of its own year', async () => {
+      renderPage(5)
+      await userEvent.click(await screen.findByRole('button', { name: 'Descarcă notele' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Descarcă notele' })
+      expect(within(dialog).getByRole('radio', { name: 'Toate notele' })).toBeChecked()
+      expect(within(dialog).getByRole('radio', { name: 'Semestrul I (1 sept. 2025 – 31 ian. 2026)' })).toBeInTheDocument()
+    })
+
+    it('comes back as it was, on its own page', async () => {
+      renderPage(5)
+      await screen.findByRole('table', { name: 'Catalogul clasei' })
+      api.listClasses.mockResolvedValue([{ id: 5, name: '8A', description: null }])
+      api.listArchivedClasses.mockResolvedValue([])
+      await userEvent.click(screen.getByRole('button', { name: 'Scoate din arhivă' }))
+
+      expect(await screen.findByRole('button', { name: 'Invită elevi' })).toBeInTheDocument()
+      expect(api.restoreClass).toHaveBeenCalledWith(5)
+      expect(screen.getByRole('heading', { name: '8A' })).toBeInTheDocument()
+      expect(screen.queryByText('Clasa nu există sau nu e a ta.')).not.toBeInTheDocument()
+    })
+
+    it('a co-teacher who only grades there reads it, and leaves it where it is', async () => {
+      api.listClassSummaries.mockResolvedValue([{ classId: 5, students: 2, quizzes: 2, average: 6.44, managed: false }])
+      renderPage(5)
+      await screen.findByRole('table', { name: 'Catalogul clasei' })
+      expect(screen.getByRole('button', { name: 'Descarcă notele' })).toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Scoate din arhivă' })).not.toBeInTheDocument())
+    })
+
+    it('says what it was when it has no grades or no students', async () => {
+      api.getClassGradebook.mockResolvedValue({ className: old.name, tests: [], students: [
+        { studentId: 4, fullName: 'Ana Pop', grades: [], average: null }] })
+      const { unmount } = renderPage(5)
+      expect(await screen.findByText('Clasa nu are nicio notă.')).toBeInTheDocument()
+      expect(screen.getByRole('rowheader', { name: 'Ana Pop' })).toBeInTheDocument()
+      unmount()
+
+      api.getClassGradebook.mockResolvedValue({ className: old.name, tests: [], students: [] })
+      renderPage(5)
+      expect(await screen.findByText('Clasa nu avea niciun elev.')).toBeInTheDocument()
+    })
   })
 })

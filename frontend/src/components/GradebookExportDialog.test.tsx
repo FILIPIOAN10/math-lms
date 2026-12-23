@@ -45,6 +45,19 @@ describe('GradebookExportDialog', () => {
     expect(request).toHaveBeenCalledWith(8, 'pdf', { from: '2026-11-01', to: '2026-11-30' })
   })
 
+  it('a class of a past year starts with everything, and offers the semesters of that year', async () => {
+    const request = vi.fn().mockResolvedValue(new Blob(['x']))
+    render(<GradebookExportDialog open onClose={vi.fn()} classId={8} className="8A (2025–2026)" initialPeriod="all"
+      today={new Date(2026, 5, 20)} downloadClassGrades={request} />)
+
+    expect(screen.getByRole('radio', { name: 'Toate notele' })).toBeChecked()
+    await userEvent.click(screen.getByRole('button', { name: 'Descarcă' }))
+    expect(request).toHaveBeenLastCalledWith(8, 'xlsx', {})
+    await userEvent.click(screen.getByRole('radio', { name: /Semestrul I \(/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Descarcă' }))
+    expect(request).toHaveBeenLastCalledWith(8, 'xlsx', { from: '2025-09-01', to: '2026-01-31' })
+  })
+
   it('says why when the file cannot be made', async () => {
     const request = vi.fn().mockRejectedValue(new ApiError(500, 'Serverul nu răspunde.'))
     render(<GradebookExportDialog open onClose={vi.fn()} classId={8} className="8A" downloadClassGrades={request} />)

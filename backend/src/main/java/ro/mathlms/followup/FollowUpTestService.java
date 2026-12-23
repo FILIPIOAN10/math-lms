@@ -488,12 +488,13 @@ public class FollowUpTestService {
     }
 
     /**
-     * Homework is given to a class: the paper's test's class, or - for a test for every student - the student's class
-     * (one of this teacher's, for a teacher).
+     * Homework is given to a class: the paper's test's class, or - for a test for every student, or of a class that is in
+     * the archive by now - the student's class (one of this teacher's, for a teacher).
      */
     private Long classFor(QuizAttempt attempt) {
-        if (attempt.getQuiz().getSchoolClass() != null) {
-            return attempt.getQuiz().getSchoolClass().getId();
+        SchoolClass testClass = attempt.getQuiz().getSchoolClass();
+        if (testClass != null && !testClass.isArchived()) {
+            return testClass.getId();
         }
         Long teacher = scope.restricted() ? scope.currentUserId() : null;
         return enrollmentRepository.findByStudentIdFetchClass(attempt.getStudent().getId()).stream()

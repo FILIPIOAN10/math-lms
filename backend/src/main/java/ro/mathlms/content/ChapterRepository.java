@@ -32,7 +32,7 @@ public interface ChapterRepository extends JpaRepository<Chapter, Long> {
     @Query("select c from Chapter c join fetch c.book b join fetch b.schoolClass where c.id in :ids")
     List<Chapter> findByIdsFetched(@Param("ids") java.util.Collection<Long> ids);
 
-    /** Every chapter with its book and class - the teacher's choice list when tagging a quiz. */
-    @Query("select c from Chapter c join fetch c.book b join fetch b.schoolClass")
+    /** Every chapter of this year's classes with its book and class - the teacher's choice list when tagging a quiz. */
+    @Query("select c from Chapter c join fetch c.book b join fetch b.schoolClass s where s.archivedAt is null")
     List<Chapter> findAllFetched();
 }

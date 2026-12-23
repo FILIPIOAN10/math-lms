@@ -72,7 +72,7 @@ class AssignmentReminderEmailHandlerTest {
     private void stubAll() {
         when(assignmentRepository.findByIdFetched(1L)).thenReturn(Optional.of(assignment));
         when(userRepository.findById(2L)).thenReturn(Optional.of(ana));
-        when(enrollmentRepository.existsByStudentIdAndSchoolClassId(2L, 5L)).thenReturn(true);
+        when(enrollmentRepository.attends(2L, 5L)).thenReturn(true);
         when(attemptRepository.findForAssignment(10L, List.of(2L), assignment.getCreatedAt())).thenReturn(List.of());
     }
 
@@ -165,10 +165,10 @@ class AssignmentReminderEmailHandlerTest {
         handler.handle(payload());
 
         ReflectionTestUtils.setField(ana, "erased", false);
-        when(enrollmentRepository.existsByStudentIdAndSchoolClassId(2L, 5L)).thenReturn(false);
+        when(enrollmentRepository.attends(2L, 5L)).thenReturn(false);
         handler.handle(payload());
 
-        when(enrollmentRepository.existsByStudentIdAndSchoolClassId(2L, 5L)).thenReturn(true);
+        when(enrollmentRepository.attends(2L, 5L)).thenReturn(true);
         when(assignmentRepository.findByIdFetched(1L)).thenReturn(Optional.empty());
         handler.handle(payload());
 

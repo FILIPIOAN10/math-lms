@@ -122,6 +122,11 @@ public class InviteLink {
         }
     }
 
+    /** The class it enrols into is in the archive: nobody joins it until it comes out. */
+    public boolean isForArchivedClass() {
+        return schoolClass != null && schoolClass.isArchived();
+    }
+
     /** Why nobody new may join through this link, in words for the person holding it; empty while it is usable. */
     public Optional<String> unavailableReason(Instant now) {
         if (revokedAt != null) {
@@ -129,6 +134,9 @@ public class InviteLink {
         }
         if (!now.isBefore(expiresAt)) {
             return Optional.of("Linkul de invitație a expirat. Cere profesorului unul nou.");
+        }
+        if (isForArchivedClass()) {
+            return Optional.of("Linkul de invitație e pentru o clasă care s-a încheiat. Cere profesorului unul nou.");
         }
         if (uses >= maxUses) {
             return Optional.of("Linkul de invitație a fost folosit deja de numărul maxim de persoane. "

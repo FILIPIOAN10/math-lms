@@ -178,8 +178,8 @@ public class InviteLinkService {
     /**
      * Finishes joining for an account that registered through a stored link and is now waiting for approval (email
      * just confirmed, or a Google sign-up): activates it with the link's role and enrols / links it. Returns whether it
-     * did — false for every other account (no link, already decided, or its link was deleted with its class), which
-     * then simply waits in the approval queue as before — as does a parent whose student erased their account
+     * did — false for every other account (no link, already decided, its class deleted or put in the archive meanwhile),
+     * which then simply waits in the approval queue as before — as does a parent whose student erased their account
      * meanwhile. A parent is only linked if the student still has no parent (someone else may have been linked in the
      * meantime); the parent account is activated either way. An ADMIN link activates nothing: the account stays in
      * the approval queue and every active admin is emailed (false).
@@ -190,8 +190,9 @@ public class InviteLinkService {
             return false;
         }
         InviteLink link = linkRepository.findById(user.getInviteLinkId()).orElse(null);
-        if (link == null || (link.getKind() == InviteLinkKind.PARENT && link.getStudent().isErased())) {
-            return false; // nothing left to join (class deleted, or the child erased their account): the teacher decides
+        if (link == null || link.isForArchivedClass()
+                || (link.getKind() == InviteLinkKind.PARENT && link.getStudent().isErased())) {
+            return false; // nothing left to join (class deleted or archived, the child's account erased): the teacher decides
         }
         if (link.getKind() == InviteLinkKind.ADMIN) {
             // An admin link never grants the role by itself: the account stays in the approval queue and every active

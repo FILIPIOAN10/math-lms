@@ -76,6 +76,7 @@ class WeeklyDigestIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ro.mathlms.content.SchoolClassRepository classRepository;
     @Autowired private ro.mathlms.content.EnrollmentRepository enrollmentRepository;
+    @Autowired private ro.mathlms.content.ClassArchiveService classArchive;
     @Autowired private ro.mathlms.assignment.AssignmentRepository assignmentRepository;
 
     private String stamp;
@@ -214,10 +215,21 @@ class WeeklyDigestIntegrationTest {
     }
 
     @Test
+    void aStudentWhoseClassesAreAllInTheArchiveHearsOnlyOfTheWeeksTheyWork() {
+        var schoolClass = classRepository.save(new ro.mathlms.content.SchoolClass("Clasa a" + stamp, null));
+        enrollmentRepository.save(new ro.mathlms.content.Enrollment(ana, schoolClass));
+        classArchive.archive(schoolClass.getId());
+
+        assertThat((Boolean) tx.execute(s -> service.publish(ana, WEEK))).as("they left, and did nothing").isFalse();
+        graded("Pe cont propriu", at(WEEK.plusDays(1), 10), 4);
+        assertThat((Boolean) tx.execute(s -> service.publish(ana, WEEK))).isTrue();
+    }
+
+    @Test
     void emailsAreQueuedOnlyWhenOnAndWanted() {
         graded("Fracții", at(WEEK.plusDays(1), 10), 4);
         WeeklyDigestService withEmails = new WeeklyDigestService(namedJdbc, builder, notifications, outbox,
-                objectMapper, Clock.systemUTC(), true, userRepository);
+                objectMapper, Clock.systemUTC(), true, userRepository, enrollmentRepository);
         parent.setWeeklyDigestEnabled(false);
         userRepository.save(parent);
         tx.executeWithoutResult(s -> withEmails.publish(ana, WEEK));

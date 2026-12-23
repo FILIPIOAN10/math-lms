@@ -8,21 +8,31 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 
+/** "Current" = not in the archive: the classes of this school year. */
 public interface SchoolClassRepository extends JpaRepository<SchoolClass, Long> {
-    List<SchoolClass> findAllByTeacherIdOrderByName(Long teacherId);
+    /** The classes of this school year. */
+    List<SchoolClass> findByArchivedAtIsNull();
 
-    /** The ids of every class (an ADMIN's calendar), without loading the classes. */
-    @Query("select c.id from SchoolClass c")
-    List<Long> findAllIds();
+    /** The archive. */
+    List<SchoolClass> findByArchivedAtIsNotNull();
 
-    /** 7.5: the classes a teacher owns or co-teaches, by name. */
+    /** The ids of every current class (an ADMIN's calendar), without loading the classes. */
+    @Query("select c.id from SchoolClass c where c.archivedAt is null")
+    List<Long> findCurrentIds();
+
+    /** The ids of the current classes a teacher owns. */
+    @Query("select c.id from SchoolClass c where c.teacherId = :teacherId and c.archivedAt is null")
+    List<Long> findCurrentIdsOf(@Param("teacherId") Long teacherId);
+
+    /** 7.5: the current classes a teacher owns or co-teaches, by name. */
     @Query(value = """
             select c.* from school_classes c
-             where c.teacher_id = :teacherId
-                or exists (select 1 from class_teachers ct where ct.school_class_id = c.id and ct.teacher_id = :teacherId)
+             where c.archived_at is null
+               and (c.teacher_id = :teacherId or exists (select 1 from class_teachers ct
+                     where ct.school_class_id = c.id and ct.teacher_id = :teacherId))
              order by c.name
             """, nativeQuery = true)
-    List<SchoolClass> findAllTaughtBy(@Param("teacherId") Long teacherId);
+    List<SchoolClass> findCurrentTaughtBy(@Param("teacherId") Long teacherId);
 
     /** 7.5: a new class goes in its creator's school (none if they have none). */
     @Modifying(flushAutomatically = true)
@@ -34,6 +44,33 @@ public interface SchoolClassRepository extends JpaRepository<SchoolClass, Long> 
     @Query(value = "select teacher_id from class_teachers where school_class_id = :classId order by teacher_id",
             nativeQuery = true)
     List<Long> findCoTeacherIds(@Param("classId") Long classId);
+
+    /**
+     * A new school year: the next class stays in the school of the one it follows and keeps its settings (the
+     * leaderboard, who grades the simulations and how many a week).
+     */
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            update school_classes next
+               set school_id = old.school_id, leaderboard_enabled = old.leaderboard_enabled,
+                   simulation_grading = old.simulation_grading, simulations_per_week = old.simulations_per_week
+              from school_classes old where old.id = :fromId and next.id = :toId
+            """, nativeQuery = true)
+    int copySettings(@Param("fromId") Long fromId, @Param("toId") Long toId);
+
+    /** ... and its co-teachers, each with their right. */
+    @Modifying(flushAutomatically = true)
+    @Query(value = "insert into class_teachers (school_class_id, teacher_id, permission)"
+            + " select :toId, teacher_id, permission from class_teachers where school_class_id = :fromId", nativeQuery = true)
+    int copyCoTeachers(@Param("fromId") Long fromId, @Param("toId") Long toId);
+
+    /** ... and its students (not the erased accounts); answers how many. */
+    @Modifying(flushAutomatically = true)
+    @Query(value = "insert into enrollments (student_id, school_class_id)"
+            + " select e.student_id, :toId from enrollments e join users u on u.id = e.student_id"
+            + " where e.school_class_id = :fromId and u.role = 'STUDENT' and u.erased_at is null", nativeQuery = true)
+    int copyStudents(@Param("fromId") Long fromId, @Param("toId") Long toId);
+
     Optional<SchoolClass> findByName(String name);
 
     boolean existsByName(String name);

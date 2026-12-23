@@ -58,7 +58,7 @@ public class SchoolService {
                 select s.id, s.name, s.city,
                        (select count(*) from users u where u.school_id = s.id and u.role = 'TEACHER') as teachers,
                        (select count(*) from users u where u.school_id = s.id and u.role = 'PRINCIPAL') as principals,
-                       (select count(*) from school_classes c where c.school_id = s.id) as classes
+                       (select count(*) from school_classes c where c.school_id = s.id and c.archived_at is null) as classes
                   from schools s order by s.name, s.id
                 """, (rs, n) -> new SchoolDto(rs.getLong("id"), rs.getString("name"), rs.getString("city"),
                 rs.getLong("teachers"), rs.getLong("principals"), rs.getLong("classes")));

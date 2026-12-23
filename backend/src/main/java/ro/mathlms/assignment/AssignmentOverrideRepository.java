@@ -30,11 +30,12 @@ public interface AssignmentOverrideRepository extends JpaRepository<AssignmentOv
 
     /**
      * Students' own deadlines in {@code (now, until]} not reminded yet, excused students left out, of a published quiz -
-     * what the reminder job queues (V63's partial index).
+     * what the reminder job queues (V63's partial index). Not for a class in the archive.
      */
     @Query("select o.id from AssignmentOverride o where o.reminderSentAt is null and o.excused = false"
             + " and o.dueAt > :now and o.dueAt <= :until"
             + " and (o.assignment.availableFrom is null or o.assignment.availableFrom <= :now)"
+            + " and o.assignment.schoolClass.archivedAt is null"
             + " and o.assignment.quiz.status = ro.mathlms.quiz.QuizStatus.PUBLISHED order by o.dueAt")
     List<Long> findIdsDueForReminder(@Param("now") Instant now, @Param("until") Instant until);
 

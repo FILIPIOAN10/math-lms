@@ -2,6 +2,18 @@ import { apiFetch } from './client'
 
 export type GradebookFormat = 'xlsx' | 'pdf' | 'csv'
 
+/** The class gradebook on the screen: `students[i].grades[j]` is the grade at `tests[j]`, null = none. */
+export interface ClassGradebook {
+  className: string
+  tests: { quizId: number; title: string }[]
+  students: { studentId: number; fullName: string; grades: (number | null)[]; average: number | null }[]
+}
+
+export async function getClassGradebook(classId: number): Promise<ClassGradebook> {
+  const response = await apiFetch(`/admin/classes/${classId}/grades`)
+  return response.json()
+}
+
 /**
  * The class gradebook as a file (students down, graded tests across; Excel and PDF add each test's date and the
  * averages), as bytes: fetched through apiFetch so an expired session is renewed first, then handed to the browser's

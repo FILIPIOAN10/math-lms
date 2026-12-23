@@ -565,6 +565,66 @@ class QuizAdminServiceTest {
         verify(quizRepository, org.mockito.Mockito.times(2)).save(quiz);
     }
 
+    // --- a test of a class in the archive ---
+
+    /** „8A” of last year (id 8), as the archive keeps it. */
+    private SchoolClass lastYears8A() {
+        SchoolClass old = new SchoolClass("8A", null);
+        ReflectionTestUtils.setField(old, "id", 8L);
+        ReflectionTestUtils.invokeMethod(old, "archive", "8A (2025–2026)", java.time.Instant.EPOCH);
+        quiz.assignToClass(old);
+        ReflectionTestUtils.setField(quiz, "id", 1L);
+        when(quizRepository.findById(1L)).thenReturn(Optional.of(quiz));
+        return old;
+    }
+
+    @Test
+    void aTestOfAnArchivedClassIsNotPublished() {
+        lastYears8A();
+        when(quizRepository.countAttempts(1L)).thenReturn(0L);
+        assertThatThrownBy(() -> service.setPublished(1L, true))
+                .isInstanceOf(ro.mathlms.content.ClassArchiveException.class)
+                .hasMessageContaining("8A (2025–2026)")
+                .hasMessageContaining("Alege-i întâi altă clasă");
+
+        when(quizRepository.countAttempts(1L)).thenReturn(3L);
+        assertThatThrownBy(() -> service.setPublished(1L, true))
+                .isInstanceOf(ro.mathlms.content.ClassArchiveException.class)
+                .hasMessageContaining("copiază-l");
+        assertThat(quiz.getStatus()).isEqualTo(QuizStatus.DRAFT);
+    }
+
+    @Test
+    void aTestOfAnArchivedClassIsStillEditedAndMovesOnlyWhenNobodyTookIt() {
+        SchoolClass old = lastYears8A();
+        when(quizRepository.save(any(Quiz.class))).thenAnswer(i -> i.getArgument(0));
+        when(quizRepository.countAttempts(1L)).thenReturn(3L);
+
+        assertThat(service.updateQuiz(1L, settings("Alt titlu", null, 8L, null, false)).getSchoolClass()).isSameAs(old);
+        for (Long elsewhere : new Long[]{5L, null}) {
+            assertThatThrownBy(() -> service.updateQuiz(1L, settings("Alt titlu", null, elsewhere, null, false)))
+                    .isInstanceOf(ro.mathlms.content.ClassArchiveException.class)
+                    .hasMessageContaining("copiază-l");
+        }
+
+        when(quizRepository.countAttempts(1L)).thenReturn(0L);
+        when(schoolClassRepository.findById(5L)).thenReturn(Optional.of(ninth));
+        assertThat(service.updateQuiz(1L, settings("Alt titlu", null, 5L, null, false)).getSchoolClass()).isSameAs(ninth);
+    }
+
+    @Test
+    void aCopyOfLastYears8ATestIsForThisYears8AOrWaitsWithTheArchivedClass() {
+        SchoolClass old = lastYears8A();
+        when(quizRepository.save(any(Quiz.class))).thenAnswer(i -> i.getArgument(0));
+        SchoolClass now = new SchoolClass("8A", null);
+        when(schoolClassRepository.findByName("8A")).thenReturn(Optional.of(now));
+
+        assertThat(service.copyQuiz(1L).getSchoolClass()).isSameAs(now);
+
+        when(schoolClassRepository.findByName("8A")).thenReturn(Optional.empty());
+        assertThat(service.copyQuiz(1L).getSchoolClass()).as("nobody sees it by mistake").isSameAs(old);
+    }
+
     // --- M3: a quiz students already took keeps its scoring ---
 
     private QuizItem lockedChoiceItem() {

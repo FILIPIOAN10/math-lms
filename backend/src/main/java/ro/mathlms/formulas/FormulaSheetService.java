@@ -287,6 +287,7 @@ public class FormulaSheetService {
                 SELECT DISTINCT ON (cf.formula_id) cf.formula_id, cf.position
                 FROM class_formula_sheets cf
                 JOIN enrollments e ON e.school_class_id = cf.school_class_id
+                JOIN school_classes c ON c.id = cf.school_class_id AND c.archived_at IS NULL
                 JOIN en_formulas f ON f.id = cf.formula_id
                 WHERE e.student_id = :s AND NOT f.retired
                 ORDER BY cf.formula_id, cf.position""", Map.of("s", student), (rs, i) -> rs.getLong(1));

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Set;
 import ro.mathlms.teaching.TeacherScope;
 
 /**
@@ -39,8 +40,8 @@ public class SchoolClassController {
     }
 
     /**
-     * Every class for admins; a student gets the classes they are enrolled in, a parent the classes
-     * their children attend.
+     * This year's classes (not the archive): every one for admins; a student gets the classes they are enrolled in, a
+     * parent the classes their children attend.
      */
     @GetMapping("/api/classes")
     public List<SchoolClassDto> list(Authentication authentication) {
@@ -59,7 +60,12 @@ public class SchoolClassController {
     @GetMapping("/api/admin/classes/summary")
     @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
     public List<ClassSummaryDto> summaries() {
-        return scope.keepOwnedClasses(service.summaries(), ClassSummaryDto::classId);
+        List<ClassSummaryDto> mine = scope.keepOwnedClasses(service.summaries(), ClassSummaryDto::classId);
+        if (!scope.restricted()) {
+            return mine; // an ADMIN manages every class
+        }
+        Set<Long> managed = scope.managedClassIds();
+        return mine.stream().map(row -> managed.contains(row.classId()) ? row : row.onlyGraded()).toList();
     }
 
     @GetMapping("/api/classes/{id}")
@@ -78,7 +84,7 @@ public class SchoolClassController {
     @PutMapping("/api/admin/classes/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
     public SchoolClassDto update(@PathVariable Long id, @Valid @RequestBody SchoolClassRequest request) {
-        scope.requireClass(id);
+        scope.requireFullClass(id); // a class in the archive too: its name says which year it was
         return SchoolClassDto.from(service.update(id, request.name(), request.description()));
     }
 
@@ -101,7 +107,7 @@ public class SchoolClassController {
     public ResponseEntity<Void> delete(@PathVariable Long id,
                                        @RequestParam(defaultValue = "false") boolean withContents,
                                        @RequestParam(defaultValue = "false") boolean stopOpenAttempts) {
-        scope.requireClass(id);
+        scope.requireFullClass(id); // a class in the archive too
         service.delete(id, withContents, stopOpenAttempts);
         return ResponseEntity.noContent().build();
     }

@@ -8,6 +8,7 @@ import ro.mathlms.audit.AuditLog;
 import ro.mathlms.audit.AuditText;
 import ro.mathlms.cache.AfterCommitCacheEvictor;
 import ro.mathlms.cache.CacheNames;
+import ro.mathlms.content.ClassArchiveException;
 import ro.mathlms.content.SchoolClass;
 import ro.mathlms.content.RoCount;
 import ro.mathlms.content.Chapter;
@@ -297,7 +298,7 @@ public class QuizAdminService {
         Long chapterId = settings.chapterId();
         boolean practiceAllowed = settings.practiceAllowed();
         Quiz quiz = getQuiz(id);
-        SchoolClass target = findClass(schoolClassId);
+        SchoolClass target = keptOrNewClass(quiz, schoolClassId);
         Chapter chapter = chapterFitting(chapterId, target, quiz.getChapter());
         if (target != null) {
             List<String> stranded = quizRepository.findAssignedClassNamesOtherThan(id, schoolClassId);
@@ -391,6 +392,30 @@ public class QuizAdminService {
                 .orElseThrow(() -> new QuizNotFoundException("SchoolClass", schoolClassId));
     }
 
+    /**
+     * The class an edited test keeps or moves to. The other settings of a test whose class is in the archive still
+     * change; it moves out only if nobody took it, because its grades belong to that class's gradebook.
+     */
+    private SchoolClass keptOrNewClass(Quiz quiz, Long schoolClassId) {
+        SchoolClass current = quiz.getSchoolClass();
+        if (current != null && current.isArchived()) {
+            if (current.getId().equals(schoolClassId)) {
+                return current;
+            }
+            if (quizRepository.countAttempts(quiz.getId()) > 0) {
+                throw ofArchivedClass(quiz, true);
+            }
+        }
+        return findClass(schoolClassId);
+    }
+
+    /** A test of a class in the archive reaches nobody: it takes another class, or once taken it is copied. */
+    private static ClassArchiveException ofArchivedClass(Quiz quiz, boolean taken) {
+        return new ClassArchiveException("Testul „" + quiz.getTitle() + "” e al clasei „" + quiz.getSchoolClass().getName()
+                + "”, care e în arhivă. " + (taken ? "Elevii l-au dat deja, așa că rămâne la ea: pentru altă clasă, copiază-l."
+                : "Alege-i întâi altă clasă, din „Editează detaliile”."));
+    }
+
     /** What the teacher is told before unpublishing: counted at that moment, never remembered from the list. */
     public QuizDtos.QuizActivityDto getActivity(Long id) {
         getQuiz(id);
@@ -404,6 +429,9 @@ public class QuizAdminService {
         if (published) {
             if (quiz.isTemplate()) {
                 throw new InvalidQuizException("Un șablon nu se publică: fă din el un test („Test nou → Din șablon”).");
+            }
+            if (quiz.getSchoolClass() != null && quiz.getSchoolClass().isArchived()) {
+                throw ofArchivedClass(quiz, quizRepository.countAttempts(id) > 0);
             }
             if (itemRepository.countByQuizId(id) == 0) {
                 throw new InvalidQuizException("Adaugă cel puțin o întrebare înainte să publici testul.");
@@ -454,10 +482,8 @@ public class QuizAdminService {
     private Quiz copyOf(Quiz source, String title, boolean template) {
         Long id = source.getId();
         Quiz copy = new Quiz(title, source.getDescription());
-        // 7.5: a colleague copying a test shared with the school gets it without the author's class and its chapters
         Set<Long> myClasses = scope.restricted() ? scope.myClassIds() : null;
-        SchoolClass schoolClass = source.getSchoolClass();
-        copy.assignToClass(schoolClass != null && teaches(myClasses, schoolClass) ? schoolClass : null);
+        copy.assignToClass(classOfCopy(myClasses, source.getSchoolClass()));
         copy.changeTimeLimit(source.getTimeLimitMinutes());
         copy.allowPractice(source.isPracticeAllowed());
         copy.limitAttempts(source.getMaxAttempts());
@@ -473,14 +499,32 @@ public class QuizAdminService {
         return saved;
     }
 
+    /**
+     * The class of a copy: the same one - or none, for a colleague copying a test shared with the school (7.5). A test of
+     * last year's „8A” is copied for this year's „8A”; without one the copy stays with the archived class, where nobody
+     * sees it, until the teacher picks its class ({@link #setPublished} asks for it).
+     */
+    private SchoolClass classOfCopy(Set<Long> myClasses, SchoolClass source) {
+        if (source == null || !teaches(myClasses, source)) {
+            return null;
+        }
+        return !source.isArchived() ? source : schoolClassRepository.findByName(source.getNameBeforeArchive())
+                .filter(current -> !current.isArchived() && teaches(myClasses, current))
+                .orElse(source);
+    }
+
     /** {@code myClasses}: null = every class (an ADMIN). */
     private static boolean teaches(Set<Long> myClasses, SchoolClass schoolClass) {
         return myClasses == null || myClasses.contains(schoolClass.getId());
     }
 
-    /** A chapter lives in a class's book: a copy keeps it only when the copier teaches that class. */
+    /** A chapter lives in a class's book: a copy keeps it only when the copier teaches that class, this year. */
     private static Chapter ownChapter(Set<Long> myClasses, Chapter chapter) {
-        return chapter != null && teaches(myClasses, chapter.getBook().getSchoolClass()) ? chapter : null;
+        if (chapter == null) {
+            return null;
+        }
+        SchoolClass schoolClass = chapter.getBook().getSchoolClass();
+        return !schoolClass.isArchived() && teaches(myClasses, schoolClass) ? chapter : null;
     }
 
     /**

@@ -133,25 +133,26 @@ public class AnnouncementService {
 
     // ---- readers ----
 
-    /** The live announcements of the classes the student is in, pinned first, then newest. */
+    /** The live announcements of the classes the student is in (not in the archive), pinned first, then newest. */
     @Transactional(readOnly = true)
     public List<AnnouncementDto> forStudent(String email) {
         User student = user(email);
         return jdbc.query(READER_SQL + """
                  WHERE a.school_class_id IN (SELECT e.school_class_id FROM enrollments e WHERE e.student_id = :sid)
+                   AND c.archived_at IS NULL
                    AND (a.expires_at IS NULL OR a.expires_at > :now)
                  ORDER BY a.pinned DESC, a.created_at DESC, a.id DESC
                 """, readerParams(student).addValue("sid", student.getId()), this::readerRow);
     }
 
-    /** The live announcements meant for parents, of the classes the parent's children are in. */
+    /** The live announcements meant for parents, of the classes the parent's children are in (not in the archive). */
     @Transactional(readOnly = true)
     public List<AnnouncementDto> forParent(String email) {
         User parent = user(email);
         return jdbc.query(READER_SQL + """
-                 WHERE a.visible_to_parents
+                 WHERE a.visible_to_parents AND c.archived_at IS NULL
                    AND a.school_class_id IN (SELECT e.school_class_id FROM enrollments e
-                                             JOIN users c ON c.id = e.student_id WHERE c.parent_id = :pid)
+                                             JOIN users s ON s.id = e.student_id WHERE s.parent_id = :pid)
                    AND (a.expires_at IS NULL OR a.expires_at > :now)
                  ORDER BY a.pinned DESC, a.created_at DESC, a.id DESC
                 """, readerParams(parent).addValue("pid", parent.getId()), this::readerRow);

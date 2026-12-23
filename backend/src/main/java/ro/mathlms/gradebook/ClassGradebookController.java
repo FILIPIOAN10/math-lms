@@ -17,14 +17,17 @@ import ro.mathlms.gradebook.ClassGradebookService.Gradebook;
 import ro.mathlms.gradebook.ClassGradebookService.Period;
 import ro.mathlms.teaching.TeacherScope;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
- * The class gradebook as a file the teacher downloads ("Descarcă notele"): CSV, Excel or PDF, optionally for a period
- * ({@code from}/{@code to}, both days included, by the day the paper was handed in). Every download is journalled.
+ * The class gradebook: on the screen for a class in the archive, or as a file the teacher downloads ("Descarcă notele"):
+ * CSV, Excel or PDF, optionally for a period ({@code from}/{@code to}, both days included, by the day the paper was
+ * handed in). Every download is journalled.
  */
 @RestController
 @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
@@ -42,6 +45,30 @@ public class ClassGradebookController {
         this.service = service;
         this.scope = scope;
         this.clock = clock;
+    }
+
+    /** The gradebook on the screen: every paper ever; {@code grades.get(i)} is at {@code tests.get(i)}, null = none. */
+    public record GradebookDto(String className, List<TestDto> tests, List<StudentGradesDto> students) {
+
+        public record TestDto(Long quizId, String title) {
+        }
+
+        /** {@code average}: over the tests the student has a grade at, null = none. */
+        public record StudentGradesDto(Long studentId, String fullName, List<BigDecimal> grades, BigDecimal average) {
+        }
+
+        static GradebookDto from(Gradebook book) {
+            return new GradebookDto(book.className(),
+                    book.tests().stream().map(t -> new TestDto(t.quizId(), t.title())).toList(),
+                    book.students().stream().map(s -> new StudentGradesDto(s.studentId(), s.fullName(), s.grades(),
+                            ClassGradebookService.studentAverage(s))).toList());
+        }
+    }
+
+    @GetMapping("/api/admin/classes/{classId}/grades")
+    public GradebookDto grades(@PathVariable Long classId) {
+        scope.requireClass(classId);
+        return GradebookDto.from(service.forClass(classId));
     }
 
     @GetMapping("/api/admin/classes/{classId}/grades.csv")

@@ -116,7 +116,7 @@ class QuizAttemptPreviewServiceTest {
         quiz.assignToClass(withId(new SchoolClass("Clasa a 10-a", null), 5L));
         studentExists();
         when(quizRepository.findById(10L)).thenReturn(Optional.of(quiz));
-        when(enrollmentRepository.existsByStudentIdAndSchoolClassId(1L, 5L)).thenReturn(false);
+        when(enrollmentRepository.attends(1L, 5L)).thenReturn(false);
 
         assertThatThrownBy(() -> service.getPreview(10L, EMAIL)).isInstanceOf(QuizNotFoundException.class);
     }

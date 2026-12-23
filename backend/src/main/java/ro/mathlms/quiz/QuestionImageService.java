@@ -213,7 +213,7 @@ public class QuestionImageService {
             case PRINCIPAL -> false;
             case STUDENT -> attemptRepository.existsByStudentIdAndQuizId(viewer.getId(), quiz.getId())
                     || (quiz.getStatus() == QuizStatus.PUBLISHED && (quiz.getSchoolClass() == null
-                        || enrollmentRepository.existsByStudentIdAndSchoolClassId(viewer.getId(), quiz.getSchoolClass().getId())));
+                        || enrollmentRepository.attends(viewer.getId(), quiz.getSchoolClass().getId())));
             case PARENT -> {
                 List<Long> children = userRepository.findByParentIdOrderByFullName(viewer.getId()).stream()
                         .map(User::getId).toList();

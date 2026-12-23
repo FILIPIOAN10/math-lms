@@ -80,6 +80,9 @@ Tailwind CSS 4 · KaTeX + MathLive · Python 3.13 (FastAPI, LangChain) · Gemini
   for weak students, reminders, and an iCalendar feed.
 - **Old chapters in new homework:** a homework for a class comes with three questions it had weeks ago, from other
   chapters, the most overdue first. The teacher keeps, swaps or removes them. Search, not AI.
+- **New school year:** "An școlar nou" moves every class up at once (5A → 6A) with its students and co-teachers and an
+  empty gradebook. Last year's classes go in the archive: out of the students' sight, their gradebooks still readable
+  and downloadable for the teacher, and each class can be taken out again.
 - Timed tests with a server-side deadline, autosave and an offline answer queue that syncs when the connection returns.
 - Open answers with up to 5 photos per question, straight from the phone camera. A blurred or dark photo is pointed out
   at once, so it can be taken again before the hand-in.
