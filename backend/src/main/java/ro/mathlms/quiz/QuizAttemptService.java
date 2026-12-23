@@ -570,7 +570,7 @@ public class QuizAttemptService {
      */
     @Transactional
     public void markResultSeen(Long attemptId, String studentEmail) {
-        QuizAttempt attempt = attemptRepository.findById(attemptId)
+        QuizAttempt attempt = attemptRepository.findByIdForUpdate(attemptId)
                 .filter(a -> a.getStudent().getEmail().equals(studentEmail))
                 .orElseThrow(() -> new QuizNotFoundException("QuizAttempt", attemptId));
         attempt.markResultSeen(Instant.now(clock));

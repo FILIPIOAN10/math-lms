@@ -118,7 +118,7 @@ class QuizAttemptFeedbackServiceTest {
         QuizAttempt attempt = submitted(50L, quiz);
         ItemResponse response = new ItemResponse(attempt, item);
         response.addPhoto("p.jpg", java.time.Instant.EPOCH);
-        when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
+        when(attemptRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(attempt));
         when(itemRepository.findById(100L)).thenReturn(Optional.of(item));
         when(responseRepository.findByAttemptIdAndItemId(50L, 100L)).thenReturn(Optional.of(response));
 
@@ -132,7 +132,7 @@ class QuizAttemptFeedbackServiceTest {
     @Test
     void anOverallCommentIsSavedOnTheAttempt() {
         QuizAttempt attempt = submitted(50L, quiz);
-        when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
+        when(attemptRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(attempt));
 
         grading.commentOnAttempt(50L, "Lucrare foarte bună.");
 
@@ -143,7 +143,7 @@ class QuizAttemptFeedbackServiceTest {
     @Test
     void commentingOnAPaperStillBeingWrittenIsRejected() {
         QuizAttempt attempt = withId(new QuizAttempt(quiz, student), 50L);
-        when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
+        when(attemptRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(attempt));
 
         assertThatThrownBy(() -> grading.commentOnAttempt(50L, "Prea devreme"))
                 .isInstanceOf(InvalidQuizException.class);
@@ -152,7 +152,7 @@ class QuizAttemptFeedbackServiceTest {
 
     @Test
     void commentingOnAnUnknownAttemptIsNotFound() {
-        when(attemptRepository.findById(99L)).thenReturn(Optional.empty());
+        when(attemptRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> grading.commentOnAttempt(99L, "?")).isInstanceOf(QuizNotFoundException.class);
     }

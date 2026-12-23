@@ -73,6 +73,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -384,10 +385,13 @@ public class EnSimulationService {
         return new SelfGradeSheetDto(attemptId, open);
     }
 
-    /** The student's points for SUBIECTUL III: never above a requirement's points; then the paper is graded. */
+    /**
+     * The student's points for SUBIECTUL III: never above a requirement's points; then the paper is graded. Its row is
+     * locked first, so the same request sent twice (a double tap) is refused the second time.
+     */
     @Transactional
     public SimulationReportDto selfGrade(String studentEmail, Long attemptId, SelfGradeRequest request) {
-        QuizAttempt attempt = requireOwnSimulation(studentEmail, attemptId);
+        QuizAttempt attempt = requireOwnSimulation(studentEmail, attemptRepository.findByIdForUpdate(attemptId));
         requireSelfGradable(attempt);
         List<QuizItem> items = itemRepository.findByQuizIdOrderByPosition(attempt.getQuiz().getId());
         Map<Long, List<QuizItemPart>> parts = partsOf(items);
@@ -602,7 +606,11 @@ public class EnSimulationService {
     }
 
     private QuizAttempt requireOwnSimulation(String studentEmail, Long attemptId) {
-        return attemptRepository.findById(attemptId)
+        return requireOwnSimulation(studentEmail, attemptRepository.findById(attemptId));
+    }
+
+    private static QuizAttempt requireOwnSimulation(String studentEmail, Optional<QuizAttempt> attempt) {
+        return attempt
                 .filter(QuizAttempt::isSimulation)
                 .filter(a -> a.getStudent().getEmail().equals(studentEmail))
                 .orElseThrow(() -> new ContentNotFoundException("Simularea nu există."));

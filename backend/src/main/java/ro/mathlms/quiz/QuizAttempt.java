@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 import ro.mathlms.user.ExtraTime;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
@@ -26,8 +27,12 @@ import java.util.Objects;
  * One student's sitting of a {@link Quiz}. Created {@link QuizAttemptStatus#IN_PROGRESS} when the
  * student starts; {@link #submit()} freezes the answers for grading; {@link #markGraded(int)} records
  * the final total once every {@link ItemResponse} has a score. Only a {@link Role#STUDENT} can attempt.
+ *
+ * <p>Student and teacher change the same row: load it with {@link QuizAttemptRepository#findByIdForUpdate} to change it.
+ * {@link DynamicUpdate} is the second guard: only the changed columns are written, never an old copy of the others.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "quiz_attempts")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

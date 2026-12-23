@@ -33,15 +33,17 @@ public class AnswerKeyCorrection {
     private final QuizItemRepository itemRepository;
     private final QuizOptionRepository optionRepository;
     private final ItemResponseRepository responseRepository;
+    private final QuizAttemptRepository attemptRepository;
     private final AfterCommitCacheEvictor cacheEvictor;
     private final AuditLog auditLog;
 
     public AnswerKeyCorrection(QuizItemRepository itemRepository, QuizOptionRepository optionRepository,
-                               ItemResponseRepository responseRepository, AfterCommitCacheEvictor cacheEvictor,
-                               AuditLog auditLog) {
+                               ItemResponseRepository responseRepository, QuizAttemptRepository attemptRepository,
+                               AfterCommitCacheEvictor cacheEvictor, AuditLog auditLog) {
         this.itemRepository = itemRepository;
         this.optionRepository = optionRepository;
         this.responseRepository = responseRepository;
+        this.attemptRepository = attemptRepository;
         this.cacheEvictor = cacheEvictor;
         this.auditLog = auditLog;
     }
@@ -52,6 +54,7 @@ public class AnswerKeyCorrection {
     /** The same for a numeric question: every number typed is marked again by the new answer. */
     @Transactional
     public AnswerKeyResultDto correctNumber(Long itemId, String value) {
+        attemptRepository.findByItemIdForUpdate(itemId); // before the question is read: what follows is current
         QuizItem item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new QuizNotFoundException("QuizItem", itemId));
         if (item.getType() != QuizItemType.NUMERIC) {
@@ -78,6 +81,7 @@ public class AnswerKeyCorrection {
 
     @Transactional
     public AnswerKeyResultDto correct(Long itemId, Long optionId) {
+        attemptRepository.findByItemIdForUpdate(itemId); // before the question is read: what follows is current
         QuizItem item = itemRepository.findById(itemId)
                 .orElseThrow(() -> new QuizNotFoundException("QuizItem", itemId));
         if (item.getType() != QuizItemType.SINGLE_CHOICE) {

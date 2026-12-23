@@ -656,7 +656,7 @@ class QuizAttemptServiceTest {
         attempt.submit();
         ItemResponse response = new ItemResponse(attempt, deschis);
         response.addPhoto("poza.jpg", java.time.Instant.EPOCH);
-        when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
+        when(attemptRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(attempt));
         when(itemRepository.findById(101L)).thenReturn(Optional.of(deschis));
         when(responseRepository.findByAttemptIdAndItemId(50L, 101L)).thenReturn(Optional.of(response));
 
@@ -673,8 +673,7 @@ class QuizAttemptServiceTest {
         attempt.submit();
         ItemResponse response = new ItemResponse(attempt, item);
         response.addPhoto("poza.jpg", java.time.Instant.EPOCH);
-        when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
-        when(attemptRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(attempt)); // finalising locks the paper
+        when(attemptRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(attempt)); // grading locks the paper
         when(itemRepository.findById(item.getId())).thenReturn(Optional.of(item));
         when(itemRepository.findByQuizIdOrderByPosition(10L)).thenReturn(List.of(singleChoice(100L, 5), item));
         when(responseRepository.findByAttemptIdAndItemId(50L, item.getId())).thenReturn(Optional.of(response));
@@ -823,7 +822,7 @@ class QuizAttemptServiceTest {
         QuizItem deschis = open(101L, 30);
         QuizAttempt attempt = attempt(50L, student);
         attempt.submit();
-        when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
+        when(attemptRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(attempt));
         when(itemRepository.findById(101L)).thenReturn(Optional.of(deschis));
 
         assertThatThrownBy(() -> grading.gradeOpenResponse(50L, 101L, 31, null))
@@ -838,7 +837,7 @@ class QuizAttemptServiceTest {
         QuizItem foreign = withId(new QuizItem(other, 1, QuizItemType.OPEN, "s", 30, null), 200L);
         QuizAttempt attempt = attempt(50L, student);
         attempt.submit();
-        when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
+        when(attemptRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(attempt));
         when(itemRepository.findById(200L)).thenReturn(Optional.of(foreign));
 
         assertThatThrownBy(() -> grading.gradeOpenResponse(50L, 200L, 5, null))
@@ -952,7 +951,7 @@ class QuizAttemptServiceTest {
         QuizItem grila = singleChoice(100L, 5);
         QuizAttempt attempt = attempt(50L, student);
         attempt.submit();
-        when(attemptRepository.findById(50L)).thenReturn(Optional.of(attempt));
+        when(attemptRepository.findByIdForUpdate(50L)).thenReturn(Optional.of(attempt));
         when(itemRepository.findById(100L)).thenReturn(Optional.of(grila));
 
         assertThatThrownBy(() -> grading.gradeOpenResponse(50L, 100L, 5, null))
@@ -964,7 +963,7 @@ class QuizAttemptServiceTest {
         // Arrange
         QuizAttempt attempt = mock(QuizAttempt.class);
         when(attempt.getStatus()).thenReturn(QuizAttemptStatus.IN_PROGRESS); // Greșit pentru corectură
-        when(attemptRepository.findById(1L)).thenReturn(Optional.of(attempt));
+        when(attemptRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(attempt));
 
         // Act & Assert
         assertThatThrownBy(() -> grading.gradeOpenResponse(1L, 2L, 15, null))

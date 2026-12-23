@@ -47,11 +47,20 @@ public class AttemptGradingService {
         this.attemptService = attemptService;
     }
 
+    /**
+     * The paper, with its row locked until the transaction ends: points, comments, finalising and reopening run one
+     * after another. So a comment is never overwritten, and points sent while the paper is being finalised are refused
+     * instead of being saved without counting in the grade.
+     */
+    private QuizAttempt lockPaper(Long attemptId) {
+        return attemptRepository.findByIdForUpdate(attemptId)
+                .orElseThrow(() -> new QuizNotFoundException("QuizAttempt", attemptId));
+    }
+
     /** Profesorul acordă punctaj manual pentru un subiect OPEN. */
     @Transactional
     public void gradeOpenResponse(Long attemptId, Long itemId, int points, String comment) {
-        QuizAttempt attempt = attemptRepository.findById(attemptId)
-                .orElseThrow(() -> new QuizNotFoundException("QuizAttempt", attemptId));
+        QuizAttempt attempt = lockPaper(attemptId);
 
         if (attempt.getStatus() != QuizAttemptStatus.SUBMITTED) {
             throw new InvalidQuizException("Attempt-ul trebuie să fie SUBMITTED pentru corectură");
@@ -101,8 +110,7 @@ public class AttemptGradingService {
      */
     @Transactional
     public void gradeOpenResponseParts(Long attemptId, Long itemId, Map<Long, Integer> partPoints, String comment) {
-        QuizAttempt attempt = attemptRepository.findById(attemptId)
-                .orElseThrow(() -> new QuizNotFoundException("QuizAttempt", attemptId));
+        QuizAttempt attempt = lockPaper(attemptId);
         if (attempt.getStatus() != QuizAttemptStatus.SUBMITTED) {
             throw new InvalidQuizException("Attempt-ul trebuie să fie SUBMITTED pentru corectură");
         }
@@ -161,8 +169,7 @@ public class AttemptGradingService {
      */
     @Transactional
     public void commentOnAttempt(Long attemptId, String comment) {
-        QuizAttempt attempt = attemptRepository.findById(attemptId)
-                .orElseThrow(() -> new QuizNotFoundException("QuizAttempt", attemptId));
+        QuizAttempt attempt = lockPaper(attemptId);
         if (attempt.getMode() != AttemptMode.TEST || attempt.getStatus() == QuizAttemptStatus.IN_PROGRESS) {
             throw new InvalidQuizException("Poți comenta doar o lucrare predată");
         }
@@ -177,14 +184,13 @@ public class AttemptGradingService {
     }
 
     /**
-     * Profesorul închide corectura, validând că toate subiectele OPEN au fost notate. The paper's row is locked first:
-     * a second "Finalizează" for the same paper (double click, Enter again) waits for this one and is then refused as
-     * already graded, instead of announcing the grade twice (audit 2026-12-09 M2).
+     * Profesorul închide corectura, validând că toate subiectele OPEN au fost notate. A second "Finalizează" for the
+     * same paper (double click, Enter again) waits for this one (see {@link #lockPaper}) and is then refused as already
+     * graded, instead of announcing the grade twice (audit 2026-12-09 M2).
      */
     @Transactional
     public void finalizeGrading(Long attemptId) {
-        QuizAttempt attempt = attemptRepository.findByIdForUpdate(attemptId)
-                .orElseThrow(() -> new QuizNotFoundException("QuizAttempt", attemptId));
+        QuizAttempt attempt = lockPaper(attemptId);
 
         if (attempt.getStatus() != QuizAttemptStatus.SUBMITTED) {
             throw new InvalidQuizException("Attempt-ul trebuie să fie SUBMITTED pentru finalizare");
@@ -225,8 +231,7 @@ public class AttemptGradingService {
      */
     @Transactional
     public void reopenGrading(Long attemptId) {
-        QuizAttempt attempt = attemptRepository.findByIdForUpdate(attemptId)
-                .orElseThrow(() -> new QuizNotFoundException("QuizAttempt", attemptId));
+        QuizAttempt attempt = lockPaper(attemptId);
         if (attempt.getMode() != AttemptMode.TEST || attempt.getStatus() != QuizAttemptStatus.GRADED) {
             throw new InvalidQuizException("Se poate redeschide doar o lucrare notată.");
         }

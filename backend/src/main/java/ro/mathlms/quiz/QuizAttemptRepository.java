@@ -140,6 +140,15 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
     Optional<QuizAttempt> findByIdForUpdate(@Param("id") Long id);
 
     /**
+     * Every attempt at the test this question is in, locked like {@link #findByIdForUpdate}: a corrected answer key marks
+     * them all again, and none may be handed in or graded halfway. In id order, so two such requests cannot each hold a
+     * paper the other one waits for.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from QuizAttempt a where a.quiz.id = (select i.quiz.id from QuizItem i where i.id = :itemId) order by a.id")
+    List<QuizAttempt> findByItemIdForUpdate(@Param("itemId") Long itemId);
+
+    /**
      * In-progress attempts whose deadline is before {@code cutoff} (the expiry job passes now minus the grace
      * period). Ids only: each one is then handed in under its own lock and transaction.
      */
