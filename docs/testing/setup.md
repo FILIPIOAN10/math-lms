@@ -63,6 +63,8 @@ INSERT INTO users (email, full_name, role, password, email_verified, status, req
  ('student.activ@mathlms.local','Ana Student',   'STUDENT', '$2b$10$m4o.4XuUThq9WDeJynErLuS5nirO61RZ8TUGYT6N7uqrGUIjNBouy', true, 'ACTIVE', NULL),
  ('student.nou@mathlms.local',  'Radu Nou',       NULL,     '$2b$10$m4o.4XuUThq9WDeJynErLuS5nirO61RZ8TUGYT6N7uqrGUIjNBouy', true, 'PENDING_APPROVAL', 'STUDENT')
 ON CONFLICT (email) DO NOTHING;
+-- acordul pentru conturile de elev (altfel, după conectare, elevul vede doar pagina /acord)
+UPDATE users SET consent_state = 'GIVEN', ai_consent = true WHERE email LIKE 'student.%@mathlms.local';
 SQL
 ```
 

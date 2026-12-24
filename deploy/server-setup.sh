@@ -127,7 +127,7 @@ set_var() { if grep -q "^$1=" "$ENV"; then sed -i "s|^$1=.*|$1=$2|" "$ENV"; else
 log "Checking $ENV"
 problems=()
 for k in POSTGRES_PASSWORD REDIS_PASSWORD JWT_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET ADMIN_EMAILS \
-         METRICS_TOKEN GRAFANA_PASSWORD BACKEND_IMAGE FRONTEND_IMAGE; do
+         METRICS_TOKEN GRAFANA_PASSWORD BACKEND_IMAGE FRONTEND_IMAGE PRIVACY_OPERATOR PRIVACY_CONTACT; do
   [ -n "$(get "$k")" ] || problems+=("$k is empty")
 done
 jwt="$(get JWT_SECRET)"

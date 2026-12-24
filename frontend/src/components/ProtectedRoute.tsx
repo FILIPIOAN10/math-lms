@@ -19,5 +19,9 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
     return <Navigate to="/pending" replace />
   }
 
+  if (user.consentNeeded) {
+    return <Navigate to="/acord" replace />
+  }
+
   return <>{children}</>
 }

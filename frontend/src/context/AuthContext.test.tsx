@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider, useAuth } from '@/context/AuthContext'
-import { ApiError, type User } from '@/lib/api'
+import { ApiError, REFUSED_EVENT, type User } from '@/lib/api'
 
 const api = vi.hoisted(() => ({ getCurrentUser: vi.fn(), logout: vi.fn() }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
@@ -114,6 +114,30 @@ describe('AuthProvider', () => {
     expect(screen.getByTestId('server-unreachable')).toBeInTheDocument()
   })
 
+  it('a refused call asks whether the student’s account still opens, once a minute at most', async () => {
+    api.getCurrentUser.mockResolvedValue(student)
+    const refuse = () => act(async () => { window.dispatchEvent(new Event(REFUSED_EVENT)) })
+    render(<AuthProvider><Who /><Stopped /></AuthProvider>)
+    await screen.findByText('conectat: Ana')
+    expect(api.getCurrentUser).toHaveBeenCalledTimes(1)
+
+    // a parent took the agreement back while the student was working
+    api.getCurrentUser.mockResolvedValue({ ...student, consentNeeded: true })
+    await refuse()
+    expect(await screen.findByText('cont oprit')).toBeInTheDocument()
+
+    await refuse()
+    expect(api.getCurrentUser).toHaveBeenCalledTimes(2)
+  })
+
+  it('a refused call of a teacher asks nothing: their account needs no agreement', async () => {
+    api.getCurrentUser.mockResolvedValue({ ...student, role: 'TEACHER' })
+    renderApp()
+    await screen.findByText('conectat: Ana')
+    await act(async () => { window.dispatchEvent(new Event(REFUSED_EVENT)) })
+    expect(api.getCurrentUser).toHaveBeenCalledTimes(1)
+  })
+
   it('ends a session that expired by itself even when the server cannot be told', async () => {
     api.getCurrentUser.mockResolvedValue(student)
     api.logout.mockRejectedValue(new TypeError('Failed to fetch'))
@@ -149,6 +173,10 @@ describe('AuthProvider', () => {
     expect(localStorage.getItem('mathlms-last-activity')).toBeNull()
   })
 })
+
+function Stopped() {
+  return useAuth().user?.consentNeeded ? <p>cont oprit</p> : null
+}
 
 function Expire() {
   const { user, logout, expireSession } = useAuth()

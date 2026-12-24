@@ -22,6 +22,10 @@ const PrincipalClassPage = lazy(() => import('@/pages/PrincipalClassPage').then(
 const LivePresenterPage = lazy(() => import('@/pages/LivePresenterPage').then((m) => ({ default: m.LivePresenterPage })))
 const LiveJoinPage = lazy(() => import('@/pages/LivePlayerPage').then((m) => ({ default: m.LiveJoinPage })))
 const LivePlayerPage = lazy(() => import('@/pages/LivePlayerPage').then((m) => ({ default: m.LivePlayerPage })))
+const ConsentPage = lazy(() => import('@/pages/ConsentPage').then((m) => ({ default: m.ConsentPage })))
+const ParentConsentPage = lazy(() => import('@/pages/ParentConsentPage').then((m) => ({ default: m.ParentConsentPage })))
+const PrivacyPage = lazy(() => import('@/pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage })))
+const PrintConsentFormPage = lazy(() => import('@/pages/PrintConsentFormPage').then((m) => ({ default: m.PrintConsentFormPage })))
 const RegisterPage = lazy(() => import('@/pages/RegisterPage').then((m) => ({ default: m.RegisterPage })))
 const ForgotPasswordPage = lazy(() => import('@/pages/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })))
 const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })))
@@ -110,6 +114,11 @@ function App() {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/pending" element={<PendingPage />} />
+          {/* The agreement a student's account needs: the student's page, the parent's from the email, and what they agree to. */}
+          <Route path="/acord" element={<ConsentPage />} />
+          <Route path="/acord-parinte" element={<ParentConsentPage />} />
+          <Route path="/confidentialitate" element={<PrivacyPage />} />
+          <Route path="/admin/acord/tipar" element={<AdminRoute><PrintConsentFormPage /></AdminRoute>} />
           {/* From the erasure confirmation email: works without a session (the token is the proof). */}
           <Route path="/erase-account" element={<EraseAccountPage />} />
           <Route path="/dezabonare" element={<UnsubscribeDigestPage />} />

@@ -10,6 +10,8 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import ro.mathlms.user.ConsentPolicy;
+import ro.mathlms.user.ConsentState;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
@@ -35,7 +37,7 @@ class JwtCookieAuthFilterTest {
                 "test-secret-at-least-32-characters-long!!",
                 60);
         jwtService = new JwtService(properties);
-        filter = new JwtCookieAuthFilter(jwtService, userRepository);
+        filter = new JwtCookieAuthFilter(jwtService, userRepository, new ConsentPolicy(true));
     }
 
     @AfterEach
@@ -46,6 +48,7 @@ class JwtCookieAuthFilterTest {
     @Test
     void activeTokenPopulatesRoleAndStatusAuthorities() throws Exception {
         User user = User.registerGoogle("google-123", "ana@scoala.ro", "Ana Pop", Role.STUDENT);
+        user.changeConsent(ConsentState.GIVEN, false);
 
         Authentication authentication = authenticateWithTokenFor(user);
 
@@ -53,6 +56,26 @@ class JwtCookieAuthFilterTest {
         assertThat(authentication.getName()).isEqualTo("ana@scoala.ro");
         assertThat(authorityNames(authentication))
                 .containsExactlyInAnyOrder("ROLE_STUDENT", "STATUS_ACTIVE");
+    }
+
+    @Test
+    void aStudentWithoutTheAgreementIsSignedInWithNeitherRoleNorStatus() throws Exception {
+        User student = User.registerGoogle("google-123", "ana@scoala.ro", "Ana Pop", Role.STUDENT);
+
+        for (ConsentState state : List.of(ConsentState.NOT_ASKED, ConsentState.WAITING, ConsentState.REFUSED)) {
+            student.changeConsent(state, false);
+
+            assertThat(authorityNames(authenticateWithTokenFor(student))).as(state.name()).containsExactly("CONSENT_NEEDED");
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void nobodyButAStudentIsAskedForAnAgreement() throws Exception {
+        User teacher = User.registerGoogle("google-9", "ana@scoala.ro", "Ana Pop", Role.TEACHER);
+
+        assertThat(authorityNames(authenticateWithTokenFor(teacher)))
+                .containsExactlyInAnyOrder("ROLE_TEACHER", "STATUS_ACTIVE");
     }
 
     @Test

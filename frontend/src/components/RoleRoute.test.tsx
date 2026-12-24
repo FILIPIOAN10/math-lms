@@ -15,6 +15,7 @@ function renderGuarded() {
   return render(
     <MemoryRouter initialEntries={['/parent']}>
       <Routes>
+        <Route path="/acord" element={<p>pagina acordului</p>} />
         <Route path="/parent" element={<RoleRoute role="PARENT"><p>zona părintelui</p></RoleRoute>} />
         <Route path="/login" element={<p>pagina de login</p>} />
         <Route path="/pending" element={<p>cont în așteptare</p>} />
@@ -50,6 +51,12 @@ describe('RoleRoute', () => {
     auth.value = { user: user({ role: 'STUDENT' }), loading: false }
     renderGuarded()
     expect(screen.getByText('acasă')).toBeInTheDocument()
+  })
+
+  it('sends a student without the agreement to the page that asks for it', () => {
+    auth.value = { user: user({ role: 'STUDENT', consentNeeded: true }), loading: false }
+    renderGuarded()
+    expect(screen.getByText('pagina acordului')).toBeInTheDocument()
   })
 
   it('lets the right role in', () => {

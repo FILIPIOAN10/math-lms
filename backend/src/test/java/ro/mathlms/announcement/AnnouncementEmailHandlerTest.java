@@ -5,6 +5,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import ro.mathlms.auth.EmailService;
 import ro.mathlms.outbox.OutboxEventTypes;
 import ro.mathlms.outbox.OutboxPayloadCodec;
+import ro.mathlms.user.ConsentPolicy;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
@@ -32,7 +33,8 @@ class AnnouncementEmailHandlerTest {
     private final AnnouncementService announcements = mock(AnnouncementService.class);
     private final UserRepository users = mock(UserRepository.class);
     private final EmailService email = mock(EmailService.class);
-    private final AnnouncementEmailHandler handler = new AnnouncementEmailHandler(codec, announcements, users, email);
+    private final AnnouncementEmailHandler handler = new AnnouncementEmailHandler(codec, announcements, users, email,
+            new ConsentPolicy(false));
 
     private final User ana = withId(new User("ana@scoala.ro", "Ana Pop", Role.STUDENT), 2L);
     private final AnnouncementDtos.AnnouncementDto announcement = new AnnouncementDtos.AnnouncementDto(7L, 5L,
@@ -61,6 +63,16 @@ class AnnouncementEmailHandlerTest {
 
         verify(email, times(1)).sendAnnouncement("ana@scoala.ro", "Clasa a 8-a A", "Prof. Ionescu",
                 "Mâine avem test la fracții.");
+    }
+
+    @Test
+    void aStudentWithoutTheAgreementForTheirAccountGetsNothing() {
+        when(users.findById(2L)).thenReturn(Optional.of(ana));
+        when(announcements.one(7L)).thenReturn(Optional.of(announcement));
+
+        new AnnouncementEmailHandler(codec, announcements, users, email, new ConsentPolicy(true)).handle(payload());
+
+        verifyNoInteractions(email);
     }
 
     @Test

@@ -44,7 +44,8 @@ class ClassSignUpE2eTest extends E2eBase {
         open(pathOf(Mailbox.linkTo(email, "/verify-email")));
         waitForText("Emailul tău a fost confirmat și contul e activ. Te poți conecta.");
 
-        login(email, "TestElev1!");
+        // First sign-in: from 16 the student agrees for themselves (under 16: ConsentE2eTest)
+        loginAndAgree(email, "TestElev1!");
         assertThat(byTestId("welcome").getText()).contains("Elev Invitat");
         assertThat(admin.enrolledStudentIds(classId)).containsExactly(admin.getUserIdForTest("STUDENT", email));
     }

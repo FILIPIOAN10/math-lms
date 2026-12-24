@@ -212,6 +212,7 @@ class OwnershipTest {
         put("simulations", simulation);
         put("students", studentId);
         put("children", studentId);
+        put("consents", studentId);
         put("users", studentId);
         put("assignments", assignment);
         put("differentiated", differentiated);
@@ -308,6 +309,8 @@ class OwnershipTest {
         accepted(problems, "TEACHER", "GET", "/api/admin/classes/" + strangersClass + "/earlier-questions?quizId=" + quizId, null);
         accepted(problems, "TEACHER", "POST", "/api/admin/classes/school-year",
                 Map.of("classes", List.of(Map.of("classId", strangersClass), Map.of("classId", classId))));
+        accepted(problems, "TEACHER", "POST", "/api/admin/consents/paper",
+                Map.of("studentIds", List.of(strangersStudent, studentId), "ai", true));
         accepted(problems, "TEACHER", "POST", "/api/admin/live", Map.of("quizId", quizId, "classId", strangersClass));
         accepted(problems, "TEACHER", "POST", "/api/admin/live", Map.of("quizId", strangersQuiz, "classId", classId));
         accepted(problems, "TEACHER", "POST", "/api/admin/quizzes/" + strangersQuiz + "/prints", Map.of("classId", classId, "variants", 1));
@@ -464,6 +467,7 @@ class OwnershipTest {
         body.putAll(Map.of("chapterIds", List.of(1), "exerciseIds", List.of(1), "itemIds", List.of(1), "itemId", 1,
                 "optionId", 1, "percent", 25, "value", "7", "email", "cineva@scoala.ro", "permission", "FULL",
                 "result", "CORRECT"));
+        body.putAll(Map.of("agree", true, "guardian", true, "parentEmail", "cineva@mail.ro"));
         body.putAll(Map.of("from", LocalDate.now().minusDays(30).toString(), "to", LocalDate.now().toString(),
                 "picks", List.of(Map.of("itemId", 1, "kind", "QUESTION", "id", 1)),
                 "items", List.of(Map.of("itemId", 1, "type", "OPEN", "position", 0, "statement", "Ceva", "points", 1))));

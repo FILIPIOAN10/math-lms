@@ -103,6 +103,13 @@ describe('AppShell', () => {
     expect(screen.queryByRole('banner')).not.toBeInTheDocument()
   })
 
+  it('shows no menu to a student whose account waits for the agreement: none of its pages would open', () => {
+    auth.value.user = user({ consentNeeded: true })
+    renderShell()
+    expect(screen.getByText('pagina acasă')).toBeInTheDocument()
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument()
+  })
+
   it('gives a student their own links and marks the page they are on', () => {
     auth.value.user = user({})
     renderShell('/quizzes')

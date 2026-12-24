@@ -25,5 +25,10 @@ public enum NotificationType {
     /** 6.3: a student asked for an EN simulation the bank cannot fill: their teacher (the admins without one). */
     SIMULATION_BANK_SHORT,
     /** 7.4: the teacher sent the parents the report for the parents' meeting. */
-    REPORT_READY
+    REPORT_READY,
+    /**
+     * The agreement for a student's account (V127): the linked parent is asked for it; the teacher hears it was refused
+     * or taken back; the admins, that a parent wants the data deleted.
+     */
+    CONSENT
 }

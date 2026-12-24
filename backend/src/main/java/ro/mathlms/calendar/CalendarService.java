@@ -15,6 +15,7 @@ import ro.mathlms.studyplan.StudyPlanGenerator.ItemType;
 import ro.mathlms.studyplan.StudyPlanGenerator.Week;
 import ro.mathlms.studyplan.StudyPlanService;
 import ro.mathlms.user.Role;
+import ro.mathlms.user.ConsentPolicy;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 
@@ -52,12 +53,13 @@ public class CalendarService {
     private final EnGoalService goalService;
     private final StudyPlanService planService;
     private final Clock clock;
+    private final ConsentPolicy consentPolicy;
     private final String feedBaseUrl;
     private final SecureRandom random = new SecureRandom();
 
     public CalendarService(NamedParameterJdbcTemplate jdbc, UserRepository users, EnrollmentRepository enrollments,
                           SchoolClassRepository classes, EnGoalService goalService, StudyPlanService planService,
-                          Clock clock, FrontendProperties frontend) {
+                          Clock clock, FrontendProperties frontend, ConsentPolicy consentPolicy) {
         this.jdbc = jdbc;
         this.users = users;
         this.enrollments = enrollments;
@@ -65,6 +67,7 @@ public class CalendarService {
         this.goalService = goalService;
         this.planService = planService;
         this.clock = clock;
+        this.consentPolicy = consentPolicy;
         this.feedBaseUrl = frontend.baseUrl().replaceAll("/$", "");
     }
 
@@ -125,7 +128,8 @@ public class CalendarService {
     @Transactional(readOnly = true)
     public String feed(String token) {
         if (token == null || token.length() < 40 || token.length() > 60) throw new ResponseStatusException(NOT_FOUND);
-        User user = users.findByCalendarTokenHash(hash(token)).filter(u -> !u.isErased()).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+        User user = users.findByCalendarTokenHash(hash(token)).filter(u -> !u.isErased() && !consentPolicy.stops(u))
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
         LocalDate today = LocalDate.now(clock.withZone(ZONE));
         List<CalendarEventDto> events = events(user.getEmail(), today, today.plusDays(MAX_RANGE_DAYS - 1), null).stream()
                 .map(event -> event.url() == null || !event.url().startsWith("/") ? event

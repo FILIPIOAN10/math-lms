@@ -54,6 +54,12 @@ ON CONFLICT (email) DO UPDATE SET
   email_verified = true, status = 'ACTIVE', requested_role = NULL, parent_id = NULL,
   google_id = NULL, erased = false, erased_at = NULL;
 
+-- A student's account opens only with an agreement (V127): both have it on paper, for the AI functions too.
+DELETE FROM student_consents;
+UPDATE users SET consent_state = 'GIVEN', ai_consent = true WHERE role = 'STUDENT';
+INSERT INTO student_consents (student_id, answered_by, answered_at, notice_version)
+SELECT id, 'PAPER', now(), '2026-12-23' FROM users WHERE role = 'STUDENT';
+
 \echo '--- after reset:'
 SELECT email, role, status FROM users ORDER BY role, email;
 SELECT (SELECT count(*) FROM school_classes) AS classes, (SELECT count(*) FROM quizzes) AS quizzes,

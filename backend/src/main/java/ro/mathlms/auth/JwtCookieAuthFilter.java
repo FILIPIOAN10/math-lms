@@ -13,6 +13,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import ro.mathlms.user.ConsentPolicy;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 
@@ -23,12 +24,17 @@ import java.util.List;
 @Component
 public class JwtCookieAuthFilter extends OncePerRequestFilter {
 
+    /** All a student without the agreement gets (V127), in place of role and status: only its own page asks for this. */
+    public static final String CONSENT_NEEDED = "CONSENT_NEEDED";
+
     private final JwtService jwtService;
     private final UserRepository userRepository;
+    private final ConsentPolicy consentPolicy;
 
-    public JwtCookieAuthFilter(JwtService jwtService, UserRepository userRepository) {
+    public JwtCookieAuthFilter(JwtService jwtService, UserRepository userRepository, ConsentPolicy consentPolicy) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
+        this.consentPolicy = consentPolicy;
     }
 
     @Override
@@ -50,14 +56,7 @@ public class JwtCookieAuthFilter extends OncePerRequestFilter {
                     return;
                 }
 
-                List<SimpleGrantedAuthority> authorities = new ArrayList<>();
-                // A not-yet-approved account has no role yet — only a status.
-                if (current.getRole() != null) {
-                    authorities.add(new SimpleGrantedAuthority("ROLE_" + current.getRole().name()));
-                }
-                authorities.add(new SimpleGrantedAuthority("STATUS_" + current.getStatus().name()));
-
-                var authentication = new UsernamePasswordAuthenticationToken(email, null, authorities);
+                var authentication = new UsernamePasswordAuthenticationToken(email, null, authoritiesOf(current));
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
                 SecurityContextHolder.getContext().setAuthentication(authentication);
@@ -67,6 +66,19 @@ public class JwtCookieAuthFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private List<SimpleGrantedAuthority> authoritiesOf(User user) {
+        if (consentPolicy.stops(user)) {
+            return List.of(new SimpleGrantedAuthority(CONSENT_NEEDED));
+        }
+        List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+        // A not-yet-approved account has no role yet — only a status.
+        if (user.getRole() != null) {
+            authorities.add(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()));
+        }
+        authorities.add(new SimpleGrantedAuthority("STATUS_" + user.getStatus().name()));
+        return authorities;
     }
 
     private String extractToken(HttpServletRequest request) {

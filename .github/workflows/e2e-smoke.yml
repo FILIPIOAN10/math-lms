@@ -44,6 +44,8 @@ jobs:
           GOOGLE_CLIENT_ID=dummy
           GOOGLE_CLIENT_SECRET=dummy
           ADMIN_EMAILS=admin@mathlms.local
+          PRIVACY_OPERATOR=Test E2E
+          PRIVACY_CONTACT=e2e@mathlms.test
           RATE_LIMIT_ENABLED=false
           TWO_FACTOR_REQUIRED_FOR_ADMIN=false
           # docker-compose.prod.yml defaults this one to true on its own (it would otherwise follow the admin setting)

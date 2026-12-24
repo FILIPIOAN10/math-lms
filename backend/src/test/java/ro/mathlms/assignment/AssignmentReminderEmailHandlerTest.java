@@ -11,6 +11,7 @@ import ro.mathlms.quiz.AttemptMode;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAttempt;
 import ro.mathlms.quiz.QuizAttemptRepository;
+import ro.mathlms.user.ConsentPolicy;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
@@ -45,9 +46,12 @@ class AssignmentReminderEmailHandlerTest {
     private final QuizAttemptRepository attemptRepository = mock(QuizAttemptRepository.class);
     private final EmailService emailService = mock(EmailService.class);
     private final AssignmentOverrideRepository overrideRepository = mock(AssignmentOverrideRepository.class);
-    private final AssignmentReminderEmailHandler handler = new AssignmentReminderEmailHandler(
-            codec, assignmentRepository, overrideRepository, userRepository, enrollmentRepository, attemptRepository,
-            emailService, Clock.fixed(now, ZoneOffset.UTC));
+    private final AssignmentReminderEmailHandler handler = handler(new ConsentPolicy(false));
+
+    private AssignmentReminderEmailHandler handler(ConsentPolicy policy) {
+        return new AssignmentReminderEmailHandler(codec, assignmentRepository, overrideRepository, userRepository,
+                enrollmentRepository, attemptRepository, emailService, Clock.fixed(now, ZoneOffset.UTC), policy);
+    }
 
     private final Quiz quiz = published(withId(new Quiz("Simulare EN", null), 10L));
     private final SchoolClass ninth = withId(new SchoolClass("Clasa a 9-a", null), 5L);
@@ -88,6 +92,15 @@ class AssignmentReminderEmailHandlerTest {
         handler.handle(payload());
 
         verify(emailService).sendAssignmentReminder("ana@scoala.ro", "Ana Pop", "Simulare EN", assignment.getDueAt(), 10L);
+    }
+
+    @Test
+    void staysSilentAboutAStudentWithoutTheAgreementForTheirAccount() {
+        stubAll();
+
+        handler(new ConsentPolicy(true)).handle(payload());
+
+        verifyNoInteractions(emailService);
     }
 
     @Test

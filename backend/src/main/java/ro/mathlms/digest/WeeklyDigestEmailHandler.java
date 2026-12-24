@@ -6,12 +6,14 @@ import ro.mathlms.auth.UnsubscribeLinks;
 import ro.mathlms.outbox.OutboxEventTypes;
 import ro.mathlms.outbox.OutboxHandler;
 import ro.mathlms.outbox.OutboxPayloadCodec;
+import ro.mathlms.user.ConsentPolicy;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 
 /**
  * Sends one weekly-summary email (like ResultReadyEmailHandler): skipped when the summary or the recipient is gone,
- * erased, or switched the emails off meanwhile; a mail failure throws so the dispatcher retries.
+ * erased, or switched the emails off meanwhile, or the student's account has no agreement any more (V127); a mail
+ * failure throws so the dispatcher retries.
  */
 @Component
 public class WeeklyDigestEmailHandler implements OutboxHandler {
@@ -21,14 +23,17 @@ public class WeeklyDigestEmailHandler implements OutboxHandler {
     private final UserRepository userRepository;
     private final EmailService emailService;
     private final UnsubscribeLinks unsubscribeLinks;
+    private final ConsentPolicy consentPolicy;
 
     public WeeklyDigestEmailHandler(OutboxPayloadCodec codec, WeeklyDigestService digests, UserRepository userRepository,
-                                    EmailService emailService, UnsubscribeLinks unsubscribeLinks) {
+                                    EmailService emailService, UnsubscribeLinks unsubscribeLinks,
+                                    ConsentPolicy consentPolicy) {
         this.codec = codec;
         this.digests = digests;
         this.userRepository = userRepository;
         this.emailService = emailService;
         this.unsubscribeLinks = unsubscribeLinks;
+        this.consentPolicy = consentPolicy;
     }
 
     @Override
@@ -41,7 +46,7 @@ public class WeeklyDigestEmailHandler implements OutboxHandler {
         WeeklyDigestPayload event = codec.deserialize(payload, WeeklyDigestPayload.class);
         User student = userRepository.findById(event.studentId()).orElse(null);
         WeeklyDigestDto digest = digests.of(event.studentId(), event.weekStart()).orElse(null);
-        if (student == null || student.isErased() || digest == null) {
+        if (student == null || student.isErased() || consentPolicy.stops(student) || digest == null) {
             return;
         }
         boolean forParent = event.audience() == WeeklyDigestPayload.Audience.PARENT;

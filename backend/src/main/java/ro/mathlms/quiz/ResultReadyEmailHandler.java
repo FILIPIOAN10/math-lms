@@ -7,6 +7,7 @@ import ro.mathlms.auth.EmailService;
 import ro.mathlms.outbox.OutboxEventTypes;
 import ro.mathlms.outbox.OutboxHandler;
 import ro.mathlms.outbox.OutboxPayloadCodec;
+import ro.mathlms.user.ConsentPolicy;
 import ro.mathlms.user.User;
 
 import java.util.List;
@@ -14,8 +15,8 @@ import java.util.List;
 /**
  * Sends one "result is ready" email. Runs inside the outbox processor's transaction, so the lazy student and
  * parent links can be read. Idempotent in the way that matters: nothing is written, and a recipient is skipped
- * when there is nothing to tell (attempt gone, not graded, no parent, erased account). A mail failure throws,
- * so the dispatcher backs off and retries.
+ * when there is nothing to tell (attempt gone, not graded, no parent, erased account) or the student's account has no
+ * agreement (V127). A mail failure throws, so the dispatcher backs off and retries.
  */
 @Component
 public class ResultReadyEmailHandler implements OutboxHandler {
@@ -26,13 +27,16 @@ public class ResultReadyEmailHandler implements OutboxHandler {
     private final QuizAttemptRepository attemptRepository;
     private final QuizItemRepository itemRepository;
     private final EmailService emailService;
+    private final ConsentPolicy consentPolicy;
 
     public ResultReadyEmailHandler(OutboxPayloadCodec codec, QuizAttemptRepository attemptRepository,
-                                   QuizItemRepository itemRepository, EmailService emailService) {
+                                   QuizItemRepository itemRepository, EmailService emailService,
+                                   ConsentPolicy consentPolicy) {
         this.codec = codec;
         this.attemptRepository = attemptRepository;
         this.itemRepository = itemRepository;
         this.emailService = emailService;
+        this.consentPolicy = consentPolicy;
     }
 
     @Override
@@ -49,6 +53,10 @@ public class ResultReadyEmailHandler implements OutboxHandler {
             return;
         }
         User student = attempt.getStudent();
+        if (consentPolicy.stops(student)) {
+            log.info("Result email for attempt {} skipped: no agreement for the student's account", event.attemptId());
+            return;
+        }
         int maxScore = itemRepository.sumPointsByQuiz(List.of(attempt.getQuiz().getId())).stream()
                 .findFirst().map(total -> total.maxScore().intValue()).orElse(0);
         int score = attempt.getScore() == null ? 0 : attempt.getScore();

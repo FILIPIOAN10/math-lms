@@ -151,6 +151,15 @@ app:
     public-key: ${VAPID_PUBLIC_KEY:}
     private-key: ${VAPID_PRIVATE_KEY:}
     subject: ${VAPID_SUBJECT:mailto:admin@example.invalid}
+  # V127: a student uses the app only with an agreement: a parent's under 16, their own from 16. false = nobody is asked
+  # and nothing is stopped (the school keeps the agreements itself, or rests on another legal basis).
+  consent:
+    required: ${CONSENT_REQUIRED:true}
+  # Who answers for the pupils' data, named on the privacy page (/confidentialitate): the person or the company, and the
+  # email they are reached at. Never made up: while they are empty, the page says they are missing.
+  privacy:
+    operator: ${PRIVACY_OPERATOR:}
+    contact: ${PRIVACY_CONTACT:}
   # Bearer token Prometheus presents to scrape /actuator/prometheus. EMPTY = the endpoint is locked for everyone.
   metrics:
     token: ${METRICS_TOKEN:}

@@ -26,11 +26,12 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import ro.mathlms.audit.SecurityAuditLog;
+import ro.mathlms.user.ConsentPolicy;
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
-@EnableConfigurationProperties(FrontendProperties.class) // for the web-slice tests too
+@EnableConfigurationProperties({FrontendProperties.class, ConsentPolicy.class}) // for the web-slice tests too
 public class SecurityConfig {
 
     /**
@@ -125,6 +126,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/calendar/feed/*.ics").permitAll()
                         // The weekly summary email's "stop these emails" link: the signed token names the account.
                         .requestMatchers(HttpMethod.POST, "/api/public/digest/unsubscribe").permitAll()
+                        // V127: the privacy page, and a parent's answer from the email (its code is the credential).
+                        .requestMatchers(HttpMethod.GET, "/api/public/privacy").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/public/consent/view", "/api/public/consent/answer").permitAll()
                         // Staff area: each controller narrows it further (ADMIN-only, or TEACHER limited by TeacherScope).
                         .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "TEACHER")
                         // Feature endpoints (content, quiz — Faza 2+) require an approved account.

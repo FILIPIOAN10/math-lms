@@ -14,11 +14,20 @@
 # over-limit container restarts (audit 2026-11-27). The caps add up to ~3.5 GB on the 3.7 GB EC2.
 name: mathlms-prod
 
+# What a container prints is kept on disk with no limit by default. nginx prints every request with its IP address:
+# the privacy page (/confidentialitate) says those lines are written over as the log fills up.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   postgres:
     # Postgres 16 + the pgvector extension (V36). Same image as docker-compose.yml and the integration tests.
     image: pgvector/pgvector:pg16
     restart: unless-stopped
+    logging: *logging
     mem_limit: ${POSTGRES_MEM_LIMIT:-512m}
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-mathlms}
@@ -35,6 +44,7 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    logging: *logging
     mem_limit: ${REDIS_MEM_LIMIT:-128m}
     # Refresh-token sessions + caches + rate-limit counters live here: password-protected, never published.
     command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env.prod}"]
@@ -53,6 +63,7 @@ services:
     image: ${BACKEND_IMAGE:-mathlms-backend:local}
     build: ./backend
     restart: unless-stopped
+    logging: *logging
     mem_limit: ${BACKEND_MEM_LIMIT:-1536m}
     read_only: true
     cap_drop: [ALL]
@@ -110,6 +121,11 @@ services:
       # Trust nginx's X-Forwarded-Proto/Host (Tomcat only believes private-network proxies). Without it the app thinks it
       # runs on plain http and sends Google redirect_uri=http://..., which Google rejects for a public domain.
       SERVER_FORWARD_HEADERS_STRATEGY: native
+      # A student's account opens only with an agreement: a parent's under 16, their own from 16 (V127). The privacy page
+      # and every request to a parent name who answers for the data, so the stack does not start without them.
+      CONSENT_REQUIRED: ${CONSENT_REQUIRED:-true}
+      PRIVACY_OPERATOR: ${PRIVACY_OPERATOR:?set PRIVACY_OPERATOR in .env.prod (the person, firm or school that answers for the data)}
+      PRIVACY_CONTACT: ${PRIVACY_CONTACT:?set PRIVACY_CONTACT in .env.prod (the email address for questions about the data)}
       SECURITY_LOG_LEVEL: ${SECURITY_LOG_LEVEL:-INFO}
       LOG_FORMAT: ${LOG_FORMAT:-logstash}     # structured JSON logs (one object per line, with requestId)
       # Faza 3 - quiz from textbook photos. OFF unless AI_IMPORT_ENABLED=true and the provider's key is set
@@ -162,6 +178,7 @@ services:
     image: ${TUTOR_IMAGE:-mathlms-tutor:local}
     build: ./tutor
     restart: unless-stopped
+    logging: *logging
     mem_limit: ${TUTOR_MEM_LIMIT:-768m}
     read_only: true
     cap_drop: [ALL]
@@ -193,6 +210,7 @@ services:
     image: ${FRONTEND_IMAGE:-mathlms-frontend:local}
     build: ./frontend
     restart: unless-stopped
+    logging: *logging
     mem_limit: ${FRONTEND_MEM_LIMIT:-64m}
     read_only: true
     cap_drop: [ALL]
@@ -210,6 +228,7 @@ services:
     profiles: ["monitoring"]
     image: prom/prometheus:v3.1.0
     restart: unless-stopped
+    logging: *logging
     mem_limit: ${PROMETHEUS_MEM_LIMIT:-256m}
     volumes:
       - ./monitoring/prometheus.prod.yml:/etc/prometheus/prometheus.yml:ro
@@ -228,6 +247,7 @@ services:
     profiles: ["monitoring"]
     image: prom/alertmanager:v0.28.0
     restart: unless-stopped
+    logging: *logging
     mem_limit: ${ALERTMANAGER_MEM_LIMIT:-64m}
     volumes:
       - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
@@ -238,6 +258,7 @@ services:
     profiles: ["monitoring"]
     image: grafana/grafana:11.4.0
     restart: unless-stopped
+    logging: *logging
     mem_limit: ${GRAFANA_MEM_LIMIT:-256m}
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}

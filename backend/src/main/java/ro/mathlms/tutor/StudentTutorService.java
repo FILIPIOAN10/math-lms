@@ -14,6 +14,7 @@ import ro.mathlms.quiz.AttemptMode;
 import ro.mathlms.quiz.QuizAttempt;
 import ro.mathlms.quiz.QuizAttemptRepository;
 import ro.mathlms.quiz.QuizAttemptStatus;
+import ro.mathlms.user.ConsentPolicy;
 import ro.mathlms.user.User;
 import ro.mathlms.auth.UserNotFoundException;
 import ro.mathlms.user.UserRepository;
@@ -46,7 +47,8 @@ import java.util.Optional;
  *       is counted or sent;</li>
  *   <li>says it is an AI - the box in the frontend, on every answer.</li>
  * </ol>
- * Off unless {@code app.tutor.enabled} and {@code app.tutor.student-enabled} are both true; a daily limit per student
+ * Off unless {@code app.tutor.enabled} and {@code app.tutor.student-enabled} are both true, and for a student without
+ * the separate agreement for the AI functions (V127) not there either; a daily limit per student
  * ({@code student-daily-limit}) bounds the bill. Nothing the student asked is logged, and an answered question is not
  * stored anywhere.
  */
@@ -93,10 +95,11 @@ public class StudentTutorService {
     private final JdbcTemplate jdbc;
     private final AiUsageRecorder usage;
     private final Clock clock;
+    private final ConsentPolicy consentPolicy;
 
     public StudentTutorService(TutorProperties properties, TutorClient client, UserRepository userRepository,
                                QuizAttemptRepository attemptRepository, EnChapterRepository chapterRepository,
-                               JdbcTemplate jdbc, AiUsageRecorder usage, Clock clock) {
+                               JdbcTemplate jdbc, AiUsageRecorder usage, Clock clock, ConsentPolicy consentPolicy) {
         this.properties = properties;
         this.client = client;
         this.userRepository = userRepository;
@@ -105,6 +108,7 @@ public class StudentTutorService {
         this.jdbc = jdbc;
         this.usage = usage;
         this.clock = clock;
+        this.consentPolicy = consentPolicy;
     }
 
     private boolean enabled() {
@@ -117,6 +121,9 @@ public class StudentTutorService {
             return new StatusDto(false, 0, 0, null);
         }
         User student = student(email);
+        if (!consentPolicy.allowsAi(student)) {
+            return new StatusDto(false, 0, 0, null);
+        }
         return new StatusDto(true, properties.studentDailyLimit(), remaining(student.getId()),
                 openTest(student.getId()).map(a -> a.getQuiz().getTitle()).orElse(null));
     }
@@ -126,6 +133,9 @@ public class StudentTutorService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         User student = student(email);
+        if (!consentPolicy.allowsAi(student)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
         Long studentId = student.getId();
         Optional<QuizAttempt> open = openTest(studentId);
         if (open.isPresent()) {

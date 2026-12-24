@@ -23,16 +23,21 @@ cd backend
 $env:SMTP_HOST='localhost'; $env:SMTP_PORT='1025'; $env:SMTP_USER='e2e@mathlms.test'; $env:SMTP_PASS='e2e'; .\mvnw.cmd spring-boot:run
 ```
 
+`PageCrawlE2eTest` cere și `$env:PRIVACY_OPERATOR='Test E2E'; $env:PRIVACY_CONTACT='e2e@mathlms.test'`: fără ele, formularul de
+acord avertizează că nu e completat numele celui care răspunde de date, iar testul vede avertismentul ca pe o eroare.
+
 Variabilele din fereastră bat `backend/.env`, deci backend-ul pornit așa trimite tot spre Mailpit, nu spre Gmail. Pentru
 testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își face conturile lui, `e2e.<ce>.<număr>@mathlms.test`
-(`newStudent` în `E2eBase`: o clasă „E2E invitatie …”, linkul ei, înscrierea și linkul de confirmare), iar
+(`newStudent` în `E2eBase`: o clasă „E2E invitatie …”, linkul ei, înscrierea, linkul de confirmare și acordul pe hârtie), iar
 `deploy/dev-cleanup-e2e.sql` le șterge.
 
 - Capitolul 1 din ghidul de testare: `LoginPageE2eTest` (tabul ales, metoda ținută minte, același refuz pentru parolă greșită
   și email inexistent, Înapoi după logout, rolul greșit trimis Acasă, 404, meniul fiecărui rol și bara de jos pe telefon),
   `PasswordChangeE2eTest` (Contul meu → Parola).
 - Capitolul 2: `SignUpWithApprovalE2eTest` (linkul general → confirmare → „Cont în așteptare” → Aprobă / Respinge),
-  `ClassSignUpE2eTest` (formularul refuză ce e greșit; cu linkul clasei intri direct în clasă), `TeacherInviteE2eTest`
+  `ClassSignUpE2eTest` (formularul refuză ce e greșit; cu linkul clasei intri direct în clasă, iar la prima conectare elevul
+  de 16 ani își dă singur acordul), `ConsentE2eTest` (sub 16 ani: cererea către părinte, răspunsul lui din email, acordul
+  retras; acordul pe hârtie, notat de profesor), `TeacherInviteE2eTest`
   (invitație de profesor, aprobare, link folosit și revocat), `ParentInviteE2eTest` (Invită părintele; Leagă, „✓ Legat de …”,
   Schimbă), `PasswordResetE2eTest`, `ExportAndErasureE2eTest` (ZIP-ul cu `manifest.json`, ștergerea elevului și a părintelui).
 - Capitolul 3: `ClassesAndContentE2eTest` (clasă adăugată și editată, elevi adăugați din „Adaugă sau scoate elevi”, „Selectează tot”,

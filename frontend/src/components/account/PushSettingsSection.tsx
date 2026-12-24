@@ -24,6 +24,7 @@ const PUSH_LABELS: Record<string, string> = {
   ANNOUNCEMENT: 'Anunțuri',
   MESSAGE_RECEIVED: 'Mesaje noi',
   REPORT_READY: 'Rapoarte pentru ședință',
+  CONSENT: 'Acordul părintelui',
 }
 
 export function PushSettingsSection() {

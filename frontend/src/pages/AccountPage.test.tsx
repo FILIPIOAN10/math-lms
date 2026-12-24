@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountPage } from '@/pages/AccountPage'
-import { ApiError, type Account, type DeviceSession } from '@/lib/api'
+import { ApiError, type Account, type DeviceSession, type MyConsent } from '@/lib/api'
 
 const auth = vi.hoisted(() => ({ logout: vi.fn(), refreshUser: vi.fn() }))
 vi.mock('@/context/AuthContext', () => ({
@@ -28,11 +28,19 @@ const api = vi.hoisted(() => ({
   getPushPublicKey: vi.fn(),
   getMessagingSettings: vi.fn(),
   saveMessagingSettings: vi.fn(),
+  getMyConsent: vi.fn(),
+  getPrivacyInfo: vi.fn(),
+  changeMyAiConsent: vi.fn(),
+  withdrawMyConsent: vi.fn(),
+  listChildConsents: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
 const account = (over: Partial<Account> = {}): Account => ({
   email: 'ana@scoala.ro', fullName: 'Ana Student', role: 'STUDENT', hasPassword: true, googleLinked: false, ...over,
+})
+const consent = (over: Partial<MyConsent> = {}): MyConsent => ({
+  state: 'GIVEN', linkedParent: null, parentEmail: null, sentAt: null, answeredBy: 'STUDENT', answeredAt: '2026-12-22T10:00:00Z', ai: false, ...over,
 })
 const session = (id: string, current: boolean, device = 'Chrome pe Windows'): DeviceSession => ({
   sessionId: id, deviceInfo: device, ipAddress: '10.0.0.1', createdAt: Date.now() - 86_400_000, lastUsedAt: Date.now(), current,
@@ -82,6 +90,9 @@ describe('AccountPage', () => {
     auth.logout.mockReset()
     auth.logout.mockResolvedValue(undefined)
     api.getAccount.mockResolvedValue(account())
+    api.getMyConsent.mockResolvedValue(consent({ state: 'NOT_ASKED', answeredBy: null, answeredAt: null }))
+    api.getPrivacyInfo.mockResolvedValue({ operator: 'Școala 1', contact: '', version: '2026-12-23', aiQuestions: false, aiPhotos: false })
+    api.listChildConsents.mockResolvedValue([])
     api.listSessions.mockResolvedValue([session('s1', true), session('s2', false, 'Safari pe iPhone')])
     auth.refreshUser.mockReset().mockResolvedValue(undefined)
     api.resetTour.mockResolvedValue(undefined)
@@ -256,6 +267,60 @@ describe('AccountPage', () => {
     })
   })
 
+  describe('the agreement for the account', () => {
+    it('is not there until the agreement is given, nor where the app does not ask for it', async () => {
+      renderPage()
+      await section('Șterge contul')
+      await waitFor(() => expect(api.getMyConsent).toHaveBeenCalled())
+      expect(screen.queryByRole('region', { name: 'Acordul pentru cont' })).toBeNull()
+    })
+
+    it('a student takes it back after one question, and the account is read again', async () => {
+      api.getMyConsent.mockResolvedValue(consent())
+      api.withdrawMyConsent.mockResolvedValue(undefined)
+      renderPage()
+      const box = await section('Acordul pentru cont')
+      expect(box).toHaveTextContent('Ți-ai dat acordul')
+      expect(within(box).queryByRole('checkbox')).toBeNull() // no AI function is on here
+
+      await userEvent.click(within(box).getByRole('button', { name: 'Retrag acordul' }))
+      const ask = await screen.findByRole('dialog')
+      expect(ask).toHaveTextContent('nu se șterg')
+      expect(api.withdrawMyConsent).not.toHaveBeenCalled()
+      await userEvent.click(within(ask).getByRole('button', { name: 'Retrag acordul' }))
+
+      await waitFor(() => expect(auth.refreshUser).toHaveBeenCalled())
+      expect(api.withdrawMyConsent).toHaveBeenCalled()
+    })
+
+    it('the AI functions have their own switch: off at any time', async () => {
+      api.getPrivacyInfo.mockResolvedValue({ operator: 'Școala 1', contact: '', version: '2026-12-23', aiQuestions: true, aiPhotos: false })
+      api.getMyConsent.mockResolvedValue(consent({ answeredBy: 'PARENT_EMAIL', ai: true }))
+      api.changeMyAiConsent.mockResolvedValue(undefined)
+      renderPage()
+      const box = await section('Acordul pentru cont')
+      expect(box).toHaveTextContent('Părintele tău a fost de acord')
+      const tick = await within(box).findByRole('checkbox', { name: /funcțiile AI/ })
+      expect(tick).toBeChecked()
+
+      api.getMyConsent.mockResolvedValue(consent({ answeredBy: 'PARENT_EMAIL', ai: false }))
+      await userEvent.click(tick)
+      expect(api.changeMyAiConsent).toHaveBeenCalledWith(false)
+      // only the parent can switch them on again
+      await waitFor(() => expect(within(box).queryByRole('checkbox')).toBeNull())
+    })
+
+    it('a parent sees their children’s agreements instead', async () => {
+      api.getAccount.mockResolvedValue(account({ role: 'PARENT', fullName: 'Maria Pop' }))
+      api.listChildConsents.mockResolvedValue([
+        { studentId: 4, studentName: 'Ana Pop', state: 'GIVEN', answeredBy: 'PARENT_EMAIL', answeredAt: '2026-12-22T10:00:00Z', ai: false },
+      ])
+      renderPage()
+      expect(await section('Acordul pentru conturile copiilor')).toHaveTextContent('Ana Pop')
+      expect(api.getMyConsent).not.toHaveBeenCalled()
+    })
+  })
+
   describe('deleting the account', () => {
     it('asks for the password, confirms, and says to check the email', async () => {
       api.requestAccountErasure.mockResolvedValue(undefined)
@@ -293,6 +358,11 @@ describe('AccountPage', () => {
       await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Trimite emailul' }))
 
       await waitFor(() => expect(api.requestAccountErasure).toHaveBeenCalledWith(null))
+    })
+
+    it('says next to it what is kept, in the privacy page', async () => {
+      renderPage()
+      expect(await screen.findByRole('link', { name: 'pagina de confidențialitate' })).toHaveAttribute('href', '/confidentialitate')
     })
 
     it("lets a teacher try, and shows the server's reason when they still own classes", async () => {

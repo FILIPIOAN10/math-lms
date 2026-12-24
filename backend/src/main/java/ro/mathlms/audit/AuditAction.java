@@ -133,6 +133,14 @@ public enum AuditAction {
     JOINED_BY_INVITE(AuditCategory.PEOPLE),
     /** An admin removed a student's account: anonymised like a GDPR erasure, the grades kept without a name. */
     STUDENT_REMOVED(AuditCategory.PEOPLE),
+    /** The agreement for a student's account (V127): asked of a parent, given, refused by a parent (or taken back). */
+    CONSENT_REQUESTED(AuditCategory.PEOPLE),
+    CONSENT_GIVEN(AuditCategory.PEOPLE),
+    CONSENT_REFUSED(AuditCategory.PEOPLE),
+    /** Back to the start: the student took it back, or the teacher has them asked again. */
+    CONSENT_WITHDRAWN(AuditCategory.PEOPLE),
+    /** The separate agreement for the AI functions, changed by the student. */
+    CONSENT_AI_CHANGED(AuditCategory.PEOPLE),
 
     LOGIN_FAILED(AuditCategory.SECURITY),
     LOGIN_CHALLENGE_STARTED(AuditCategory.SECURITY),

@@ -133,6 +133,15 @@ public class User {
     @Column(name = "calendar_token_hash", length = 64)
     private String calendarTokenHash;
 
+    /** V127: where a student's agreement stands; {@link ConsentPolicy} says what that opens. Unused for the other roles. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "consent_state", nullable = false, length = 20)
+    private ConsentState consentState = ConsentState.NOT_ASKED;
+
+    /** V127: the separate agreement that an AI provider may read this student's own photos and questions. */
+    @Column(name = "ai_consent", nullable = false)
+    private boolean aiConsent;
+
     public User(String email, String fullName, Role role) {
         this.email = requireNonBlank(email, "email");
         this.fullName = personName(fullName);
@@ -308,6 +317,15 @@ public class User {
         this.calendarTokenHash = hash;
     }
 
+    /** A new answer about this student's agreement; the one about the AI provider goes with the first. */
+    public void changeConsent(ConsentState state, boolean ai) {
+        if (role != Role.STUDENT) {
+            throw new IllegalArgumentException("Only a student needs an agreement, was " + role);
+        }
+        this.consentState = Objects.requireNonNull(state, "state");
+        this.aiConsent = ai && state == ConsentState.GIVEN;
+    }
+
     /** Invalidates every access JWT issued before this call. */
     public void invalidateAccessTokens() {
         this.tokenVersion++;
@@ -371,6 +389,8 @@ public class User {
         this.emailVerified = false;
         this.extraTimePercent = 0; // an accommodation is about the person: it goes with them
         this.officeHoursNote = null; // free text a teacher wrote for parents: it may name them
+        this.consentState = ConsentState.NOT_ASKED;
+        this.aiConsent = false;
         this.erased = true;
         this.erasedAt = Instant.now();
     }

@@ -2,6 +2,7 @@ import { LoadFailed } from '@/components/LoadFailed'
 import { useParentHome } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
 import { AnnouncementsStrip } from '@/components/Announcements'
+import { ChildConsentCards } from '@/components/consent/ChildConsents'
 import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
 import { Link } from 'react-router-dom'
@@ -160,6 +161,7 @@ export function ParentHome() {
   return (
     <div className="space-y-3">
       {stale && <StaleNote onRetry={retry} />}
+      <ChildConsentCards />
       <AnnouncementsStrip role="PARENT" />
       <UpcomingCalendarCard />
       {checklist}

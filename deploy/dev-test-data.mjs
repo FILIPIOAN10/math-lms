@@ -62,6 +62,8 @@ const papers = [
 ]
 for (const [name, first, second, number] of papers) {
   const student = await new Client().login(`${name}@mathlms.local`)
+  // An account opens only with an agreement (V127): each says they are 16. Refused when it is given already: no matter.
+  await student.send('POST', '/api/consent/own', { ai: false }).catch(() => null)
   const { attemptId } = await student.send('POST', `/api/quiz/quizzes/${quiz.id}/attempts`, {})
   await student.send('PUT', `/api/quiz/attempts/${attemptId}/responses/${fractions.id}`, { optionId: first.id })
   await student.send('PUT', `/api/quiz/attempts/${attemptId}/responses/${easy.id}`, { optionId: second.id })

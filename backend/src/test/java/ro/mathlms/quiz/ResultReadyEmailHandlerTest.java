@@ -5,6 +5,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import ro.mathlms.auth.EmailService;
 import ro.mathlms.outbox.OutboxPayloadCodec;
 import ro.mathlms.quiz.ResultReadyPayload.Audience;
+import ro.mathlms.user.ConsentPolicy;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 
@@ -21,6 +22,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class ResultReadyEmailHandlerTest {
@@ -30,7 +32,7 @@ class ResultReadyEmailHandlerTest {
     private final QuizItemRepository itemRepository = mock(QuizItemRepository.class);
     private final EmailService emailService = mock(EmailService.class);
     private final ResultReadyEmailHandler handler =
-            new ResultReadyEmailHandler(codec, attemptRepository, itemRepository, emailService);
+            new ResultReadyEmailHandler(codec, attemptRepository, itemRepository, emailService, new ConsentPolicy(false));
 
     private final User maria = withId(new User("maria@scoala.ro", "Maria Pop", Role.PARENT), 3L);
     private final User ana = withId(new User("ana@scoala.ro", "Ana Pop", Role.STUDENT), 2L);
@@ -52,6 +54,19 @@ class ResultReadyEmailHandlerTest {
 
     private String payload(Audience audience) {
         return codec.serialize(new ResultReadyPayload(50L, audience));
+    }
+
+    @Test
+    void nobodyIsToldAboutAStudentWithoutTheAgreementForTheirAccount() {
+        ana.linkParent(maria);
+        gradedAttempt(13);
+        ResultReadyEmailHandler strict = new ResultReadyEmailHandler(codec, attemptRepository, itemRepository,
+                emailService, new ConsentPolicy(true));
+
+        strict.handle(payload(Audience.STUDENT));
+        strict.handle(payload(Audience.PARENT));
+
+        verifyNoInteractions(emailService);
     }
 
     @Test

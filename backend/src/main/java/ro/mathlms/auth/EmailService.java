@@ -3,6 +3,7 @@ package ro.mathlms.auth;
 import ro.mathlms.common.FrontendProperties;
 import jakarta.mail.internet.InternetAddress;
 import java.io.UnsupportedEncodingException;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -178,6 +179,43 @@ public class EmailService {
                         + link + "\n\n"
                         + "Linkul merge o singură dată și expiră în " + validDays + " zile. Dacă ai nevoie de el din nou,\n"
                         + "cere-l din „Contul meu” → „Datele tale”. Dacă nu tu ai cerut arhiva, schimbă-ți parola.");
+    }
+
+    /** To a parent: a student under 16 needs their agreement (V127). The link answers it, without an account. */
+    public void sendConsentRequest(String email, String studentName, List<String> classNames, String code) {
+        String where = classNames.isEmpty() ? "" : " (" + String.join(", ", classNames) + ")";
+        send(email, "Contul lui " + studentName + " are nevoie de acordul tău",
+                "Bună!\n\n"
+                        + studentName + where + " are cont în Math LMS, aplicația în care elevii își fac testele și temele\n"
+                        + "la matematică. Sub 16 ani, contul poate fi folosit doar cu acordul unui părinte sau al tutorelui legal.\n\n"
+                        + "Vezi pe scurt ce date păstrăm și răspunde aici (nu îți trebuie cont):\n"
+                        + consentLink(code) + "\n\n"
+                        + "Până răspunzi, contul e oprit. Cu același link te poți răzgândi oricând, deci păstrează emailul.\n"
+                        + "Dacă nu ești părintele sau tutorele legal al copilului, ignoră acest mesaj.");
+    }
+
+    /** To the parent who agreed from the email: what was noted, and the way back. */
+    public void sendConsentConfirmation(String email, String studentName, String code) {
+        send(email, "Am notat acordul tău pentru contul lui " + studentName,
+                "Bună!\n\n"
+                        + "Ai fost de acord ca " + studentName + " să folosească Math LMS.\n\n"
+                        + "Vezi răspunsul sau răzgândește-te oricând, aici:\n"
+                        + consentLink(code) + "\n\n"
+                        + "Ce date păstrăm și cine le vede: " + frontendBaseUrl + "/confidentialitate\n\n"
+                        + "Dacă nu ai răspuns tu, deschide linkul și alege „Nu sunt de acord”.");
+    }
+
+    /** To the student whose parent agreed (in the app or on paper): nobody has to keep checking the waiting page. */
+    public void sendConsentGiven(String email, String studentName) {
+        send(email, "Contul tău Math LMS e deschis",
+                "Salut, " + studentName + "!\n\n"
+                        + "Avem acordul părintelui tău. Poți intra în cont:\n"
+                        + frontendBaseUrl + "/");
+    }
+
+    /** After "#", which browsers never send: this code does not expire, so it must not end up in the web server's log. */
+    private String consentLink(String code) {
+        return frontendBaseUrl + "/acord-parinte#" + code;
     }
 
     /** To every active admin: someone used an admin invite link and waits for approval (never activated by the link). */

@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.test.util.ReflectionTestUtils;
 import ro.mathlms.content.Enrollment;
+import ro.mathlms.consent.StudentConsentRepository;
 import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.content.SchoolClass;
 import ro.mathlms.quiz.ItemResponse;
@@ -52,7 +53,7 @@ class GdprExportServiceTest {
             mock(ro.mathlms.mistakes.MistakeNotebookService.class);
     private final ro.mathlms.review.ChapterPracticeLog practiceLog = mock(ro.mathlms.review.ChapterPracticeLog.class);
     private final GdprExportService service = new GdprExportService(userRepository, fileService, new ObjectMapper(),
-            ExportSections.over(userRepository, enrollmentRepository, attemptRepository, responseRepository,
+            ExportSections.over(userRepository, mock(StudentConsentRepository.class), enrollmentRepository, attemptRepository, responseRepository,
                     partRepository, goalService, notifications, conversations, messages, mistakeNotebook, practiceLog,
                     new StorageProperties("uploads/quiz-photos", null, null, "uploads/messages"),
                     mock(ro.mathlms.review.ReviewAnswerRepository.class), mock(ro.mathlms.tutor.StudentTutorService.class),

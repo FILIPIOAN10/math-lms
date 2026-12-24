@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * invite link and the confirmation email (Mailpit).
  * <ol>
  *   <li>The teacher makes a class on Clase and its link ("Invită elevi").</li>
- *   <li>A student signs up with the link, confirms the email and meets the first-visit tour.</li>
+ *   <li>A student signs up with the link, confirms the email, agrees to the account and meets the first-visit tour.</li>
  *   <li>The teacher invites the student's parent from Elevi.</li>
  *   <li>The parent signs up with that link and finds the child on Acasă.</li>
  *   <li>The teacher makes a test from scratch (a grilă, a numeric answer, a question solved on paper) and publishes
@@ -74,12 +74,13 @@ class TeacherStudentParentJourneyE2eTest extends E2eBase {
         String studentSignUp = "/register?" + URI.create(classLink).getQuery(); // the dev base URL may differ from BASE_URL
         logout();
 
-        // 2. Student: the link -> the sign-up -> the confirmation email -> Acasă, where the first-visit tour starts
+        // 2. Student: the link -> the sign-up -> the confirmation email -> their agreement (16 or older) -> Acasă,
+        // where the first-visit tour starts
         open(studentSignUp);
         assertThat(byTestId("invite-headline").getText()).isEqualTo("Te alături clasei " + className);
         fillSignUp(NEW_STUDENT, studentEmail, STUDENT_PASSWORD, STUDENT_PASSWORD);
         confirmEmail(studentEmail);
-        login(studentEmail, STUDENT_PASSWORD);
+        loginAndAgree(studentEmail, STUDENT_PASSWORD);
         assertThat(byTestId("welcome").getText()).contains(NEW_STUDENT);
         skipTheFirstVisitTour();
         logout();

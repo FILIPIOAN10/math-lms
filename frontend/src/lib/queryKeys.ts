@@ -49,6 +49,14 @@ export const queryKeys = {
     /** „Greșeli tipice” on the class page. */
     misconceptions: (classId: number) => ['classes', 'misconceptions', classId] as const,
   },
+  /** The agreements for the students' accounts (V127), and what the privacy page asks the server. */
+  consent: {
+    all: ['consent'] as const,
+    privacy: () => ['consent', 'privacy'] as const,
+    mine: () => ['consent', 'mine'] as const,
+    children: () => ['consent', 'children'] as const,
+    students: () => ['consent', 'students'] as const,
+  },
   /** One student as the teacher sees them on the student's page. */
   studentProfile: {
     all: ['studentProfile'] as const,

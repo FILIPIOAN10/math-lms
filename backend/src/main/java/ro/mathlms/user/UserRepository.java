@@ -13,6 +13,10 @@ import java.util.Optional;
 public interface UserRepository extends JpaRepository<User,Long> {
     Optional<User> findByEmail(String email);
 
+    /** Only the id, so that {@link #lockById} is what first reads the row. */
+    @Query("select u.id from User u where u.email = :email")
+    Optional<Long> findIdByEmail(@Param("email") String email);
+
     /**
      * The user's row, held until the transaction ends: one request at a time for things a double tap must not do twice
      * (a recap answer, starting a simulation).

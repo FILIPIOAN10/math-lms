@@ -1567,3 +1567,29 @@ după V126 (până atunci toate desenele așteaptă).
 
 **Teste automate:** `lessonDrawings.test.ts`, `AdminLessonDrawingsPage.test.tsx`, `EnChapterPages.test.tsx`; backend:
 `EnChapterDrawingsIntegrationTest`, `LessonDrawingsTest`, `EnChapterLessonIntegrationTest`; tutor: `test_lesson_pages.py`.
+
+### 88. Acordul părintelui și pagina de confidențialitate — ca elev nou, ca părinte, ca profesor
+Contul unui elev se deschide doar cu un acord: sub 16 ani al unui părinte, de la 16 ani al elevului. Până atunci elevul vede
+o singură pagină și nu primește emailuri sau notificări. Elevii care aveau deja cont sunt întrebați la prima intrare.
+Aplicația nu cere data nașterii. Pentru pașii cu email, pornește Mailpit (`setup.md`, secțiunea A).
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Fără cont: pagina de conectare → **Confidențialitate** | Ce date se păstrează, de ce, cine le vede și cât timp; sus, numele din `PRIVACY_OPERATOR` (gol = „nu e completat încă”) |
+| 2 | Elev nou, prima conectare | În loc de meniu, „Ai împlinit 16 ani?”, fără nimic ales dinainte |
+| 3 | **Da, am 16 ani sau mai mult** → **Sunt de acord** | Se deschide aplicația; în **Contul meu** apare „Acordul pentru cont” |
+| 4 | Alt elev nou → **Nu, am mai puțin de 16 ani** → emailul unui părinte → **Trimite cererea** | „Așteptăm acordul părintelui”, cu **Trimite din nou** și **Schimbă adresa**. Orice altă adresă din aplicație duce tot aici |
+| 5 | Părintele deschide linkul din email, fără cont | Al cui e contul și ce se păstrează. **Sunt de acord** cere numele lui și bifa că e părintele. După răspuns, elevul intră singur în cel mult 20 de secunde |
+| 6 | Același link, mai târziu → **Retrag acordul** → **Nu sunt de acord** | Elevul ajunge la „Contul tău e oprit” la următoarea pagină, iar profesorul primește o notificare |
+| 7 | La refuz, bifează și ștergerea datelor | Administratorul primește o notificare, iar la elev scrie „cere ștergerea datelor”. Nimic nu se șterge singur: o face **Șterge elevul** |
+| 8 | Elev legat de un părinte cu cont | Nu mai scrie nicio adresă. Părintele are o notificare și un card pe Acasă: **Citește și răspunde** |
+| 9 | Profesor → **Elevi și părinți** → „Acordul părinților (n)” → bifează elevi → **Am acordul pe hârtie** | Elevii dispar din listă și pot intra. Cardul nu mai apare când nu mai lipsește nimeni |
+| 10 | **Formular de tipărit** | O pagină A4, bună de copiat pentru toată clasa |
+| 11 | ⋯ la un elev → **Acordul pentru cont** | Cine l-a dat și când. De aici trimiți cererea, notezi acordul pe hârtie sau retragerea lui, ori pui elevul să răspundă din nou (**Întreabă din nou elevul**, de exemplu când a împlinit 16 ani) |
+| 12 | Elev → **Contul meu** → **Retrag acordul** | O întrebare, apoi contul se oprește. Testele și notele rămân |
+| 13 | Cu `AI_GRADING_ENABLED` sau `TUTOR_STUDENT_ENABLED` pornit | În acord apare o bifă separată, opțională, pentru AI. Fără ea, elevul nu are căsuța „Nu înțeleg…”, iar la corectare scrie că pozele lui nu pleacă din aplicație |
+| 14 | Pornește backend-ul cu `CONSENT_REQUIRED=false` | Nimeni nu mai e întrebat, iar cardurile despre acord dispar |
+
+**Teste automate:** `ConsentPage.test.tsx`, `ParentConsentPage.test.tsx`, `PrivacyPage.test.tsx`, `ChildConsents.test.tsx`,
+`AdminStudentsPage.test.tsx`, `AccountPage.test.tsx`; backend: `ConsentIntegrationTest`, `PrivacyNoticeTest`,
+`OwnershipTest`, `EndpointPermissionsTest`; în browser: `ConsentE2eTest`, `ClassSignUpE2eTest`.

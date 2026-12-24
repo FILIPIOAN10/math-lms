@@ -43,6 +43,8 @@ describe('RegisterPage', () => {
     renderAt('/register?token=codClasa')
 
     expect(await screen.findByTestId('invite-headline')).toHaveTextContent('Te alături clasei Clasa a 8-a')
+    expect(screen.getByTestId('register-privacy')).toHaveTextContent('Ai sub 16 ani?')
+    expect(screen.getByRole('link', { name: 'Ce date păstrăm' })).toHaveAttribute('href', '/confidentialitate')
     await fillAndSubmit()
 
     expect(api.register).toHaveBeenCalledWith({
@@ -56,6 +58,7 @@ describe('RegisterPage', () => {
     renderAt('/register?token=a.b.c')
 
     expect(await screen.findByTestId('invite-headline')).toHaveTextContent('Cont de părinte')
+    expect(screen.getByTestId('register-privacy')).not.toHaveTextContent('Ai sub 16 ani?')
     await fillAndSubmit()
 
     expect(await screen.findByText(/așteaptă aprobarea profesorului/)).toBeInTheDocument()

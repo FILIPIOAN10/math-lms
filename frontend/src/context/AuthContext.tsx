@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ServerUnreachable } from '@/components/ServerUnreachable'
 import {
   ApiError,
   getCurrentUser,
+  REFUSED_EVENT,
   login as apiLogin,
   logout as apiLogout,
   verifyTwoFactor as apiVerifyTwoFactor,
@@ -34,6 +35,9 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
 /** How often the check runs again while the server does not answer. */
 const RETRY_MS = 5000
+
+/** After a refused call, how long until another one may ask again whether the account still opens. */
+const RECHECK_MS = 60_000
 
 /** No answer about the session at all (no network, a server error, rate limited), as opposed to "you are signed out". */
 function isUnreachable(error: unknown): boolean {
@@ -73,6 +77,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('online', retry)
     }
   }, [unreachable, checkSession])
+
+  // A parent can take their agreement back while the student is here: every call is then refused, and the page to
+  // show is /acord. Asked once a minute at most, since a page may be refused for other reasons too.
+  const checkedAt = useRef(0)
+  const openStudent = user?.role === 'STUDENT' && !user.consentNeeded
+  useEffect(() => {
+    if (!openStudent) return
+    const refused = () => {
+      if (Date.now() - checkedAt.current < RECHECK_MS) return
+      checkedAt.current = Date.now()
+      void checkSession()
+    }
+    window.addEventListener(REFUSED_EVENT, refused)
+    return () => window.removeEventListener(REFUSED_EVENT, refused)
+  }, [openStudent, checkSession])
 
   async function login(email: string, password: string) {
     clearCached() // a new sign-in may be someone else: nothing the last one loaded may show

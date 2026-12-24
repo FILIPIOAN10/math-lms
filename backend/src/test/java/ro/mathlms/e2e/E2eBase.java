@@ -213,6 +213,21 @@ abstract class E2eBase {
                 "//*[(self::button or self::a) and normalize-space()='" + text + "']"))).click();
     }
 
+    /** A new student's first sign-in: the question about their age, "16 or older", their own agreement, then Acasă. */
+    protected void loginAndAgree(String email, String password) {
+        submitLogin(email, password);
+        waitForText("Ai împlinit 16 ani?");
+        clickLabel("Da, am 16 ani sau mai mult");
+        clickText("Sunt de acord");
+        wait.until(ExpectedConditions.urlToBe(BASE_URL + "/"));
+    }
+
+    /** The radio button or tick whose sentence contains this text. */
+    protected void clickLabel(String text) {
+        wait.until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//label[contains(normalize-space(.), '" + text + "')]"))).click();
+    }
+
     /** The ⋯ menu labelled "Mai multe acțiuni pentru {@code of}", then its item {@code item}. */
     protected void chooseFromMenu(String of, String item) {
         WebElement menu = wait.until(ExpectedConditions.elementToBeClickable(
@@ -262,10 +277,11 @@ abstract class E2eBase {
                 "Mailpit nu rulează: docker compose --profile e2e up -d mailpit (docs/testing/e2e.md)");
     }
 
-    /** The path and query of a link from an email or the app, to open against the stack under test. */
+    /** What comes after the host in a link from an email or the app, to open against the stack under test. */
     static String pathOf(String url) {
         URI uri = URI.create(url);
-        return uri.getRawPath() + (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery());
+        return uri.getRawPath() + (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery())
+                + (uri.getRawFragment() == null ? "" : "#" + uri.getRawFragment());
     }
 
     /** The input labelled {@code label}, for forms whose fields have no test id. */
@@ -300,7 +316,7 @@ abstract class E2eBase {
 
     /**
      * An active, confirmed student, made over the API the way a newcomer makes one: an E2E class, its invite link,
-     * the sign-up and the link from the confirmation email. Returns the class id.
+     * the sign-up, the link from the confirmation email and a parent's agreement on paper. Returns the class id.
      */
     protected long newStudent(String fullName, String email, String password) {
         long classId = signedIn(ADMIN, PASSWORD).createClass("E2E invitatie " + System.nanoTime());
@@ -308,8 +324,14 @@ abstract class E2eBase {
         return classId;
     }
 
-    /** Another student of the class, signed up through its invite link and confirmed from the email. */
+    /** Another student of the class, like {@link #newStudent}. */
     protected void newClassmate(long classId, String fullName, String email, String password) {
+        signUpToClass(classId, fullName, email, password);
+        signedIn(ADMIN, PASSWORD).agreeOnPaper(email);
+    }
+
+    /** The same before anybody agreed to the account: signing in leads to /acord and to nothing else. */
+    protected void signUpToClass(long classId, String fullName, String email, String password) {
         new ApiSeeder(API_URL).signUp(signedIn(ADMIN, PASSWORD).classInvite(classId, 1), fullName, email, password);
         new ApiSeeder(API_URL).confirmEmail(Mailbox.linkTo(email, "/verify-email"));
     }

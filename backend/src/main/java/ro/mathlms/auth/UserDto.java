@@ -21,15 +21,17 @@ public record UserDto(
         /** V88: the guided tour was finished or skipped (the SPA starts it once while false). */
         boolean tourCompleted,
         /** V88: "Primii pași" was put away on Acasă. */
-        boolean checklistHidden
+        boolean checklistHidden,
+        /** V127: a student without the agreement: only the page that asks for it opens. */
+        boolean consentNeeded
 ) {
     public static UserDto from(User user) {
-        return from(user, false);
+        return from(user, false, false);
     }
 
-    public static UserDto from(User user, boolean twoFactorSetupRequired) {
+    public static UserDto from(User user, boolean twoFactorSetupRequired, boolean consentNeeded) {
         return new UserDto(user.getEmail(), user.getFullName(), user.getRole(), user.getStatus(),
                 user.isTwoFactorEnabled(), twoFactorSetupRequired,
-                user.getTourCompletedAt() != null, user.getChecklistHiddenAt() != null);
+                user.getTourCompletedAt() != null, user.getChecklistHiddenAt() != null, consentNeeded);
     }
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { PrivacyLink } from '@/components/consent/ConsentPoints'
 import { HomeSection } from '@/components/home/HomeBits'
 import { requestMyData, type ExportOutcome } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
@@ -36,7 +37,8 @@ export function DataSection({ email }: { email: string }) {
         <CardContent className="space-y-3 py-4 text-sm">
           <p className="text-muted-foreground">
             O arhivă ZIP cu tot ce știe aplicația despre tine: profilul, clasele, testele date cu răspunsurile și notele,
-            comentariile profesorului și pozele încărcate. O pregătim în fundal și îți trimitem linkul pe email.
+            comentariile profesorului și pozele încărcate. O pregătim în fundal și îți trimitem linkul pe email. Ce date
+            păstrăm și de ce: <PrivacyLink>pagina de confidențialitate</PrivacyLink>.
           </p>
           {error && <p role="alert" className="text-destructive">{error}</p>}
           {said && <p role="status" className={okText}>✓ {said}</p>}

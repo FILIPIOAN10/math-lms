@@ -100,6 +100,11 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   INVITE_LINK_REVOKED: 'Link de invitație oprit',
   JOINED_BY_INVITE: 'Intrat prin link',
   STUDENT_REMOVED: 'Elev șters',
+  CONSENT_REQUESTED: 'Acord cerut unui părinte',
+  CONSENT_GIVEN: 'Acord dat pentru cont',
+  CONSENT_REFUSED: 'Acord refuzat sau retras de părinte',
+  CONSENT_WITHDRAWN: 'Acord luat de la capăt',
+  CONSENT_AI_CHANGED: 'Acord pentru AI schimbat',
   LOGIN_FAILED: 'Conectare respinsă',
   LOGIN_CHALLENGE_STARTED: 'Verificare 2FA începută',
   LOGIN_SUCCEEDED: 'Conectare reușită',
@@ -130,7 +135,11 @@ export function linksToStudent(entry: AuditEntry): boolean {
     && entry.action !== 'STUDENT_REMOVED'
 }
 
+/** A parent's answer from the emailed link has no account behind it. */
+const FROM_AN_EMAIL: AuditAction[] = ['CONSENT_GIVEN', 'CONSENT_REFUSED']
+
 /** Who did it: a name, or what is left when the account is gone. */
 export function auditActor(entry: AuditEntry): string {
+  if (entry.actorName === null && FROM_AN_EMAIL.includes(entry.action)) return 'un părinte, din email'
   return entry.actorName ?? (entry.category === 'SECURITY' ? 'cont necunoscut' : 'cont șters')
 }

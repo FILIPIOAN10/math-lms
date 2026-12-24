@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Page } from '@/components/Page'
 import { AppearanceSection } from '@/components/account/AppearanceSection'
+import { ConsentSection } from '@/components/account/ConsentSection'
 import { DataSection } from '@/components/account/DataSection'
 import { EraseSection } from '@/components/account/EraseSection'
 import { GuideSection } from '@/components/account/GuideSection'
@@ -9,6 +10,7 @@ import { PasswordSection } from '@/components/account/PasswordSection'
 import { ProfileSection } from '@/components/account/ProfileSection'
 import { PushSettingsSection } from '@/components/account/PushSettingsSection'
 import { SessionsSection } from '@/components/account/SessionsSection'
+import { ChildConsentsSection } from '@/components/consent/ChildConsents'
 import { InstallAppSection } from '@/components/InstallApp'
 import { LoadingCards } from '@/components/LoadingCards'
 import { PageHeader } from '@/components/PageHeader'
@@ -76,6 +78,8 @@ export function AccountPage() {
           {(account.role === 'ADMIN' || account.role === 'TEACHER') && <TwoFactorSection />}
           <SessionsSection sessions={sessions} failed={sessionsFailed} signingOut={signingOut} reload={reloadSessions} onLogoutAll={() => void signOutEverywhere()} />
           <InstallAppSection />
+          {account.role === 'STUDENT' && <ConsentSection confirm={confirm} />}
+          {account.role === 'PARENT' && <ChildConsentsSection />}
           <DataSection email={account.email} />
           <EraseSection account={account} confirm={confirm} />
         </>

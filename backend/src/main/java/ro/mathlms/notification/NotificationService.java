@@ -8,6 +8,7 @@ import org.springframework.web.server.ResponseStatusException;
 import ro.mathlms.auth.UserNotFoundException;
 import ro.mathlms.notification.NotificationDtos.NotificationDto;
 import ro.mathlms.user.AccountStatus;
+import ro.mathlms.user.ConsentPolicy;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
@@ -28,7 +29,7 @@ import java.util.Set;
  * The in-app bell. Services call {@link #notify} next to the action it reports, like the journal ({@code AuditLog}):
  * it joins the caller's transaction and refuses to run outside one ({@code MANDATORY}), so the action and its
  * notification commit or roll back together. A push-delivery event is placed in the outbox in the same transaction.
- * Erased accounts get nothing. Reading is per signed-in user; someone else's notification is a 404.
+ * Erased accounts get nothing, nor does a student without the agreement (V127). Reading is per signed-in user; someone else's notification is a 404.
  */
 @Service
 public class NotificationService {
@@ -42,20 +43,22 @@ public class NotificationService {
     private final UserRepository userRepository;
     private final Clock clock;
     private final OutboxEventPublisher outboxEventPublisher;
+    private final ConsentPolicy consentPolicy;
 
     public NotificationService(NotificationRepository repository, UserRepository userRepository, Clock clock,
-                               OutboxEventPublisher outboxEventPublisher) {
+                               OutboxEventPublisher outboxEventPublisher, ConsentPolicy consentPolicy) {
         this.repository = repository;
         this.userRepository = userRepository;
         this.clock = clock;
         this.outboxEventPublisher = outboxEventPublisher;
+        this.consentPolicy = consentPolicy;
     }
 
     // ---------------------------------------------------------------- writing (inside the caller's transaction)
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void notify(User recipient, NotificationType type, String title, String body, String link) {
-        if (recipient == null || recipient.getId() == null || recipient.isErased()) {
+        if (recipient == null || recipient.getId() == null || recipient.isErased() || consentPolicy.stops(recipient)) {
             return;
         }
         Notification notification = repository.save(

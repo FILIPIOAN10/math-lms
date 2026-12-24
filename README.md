@@ -123,7 +123,9 @@ Tailwind CSS 4 · KaTeX + MathLive · Python 3.13 (FastAPI, LangChain) · Gemini
   its classes in numbers.
 - Email + password or Google sign-in, two-factor authentication (TOTP), invite links for classes and parents, and
   teacher approval for new accounts.
-- GDPR: data export and two-step account erasure from "Contul meu", including stored files.
+- GDPR: data export and two-step account erasure from "Contul meu", including stored files; a public privacy page.
+- A student's account opens only with an agreement: a parent's under 16 (by email with no account needed, from their own
+  account, or on paper noted by the teacher), the student's own from 16. It can be taken back at any time.
 - An audit journal of the teacher's changes, written in the same transaction as the change.
 
 ---

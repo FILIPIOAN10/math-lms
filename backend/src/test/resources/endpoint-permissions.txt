@@ -1,6 +1,7 @@
 # Who may call each endpoint of the app, as reviewed. Checked by EndpointPermissionsTest, which prints the line to
 # put here when an endpoint is new or its rule changed. Add a line only after asking: should these people have this?
-# ANYONE = signed out too; WAITING = signed in, not approved yet. Whose data they reach: OwnershipTest.
+# ANYONE = signed out too; WAITING = signed in, not approved yet; NO_CONSENT = a student whose account has no
+# agreement yet (theirs from 16, else a parent's). Whose data they reach: OwnershipTest.
 /api/admin/ai-grading/settings GET | TEACHER ADMIN
 /api/admin/ai-imports GET | TEACHER ADMIN
 /api/admin/ai-imports POST | TEACHER ADMIN
@@ -79,6 +80,11 @@
 /api/admin/comment-snippets POST | TEACHER ADMIN
 /api/admin/comment-snippets/{id} DELETE | TEACHER ADMIN
 /api/admin/comment-snippets/{id}/use POST | TEACHER ADMIN
+/api/admin/consents GET | TEACHER ADMIN
+/api/admin/consents/paper POST | TEACHER ADMIN
+/api/admin/consents/{studentId}/ask-again POST | TEACHER ADMIN
+/api/admin/consents/{studentId}/request POST | TEACHER ADMIN
+/api/admin/consents/{studentId}/withdraw POST | TEACHER ADMIN
 /api/admin/differentiated GET | TEACHER ADMIN
 /api/admin/differentiated/{id}/levels GET | TEACHER ADMIN
 /api/admin/en-chapter-slots GET | ADMIN
@@ -246,23 +252,23 @@
 /api/admin/users/{id}/link-parent POST | ADMIN
 /api/admin/users/{id}/reject POST | ADMIN
 /api/admin/users/{studentId}/parent-invite POST | TEACHER ADMIN
-/api/auth/2fa/verify POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
-/api/auth/activity POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
-/api/auth/forgot-password POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
-/api/auth/login POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
-/api/auth/logout POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
-/api/auth/logout-all POST | WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
-/api/auth/me GET | WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
-/api/auth/refresh POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
-/api/auth/register POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
-/api/auth/reset-password POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
-/api/auth/sessions GET | WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
-/api/auth/sessions/{sessionId} DELETE | WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
-/api/auth/verify-email GET | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/2fa/verify POST | ANYONE WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/activity POST | ANYONE WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/forgot-password POST | ANYONE WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/login POST | ANYONE WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/logout POST | ANYONE WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/logout-all POST | WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/me GET | WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/refresh POST | ANYONE WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/register POST | ANYONE WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/reset-password POST | ANYONE WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/sessions GET | WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/sessions/{sessionId} DELETE | WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/auth/verify-email GET | ANYONE WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/books/{bookId}/chapters GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/books/{id} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/calendar/events GET | STUDENT PARENT TEACHER ADMIN
-/api/calendar/feed/{token}.ics GET | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/calendar/feed/{token}.ics GET | ANYONE WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/calendar/subscription DELETE | STUDENT PARENT TEACHER ADMIN
 /api/calendar/subscription GET | STUDENT PARENT TEACHER ADMIN
 /api/calendar/subscription POST | STUDENT PARENT TEACHER ADMIN
@@ -271,6 +277,11 @@
 /api/classes GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/classes/{classId}/books GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/classes/{id} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/consent DELETE | NO_CONSENT STUDENT
+/api/consent GET | NO_CONSENT STUDENT
+/api/consent/ai PUT | NO_CONSENT STUDENT
+/api/consent/own POST | NO_CONSENT STUDENT
+/api/consent/parent-request POST | NO_CONSENT STUDENT
 /api/en-chapters GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/en-chapters/{id} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/en-chapters/{id}/drawings/{drawingId} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
@@ -325,6 +336,7 @@
 /api/parent/children/{studentId}/attempts GET | PARENT
 /api/parent/children/{studentId}/attempts/{attemptId}/result GET | PARENT
 /api/parent/children/{studentId}/badges GET | PARENT
+/api/parent/children/{studentId}/consent POST | PARENT
 /api/parent/children/{studentId}/digest/latest GET | PARENT
 /api/parent/children/{studentId}/en-goal GET | PARENT
 /api/parent/children/{studentId}/en-mastery GET | PARENT
@@ -337,12 +349,16 @@
 /api/parent/children/{studentId}/simulations GET | PARENT
 /api/parent/children/{studentId}/study-plan GET | PARENT
 /api/parent/children/{studentId}/weak-spots GET | PARENT
+/api/parent/consents GET | PARENT
 /api/principal/classes GET | PRINCIPAL
 /api/principal/classes/{id} GET | PRINCIPAL
-/api/public/digest/unsubscribe POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
-/api/public/gdpr/erase/confirm POST | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
-/api/public/gdpr/export/download GET | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
-/api/public/invites/preview GET | ANYONE WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/public/consent/answer POST | ANYONE WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/public/consent/view POST | ANYONE WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/public/digest/unsubscribe POST | ANYONE WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/public/gdpr/erase/confirm POST | ANYONE WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/public/gdpr/export/download GET | ANYONE WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/public/invites/preview GET | ANYONE WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/public/privacy GET | ANYONE WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/push/public-key GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/push/subscriptions GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/push/subscriptions POST | STUDENT PARENT TEACHER PRINCIPAL ADMIN
@@ -412,5 +428,5 @@
 /api/student/simulations/{attemptId}/report GET | STUDENT
 /api/student/simulations/{attemptId}/self-grade GET | STUDENT
 /api/student/simulations/{attemptId}/self-grade POST | STUDENT
-/api/users/gdpr/erase POST | WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
-/api/users/gdpr/export POST | WAITING STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/users/gdpr/erase POST | WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/users/gdpr/export POST | WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN

@@ -335,12 +335,45 @@ tăcea, deși poza fusese citită și plătită).
 
 **Caseta elevului „Nu înțeleg…”** (V69) folosește același serviciu, dar are comutatorul ei: `TUTOR_STUDENT_ENABLED=true`
 (implicit `false`) și `TUTOR_STUDENT_DAILY_LIMIT` (întrebări pe elev pe zi, implicit 20). Aici **textul scris de elev**
-ajunge la furnizorul modelului (Gemini prin Vertex AI): pornește-o doar după ce ai verificat termenii furnizorului pentru
-aplicații folosite de minori și ai trecut asta în nota de informare. Fără lecții încărcate în `tutor_chunks`, caseta
-răspunde aproape mereu „Nu am asta în manual.”.
+ajunge la furnizorul modelului (Gemini prin Vertex AI), iar termenii Google nu permit asta într-o aplicație folosită de
+minori (§11): las-o pe `false` cât timp ai elevi sub 18 ani. Fără lecții încărcate în `tutor_chunks`, caseta răspunde
+aproape mereu „Nu am asta în manual.”.
 
 **„Dă-mi una asemănătoare”** (V71) caută prin embedding-urile enunțurilor (întrebări + exemple rezolvate) din
 `similar_index`. Cu `TUTOR_ENABLED=true`, backend-ul cere tutorului în fiecare noapte (`TUTOR_SIMILAR_INDEX_CRON`, implicit
 03:30) să facă embedding doar pentru enunțurile noi sau schimbate; ajung la Google doar enunțurile scrise de profesor,
 nimic de la elevi. Prima dată, ca să nu aștepți noaptea: `$COMPOSE exec tutor python -m tutor.similar_index --dry-run`,
 apoi fără `--dry-run`. Pragurile `SIMILAR_MIN_DISTANCE` / `SIMILAR_MAX_DISTANCE` (0,02 / 0,5) nu sunt încă măsurate pe date reale.
+
+## 11. Confidențialitatea, acordul părintelui și AI-ul la minori
+
+**Înainte de prima pornire**, în `.env.prod` (fără ele `docker compose` se oprește cu un mesaj și nu pornește nimic):
+```bash
+PRIVACY_OPERATOR=...      # cine răspunde de date: numele tău, al firmei sau al școlii
+PRIVACY_CONTACT=...       # adresa de email pentru întrebări și cereri despre date
+```
+Apar pe `/confidentialitate`, în textul acordului și pe formularul de tipărit (Elevi și părinți → **Formular de tipărit**).
+
+**Textul paginii** e în `frontend/src/pages/PrivacyPage.tsx`. Descrie ce face aplicația, dar e un text de pornire: dă-l unui
+jurist sau unui responsabil cu protecția datelor înainte să intre elevi. Când îi schimbi înțelesul, schimbă și ziua lui
+(`VERSION` acolo și `PrivacyProperties.NOTICE_VERSION` în backend, verificate de `PrivacyNoticeTest`): la fiecare acord se
+notează ce versiune a fost citită.
+
+**Acordul pentru conturi** (`CONSENT_REQUIRED=true`, implicit). România nu a stabilit altă vârstă, deci e cea din GDPR
+(art. 8): sub 16 ani răspunde un părinte, de la 16 elevul. Până la acord elevul vede doar pagina `/acord` și nu primește
+emailuri sau notificări. **Și elevii care au deja cont** sunt întrebați la prima intrare după actualizare. Ca să nu se
+oprească lecția, strânge înainte acordurile pe hârtie și notează-le din Elevi și părinți → **Acordul părinților**.
+Cu `CONSENT_REQUIRED=false` nu mai e întrebat nimeni (de exemplu dacă școala ține acordurile sau are alt temei legal); atunci
+schimbă și textul paginii, care spune că acordul se cere.
+
+**AI-ul la minori.** Termenii Google Cloud ([Service Specific Terms](https://cloud.google.com/terms/service-terms), secțiunea
+„Generative AI Services”, punctul d, versiunea din 20 decembrie 2026) nu permit AI-ul generativ într-o aplicație folosită, sau
+care probabil va fi folosită, de cineva sub 18 ani. Acordul părintelui nu schimbă asta. Pentru funcțiile care trimit munca
+elevului, lasă deci:
+```bash
+AI_GRADING_ENABLED=false
+TUTOR_STUDENT_ENABLED=false
+```
+Citită strict, regula se referă la toată aplicația, deci și la uneltele profesorului (`AI_IMPORT_ENABLED`, `TUTOR_ENABLED`),
+deși acolo nu ajung date ale elevilor. Proiectul Google Cloud e același cu cel al conectării cu Google: dacă Google îl
+suspendă, cade și conectarea. Bifa pentru AI din textul acordului apare doar când una dintre cele două funcții e pornită.

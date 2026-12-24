@@ -3,6 +3,9 @@ package ro.mathlms.gdpr;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.test.util.ReflectionTestUtils;
+import ro.mathlms.consent.AnsweredBy;
+import ro.mathlms.consent.StudentConsent;
+import ro.mathlms.consent.StudentConsentRepository;
 import ro.mathlms.content.Enrollment;
 import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.content.SchoolClass;
@@ -47,6 +50,7 @@ import ro.mathlms.storage.FileService;
 import ro.mathlms.storage.StorageProperties;
 import ro.mathlms.studyplan.EnGoalService;
 import ro.mathlms.tutor.StudentTutorService;
+import ro.mathlms.user.ConsentState;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
@@ -82,6 +86,7 @@ class GdprExportManifestTest {
     private static final LocalDate DAY = LocalDate.of(2026, 12, 1);
 
     private final UserRepository users = mock(UserRepository.class);
+    private final StudentConsentRepository consents = mock(StudentConsentRepository.class);
     private final EnrollmentRepository enrollments = mock(EnrollmentRepository.class);
     private final QuizAttemptRepository attempts = mock(QuizAttemptRepository.class);
     private final ItemResponseRepository responses = mock(ItemResponseRepository.class);
@@ -107,7 +112,7 @@ class GdprExportManifestTest {
 
     private final GdprExportService service = new GdprExportService(users, files,
             JsonMapper.builderWithJackson2Defaults().build(), // as the app: spring.jackson.use-jackson2-defaults
-            ExportSections.over(users, enrollments, attempts, responses, reviews, tutor, explanations, parts, goals,
+            ExportSections.over(users, consents, enrollments, attempts, responses, reviews, tutor, explanations, parts, goals,
                     notifications, badges, dailyGoals, digests, devices, preferences, conversations, messages, formulas,
                     mistakes, practice, dailyProblems, reports,
                     new StorageProperties("uploads/quiz-photos", null, null, "uploads/messages")));
@@ -140,6 +145,12 @@ class GdprExportManifestTest {
         student.linkGoogle("google-1");
         student.verifyEmail();
         student.approve(Role.STUDENT);
+        student.changeConsent(ConsentState.GIVEN, true);
+        StudentConsent agreement = new StudentConsent(1L);
+        agreement.ask("parinte@scoala.ro", "COD", WHEN);
+        agreement.answer(AnsweredBy.PARENT_ACCOUNT, "Parinte Pop", "2026-12-23", 2L, WHEN.plusSeconds(3600));
+        when(consents.findById(1L)).thenReturn(Optional.of(agreement));
+        when(consents.findByRecordedByAndAnsweredBy(1L, AnsweredBy.PARENT_ACCOUNT)).thenReturn(List.of(agreement));
         when(users.findByEmail("elev@scoala.ro")).thenReturn(Optional.of(student));
         when(users.findById(1L)).thenReturn(Optional.of(student));
 

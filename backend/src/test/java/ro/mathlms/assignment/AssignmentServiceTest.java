@@ -22,6 +22,8 @@ import ro.mathlms.quiz.QuizAttempt;
 import ro.mathlms.quiz.QuizAttemptRepository;
 import ro.mathlms.quiz.QuizNotFoundException;
 import ro.mathlms.quiz.QuizRepository;
+import ro.mathlms.user.ConsentPolicy;
+import ro.mathlms.user.ConsentState;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
@@ -76,7 +78,8 @@ class AssignmentServiceTest {
     private final SettableClock clock = new SettableClock();
     private final AssignmentService service = new AssignmentService(
             assignmentRepository, overrideRepository, quizRepository, schoolClassRepository, enrollmentRepository,
-            attemptRepository, userRepository, publisher, auditLog, notifications, clock, 24, true, true);
+            attemptRepository, userRepository, publisher, auditLog, notifications, clock, 24, true, true,
+            new ConsentPolicy(false));
 
     private final SchoolClass ninth = withId(new SchoolClass("Clasa a 9-a", null), 5L);
     private final Quiz quiz = published(withId(new Quiz("Simulare EN", null), 10L));
@@ -521,7 +524,8 @@ class AssignmentServiceTest {
     void parentsAreLeftOutWhenTheSettingIsOff() {
         AssignmentService withoutParents = new AssignmentService(
                 assignmentRepository, overrideRepository, quizRepository, schoolClassRepository, enrollmentRepository,
-                attemptRepository, userRepository, publisher, auditLog, notifications, clock, 24, false, true);
+                attemptRepository, userRepository, publisher, auditLog, notifications, clock, 24, false, true,
+                new ConsentPolicy(false));
         dueSoonWithRoster(withParent(student(1L, "Ana Pop"), 50L));
 
         withoutParents.queueReminders(1L);
@@ -1043,6 +1047,22 @@ class AssignmentServiceTest {
     }
 
     @Test
+    void aManualReminderDoesNotCountStudentsWhoseAccountWaitsForTheAgreement() {
+        AssignmentService strict = new AssignmentService(
+                assignmentRepository, overrideRepository, quizRepository, schoolClassRepository, enrollmentRepository,
+                attemptRepository, userRepository, publisher, auditLog, notifications, clock, 24, true, true,
+                new ConsentPolicy(true));
+        User ana = student(1L, "Ana Pop");
+        dueSoonWithRoster(ana, student(2L, "Bob Ionescu"));
+
+        assertThatThrownBy(() -> strict.remindNow(1L)).isInstanceOf(AssignmentConflictException.class)
+                .hasMessageContaining("nu au încă acordul");
+
+        ana.changeConsent(ConsentState.GIVEN, false);
+        assertThat(strict.remindNow(1L).students()).isEqualTo(1);
+    }
+
+    @Test
     void aSecondManualReminderWaitsTwelveHours() {
         Assignment assignment = dueSoonWithRoster(student(1L, "Ana Pop"));
         assignment.markManualReminderSent(clock.now.minus(Duration.ofHours(11)));
@@ -1273,7 +1293,8 @@ class AssignmentServiceTest {
     private AssignmentService withoutEmails() {
         return new AssignmentService(
                 assignmentRepository, overrideRepository, quizRepository, schoolClassRepository, enrollmentRepository,
-                attemptRepository, userRepository, publisher, auditLog, notifications, clock, 24, true, false);
+                attemptRepository, userRepository, publisher, auditLog, notifications, clock, 24, true, false,
+                new ConsentPolicy(false));
     }
 
     @Test

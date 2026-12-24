@@ -21,6 +21,8 @@ export interface User {
   tourCompleted?: boolean
   /** V88: "Primii pași" was put away on Acasă. */
   checklistHidden?: boolean
+  /** V127: a student whose account has no agreement yet (theirs from 16, else a parent's): only /acord opens. */
+  consentNeeded?: boolean
 }
 
 export class ApiError extends Error {
@@ -106,6 +108,7 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
   }
 
   if (!response.ok) {
+    if (response.status === 403) window.dispatchEvent(new Event(REFUSED_EVENT))
     const body = await response.text().catch(() => '')
     throw new ApiError(response.status, body, response.headers)
   }
@@ -113,6 +116,9 @@ export async function apiFetch(path: string, options: RequestInit = {}): Promise
   if (WRITES.has((options.method ?? 'GET').toUpperCase()) && !NOT_A_CHANGE.includes(path)) markAllStale()
   return response
 }
+
+/** The server refused a call (403): what this person may open can have changed meanwhile (context/AuthContext). */
+export const REFUSED_EVENT = 'mathlms:refused'
 
 const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 /** Writes that change no data a page shows: the keep-alive ping runs every few minutes. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type AuditAction, type AuditEntry } from '@/lib/api'
-import { AUDIT_ACTION_LABELS, auditSubject, linksToStudent } from '@/lib/audit'
+import { AUDIT_ACTION_LABELS, auditActor, auditSubject, linksToStudent } from '@/lib/audit'
 
 const entry = (action: AuditAction, label: string, studentId: number | null = 4): AuditEntry => ({
   id: 1, occurredAt: '2026-10-11T08:30:00Z', action, category: 'PEOPLE', actorName: 'Prof', entityId: null, label,
@@ -19,6 +19,7 @@ describe('audit', () => {
       'QUESTION_IMAGE_REMOVED', 'QUIZ_FROM_PHOTOS', 'QUIZ_FROM_RECAP', 'QUIZ_FOLLOW_UP', 'QUIZ_FROM_MISCONCEPTION', 'QUIZ_TEMPLATE_SAVED', 'PAPER_PRINTED', 'PAPER_SCANNED', 'RECAP_REVIEWED', 'RECAP_EDITED', 'RECAP_DELETED', 'ANSWER_GRADED', 'PAPER_COMMENTED', 'PAPER_GRADED', 'PAPER_REOPENED', 'ATTEMPT_GRANTED', 'GRADEBOOK_EXPORTED', 'REPORTS_SHARED', 'ANSWER_KEY_CORRECTED', 'HOMEWORK_ASSIGNED', 'HOMEWORK_DIFFERENTIATED',
       'HOMEWORK_RESCHEDULED', 'HOMEWORK_DELETED', 'HOMEWORK_OVERRIDE_SET', 'HOMEWORK_OVERRIDE_REMOVED', 'HOMEWORK_REMINDER_SENT', 'STUDY_PLAN_PINNED', 'STUDY_PLAN_UNPINNED', 'ANNOUNCEMENT_POSTED', 'ANNOUNCEMENT_UPDATED', 'ANNOUNCEMENT_DELETED', 'ACCOUNT_APPROVED', 'ACCOUNT_REJECTED', 'PARENT_LINKED', 'EXTRA_TIME_CHANGED', 'CLASS_TEACHER_ADDED', 'CLASS_TEACHER_REMOVED', 'SCHOOL_CREATED', 'SCHOOL_MEMBER_SET',
       'STUDENT_ENROLLED', 'STUDENT_UNENROLLED', 'INVITE_LINK_CREATED', 'INVITE_LINK_REVOKED', 'JOINED_BY_INVITE', 'STUDENT_REMOVED',
+      'CONSENT_REQUESTED', 'CONSENT_GIVEN', 'CONSENT_REFUSED', 'CONSENT_WITHDRAWN', 'CONSENT_AI_CHANGED',
       'LOGIN_FAILED', 'LOGIN_CHALLENGE_STARTED', 'LOGIN_SUCCEEDED', 'TWO_FACTOR_FAILED', 'TWO_FACTOR_SUCCEEDED',
       'TWO_FACTOR_ENABLED', 'TWO_FACTOR_DISABLED', 'TWO_FACTOR_RECOVERY_CODES_REGENERATED', 'PASSWORD_RESET',
       'GDPR_EXPORT_REQUESTED', 'TEACHER_SCOPE_DENIED',
@@ -29,6 +30,12 @@ describe('audit', () => {
   it('does not repeat a subject that only says the action again', () => {
     expect(auditSubject(entry('ACCOUNT_APPROVED', 'Cont aprobat'))).toBeNull()
     expect(auditSubject(entry('STUDENT_ENROLLED', 'Clasa a 8-a'))).toBe('Clasa a 8-a')
+  })
+
+  it('says a parent answered from the email, where no account did', () => {
+    expect(auditActor({ ...entry('CONSENT_GIVEN', 'Acordul pentru cont'), actorName: null })).toBe('un părinte, din email')
+    expect(auditActor({ ...entry('CONSENT_GIVEN', 'Acordul pentru cont'), actorName: 'Maria Pop' })).toBe('Maria Pop')
+    expect(auditActor({ ...entry('CONSENT_WITHDRAWN', 'Acordul pentru cont'), actorName: null })).toBe('cont șters')
   })
 
   it("links the person to a student page except for account decisions (a parent's or a teacher's account)", () => {

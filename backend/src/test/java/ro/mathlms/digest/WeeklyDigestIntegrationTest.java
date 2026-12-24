@@ -28,6 +28,7 @@ import ro.mathlms.quiz.QuizItemType;
 import ro.mathlms.quiz.QuizOption;
 import ro.mathlms.quiz.QuizOptionRepository;
 import ro.mathlms.quiz.QuizRepository;
+import ro.mathlms.user.ConsentPolicy;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
@@ -229,7 +230,7 @@ class WeeklyDigestIntegrationTest {
     void emailsAreQueuedOnlyWhenOnAndWanted() {
         graded("Fracții", at(WEEK.plusDays(1), 10), 4);
         WeeklyDigestService withEmails = new WeeklyDigestService(namedJdbc, builder, notifications, outbox,
-                objectMapper, Clock.systemUTC(), true, userRepository, enrollmentRepository);
+                objectMapper, Clock.systemUTC(), true, userRepository, enrollmentRepository, new ConsentPolicy(false));
         parent.setWeeklyDigestEnabled(false);
         userRepository.save(parent);
         tx.executeWithoutResult(s -> withEmails.publish(ana, WEEK));

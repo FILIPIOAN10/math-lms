@@ -9,6 +9,20 @@
     "googleLinked" : true,
     "parentEmail" : "parinte@scoala.ro"
   },
+  "consent" : {
+    "state" : "GIVEN",
+    "ai" : true,
+    "requestSentTo" : "parinte@scoala.ro",
+    "requestSentAt" : "2026-12-01T10:00:00Z",
+    "answeredBy" : "PARENT_ACCOUNT",
+    "answeredAt" : "2026-12-01T11:00:00Z",
+    "parentName" : "Parinte Pop",
+    "privacyNoticeVersion" : "2026-12-23"
+  },
+  "consentsGivenAsParent" : [ {
+    "answeredAt" : "2026-12-01T11:00:00Z",
+    "privacyNoticeVersion" : "2026-12-23"
+  } ],
   "enrollments" : [ {
     "className" : "Clasa a 9-a"
   } ],

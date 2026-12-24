@@ -120,6 +120,16 @@ final class ApiSeeder {
         throw new IllegalStateException("No pending account " + email);
     }
 
+    /** Admin: a parent's agreement held on paper for this student's account, the AI functions included. */
+    void agreeOnPaper(String studentEmail) {
+        send("POST", "/api/admin/consents/paper", Map.of("studentIds", List.of(userId("STUDENT", studentEmail)), "ai", true));
+    }
+
+    /** Student under 16: sends the request for the agreement to this address. */
+    void askParent(String parentEmail) {
+        send("POST", "/api/consent/parent-request", Map.of("parentEmail", parentEmail));
+    }
+
     /** Admin: whether an active account with this role and email exists. */
     boolean isActive(String role, String email) {
         for (JsonNode user : send("GET", "/api/admin/users?role=" + role, null)) {
@@ -257,14 +267,14 @@ final class ApiSeeder {
      * waiting for approval, a dev database usually has it approved already - approving here keeps the test the same.
      */
     void ensureActiveStudent(String email) {
-        for (JsonNode user : send("GET", "/api/admin/users?role=STUDENT", null)) {
-            if (user.get("email").asString().equals(email)) {
-                return;
-            }
+        if (isActive("STUDENT", email)) {
+            agreeOnPaper(email);
+            return;
         }
         for (JsonNode pending : send("GET", "/api/admin/users/pending", null)) {
             if (pending.get("email").asString().equals(email)) {
                 send("POST", "/api/admin/users/" + pending.get("id").asLong() + "/approve", Map.of("role", "STUDENT"));
+                agreeOnPaper(email);
                 return;
             }
         }

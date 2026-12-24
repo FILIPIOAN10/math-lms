@@ -19,10 +19,13 @@ import { AiProposalPanel } from '@/components/grading/AiProposalPanel'
 import { NewTestDialog } from '@/components/quiz/NewTestDialog'
 import { ItemDialog } from '@/components/quiz/ItemDialog'
 import { PrincipalHome } from '@/components/home/PrincipalHome'
+import { ParentAnswerForm } from '@/components/consent/ParentAnswerForm'
+import { StudentConsentDialog } from '@/components/consent/StudentConsents'
+import { PrivacyPage } from '@/pages/PrivacyPage'
 
 /**
  * One axe pass over the screens most people use: signing in, taking a test, grading an answer, writing a question,
- * the principal's board. A new problem there (a field with no label, a button with no name, a wrong ARIA attribute)
+ * the principal's board, the agreement for an account (parents who never saw the app open it). A new problem there (a field with no label, a button with no name, a wrong ARIA attribute)
  * fails here with the rule and the element.
  */
 describe('accessibility (axe)', () => {
@@ -91,6 +94,28 @@ describe('accessibility (axe)', () => {
 
   it('the question editor', async () => {
     render(<ItemDialog open onClose={vi.fn()} initial={null} onSubmit={vi.fn()} />)
+    expect(await axeViolations(screen.getByRole('dialog'))).toEqual([])
+  })
+
+  it('the privacy page, a parent\'s answer and the teacher\'s dialog about it', async () => {
+    const privacy = { operator: 'Școala 1', contact: 'date@scoala.ro', version: '1', aiQuestions: true, aiPhotos: true }
+    const page = renderWithQuery(<MemoryRouter><PrivacyPage /></MemoryRouter>)
+    expect(await axeViolations(page.container)).toEqual([])
+    page.unmount()
+
+    const form = render(<MemoryRouter><main><ParentAnswerForm studentName="Ana" answeredBy={null} privacy={privacy} askName onAnswer={vi.fn()} /></main></MemoryRouter>)
+    expect(await axeViolations(form.container)).toEqual([])
+    form.unmount()
+
+    renderWithQuery(
+      <MemoryRouter>
+        <StudentConsentDialog
+          student={{ id: 1, email: 'a@x.ro', fullName: 'Ana', role: 'STUDENT', parentId: null, parentName: null }}
+          consent={{ studentId: 1, state: 'WAITING', parentEmail: 'm@x.ro', sentAt: '2026-12-22T10:00:00Z', answeredBy: null, answeredAt: null, parentName: null, ai: false, erasureRequested: false }}
+          onClose={vi.fn()} onDone={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
     expect(await axeViolations(screen.getByRole('dialog'))).toEqual([])
   })
 

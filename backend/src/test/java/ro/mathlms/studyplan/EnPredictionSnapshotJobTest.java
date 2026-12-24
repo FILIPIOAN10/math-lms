@@ -2,6 +2,8 @@ package ro.mathlms.studyplan;
 
 import org.junit.jupiter.api.Test;
 import ro.mathlms.user.AccountStatus;
+import ro.mathlms.user.ConsentPolicy;
+import ro.mathlms.user.ConsentState;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
@@ -13,6 +15,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /** The daily estimate for the plan's chart: off unless switched on, and one student's failure never stops the rest. */
@@ -44,6 +47,19 @@ class EnPredictionSnapshotJobTest {
         verify(plans).snapshot(bogdan);
         verify(plans).snapshot(carmen);
         assertThat(kept).isEqualTo(1); // only Ana had an estimate to keep
+    }
+
+    @Test
+    void noEstimateIsMadeOfAStudentWithoutTheAgreementForTheirAccount() {
+        User ana = new User("ana@scoala.ro", "Ana", Role.STUDENT);
+        User bogdan = new User("bogdan@scoala.ro", "Bogdan", Role.STUDENT);
+        bogdan.changeConsent(ConsentState.GIVEN, false);
+        when(users.findByRoleAndStatusAndErasedFalse(Role.STUDENT, AccountStatus.ACTIVE)).thenReturn(List.of(ana, bogdan));
+
+        new EnPredictionSnapshotJob(users, plans, true, null, new ConsentPolicy(true)).run();
+
+        verify(plans).snapshot(bogdan);
+        verifyNoMoreInteractions(plans);
     }
 
     @Test

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AuthLayout } from '@/components/AuthLayout'
+import { PrivacyLink } from '@/components/consent/ConsentPoints'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -266,6 +267,7 @@ export function LoginPage() {
               <p data-testid="no-account" className="mt-4 text-center text-xs text-muted-foreground">
                 Nu ai cont? Cere-i profesorului linkul de invitație.
               </p>
+              <p className="mt-2 text-center text-xs"><PrivacyLink /></p>
             </>
           )}
         </CardContent>

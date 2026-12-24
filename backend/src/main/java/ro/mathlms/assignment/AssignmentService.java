@@ -26,6 +26,7 @@ import ro.mathlms.quiz.QuizAttemptRepository;
 import ro.mathlms.quiz.QuizNotFoundException;
 import ro.mathlms.quiz.QuizRepository;
 import ro.mathlms.quiz.QuizStatus;
+import ro.mathlms.user.ConsentPolicy;
 import ro.mathlms.user.ExtraTime;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
@@ -68,6 +69,8 @@ public class AssignmentService {
     /** How long a "Trimite reminder" waits after the last one for the same homework. */
     public static final Duration MANUAL_REMINDER_PAUSE = Duration.ofHours(12);
 
+    private final ConsentPolicy consentPolicy;
+
     public AssignmentService(AssignmentRepository assignmentRepository, AssignmentOverrideRepository overrideRepository,
                              QuizRepository quizRepository,
                              SchoolClassRepository schoolClassRepository, EnrollmentRepository enrollmentRepository,
@@ -76,8 +79,10 @@ public class AssignmentService {
                              Clock clock,
                              @Value("${app.assignments.reminder-lead-hours:24}") int reminderLeadHours,
                              @Value("${app.assignments.remind-parents:true}") boolean remindParents,
-                             @Value("${app.notifications.assignment-reminder.enabled:false}") boolean emailReminders) {
+                             @Value("${app.notifications.assignment-reminder.enabled:false}") boolean emailReminders,
+                             ConsentPolicy consentPolicy) {
         this.emailReminders = emailReminders;
+        this.consentPolicy = consentPolicy;
         this.auditLog = auditLog;
         this.notifications = notifications;
         this.assignmentRepository = assignmentRepository;
@@ -544,8 +549,8 @@ public class AssignmentService {
 
     /**
      * "Trimite reminder": the teacher reminds now, by email, every student given the homework who has not handed it in
-     * (and their linked parent, like the automatic reminder) - not the excused ones nor those working to a date of their
-     * own. Only while the students can do something about it: the quiz published, the homework released, the deadline
+     * (and their linked parent, like the automatic reminder) - not the excused ones, those working to a date of their
+     * own, nor those whose account still waits for the agreement (V127). Only while the students can do something about it: the quiz published, the homework released, the deadline
      * ahead. A second one waits {@link #MANUAL_REMINDER_PAUSE}. Inside the automatic reminder's window it also counts as
      * that one, so nobody gets the same email twice in a day. Journalled with the counts, never the names.
      */
@@ -571,11 +576,14 @@ public class AssignmentService {
         List<User> students = rosterOf(assignment);
         Map<Long, AssignmentOverride> overrides = overridesOf(assignment);
         Map<Long, AssignmentProgress> progress = progressOf(assignment, students, overrides);
-        List<User> pending = students.stream()
+        List<User> late = students.stream()
                 .filter(s -> !overrides.containsKey(s.getId()) && !progress.get(s.getId()).isDone())
                 .toList();
+        List<User> pending = late.stream().filter(s -> !consentPolicy.stops(s)).toList();
         if (pending.isEmpty()) {
-            throw new AssignmentConflictException("Nu e nimeni de anunțat: toți elevii au predat tema sau au o excepție.");
+            throw new AssignmentConflictException(late.isEmpty()
+                    ? "Nu e nimeni de anunțat: toți elevii au predat tema sau au o excepție."
+                    : "Nu e nimeni de anunțat: elevii care nu au predat tema nu au încă acordul pentru cont.");
         }
         int parents = 0;
         for (User student : pending) {

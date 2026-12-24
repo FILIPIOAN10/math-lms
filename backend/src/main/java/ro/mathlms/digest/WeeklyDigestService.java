@@ -10,6 +10,7 @@ import ro.mathlms.notification.NotificationService;
 import ro.mathlms.notification.NotificationType;
 import ro.mathlms.outbox.OutboxEventPublisher;
 import ro.mathlms.outbox.OutboxEventTypes;
+import ro.mathlms.user.ConsentPolicy;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 import tools.jackson.databind.ObjectMapper;
@@ -41,13 +42,16 @@ public class WeeklyDigestService {
     private final boolean emails;
     private final UserRepository userRepository;
     private final EnrollmentRepository enrollments;
+    private final ConsentPolicy consentPolicy;
 
     public WeeklyDigestService(NamedParameterJdbcTemplate jdbc, WeeklyDigestBuilder builder,
                                NotificationService notifications, OutboxEventPublisher outbox, ObjectMapper json,
                                Clock clock, @Value("${app.notifications.weekly-digest.enabled:false}") boolean emails,
-                               UserRepository userRepository, EnrollmentRepository enrollments) {
+                               UserRepository userRepository, EnrollmentRepository enrollments,
+                               ConsentPolicy consentPolicy) {
         this.userRepository = userRepository;
         this.enrollments = enrollments;
+        this.consentPolicy = consentPolicy;
         this.jdbc = jdbc;
         this.builder = builder;
         this.notifications = notifications;
@@ -65,13 +69,14 @@ public class WeeklyDigestService {
 
     /**
      * Builds, keeps and announces one student's week; false when it was done already, or when there is nothing to say
-     * about a student who left: every class of theirs in the archive and nothing worked on that week.
+     * about a student who left: every class of theirs in the archive and nothing worked on that week. A student
+     * without the agreement for their account (V127) gets none.
      */
     @Transactional
     public boolean publish(User detached, LocalDate weekStart) {
         // Read again in this transaction: the job's list was loaded outside it, and the parent link is lazy.
         User student = userRepository.findById(detached.getId()).orElse(null);
-        if (student == null || student.isErased()) {
+        if (student == null || student.isErased() || consentPolicy.stops(student)) {
             return false;
         }
         WeeklyDigestDto digest = builder.build(student, weekStart);

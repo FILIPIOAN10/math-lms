@@ -44,13 +44,17 @@ class EndpointPermissionsTest {
 
     private static final Path TABLE = Path.of("src/test/resources/endpoint-permissions.txt");
 
-    /** WAITING = signed in, not approved yet (JwtCookieAuthFilter gives it only its status). */
+    /**
+     * WAITING = signed in, not approved yet; NO_CONSENT = a student whose account has no agreement yet
+     * (JwtCookieAuthFilter gives the first only its status and the second only CONSENT_NEEDED).
+     */
     private static final Map<String, Authentication> CALLERS = new LinkedHashMap<>();
 
     static {
         CALLERS.put("ANYONE", new AnonymousAuthenticationToken("key", "anonymousUser",
                 AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
         CALLERS.put("WAITING", signedIn("STATUS_PENDING_APPROVAL"));
+        CALLERS.put("NO_CONSENT", signedIn("CONSENT_NEEDED"));
         for (String role : List.of("STUDENT", "PARENT", "TEACHER", "PRINCIPAL", "ADMIN")) {
             CALLERS.put(role, signedIn("ROLE_" + role, "STATUS_ACTIVE"));
         }

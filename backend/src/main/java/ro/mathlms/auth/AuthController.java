@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import ro.mathlms.user.ConsentPolicy;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 import ro.mathlms.audit.AuditAction;
@@ -40,6 +41,7 @@ public class AuthController {
     private final MfaChallenges mfaChallenges;
     private final SecurityAuditLog securityAuditLog;
     private final LoginAccountRateLimiter loginAccountRateLimiter;
+    private final ConsentPolicy consentPolicy;
 
     @Autowired
     public AuthController(UserRepository userRepository,
@@ -53,7 +55,8 @@ public class AuthController {
                           TwoFactorService twoFactor,
                           MfaChallenges mfaChallenges,
                           SecurityAuditLog securityAuditLog,
-                          LoginAccountRateLimiter loginAccountRateLimiter) {
+                          LoginAccountRateLimiter loginAccountRateLimiter,
+                          ConsentPolicy consentPolicy) {
         this.userRepository = userRepository;
         this.registrationService = registrationService;
         this.emailService = emailService;
@@ -66,6 +69,11 @@ public class AuthController {
         this.mfaChallenges = mfaChallenges;
         this.securityAuditLog = securityAuditLog;
         this.loginAccountRateLimiter = loginAccountRateLimiter;
+        this.consentPolicy = consentPolicy;
+    }
+
+    private UserDto describe(User user) {
+        return UserDto.from(user, twoFactor.mustEnrol(user), consentPolicy.stops(user));
     }
 
     /** The second step of a sign-in: an authenticator code (or a recovery code). */
@@ -78,7 +86,7 @@ public class AuthController {
             return ResponseEntity.status(401).build();
         }
         return userRepository.findByEmail(authentication.getName())
-                .map(user -> UserDto.from(user, twoFactor.mustEnrol(user)))
+                .map(this::describe)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.status(401).build());
     }
@@ -123,7 +131,7 @@ public class AuthController {
         }
         issueSession(user, response);
         securityAuditLog.record(AuditAction.LOGIN_SUCCEEDED, user.getId(), "Conectare cu parolă");
-        return ResponseEntity.ok(UserDto.from(user, twoFactor.mustEnrol(user)));
+        return ResponseEntity.ok(describe(user));
     }
 
     /**
@@ -150,7 +158,7 @@ public class AuthController {
         issueSession(user, response);
         securityAuditLog.record(AuditAction.TWO_FACTOR_SUCCEEDED, user.getId(), "Cod 2FA acceptat");
         securityAuditLog.record(AuditAction.LOGIN_SUCCEEDED, user.getId(), "Conectare cu parolă și 2FA");
-        return ResponseEntity.ok(UserDto.from(user, twoFactor.mustEnrol(user)));
+        return ResponseEntity.ok(describe(user));
     }
 
     /**

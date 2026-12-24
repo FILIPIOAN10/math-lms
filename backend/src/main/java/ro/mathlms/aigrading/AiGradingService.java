@@ -1,6 +1,7 @@
 package ro.mathlms.aigrading;
 
 import ro.mathlms.storage.StorageProperties;
+import ro.mathlms.user.ConsentPolicy;
 import ro.mathlms.common.AiQueue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,7 +55,8 @@ import java.util.Optional;
  * the teacher confirms). Every open answer with photos and a barem is queued when the paper is handed in, in the same
  * transaction; a worker asks the AI one answer at a time with no transaction open (claim, grade, save), within a daily
  * limit for the whole app. The proposal is shown next to the photo on the grading screen - it never becomes a grade
- * by itself. Only the photos, the statement, the figure and the barem are sent: no name, no account.
+ * by itself. Only the photos, the statement, the figure and the barem are sent: no name, no account - and nothing at all
+ * of a student without the separate agreement for the AI functions (V127).
  */
 @Service
 public class AiGradingService implements SubmissionListener, AiQueue {
@@ -70,15 +72,19 @@ public class AiGradingService implements SubmissionListener, AiQueue {
     static final String UNREADABLE = "AI-ul nu a putut propune un punctaj. Cere din nou peste câteva minute.";
     static final String INTERRUPTED = "Propunerea a fost întreruptă (serverul a repornit). Cere din nou.";
     static final String NO_PHOTOS = "Elevul nu a trimis nicio poză la această întrebare: nu e nimic de propus.";
+    static final String NO_AGREEMENT = "Pentru elevul acesta nu avem acordul pentru funcțiile AI, așa că pozele lui nu pleacă din aplicație.";
     static final String NO_BAREM = "Întrebarea nu are barem. Adaugă-l (sau „Barem din poze”) ca AI-ul să poată propune punctajul.";
 
     /** One requirement of the claimed answer: its id (to store the proposal against) and what the AI is told. */
     private record ClaimedPart(Long id, TaskPart task) {
     }
 
-    /** Everything the call needs, read in the claim's transaction; the files are loaded after it. */
+    /**
+     * Everything the call needs, read in the claim's transaction; the files are loaded after it. {@code refusal}: why
+     * nothing may be sent, null when it may.
+     */
     private record Claimed(long id, String statement, int points, String barem, List<ClaimedPart> parts,
-                           String figureKey, List<String> photoKeys) {
+                           String figureKey, List<String> photoKeys, String refusal) {
     }
 
     private final AiGradeProposalRepository repository;
@@ -95,13 +101,14 @@ public class AiGradingService implements SubmissionListener, AiQueue {
     private final TransactionTemplate tx;
     private final String photosDir;
     private final String questionImagesDir;
+    private final ConsentPolicy consentPolicy;
 
     public AiGradingService(AiGradeProposalRepository repository, QuizAttemptRepository attemptRepository,
                             QuizItemRepository itemRepository, QuizItemPartRepository partRepository,
                             ItemResponseRepository responseRepository, QuizRepository quizRepository,
                             FileService fileService, List<AnswerGrader> graders, AiGradingProperties properties, ObjectMapper objectMapper,
                             Clock clock, PlatformTransactionManager transactionManager,
-                            StorageProperties storage) {
+                            StorageProperties storage, ConsentPolicy consentPolicy) {
         this.repository = repository;
         this.attemptRepository = attemptRepository;
         this.itemRepository = itemRepository;
@@ -115,6 +122,7 @@ public class AiGradingService implements SubmissionListener, AiQueue {
         this.clock = clock;
         this.photosDir = storage.quizPhotosDir();
         this.questionImagesDir = storage.questionImagesDir();
+        this.consentPolicy = consentPolicy;
         this.tx = new TransactionTemplate(transactionManager);
         this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -135,6 +143,9 @@ public class AiGradingService implements SubmissionListener, AiQueue {
 
     /** The new proposals for one paper: open answers with photos and a barem that have none yet. */
     private int queue(QuizAttempt attempt, List<QuizItem> items, Map<Long, ItemResponse> responsesByItem) {
+        if (!consentPolicy.allowsAi(attempt.getStudent())) {
+            return 0;
+        }
         int queued = 0;
         for (QuizItem item : items) {
             ItemResponse response = responsesByItem.get(item.getId());
@@ -207,6 +218,9 @@ public class AiGradingService implements SubmissionListener, AiQueue {
                 .orElseThrow(() -> new QuizNotFoundException("QuizAttempt", attemptId));
         if (attempt.getStatus() != QuizAttemptStatus.SUBMITTED) {
             throw new InvalidQuizException("Lucrarea nu mai așteaptă corectura.");
+        }
+        if (!consentPolicy.allowsAi(attempt.getStudent())) {
+            throw new InvalidQuizException(NO_AGREEMENT);
         }
         QuizItem item = itemRepository.findById(itemId)
                 .filter(i -> i.getQuiz().getId().equals(attempt.getQuiz().getId()) && i.getType() == QuizItemType.OPEN)
@@ -281,8 +295,11 @@ public class AiGradingService implements SubmissionListener, AiQueue {
                 .toList();
         List<String> photos = responseRepository.findByAttemptIdAndItemId(p.getAttemptId(), p.getItemId())
                 .map(ItemResponse::photoKeys).orElse(List.of());
+        // Asked again here: the agreement may have been taken back while the answer waited.
+        boolean allowed = attemptRepository.findById(p.getAttemptId())
+                .filter(attempt -> consentPolicy.allowsAi(attempt.getStudent())).isPresent();
         return new Claimed(p.getId(), item.getStatement(), item.getPoints(), item.getSolution(), parts,
-                item.getImageKey(), photos);
+                item.getImageKey(), photos, !allowed ? NO_AGREEMENT : photos.isEmpty() ? NO_PHOTOS : null);
     }
 
     private record Outcome(Proposal proposal, String error) {
@@ -296,8 +313,8 @@ public class AiGradingService implements SubmissionListener, AiQueue {
             return new Outcome(null, NO_PROVIDER);
         }
         try {
-            if (claimed.photoKeys().isEmpty()) {
-                return new Outcome(null, NO_PHOTOS);
+            if (claimed.refusal() != null) {
+                return new Outcome(null, claimed.refusal());
             }
             List<PageImage> photos = new ArrayList<>();
             for (String key : claimed.photoKeys()) {

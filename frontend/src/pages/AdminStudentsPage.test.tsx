@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminStudentsPage } from '@/pages/AdminStudentsPage'
-import { ApiError, type AdminUserSummary, type InviteLink, type User } from '@/lib/api'
+import { ApiError, type AdminUserSummary, type InviteLink, type StudentConsent, type User } from '@/lib/api'
 
 const auth = vi.hoisted(() => ({ value: { user: null as User | null, loading: false, logout: vi.fn() } }))
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth.value }))
@@ -18,6 +18,12 @@ const api = vi.hoisted(() => ({
   approveUser: vi.fn(),
   rejectUser: vi.fn(),
   removeStudent: vi.fn(),
+  listStudentConsents: vi.fn(),
+  recordPaperConsents: vi.fn(),
+  askParentOf: vi.fn(),
+  withdrawConsentOf: vi.fn(),
+  askStudentAgain: vi.fn(),
+  getPrivacyInfo: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -46,6 +52,8 @@ describe('AdminStudentsPage', () => {
       Promise.resolve(role === 'STUDENT' ? [student(1, 'Ana Pop'), student(2, 'Radu Nou', 'Maria Parinte')] : []))
     api.listPendingUsers.mockResolvedValue([])
     api.listStudentRows.mockResolvedValue([])
+    api.listStudentConsents.mockResolvedValue([])
+    api.getPrivacyInfo.mockResolvedValue({ operator: 'Școala 1', contact: '', version: '2026-12-23', aiQuestions: false, aiPhotos: false })
   })
 
   it('shows a teacher their students and the parent invite, but nothing only admins do', async () => {
@@ -131,6 +139,143 @@ describe('AdminStudentsPage', () => {
     expect(screen.getByTestId('student-grade-1')).toHaveTextContent('7,55')
     expect(screen.getByTestId('student-classes-2')).toHaveTextContent('—')
     expect(screen.getByTestId('student-grade-2')).toHaveTextContent('—')
+  })
+
+  describe('the agreement for the accounts', () => {
+    const consent = (studentId: number, over: Partial<StudentConsent> = {}): StudentConsent => ({
+      studentId, state: 'NOT_ASKED', parentEmail: null, sentAt: null, answeredBy: null, answeredAt: null, parentName: null,
+      ai: false, erasureRequested: false, ...over,
+    })
+    const given = (studentId: number, over: Partial<StudentConsent> = {}) =>
+      consent(studentId, { state: 'GIVEN', answeredBy: 'PAPER', answeredAt: '2026-12-22T10:00:00Z', ...over })
+    const openMenu = async (name: string) => {
+      await userEvent.click(await screen.findByRole('button', { name: `Mai multe acțiuni pentru ${name}` }))
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Acordul pentru cont' }))
+      return screen.findByRole('dialog')
+    }
+
+    it('says nothing about it where the app does not ask, or once everybody has it', async () => {
+      const { unmount } = renderPage()
+      await screen.findByRole('link', { name: 'Ana Pop' })
+      expect(screen.queryByTestId('missing-consents')).toBeNull()
+      await userEvent.click(screen.getByRole('button', { name: 'Mai multe acțiuni pentru Ana Pop' }))
+      expect(screen.queryByRole('menuitem', { name: 'Acordul pentru cont' })).toBeNull()
+      unmount()
+
+      api.listStudentConsents.mockResolvedValue([given(1), given(2)])
+      renderPage()
+      await screen.findByRole('link', { name: 'Ana Pop' })
+      await waitFor(() => expect(api.listStudentConsents).toHaveBeenCalledTimes(2))
+      expect(screen.queryByTestId('missing-consents')).toBeNull()
+    })
+
+    it('a teacher ticks the agreements brought on paper, for a class at once', async () => {
+      auth.value.user = { email: 'ana@scoala.ro', fullName: 'Prof Ana', role: 'TEACHER', status: 'ACTIVE' }
+      api.listStudentConsents.mockResolvedValue([consent(1), consent(2)])
+      api.listStudentRows.mockResolvedValue([
+        { studentId: 1, classes: ['7A'], lastScore: null, lastMaxScore: null },
+        { studentId: 2, classes: ['8B'], lastScore: null, lastMaxScore: null },
+      ])
+      api.recordPaperConsents.mockResolvedValue(undefined)
+      renderPage()
+      const card = await screen.findByTestId('missing-consents')
+      expect(card).toHaveTextContent('Acordul părinților (2)')
+      expect(within(card).getByRole('link', { name: 'Formular de tipărit' })).toHaveAttribute('href', '/admin/acord/tipar')
+      expect(within(card).queryByRole('button', { name: /pe hârtie/ })).toBeNull() // nobody is ticked yet
+
+      await userEvent.selectOptions(await within(card).findByLabelText('Clasa elevilor fără acord'), '8B')
+      await userEvent.click(within(card).getByRole('checkbox', { name: 'Bifează toți' }))
+      api.listStudentConsents.mockResolvedValue([consent(1), given(2)])
+      await userEvent.click(within(card).getByRole('button', { name: 'Am acordul pe hârtie (1)' }))
+
+      expect(api.recordPaperConsents).toHaveBeenCalledWith([2], false)
+      await waitFor(() => expect(screen.getByTestId('missing-consents')).toHaveTextContent('Acordul părinților (1)'))
+      expect(screen.getByTestId('missing-consents')).toHaveTextContent('Ana Pop')
+    })
+
+    it('shows the first rows of a long list, and everybody it ticks', async () => {
+      const many = Array.from({ length: 12 }, (_, i) => student(i + 1, `Elev ${i + 1}`))
+      api.listActiveUsers.mockImplementation((role: string) => Promise.resolve(role === 'STUDENT' ? many : []))
+      api.listStudentConsents.mockResolvedValue(many.map((s) => consent(s.id)))
+      renderPage()
+      const card = await screen.findByTestId('missing-consents')
+      expect(within(card).getAllByRole('button', { name: /^Trimite cererea/ })).toHaveLength(8)
+      expect(within(card).getByRole('button', { name: 'Arată toți cei 12' })).toBeInTheDocument()
+      await userEvent.click(within(card).getByRole('checkbox', { name: 'Bifează toți' }))
+      expect(within(card).getAllByRole('button', { name: /^Trimite cererea/ })).toHaveLength(12)
+      expect(within(card).getByRole('button', { name: 'Am acordul pe hârtie (12)' })).toBeInTheDocument()
+    })
+
+    it('sends the request to an address, or to the linked parent without one', async () => {
+      api.listStudentConsents.mockResolvedValue([consent(1), consent(2)])
+      api.askParentOf.mockResolvedValue(undefined)
+      renderPage()
+      await userEvent.click(await screen.findByRole('button', { name: 'Trimite cererea: Ana Pop' }))
+      let dialog = await screen.findByRole('dialog')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Trimite cererea' }))
+      expect(within(dialog).getByRole('alert')).toHaveTextContent('Adresa de email nu e corectă')
+      await userEvent.type(within(dialog).getByLabelText('Emailul părintelui'), 'mama@x.ro')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Trimite cererea' }))
+      expect(api.askParentOf).toHaveBeenCalledWith(1, 'mama@x.ro')
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+      await userEvent.click(screen.getByRole('button', { name: 'Trimite cererea: Radu Nou' }))
+      dialog = await screen.findByRole('dialog')
+      expect(dialog).toHaveTextContent('Cererea merge la Maria Parinte')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Trimite cererea' }))
+      expect(api.askParentOf).toHaveBeenLastCalledWith(2, null)
+    })
+
+    it('from the row of a student with the agreement: who gave it, and that it was taken back', async () => {
+      api.listStudentConsents.mockResolvedValue([given(1), given(2)])
+      api.withdrawConsentOf.mockResolvedValue(undefined)
+      renderPage()
+      const dialog = await openMenu('Ana Pop')
+      expect(within(dialog).getByTestId('consent-status')).toHaveTextContent('Acord dat pe hârtie')
+      expect(within(dialog).queryByRole('button', { name: 'Trimite cererea' })).toBeNull()
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Părintele a retras acordul' }))
+      expect(api.withdrawConsentOf).toHaveBeenCalledWith(1)
+    })
+
+    it('a student who said they are 16: a parent can still be asked, or the student again', async () => {
+      api.listStudentConsents.mockResolvedValue([given(1, { answeredBy: 'STUDENT' }), given(2)])
+      api.askStudentAgain.mockResolvedValue(undefined)
+      renderPage()
+      const dialog = await openMenu('Ana Pop')
+      expect(dialog).toHaveTextContent('Nu are 16 ani?')
+      expect(within(dialog).getByRole('button', { name: 'Trimite cererea' })).toBeInTheDocument()
+      expect(within(dialog).queryByRole('button', { name: 'Părintele a retras acordul' })).toBeNull()
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Întreabă din nou elevul' }))
+      expect(api.askStudentAgain).toHaveBeenCalledWith(1)
+    })
+
+    it('a parent who refused and wants the data deleted is impossible to miss', async () => {
+      api.listStudentConsents.mockResolvedValue([
+        consent(1, { state: 'REFUSED', answeredBy: 'PARENT_EMAIL', answeredAt: '2026-12-22T10:00:00Z', erasureRequested: true }), given(2),
+      ])
+      renderPage()
+      const card = await screen.findByTestId('missing-consents')
+      expect(card).toHaveTextContent('cere ștergerea datelor')
+      await userEvent.click(within(card).getByRole('button', { name: 'Detalii: Ana Pop' }))
+      expect(await screen.findByRole('dialog')).toHaveTextContent('un administrator o face cu „Șterge elevul”')
+    })
+
+    it('keeps the dialog and the server’s reason when something is refused', async () => {
+      api.listStudentConsents.mockResolvedValue([consent(1), given(2)])
+      api.recordPaperConsents.mockRejectedValue(new ApiError(409, 'Un elev de pe listă nu mai e în clasele tale.'))
+      renderPage()
+      await userEvent.click(await screen.findByRole('button', { name: 'Trimite cererea: Ana Pop' }))
+      const dialog = await screen.findByRole('dialog')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Am acordul pe hârtie' }))
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent('nu mai e în clasele tale')
+    })
+
+    it('says it when the agreements cannot be loaded, and still lists the students', async () => {
+      api.listStudentConsents.mockRejectedValue(new ApiError(500, ''))
+      renderPage()
+      expect(await screen.findByText('Acordul părinților nu s-a încărcat.')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Ana Pop' })).toBeInTheDocument()
+    })
   })
 
   it('keeps the long explanation behind a "?"', async () => {

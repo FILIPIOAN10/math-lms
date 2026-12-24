@@ -43,7 +43,8 @@ class AuthControllerTest {
     private final AuthController controller = new AuthController(
             userRepository, registrationService, emailService, verificationTokenService,
             loginService, jwtCookieFactory, passwordResetService, refreshTokenService,
-            mock(TwoFactorService.class), mock(MfaChallenges.class), securityAuditLog, loginLimiter);
+            mock(TwoFactorService.class), mock(MfaChallenges.class), securityAuditLog, loginLimiter,
+            new ro.mathlms.user.ConsentPolicy(true));
 
     @BeforeEach
     void logoutCookieFromTheFactory() {

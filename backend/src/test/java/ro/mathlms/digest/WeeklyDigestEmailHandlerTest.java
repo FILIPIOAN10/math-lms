@@ -8,6 +8,7 @@ import ro.mathlms.auth.EmailService;
 import ro.mathlms.auth.UnsubscribeLinks;
 import ro.mathlms.outbox.OutboxEventTypes;
 import ro.mathlms.outbox.OutboxPayloadCodec;
+import ro.mathlms.user.ConsentPolicy;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
@@ -40,7 +41,8 @@ class WeeklyDigestEmailHandlerTest {
     private final UserRepository users = mock(UserRepository.class);
     private final EmailService email = mock(EmailService.class);
     private final UnsubscribeLinks links = mock(UnsubscribeLinks.class);
-    private final WeeklyDigestEmailHandler handler = new WeeklyDigestEmailHandler(codec, digests, users, email, links);
+    private final WeeklyDigestEmailHandler handler = new WeeklyDigestEmailHandler(codec, digests, users, email, links,
+            new ConsentPolicy(false));
 
     private User parent;
     private User ana;
@@ -65,6 +67,16 @@ class WeeklyDigestEmailHandlerTest {
 
     private String payload(WeeklyDigestPayload.Audience audience) {
         return codec.serialize(new WeeklyDigestPayload(2L, WEEK, audience));
+    }
+
+    @Test
+    void nothingGoesOutAboutAStudentWithoutTheAgreementForTheirAccount() {
+        WeeklyDigestEmailHandler strict = new WeeklyDigestEmailHandler(codec, digests, users, email, links, new ConsentPolicy(true));
+
+        strict.handle(payload(WeeklyDigestPayload.Audience.STUDENT));
+        strict.handle(payload(WeeklyDigestPayload.Audience.PARENT));
+
+        verifyNoInteractions(email);
     }
 
     @Test

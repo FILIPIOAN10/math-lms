@@ -107,9 +107,16 @@ class PageCrawlE2eTest extends E2eBase {
 
         long conversation = elev.askAbout(attemptId, openItem);
 
+        // A classmate whose account waits for a parent: the page their email leads to, and the card on „Elevi și părinți”
+        String waiting = freshEmail("paginiacord");
+        String asked = freshEmail("paginimama");
+        signUpToClass(classId, "Elev Acord " + stamp, waiting, PASS);
+        signedIn(waiting, PASS).askParent(asked);
+
         String child = "/parent/children/" + studentId;
         addresses.putAll(Map.ofEntries(
                 Map.entry("/register", pathOf(admin.classInvite(classId, 1))),
+                Map.entry("/acord-parinte", pathOf(Mailbox.linkTo(asked, "/acord-parinte"))),
                 Map.entry("/admin/en-chapters/:id", "/admin/en-chapters/" + lesson),
                 Map.entry("/admin/students/:studentId", "/admin/students/" + studentId),
                 Map.entry("/admin/quizzes/:quizId", "/admin/quizzes/" + quizId),

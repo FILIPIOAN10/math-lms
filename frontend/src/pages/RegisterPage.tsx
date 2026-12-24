@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AuthLayout } from '@/components/AuthLayout'
+import { PrivacyLink } from '@/components/consent/ConsentPoints'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -211,6 +212,10 @@ function RegisterForm({ inviteToken, preview }: { inviteToken: string; preview: 
           <Button type="submit" className="w-full" disabled={submitting}>
             {submitting ? 'Se creează…' : 'Creează contul'}
           </Button>
+          <p data-testid="register-privacy" className="text-center text-xs text-muted-foreground">
+            {(preview === null || preview.role === 'STUDENT') && 'Ai sub 16 ani? La prima intrare cerem și acordul unui părinte. '}
+            <PrivacyLink newTab>Ce date păstrăm</PrivacyLink>
+          </p>
         </form>
       </CardContent>
     </Card>

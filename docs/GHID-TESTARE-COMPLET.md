@@ -90,6 +90,7 @@ Avertismentele `Unable to find CDP implementation matching 156` sunt inofensive.
 | `AuthorizationE2eTest` | A1, A2, A3, A4, A7 |
 | `TeacherScopeE2eTest` | D1, D2, D5 |
 | `ClassInviteLinkE2eTest` | C2 (fără crearea contului — ar trimite email) |
+| `ConsentE2eTest`, `ClassSignUpE2eTest` | C8 |
 | `PublishAndAssignE2eTest` | F7 (publicare), H1 |
 | `QuizFlowE2eTest`, `QuizVisibilityE2eTest` | G1, vizibilitatea testelor pe clasă |
 | `QuizReloadE2eTest` | G2 |
@@ -115,7 +116,8 @@ Cel mai important test: un rol nu ajunge unde nu are voie. Scrii adresa direct �
 | `/quizzes`, `/review`, `/progress` | — | — | ✅ | ⛔ | → `/login` |
 | `/parent`, `/parent/children/:id` | — | — | ⛔ | ✅ (doar copiii lui) | → `/login` |
 | `/capitole`, `/content`, `/account` | ✅ | ✅ | ✅ | ✅ | → `/login` |
-| `/login`, `/register`, `/forgot-password` | publice | | | | ✅ |
+| `/login`, `/register`, `/forgot-password`, `/confidentialitate` | publice | | | | ✅ |
+| `/acord` | → Acasă | → Acasă | doar cât lipsește acordul (altfel → Acasă) | → Acasă | → `/login` |
 
 - [ ] **A1** 🤖 Ca Ana, deschide `/admin/grading` → **Aștepți:** nu vezi pagina de corectură (redirect/„fără acces”), nu o listă goală.
 - [ ] **A2** 🤖 Ca Maria, deschide `/quizzes` → **Aștepți:** blocat.
@@ -184,13 +186,16 @@ Folosește `admin2fa@mathlms.local`, nu `admin@` (E2E-urile au nevoie de `admin@
 - [ ] **C1** (ADMIN) Elevi → „Invitații pentru profesori” → generezi link → deschis Incognito → înregistrare `profesor2@…` →
   **Aștepți:** cont TEACHER după confirmarea emailului; linkul e de o singură utilizare (a doua deschidere → indisponibil).
 - [ ] **C2** 🤖 (ADMIN/TEACHER) Clase → rândul clasei → **Invită elevi** → link pentru N elevi → înregistrare → **Aștepți:**
-  elevul intră direct în clasă, fără aprobare; pagina de înregistrare spune „Te alături clasei …”.
+  elevul intră direct în clasă, fără aprobare; pagina de înregistrare spune „Te alături clasei …”. La prima conectare, orice
+  elev nou răspunde întâi pe `/acord` (C8).
 - [ ] **C3** Oprește linkul clasei → aceeași adresă → **Aștepți:** „Link indisponibil”.
 - [ ] **C4** Pe pagina elevului → **Invită părintele** → părintele se înregistrează → **Aștepți:** îl vede pe elev la „Copiii mei”.
 - [ ] **C5** (ADMIN) Link general cu aprobare → cont nou → **Aștepți:** apare la „Conturi de aprobat”; Aprobă ca STUDENT →
   Radu poate intra; Respinge (pe alt cont) → nu poate intra. (detalii: TESTING §3, §4a)
 - [ ] **C6** (ADMIN) Leagă manual un părinte de un elev → Maria îl vede. (TESTING §4)
 - [ ] **C7** (TEACHER) Încearcă să aprobi un cont → **Aștepți:** nu ai cardul / API-ul răspunde 403 (aprobarea e doar a adminului).
+- [ ] **C8** 🤖 Acordul pentru contul elevului: de la 16 ani și-l dă singur, sub 16 ani răspunde un părinte (din email, din contul
+  lui sau pe hârtie) → **Aștepți:** până atunci elevul vede doar `/acord`. Pașii: TESTING §88.
 
 ---
 

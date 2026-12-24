@@ -393,7 +393,8 @@ export function AppShell() {
     if (mainRef.current?.contains(document.activeElement)) return
     mainRef.current?.focus({ preventScroll: true })
   }, [pathname])
-  const signedIn = user !== null && user.status === 'ACTIVE' && user.role !== null
+  // A student without the agreement only ever sees „not found” in this frame: no menu, whose pages would not open.
+  const signedIn = user !== null && user.status === 'ACTIVE' && user.role !== null && !user.consentNeeded
   // F8: before two-step sign-in is set up every staff count would be a 403, so none are asked for.
   const counts = useNavCounts(signedIn && !user.twoFactorSetupRequired ? user.role : null, pathname)
 

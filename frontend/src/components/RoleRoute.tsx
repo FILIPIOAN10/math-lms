@@ -7,7 +7,7 @@ import { LoadingPage } from '@/components/LoadingCards'
 
 /**
  * Gate for screens meant for exactly one role (e.g. the student's quiz pages). Same checks as
- * {@link AdminRoute}: unauthenticated -> /login, non-active -> /pending, wrong role -> home.
+ * {@link AdminRoute}: unauthenticated -> /login, non-active -> /pending, a student without the agreement -> /acord, wrong role -> home.
  * The backend enforces the same rule (@PreAuthorize); this only keeps people off pages that would
  * answer them with 403s.
  */
@@ -24,6 +24,10 @@ export function RoleRoute({ role, children }: { role: Role; children: ReactNode 
 
   if (user.status !== 'ACTIVE') {
     return <Navigate to="/pending" replace />
+  }
+
+  if (user.consentNeeded) {
+    return <Navigate to="/acord" replace />
   }
 
   if (user.role !== role) {

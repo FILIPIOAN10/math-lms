@@ -1,6 +1,7 @@
 // Server calls, one file per domain in ./api. Import from here: '../lib/api'.
 export * from './api/client'
 export * from './api/account'
+export * from './api/consent'
 export * from './api/content'
 export * from './api/quizzes'
 export * from './api/grading'

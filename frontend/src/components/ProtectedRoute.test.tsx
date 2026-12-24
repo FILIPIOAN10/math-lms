@@ -18,6 +18,7 @@ function renderAt(path = '/teme?filtru=azi') {
       <Routes>
         <Route path="/login" element={<p>pagina de conectare</p>} />
         <Route path="/pending" element={<p>contul așteaptă</p>} />
+        <Route path="/acord" element={<p>pagina acordului</p>} />
         <Route path="/teme" element={<ProtectedRoute><p>temele mele</p></ProtectedRoute>} />
       </Routes>
     </MemoryRouter>,
@@ -48,6 +49,13 @@ describe('ProtectedRoute', () => {
     renderAt('/teme?filtru=azi')
     expect(screen.getByText('pagina de conectare')).toBeInTheDocument()
     expect(readReturnTo()).toBe('/teme?filtru=azi')
+  })
+
+  it('sends a student whose account has no agreement yet to the page that asks for it', () => {
+    auth.value.user = student({ consentNeeded: true })
+    renderAt()
+    expect(screen.getByText('pagina acordului')).toBeInTheDocument()
+    expect(screen.queryByText('temele mele')).not.toBeInTheDocument()
   })
 
   it('sends an account that is not active yet to the waiting page', () => {

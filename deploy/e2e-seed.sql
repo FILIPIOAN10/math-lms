@@ -15,3 +15,10 @@ UPDATE users SET tour_completed_at = now()
 WHERE tour_completed_at IS NULL
   AND email IN ('admin@mathlms.local', 'admin2fa@mathlms.local', 'profesor@mathlms.local', 'parinte@mathlms.local',
                 'student.activ@mathlms.local', 'student.nou@mathlms.local');
+-- A student's account opens only with an agreement (V127): theirs is on paper, for the AI functions too.
+UPDATE users SET consent_state = 'GIVEN', ai_consent = true
+WHERE email IN ('student.activ@mathlms.local', 'student.nou@mathlms.local');
+INSERT INTO student_consents (student_id, answered_by, answered_at, notice_version)
+SELECT id, 'PAPER', now(), '2026-12-23' FROM users
+WHERE email IN ('student.activ@mathlms.local', 'student.nou@mathlms.local')
+ON CONFLICT (student_id) DO NOTHING;

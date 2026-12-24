@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { MissingConsentsCard, StudentConsentDialog } from '@/components/consent/StudentConsents'
 import { CopyLinkField } from '@/components/CopyLinkField'
 import { FilterBar, FilterSelect, NoMatches } from '@/components/FilterBar'
 import { HelpTip } from '@/components/HelpTip'
@@ -24,7 +25,7 @@ import {
   type InviteLink,
   type StudentListRow,
 } from '@/lib/api'
-import { useActiveUsers, useRefresh, useStudentRows } from '@/lib/queries'
+import { useActiveUsers, useRefresh, useStudentConsents, useStudentRows } from '@/lib/queries'
 import { useAppQueryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
 import { errorMessage } from '@/lib/errors'
@@ -44,9 +45,9 @@ function LastGrade({ row }: { row: StudentListRow | undefined }) {
 }
 
 /**
- * T6 "Elevi și părinți": everything about people in one place — accounts waiting for approval (only while someone
- * waits), every student with their parent (invite or link one; the name opens the student's page), and the general
- * invite link. New students join through "Invită elevi" on a class, so they need nothing here. A TEACHER sees only the
+ * T6 "Elevi și părinți": everything about people in one place — accounts waiting for approval and students whose account
+ * waits for the agreement (each only while someone waits), every student with their parent (invite or link one; the name
+ * opens the student's page), and the general invite link. New students join through "Invită elevi" on a class, so they need nothing here. A TEACHER sees only the
  * students of their own classes and can invite their parents; approving accounts, linking existing parents and the
  * invite links for other roles stay with the admins.
  */
@@ -84,6 +85,13 @@ export function AdminStudentsPage() {
   // The parent link minted for a student row in this visit, shown under the row until the page is left.
   const [parentLinks, setParentLinks] = useState<Record<number, InviteLink>>({})
   const { confirm, dialog: confirmDialog } = useConfirm()
+  // Empty where the app does not ask for the agreement: then nothing about it shows on the page.
+  const consentsQuery = useStudentConsents()
+  const consents = new Map((consentsQuery.data ?? []).map((consent) => [consent.studentId, consent]))
+  const [consentOf, setConsentOf] = useState<number | null>(null)
+  const consentStudent = students.find((s) => s.id === consentOf)
+  const openConsent = consentOf === null ? undefined : consents.get(consentOf)
+  const hasMenu = isAdmin || consents.size > 0
 
   // classes + last grade per row: without them the rows still list, but the page says they are missing
   const rowsFailed = rowsQuery.error !== null
@@ -230,12 +238,24 @@ export function AdminStudentsPage() {
   return (
     <>
       {confirmDialog}
+      {consentStudent && openConsent && (
+        <StudentConsentDialog
+          key={consentStudent.id}
+          student={consentStudent}
+          consent={openConsent}
+          onClose={() => setConsentOf(null)}
+          onDone={() => consentsQuery.refetch()}
+        />
+      )}
       <Page width="work">
         <PageHeader
           title="Elevi și părinți"
           description="Elevii noi intră cu „Invită elevi” din Clase."
         />
         {isAdmin && <PendingAccountsCard onApproved={() => void loadPeople()} />}
+        {!loading && !error && (
+          <MissingConsentsCard students={students} classesOf={(id) => rows[id]?.classes ?? []} onOpen={setConsentOf} />
+        )}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-xl">
@@ -326,7 +346,7 @@ export function AdminStudentsPage() {
                       <Th>Clasa</Th>
                       <Th>Ultima notă</Th>
                       <Th>Părinte</Th>
-                      {isAdmin && <Th className="w-10"><span className="sr-only">Acțiuni</span></Th>}
+                      {hasMenu && <Th className="w-10"><span className="sr-only">Acțiuni</span></Th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -490,12 +510,17 @@ export function AdminStudentsPage() {
                               </div>
                             )}
                           </Td>
-                          {isAdmin && (
+                          {hasMenu && (
                             <Td numeric data-testid={`student-menu-${s.id}`}>
-                              <RowMenu
-                                label={`Mai multe acțiuni pentru ${s.fullName}`}
-                                items={[{ label: 'Șterge elevul', destructive: true, testId: `remove-student-${s.id}`, onClick: () => void handleRemove(s) }]}
-                              />
+                              {(isAdmin || consents.has(s.id)) && (
+                                <RowMenu
+                                  label={`Mai multe acțiuni pentru ${s.fullName}`}
+                                  items={[
+                                    ...(consents.has(s.id) ? [{ label: 'Acordul pentru cont', onClick: () => setConsentOf(s.id) }] : []),
+                                    ...(isAdmin ? [{ label: 'Șterge elevul', destructive: true, testId: `remove-student-${s.id}`, onClick: () => void handleRemove(s) }] : []),
+                                  ]}
+                                />
+                              )}
                             </Td>
                           )}
                         </Tr>

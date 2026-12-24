@@ -75,6 +75,25 @@ class EmailServiceTest {
     }
 
     @Test
+    void theConsentRequestNamesTheChildTheClassAndTheParentsLink() {
+        service.sendConsentRequest("mama@mail.ro", "Ana Pop", java.util.List.of("Clasa a 8-a A"), "COD9");
+
+        SimpleMailMessage sent = captureSentMessage();
+        assertThat(sent.getTo()).containsExactly("mama@mail.ro");
+        assertThat(sent.getSubject()).isEqualTo("Contul lui Ana Pop are nevoie de acordul tău");
+        assertThat(sent.getText()).contains("Ana Pop (Clasa a 8-a A) are cont", FRONTEND + "/acord-parinte#COD9",
+                "nu îți trebuie cont", "răzgândi oricând");
+    }
+
+    @Test
+    void theConsentConfirmationSaysHowToTakeItBack() {
+        service.sendConsentConfirmation("mama@mail.ro", "Ana Pop", "COD9");
+
+        assertThat(captureSentMessage().getText()).contains(FRONTEND + "/acord-parinte#COD9",
+                FRONTEND + "/confidentialitate", "Dacă nu ai răspuns tu");
+    }
+
+    @Test
     void passwordResetEmailCarriesTokenLink() {
         service.sendPasswordResetEmail("ana@scoala.ro", "RESET9");
 

@@ -14,6 +14,7 @@ export type NotificationType =
   | 'ANNOUNCEMENT'
   | 'MESSAGE_RECEIVED'
   | 'REPORT_READY'
+  | 'CONSENT'
 
 export interface AppNotification {
   id: number

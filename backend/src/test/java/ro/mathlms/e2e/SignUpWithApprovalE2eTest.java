@@ -25,6 +25,7 @@ class SignUpWithApprovalE2eTest extends E2eBase {
         signUpWithTheGeneralLink("Elev Aprobat", email);
 
         approveOrReject(email, "Aprobă");
+        signedIn(ADMIN, PASSWORD).agreeOnPaper(email); // what a new student is asked first: ConsentE2eTest
 
         login(email, "TestGeneral1!");
         assertThat(byTestId("welcome").getText()).contains("Elev Aprobat");

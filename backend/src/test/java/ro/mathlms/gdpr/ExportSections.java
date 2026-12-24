@@ -3,6 +3,7 @@ package ro.mathlms.gdpr;
 import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import ro.mathlms.common.ExportSection;
+import ro.mathlms.consent.ConsentPersonalData;
 import ro.mathlms.content.ContentPersonalData;
 import ro.mathlms.dailyproblem.DailyProblemPersonalData;
 import ro.mathlms.digest.DigestPersonalData;
@@ -34,7 +35,7 @@ final class ExportSections {
             for (int i = 0; i < collaborators.length; i++) {
                 context.getBeanFactory().registerSingleton("collaborator" + i, collaborators[i]);
             }
-            context.register(ContentPersonalData.class, DailyProblemPersonalData.class, DigestPersonalData.class,
+            context.register(ConsentPersonalData.class, ContentPersonalData.class, DailyProblemPersonalData.class, DigestPersonalData.class,
                     FormulaPersonalData.class,
                     GamificationPersonalData.class, MessagingPersonalData.class, MistakePersonalData.class,
                     NotificationPersonalData.class, PushPersonalData.class, QuizPersonalData.class,
