@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminLessonDrawingsPage } from '@/pages/AdminLessonDrawingsPage'
 import { ApiError, type ChapterDrawings, type LessonDrawing } from '@/lib/api'
 import { queryKeys } from '@/lib/queryKeys'
@@ -54,15 +54,18 @@ function picturesArrive() {
   fireEvent.load(bookPage())
   fireEvent.load(drawn())
 }
-/** The drawing on screen, with both its pictures there. */
+const later = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+/** The drawing on screen, with both its pictures there long enough to have been looked at. */
 async function lookAt(description: string) {
   await waitFor(() => expect(drawn()).toHaveAttribute('alt', description))
   picturesArrive()
+  later(500)
 }
 const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(document.body, { key, ...init })
 
 describe('AdminLessonDrawingsPage', () => {
   beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     Object.values(api).forEach((fn) => fn.mockReset())
     api.listLessonDrawings.mockResolvedValue(lists())
     api.decideLessonDrawing.mockImplementation(async (chapterId: number, id: number, approved: boolean) => ({
@@ -70,6 +73,7 @@ describe('AdminLessonDrawingsPage', () => {
       status: approved ? 'APPROVED' : 'REJECTED', decidedAt: '2026-12-23T09:00:00Z', decidedBy: 'Prof',
     }))
   })
+  afterEach(() => { vi.useRealTimers() })
 
   it('opens on the first chapter with drawings left: the book page next to the drawing, and how many are left', async () => {
     const { container } = renderPage()
@@ -104,9 +108,28 @@ describe('AdminLessonDrawingsPage', () => {
     press('n')
     fireEvent.click(good())
     fireEvent.load(bookPage())
+    later(500)
     expect(good()).not.toHaveAttribute('aria-disabled')
     expect(bad()).not.toHaveAttribute('aria-disabled')
     expect(api.decideLessonDrawing).not.toHaveBeenCalled()
+  })
+
+  it('takes a double click for one answer: its second half says nothing about the next drawing', async () => {
+    renderPage()
+    await lookAt('Triunghiul ABC')
+    fireEvent.click(good())
+    await waitFor(() => expect(drawn()).toHaveAttribute('alt', 'Înălțimea AD'))
+    picturesArrive()  // asked for beforehand, the next pair is there at once
+    later(300)
+    fireEvent.click(good())
+    press('b')
+    expect(good()).toHaveAttribute('aria-disabled', 'true')
+    expect(api.decideLessonDrawing).toHaveBeenCalledTimes(1)
+    expect(drawn()).toHaveAttribute('alt', 'Înălțimea AD')
+
+    later(200)
+    fireEvent.click(good())
+    await waitFor(() => expect(api.decideLessonDrawing).toHaveBeenLastCalledWith(2, 23, true))
   })
 
   it('"E bun" and "Nu" save the answer, bring the next drawing and count down', async () => {
@@ -286,6 +309,7 @@ describe('AdminLessonDrawingsPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Reîncearcă' }))
     fireEvent.load(bookPage())
+    later(500)
     expect(good()).not.toHaveAttribute('aria-disabled')
   })
 

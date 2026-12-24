@@ -1552,7 +1552,7 @@ după V126 (până atunci toate desenele așteaptă).
 | # | Ce faci | Ce trebuie să vezi |
 |---|---|---|
 | 1 | Administrator → **Capitole EN** → **Desene de aprobat** | „Au rămas … de desene”, apoi capitolele, fiecare cu câte i-au rămas (✓ la cele gata). Se deschide primul capitol cu desene rămase |
-| 2 | Compară desenul cu figura din pagina de alături → **E bun** sau **Nu** (tastele B și N) | Apare desenul următor, „Aprobat: …” sau „Respins: …” sub butoane, iar numărul rămas scade |
+| 2 | Compară desenul cu figura din pagina de alături → **E bun** sau **Nu** (tastele B și N) | Apare desenul următor, „Aprobat: …” sau „Respins: …” sub butoane, iar numărul rămas scade. Un dublu-clic hotărăște tot un singur desen: butoanele merg din nou la jumătate de secundă după ce apare următorul |
 | 3 | **←** | Desenul dinainte, cu hotărârea, cine și când; o poți schimba pe loc |
 | 4 | **→** fără să răspunzi | Treci mai departe; desenul sărit revine la sfârșitul capitolului |
 | 5 | Apasă pe desen sau pe pagină, apoi B | Imaginea mărită; cât e deschisă, tastele nu hotărăsc nimic |

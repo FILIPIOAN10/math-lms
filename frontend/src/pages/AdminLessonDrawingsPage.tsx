@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentProps } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react'
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { EmptyState } from '@/components/EmptyState'
@@ -23,6 +23,9 @@ import { useLessonDrawings, useRefresh } from '@/lib/queries'
 import { useAppQueryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
 import { cn } from '@/lib/utils'
+
+/** How long a drawing is on screen before an answer counts: at least as long as a double click takes. */
+const LOOK_MS = 500
 
 /**
  * „Desene de aprobat”: the lessons' drawings next to their page of the book, one at a time, "E bun" or "Nu" (V126). The
@@ -128,6 +131,8 @@ function ChapterReview({ chapter, chapters, showAll, onShowAll }: {
   // Decided on this visit: still in the row, so ← goes back to change an answer.
   const [answered, setAnswered] = useState<ReadonlySet<number>>(new Set())
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(new Set())
+  // The last drawing that was on screen, with its book page, for a moment.
+  const [seen, setSeen] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [said, setSaid] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
@@ -143,16 +148,23 @@ function ChapterReview({ chapter, chapters, showAll, onShowAll }: {
 
   const pageUrl = current && enChapterPhotoUrl(chapter.chapterId, current.photoId)
   const drawingUrl = current && enChapterDrawingUrl(chapter.chapterId, current.id)
-  // No answer about something not seen: both pictures have to be on screen first.
-  const ready = !saving && pageUrl !== undefined && drawingUrl !== undefined && loaded.has(pageUrl) && loaded.has(drawingUrl)
+  // No answer about something not seen: both pictures have to be on screen first, and for a moment, or the second half
+  // of a double click would answer about the next drawing.
+  const onScreen = pageUrl !== undefined && drawingUrl !== undefined && loaded.has(pageUrl) && loaded.has(drawingUrl)
+  useEffect(() => {
+    if (!onScreen) return
+    const timer = setTimeout(() => setSeen(drawingUrl), LOOK_MS)
+    return () => clearTimeout(timer)
+  }, [onScreen, drawingUrl])
+  const ready = !saving && onScreen && seen === drawingUrl
 
   // The next pair comes while this one is being looked at.
   const nextPageUrl = next && enChapterPhotoUrl(chapter.chapterId, next.photoId)
   const nextDrawingUrl = next && enChapterDrawingUrl(chapter.chapterId, next.id)
   useEffect(() => {
-    if (!ready) return
+    if (!onScreen) return
     for (const url of [nextPageUrl, nextDrawingUrl]) if (url) new Image().src = url
-  }, [ready, nextPageUrl, nextDrawingUrl])
+  }, [onScreen, nextPageUrl, nextDrawingUrl])
 
   function go(to: number | 'end') {
     if (saving) return
@@ -187,8 +199,9 @@ function ChapterReview({ chapter, chapters, showAll, onShowAll }: {
     }
   }
 
-  // Without a dependency list on purpose: the listener always answers for the drawing now on screen.
-  useEffect(() => {
+  // Without a dependency list, and in step with the screen (a layout effect), on purpose: a key always answers for the
+  // drawing now shown.
+  useLayoutEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const key = reviewKey(e, document.querySelector('[role="dialog"], [role="menu"]') !== null)
       if (!key) return
