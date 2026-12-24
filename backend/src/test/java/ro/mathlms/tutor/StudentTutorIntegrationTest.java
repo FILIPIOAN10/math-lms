@@ -8,12 +8,14 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import ro.mathlms.TestcontainersConfiguration;
+import ro.mathlms.aiusage.AiUsageRecorder;
 import ro.mathlms.auth.TokenPurpose;
 import ro.mathlms.auth.VerificationTokenService;
 import ro.mathlms.content.Enrollment;
@@ -30,12 +32,15 @@ import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAttempt;
 import ro.mathlms.quiz.QuizAttemptRepository;
 import ro.mathlms.quiz.QuizRepository;
+import ro.mathlms.user.ConsentPolicy;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -81,6 +86,10 @@ class StudentTutorIntegrationTest {
     @Autowired private GdprErasureService erasureService;
     @Autowired private VerificationTokenService tokenService;
     @Autowired private GdprExportService exportService;
+    @Autowired private AiUsageRecorder usage;
+    @Autowired private ConsentPolicy consentPolicy;
+    @Autowired private Clock clock;
+    @Autowired private ScheduledTaskHolder jobs;
     @MockitoBean private TutorClient tutor;
 
     private User ana;
@@ -314,6 +323,23 @@ class StudentTutorIntegrationTest {
         assertThat(unanswered(ana.getId())).isEmpty();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM tutor_daily_usage WHERE student_id = ?", Integer.class,
                 ana.getId())).isZero();
+    }
+
+    /** The privacy page says 30 days. They used to go only when somebody asked again: never, once the box was off. */
+    @Test
+    void everyNightWhatIsPastItsTimeGoesEvenWithTheBoxOff() {
+        Long id = ana.getId();
+        jdbc.update("INSERT INTO tutor_unanswered_questions (student_id, question, asked_at) VALUES"
+                + " (?, 'de acum 31 de zile', now() - interval '31 days'), (?, 'de acum 29 de zile', now() - interval '29 days')", id, id);
+        jdbc.update("INSERT INTO tutor_daily_usage (student_id, day, questions) VALUES (?, current_date - 10, 2), (?, current_date - 3, 1)", id, id);
+        TutorProperties off = new TutorProperties(false, "http://localhost:8001", "", Duration.ofSeconds(55), false, 20);
+
+        new StudentTutorService(off, tutor, userRepository, attemptRepository, chapterRepository, jdbc, usage, clock, consentPolicy).purge();
+
+        assertThat(unanswered(id)).containsExactly("de acum 29 de zile");
+        assertThat(jdbc.queryForList("SELECT questions FROM tutor_daily_usage WHERE student_id = ?", Integer.class, id)).containsExactly(1);
+        assertThat(jobs.getScheduledTasks()).extracting(Object::toString)
+                .anyMatch(job -> job.contains("StudentTutorService.purge")); // the night really calls it
     }
 
     @Test

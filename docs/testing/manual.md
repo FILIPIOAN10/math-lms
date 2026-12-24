@@ -1004,7 +1004,7 @@ Textul scris de elev pleacă la furnizorul modelului (Gemini).
 | 12 | Predă testul, redeschide caseta | Poți întreba din nou |
 | 13 | Cu `TUTOR_STUDENT_DAILY_LIMIT=3`, pune 4 întrebări | La a 4-a: „Ai folosit toate cele 3 întrebări de azi...”; butonul **Întreabă** e dezactivat |
 | 14 | Oprește serviciul tutor și întreabă | „Tutorul nu răspunde acum...”; întrebarea rămâne în casetă și **nu** se consumă din limita zilei |
-| 15 | În DB: `SELECT * FROM tutor_unanswered_questions ORDER BY id DESC LIMIT 3;` și `SELECT * FROM tutor_daily_usage;` | Doar întrebările fără răspuns (nu și cele cu răspuns); un rând pe elev și zi |
+| 15 | În DB: `SELECT * FROM tutor_unanswered_questions ORDER BY id DESC LIMIT 3;` și `SELECT * FROM tutor_daily_usage;` | Doar întrebările fără răspuns (nu și cele cu răspuns); un rând pe elev și zi. În fiecare noapte (04:25) se șterg întrebările mai vechi de 30 de zile, și cu căsuța oprită |
 | 16 | **Admin → Consumul AI** | Linia `tutor-explain` |
 | 17 | Elev → **Contul meu → Cere datele mele** (GDPR), deschide ZIP-ul | În `manifest.json`: `tutorQuestions` cu întrebările lui fără răspuns |
 | 18 | Elev → **Contul meu → Șterge contul** (confirmă din email) | Rândurile lui din cele două tabele dispar |

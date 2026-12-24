@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import ro.mathlms.aiusage.AiUsageRecorder;
@@ -50,7 +51,7 @@ import java.util.Optional;
  * Off unless {@code app.tutor.enabled} and {@code app.tutor.student-enabled} are both true, and for a student without
  * the separate agreement for the AI functions (V127) not there either; a daily limit per student
  * ({@code student-daily-limit}) bounds the bill. Nothing the student asked is logged, and an answered question is not
- * stored anywhere.
+ * stored anywhere; an unanswered one is kept 30 days ({@link #purge}).
  */
 @Service
 public class StudentTutorService {
@@ -200,6 +201,25 @@ public class StudentTutorService {
         jdbc.update("DELETE FROM mistake_explanation_requests WHERE student_id = ?", studentId);
     }
 
+    /**
+     * Nightly, also while the box is off: the privacy page promises 30 days for the questions, and no student has to ask
+     * something new for the old ones to go.
+     */
+    @Scheduled(cron = "${app.tutor.purge-cron:0 25 4 * * *}")
+    public void purge() {
+        try {
+            int questions = jdbc.update("DELETE FROM tutor_unanswered_questions WHERE asked_at < ?",
+                    Timestamp.from(clock.instant().minus(KEEP_UNANSWERED)));
+            jdbc.update("DELETE FROM tutor_daily_usage WHERE day < ?",
+                    Date.valueOf(LocalDate.now(clock.withZone(ZONE)).minusDays(KEEP_USAGE_DAYS)));
+            if (questions > 0) {
+                log.info("Deleted {} unanswered questions older than {} days", questions, KEEP_UNANSWERED.toDays());
+            }
+        } catch (Exception e) {
+            log.error("Cleanup of the students' unanswered questions failed", e); // never let a bad run kill the scheduler thread
+        }
+    }
+
     // --- helpers ---
 
     private User student(String email) {
@@ -213,7 +233,6 @@ public class StudentTutorService {
 
     /** Counts one question for today, unless the day's limit is reached - checked and counted in one statement. */
     private boolean take(Long studentId, LocalDate today) {
-        jdbc.update("DELETE FROM tutor_daily_usage WHERE day < ?", Date.valueOf(today.minusDays(KEEP_USAGE_DAYS)));
         List<Integer> counted = jdbc.queryForList("""
                         INSERT INTO tutor_daily_usage (student_id, day, questions) VALUES (?, ?, 1)
                         ON CONFLICT (student_id, day) DO UPDATE SET questions = tutor_daily_usage.questions + 1
@@ -258,10 +277,8 @@ public class StudentTutorService {
         if (classes == null || classes == 0) {
             return false;
         }
-        Instant now = clock.instant();
-        jdbc.update("DELETE FROM tutor_unanswered_questions WHERE asked_at < ?", Timestamp.from(now.minus(KEEP_UNANSWERED)));
         jdbc.update("INSERT INTO tutor_unanswered_questions (student_id, question, asked_at) VALUES (?, ?, ?)",
-                studentId, question, Timestamp.from(now));
+                studentId, question, Timestamp.from(clock.instant()));
         return true;
     }
 }
