@@ -363,6 +363,7 @@ notează ce versiune a fost citită.
 (art. 8): sub 16 ani răspunde un părinte, de la 16 elevul. Până la acord elevul vede doar pagina `/acord` și nu primește
 emailuri sau notificări. **Și elevii care au deja cont** sunt întrebați la prima intrare după actualizare. Ca să nu se
 oprească lecția, strânge înainte acordurile pe hârtie și notează-le din Elevi și părinți → **Acordul părinților**.
+Elevul poate retrage oricând acordul. Dacă îl dăduse un părinte, tot un părinte (sau profesorul) îi deschide din nou contul.
 Cu `CONSENT_REQUIRED=false` nu mai e întrebat nimeni (de exemplu dacă școala ține acordurile sau are alt temei legal); atunci
 schimbă și textul paginii, care spune că acordul se cere.
 

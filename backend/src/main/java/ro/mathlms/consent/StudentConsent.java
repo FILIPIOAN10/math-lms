@@ -15,7 +15,8 @@ import java.util.Objects;
 
 /**
  * What is behind a student's {@link ro.mathlms.user.ConsentState}: where the request went, who answered, when, and
- * which version of the privacy page they had in front of them. One row per student; the journal keeps the history.
+ * which version of the privacy page they had in front of them. A parent's answer the student took back stays here, so it
+ * is known who opens the account again. One row per student; the journal keeps the history.
  */
 @Entity
 @Table(name = "student_consents")

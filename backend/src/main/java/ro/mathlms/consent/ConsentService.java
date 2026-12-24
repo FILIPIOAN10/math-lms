@@ -40,8 +40,9 @@ import java.util.stream.Collectors;
 /**
  * The agreement a student's account needs (V127). Under 16 a parent gives it: from the link in an email, from their own
  * account, or on paper to the teacher. From 16 the student gives it. The app takes their word for the age, as the
- * guidelines allow where the risk is low, but once a parent was asked or said no, saying "16" is no longer a way around
- * them: the teacher has the student asked again. Whoever agreed can take it back as easily.
+ * guidelines allow where the risk is low, but once a parent was asked or answered, saying "16" is no longer a way around
+ * them: the teacher has the student asked again. Whoever agreed can take it back as easily. So can the student, but a
+ * parent's agreement taken back is again a parent's to give.
  *
  * <p>Every change holds the student's row ({@link UserRepository#lockById}), so two answers at once cannot mix.
  */
@@ -94,7 +95,7 @@ public class ConsentService {
         switch (student.getConsentState()) {
             case NOT_ASKED -> { }
             case GIVEN -> throw ConsentException.conflict("Acordul pentru contul tău e dat deja.");
-            case WAITING, REFUSED -> throw ConsentException.conflict("Cererea a ajuns deja la un părinte."
+            case WAITING, REFUSED, WITHDRAWN -> throw ConsentException.conflict("Pentru contul tău răspunde un părinte."
                     + " Dacă ai împlinit 16 ani, spune-i profesorului tău: te poate întreba aplicația din nou.");
         }
         student.changeConsent(ConsentState.GIVEN, ai);
@@ -116,19 +117,34 @@ public class ConsentService {
         switch (student.getConsentState()) {
             case NOT_ASKED, WAITING -> send(student, parentEmail);
             case GIVEN -> throw ConsentException.conflict("Acordul pentru contul tău e dat deja.");
-            case REFUSED -> throw ConsentException.conflict("Părintele tău nu a fost de acord. Dacă se răzgândește,"
-                    + " poate răspunde din nou din același email sau îi poate spune profesorului tău.");
+            // A parent has answered: not another one now, at an address the student types.
+            case REFUSED, WITHDRAWN -> throw ConsentException.conflict("Contul tău e oprit. Părintele tău poate răspunde"
+                    + " din nou din același email, din contul lui sau îi poate spune profesorului tău.");
         }
     }
 
-    /** The student takes the agreement back, whoever gave it: the account stops and they are asked from the start. */
+    /**
+     * The student takes the agreement back, whoever gave it: the account stops. Their own they may give again. A parent's
+     * answer stays on record, with their link, and the parent is told: they are the one to open the account again.
+     */
     @Transactional
     public void withdrawOwn(String email) {
         User student = locked(idOf(email));
         if (student.getConsentState() != ConsentState.GIVEN) {
             return;
         }
-        startOver(student);
+        StudentConsent consent = consentOf(student);
+        if (consent.getAnsweredBy() == AnsweredBy.STUDENT) {
+            startOver(student);
+        } else {
+            student.changeConsent(ConsentState.WITHDRAWN, false);
+            notifications.notify(linkedParent(student), NotificationType.CONSENT,
+                    student.getFullName() + " a retras acordul pentru cont",
+                    "Contul e oprit. Ca să-l folosească din nou, e nevoie iar de acordul tău.", "/");
+            if (consent.getAnsweredBy() == AnsweredBy.PARENT_EMAIL) {
+                email(student, Kind.WITHDRAWN, consent.getAnsweredAt());
+            }
+        }
         auditLog.record(event(AuditAction.CONSENT_WITHDRAWN, student, "retras de elev"));
         notifications.notifyMany(classes.teachersOf(student.getId()), NotificationType.CONSENT,
                 student.getFullName() + " și-a retras acordul", "Contul e oprit până la un acord nou.", "/admin/students");

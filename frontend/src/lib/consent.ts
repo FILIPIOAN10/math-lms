@@ -61,6 +61,8 @@ export function consentStatus(consent: StudentConsent): string {
       return `Cerere trimisă la ${consent.parentEmail ?? 'un părinte'}, pe ${formatDay(consent.sentAt)}`
     case 'REFUSED':
       return consent.erasureRequested ? 'Părintele nu e de acord și cere ștergerea datelor' : 'Părintele nu e de acord'
+    case 'WITHDRAWN':
+      return 'Elevul a retras acordul dat de un părinte'
     case 'GIVEN':
       return `Acord dat ${answeredText(consent.answeredBy, consent.answeredAt)}`
   }

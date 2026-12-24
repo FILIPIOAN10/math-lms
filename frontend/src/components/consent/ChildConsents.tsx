@@ -52,7 +52,31 @@ function useAnswerDialog(onAnswered: () => Promise<unknown>) {
   return { ask: (child: ChildConsent, withdraw = false) => setAsked({ child, withdraw }), dialog }
 }
 
-/** On the parent's home, first thing: a child whose account waits for this parent, or that they stopped. */
+/** The card's words: a child who waits for an answer, one this parent stopped, one who took the agreement back. */
+function cardWords(child: ChildConsent): { title: string; text: string; button: string } {
+  switch (child.state) {
+    case 'REFUSED':
+      return {
+        title: `Contul lui ${child.studentName} e oprit`,
+        text: `Ai răspuns că nu ești de acord, pe ${formatDay(child.answeredAt)}. Te poți răzgândi oricând.`,
+        button: 'M-am răzgândit',
+      }
+    case 'WITHDRAWN':
+      return {
+        title: `${child.studentName} a retras acordul pentru cont`,
+        text: 'Contul e oprit. Ca să-l folosească din nou, e nevoie iar de acordul tău.',
+        button: 'Citește și răspunde',
+      }
+    default:
+      return {
+        title: `${child.studentName} are nevoie de acordul tău`,
+        text: 'Sub 16 ani, contul merge doar cu acordul unui părinte. Până răspunzi, contul e oprit.',
+        button: 'Citește și răspunde',
+      }
+  }
+}
+
+/** On the parent's home, first thing: a child whose account waits for this parent, or was stopped by either of them. */
 export function ChildConsentCards() {
   const query = useChildConsents()
   const { ask, dialog } = useAnswerDialog(() => query.refetch())
@@ -61,31 +85,27 @@ export function ChildConsentCards() {
   return (
     <>
       {dialog}
-      {stopped.map((child) => (
-        <Card key={child.studentId} data-testid="child-consent" className="ring-primary/40">
-          <CardContent className="space-y-3 py-4">
-            <div>
-              <p className="text-lg font-medium">
-                {child.state === 'REFUSED' ? `Contul lui ${child.studentName} e oprit` : `${child.studentName} are nevoie de acordul tău`}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {child.state === 'REFUSED'
-                  ? `Ai răspuns că nu ești de acord, pe ${formatDay(child.answeredAt)}. Te poți răzgândi oricând.`
-                  : 'Sub 16 ani, contul merge doar cu acordul unui părinte. Până răspunzi, contul e oprit.'}
-              </p>
-            </div>
-            <Button variant={child.state === 'REFUSED' ? 'outline' : 'default'} onClick={() => ask(child)}>
-              {child.state === 'REFUSED' ? 'M-am răzgândit' : 'Citește și răspunde'}
-            </Button>
-          </CardContent>
-        </Card>
-      ))}
+      {stopped.map((child) => {
+        const words = cardWords(child)
+        return (
+          <Card key={child.studentId} data-testid="child-consent" className="ring-primary/40">
+            <CardContent className="space-y-3 py-4">
+              <div>
+                <p className="text-lg font-medium">{words.title}</p>
+                <p className="text-sm text-muted-foreground">{words.text}</p>
+              </div>
+              <Button variant={child.state === 'REFUSED' ? 'outline' : 'default'} onClick={() => ask(child)}>{words.button}</Button>
+            </CardContent>
+          </Card>
+        )
+      })}
     </>
   )
 }
 
 /** Where one child's agreement stands, in the parent's words. */
 function childStatus(child: ChildConsent): string {
+  if (child.state === 'WITHDRAWN') return 'A retras acordul. Contul e oprit până îl dai din nou.'
   if (child.state !== 'GIVEN') return child.state === 'REFUSED' ? `Nu ești de acord (pe ${formatDay(child.answeredAt)}). Contul e oprit.` : 'Așteaptă răspunsul tău. Contul e oprit.'
   const ai = child.ai ? ' Și pentru funcțiile AI.' : ''
   if (child.answeredBy === 'STUDENT') return `A spus că are 16 ani împliniți și și-a dat singur acordul, pe ${formatDay(child.answeredAt)}.${ai} Dacă nu e așa, răspunde tu.`

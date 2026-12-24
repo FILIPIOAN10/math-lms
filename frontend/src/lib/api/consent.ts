@@ -2,8 +2,11 @@ import { apiFetch, del, postJson, putJson } from './client'
 
 // ---------- The agreement a student's account needs (V127), and the privacy page ----------
 
-/** NOT_ASKED: the student has not said yet if they are 16; WAITING: a parent was asked. Only GIVEN opens the account. */
-export type ConsentState = 'NOT_ASKED' | 'WAITING' | 'GIVEN' | 'REFUSED'
+/**
+ * NOT_ASKED: the student has not said yet if they are 16; WAITING: a parent was asked; WITHDRAWN: the student took back
+ * the agreement a parent gave, so a parent answers again. Only GIVEN opens the account.
+ */
+export type ConsentState = 'NOT_ASKED' | 'WAITING' | 'GIVEN' | 'REFUSED' | 'WITHDRAWN'
 
 export type ConsentAnsweredBy = 'STUDENT' | 'PARENT_EMAIL' | 'PARENT_ACCOUNT' | 'PAPER'
 
@@ -41,7 +44,7 @@ export async function getMyConsent(): Promise<MyConsent> {
   return response.json()
 }
 
-/** "I am 16 or older and I agree": 409 once a parent was asked or said no. */
+/** "I am 16 or older and I agree": 409 once a parent was asked or answered. */
 export async function agreeForMyself(ai: boolean): Promise<void> {
   await postJson('/consent/own', { ai })
 }
@@ -55,7 +58,7 @@ export async function changeMyAiConsent(ai: boolean): Promise<void> {
   await putJson('/consent/ai', { ai })
 }
 
-/** Takes the agreement back: the account stops at once. */
+/** Takes the agreement back, the student's own or a parent's: the account stops at once. */
 export async function withdrawMyConsent(): Promise<void> {
   await del('/consent')
 }

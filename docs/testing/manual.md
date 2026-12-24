@@ -1586,7 +1586,9 @@ Aplicația nu cere data nașterii. Pentru pașii cu email, pornește Mailpit (`s
 | 9 | Profesor → **Elevi și părinți** → „Acordul părinților (n)” → bifează elevi → **Am acordul pe hârtie** | Elevii dispar din listă și pot intra. Cardul nu mai apare când nu mai lipsește nimeni |
 | 10 | **Formular de tipărit** | O pagină A4, bună de copiat pentru toată clasa |
 | 11 | ⋯ la un elev → **Acordul pentru cont** | Cine l-a dat și când. De aici trimiți cererea, notezi acordul pe hârtie sau retragerea lui, ori pui elevul să răspundă din nou (**Întreabă din nou elevul**, de exemplu când a împlinit 16 ani) |
-| 12 | Elev → **Contul meu** → **Retrag acordul** | O întrebare, apoi contul se oprește. Testele și notele rămân |
+| 12 | Elev care și-a dat singur acordul (16 ani) → **Contul meu** → **Retrag acordul** | O întrebare, apoi contul se oprește și elevul e întrebat de la început. Testele și notele rămân |
+| 12a | La fel, dar acordul l-a dat un părinte | Întrebarea spune că îl deschide doar părintele. Apoi „Contul tău e oprit”, fără „Ai împlinit 16 ani?” și fără **Trimite cererea**. Profesorul primește o notificare. Părintele primește un email (dacă a răspuns din email) și o notificare, cu un card pe Acasă (dacă are cont) |
+| 12b | Părintele deschide linkul din email → **Sunt de acord** | Scrie că elevul a retras acordul; după răspuns, contul se deschide. Profesorul îl poate deschide și el, din **Acordul pentru cont**: pe hârtie sau, dacă elevul a împlinit 16 ani, cu **Întreabă din nou elevul** |
 | 13 | Cu `AI_GRADING_ENABLED` sau `TUTOR_STUDENT_ENABLED` pornit | În acord apare o bifă separată, opțională, pentru AI. Fără ea, elevul nu are căsuța „Nu înțeleg…”, iar la corectare scrie că pozele lui nu pleacă din aplicație |
 | 14 | Pornește backend-ul cu `CONSENT_REQUIRED=false` | Nimeni nu mai e întrebat, iar cardurile despre acord dispar |
 

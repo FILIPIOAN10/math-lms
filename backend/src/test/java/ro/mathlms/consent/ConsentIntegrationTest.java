@@ -344,14 +344,78 @@ class ConsentIntegrationTest {
     // --- taking it back, and the AI ---
 
     @Test
-    void theStudentTakesItBackAndTheirTeacherIsTold() throws Exception {
-        agreeOnPaper(ana);
+    void aStudentWhoAgreedForThemselvesTakesItBackAndIsAskedFromTheStart() throws Exception {
+        call(ana, "POST", "/api/consent/own", Map.of("ai", false)).andExpect(status().isNoContent());
 
         call(ana, "DELETE", "/api/consent", null).andExpect(status().isNoContent());
 
         call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isForbidden());
         assertThat(mine(ana).get("state").asString()).isEqualTo("NOT_ASKED");
         assertThat(bells(prof)).containsExactly("Ana Pop și-a retras acordul");
+        call(ana, "POST", "/api/consent/own", Map.of("ai", false)).andExpect(status().isNoContent()); // theirs to give again
+    }
+
+    /** A child who took the parent's answer back could then say "16", and switch on the AI the parent had not agreed to. */
+    @Test
+    void takingBackAParentsAgreementIsNoWayAroundTheParent() throws Exception {
+        String mama = "mama." + stamp + "@mail.ro";
+        ask(ana, mama);
+        String code = codeSentTo(mama);
+        answerFromLink(code, "Maria Pop", true, true).andExpect(status().isOk()); // the account, not the AI
+
+        call(ana, "DELETE", "/api/consent", null).andExpect(status().isNoContent());
+
+        call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isForbidden());
+        assertThat(mine(ana).get("state").asString()).isEqualTo("WITHDRAWN");
+        call(ana, "POST", "/api/consent/own", Map.of("ai", true)).andExpect(status().isConflict())
+                .andExpect(content().string(containsString("spune-i profesorului")));
+        call(ana, "POST", "/api/consent/parent-request", Map.of("parentEmail", "alt." + stamp + "@mail.ro"))
+                .andExpect(status().isConflict());
+        assertThat(state(ana)).isEqualTo(ConsentState.WITHDRAWN);
+        assertThat(bells(prof)).containsExactly("Ana Pop și-a retras acordul");
+
+        // The parent finds out, and the link they already have opens the account again.
+        sendQueuedEmails(ana);
+        verify(emails).sendConsentWithdrawn(mama, "Ana Pop", code);
+        assertThat(read(call(null, "POST", "/api/public/consent/view", Map.of("code", code)).andExpect(status().isOk()))
+                .get("state").asString()).isEqualTo("WITHDRAWN");
+        answerFromLink(code, "Maria Pop", true, true).andExpect(status().isOk());
+        call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isOk());
+        assertThat(journal(ana)).containsExactly("CONSENT_REQUESTED", "CONSENT_GIVEN", "CONSENT_WITHDRAWN", "CONSENT_GIVEN");
+    }
+
+    @Test
+    void theLinkedParentIsToldInTheAppAndMaySayNoInstead() throws Exception {
+        link(ana, maria);
+        answerFromAccount(maria, ana, true, true).andExpect(status().isNoContent());
+
+        call(ana, "DELETE", "/api/consent", null).andExpect(status().isNoContent());
+
+        assertThat(bells(maria)).containsExactly("Ana Pop a retras acordul pentru cont");
+        sendQueuedEmails(ana);
+        verify(emails, never()).sendConsentWithdrawn(any(), any(), any());
+        assertThat(read(call(maria, "GET", "/api/parent/consents", null)).get(0).get("state").asString()).isEqualTo("WITHDRAWN");
+        answerFromAccount(maria, ana, false, false).andExpect(status().isNoContent());
+        assertThat(state(ana)).isEqualTo(ConsentState.REFUSED);
+        assertThat(bells(prof)).containsExactly("Ana Pop și-a retras acordul", "Un părinte nu e de acord: Ana Pop");
+    }
+
+    @Test
+    void theTeacherOpensItAgainOnPaperOrHasAStudentWhoTurnedSixteenAskedAgain() throws Exception {
+        ask(ana, "nimeni." + stamp + "@mail.ro"); // never answered: the agreement came on paper
+        agreeOnPaper(ana);
+
+        call(ana, "DELETE", "/api/consent", null).andExpect(status().isNoContent());
+        assertThat(rowOf(prof, ana).get("state").asString()).isEqualTo("WITHDRAWN");
+        sendQueuedEmails(ana);
+        verify(emails, never()).sendConsentWithdrawn(any(), any(), any()); // nobody agreed from that address
+        agreeOnPaper(ana);
+        call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isOk());
+
+        call(ana, "DELETE", "/api/consent", null).andExpect(status().isNoContent());
+        call(prof, "POST", "/api/admin/consents/" + ana.getId() + "/ask-again", null).andExpect(status().isNoContent());
+        call(ana, "POST", "/api/consent/own", Map.of("ai", false)).andExpect(status().isNoContent());
+        call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isOk());
     }
 
     @Test
@@ -364,7 +428,8 @@ class ConsentIntegrationTest {
         assertThat(read(call(ana, "GET", box, null)).get("enabled").asBoolean()).isFalse();
         call(ana, "PUT", "/api/consent/ai", Map.of("ai", true)).andExpect(status().isConflict()); // a parent's to give
 
-        call(ana, "DELETE", "/api/consent", null).andExpect(status().isNoContent());
+        // Who agreed for themselves switches it on and off as they like.
+        call(prof, "POST", "/api/admin/consents/" + ana.getId() + "/ask-again", null).andExpect(status().isNoContent());
         call(ana, "POST", "/api/consent/own", Map.of("ai", false)).andExpect(status().isNoContent());
         call(ana, "PUT", "/api/consent/ai", Map.of("ai", true)).andExpect(status().isNoContent());
         assertThat(read(call(ana, "GET", box, null)).get("enabled").asBoolean()).isTrue();

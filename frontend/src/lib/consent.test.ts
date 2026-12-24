@@ -50,6 +50,8 @@ describe('the words of the agreement', () => {
       .toMatch(/Cerere trimisă la mama@x\.ro, pe 20 dec/)
     expect(consentStatus(consent({ state: 'REFUSED' }))).toBe('Părintele nu e de acord')
     expect(consentStatus(consent({ state: 'REFUSED', erasureRequested: true }))).toContain('cere ștergerea datelor')
+    expect(consentStatus(consent({ state: 'WITHDRAWN', answeredBy: 'PARENT_EMAIL', answeredAt: '2026-12-21T10:00:00Z' })))
+      .toBe('Elevul a retras acordul dat de un părinte')
     expect(consentStatus(consent({ state: 'GIVEN', answeredBy: 'PAPER', answeredAt: '2026-12-21T10:00:00Z' })))
       .toMatch(/Acord dat pe hârtie, notat de profesor, pe 21 dec/)
   })

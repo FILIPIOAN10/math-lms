@@ -40,7 +40,8 @@ export function ConsentSection({ confirm }: { confirm: ReturnType<typeof useConf
   async function withdraw() {
     const yes = await confirm({
       title: 'Îți retragi acordul?',
-      body: 'Contul se oprește imediat, până la un acord nou. Testele și notele tale nu se șterg: pentru asta folosește „Șterge contul”.',
+      body: `Contul se oprește imediat${own ? ', până la un acord nou' : ' și se deschide doar cu un răspuns nou de la părintele tău'}. `
+        + 'Testele și notele tale nu se șterg: pentru asta folosește „Șterge contul”.',
       confirmLabel: 'Retrag acordul',
       destructive: true,
     })

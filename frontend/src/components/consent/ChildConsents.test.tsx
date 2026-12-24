@@ -45,6 +45,16 @@ describe('a parent’s agreement from their own account', () => {
     expect(screen.getByRole('button', { name: 'M-am răzgândit' })).toBeInTheDocument()
   })
 
+  it('a child who took the agreement back: both places say so, and the parent may give it again', async () => {
+    api.listChildConsents.mockResolvedValue([child({ state: 'WITHDRAWN', answeredBy: 'PARENT_ACCOUNT', answeredAt: '2026-12-22T10:00:00Z' })])
+    renderWithQuery(<MemoryRouter><ChildConsentCards /><ChildConsentsSection /></MemoryRouter>)
+    const card = await screen.findByTestId('child-consent')
+    expect(card).toHaveTextContent('Ana Pop a retras acordul pentru cont')
+    expect(screen.getByTestId('child-consent-4')).toHaveTextContent('A retras acordul')
+    await userEvent.click(within(card).getByRole('button', { name: 'Citește și răspunde' }))
+    expect(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sunt de acord' })).toBeInTheDocument()
+  })
+
   it('shows nothing when every child has the agreement, or the app does not ask for it', async () => {
     api.listChildConsents.mockResolvedValue([])
     const { container } = renderWithQuery(<MemoryRouter><ChildConsentCards /></MemoryRouter>)

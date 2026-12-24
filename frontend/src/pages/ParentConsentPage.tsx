@@ -65,7 +65,7 @@ export function ParentConsentPage() {
     setOpen(null)
   }
 
-  const waiting = request !== null && (request.state === 'WAITING' || request.state === 'NOT_ASKED')
+  const waiting = request !== null && request.state !== 'GIVEN' && request.state !== 'REFUSED'
   const classes = request && request.classes.length > 0 ? ` din ${request.classes.join(', ')}` : ''
 
   return (
@@ -91,6 +91,12 @@ export function ParentConsentPage() {
             </>
           )}
           {!request && !problem && <LoadingRows rows={3} label="Se deschide cererea…" />}
+          {request?.state === 'WITHDRAWN' && (
+            <p className="text-sm">
+              {request.studentName} a retras acordul, așa că acum contul e oprit. Ca să-l folosească din nou, e nevoie iar
+              de acordul tău.
+            </p>
+          )}
           {request && (waiting || open) && (
             <ParentAnswerForm
               key={open ?? 'first'}

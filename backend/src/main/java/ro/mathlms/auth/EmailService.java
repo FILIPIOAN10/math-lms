@@ -205,6 +205,17 @@ public class EmailService {
                         + "Dacă nu ai răspuns tu, deschide linkul și alege „Nu sunt de acord”.");
     }
 
+    /** To the parent who agreed from the email: the child took the agreement back. The link is the one they already have. */
+    public void sendConsentWithdrawn(String email, String studentName, String code) {
+        send(email, studentName + " a retras acordul pentru cont",
+                "Bună!\n\n"
+                        + studentName + " a retras acordul pe care l-ai dat pentru Math LMS, așa că acum contul e oprit.\n"
+                        + "Testele și notele nu s-au șters.\n\n"
+                        + "Dacă vrei ca " + studentName + " să folosească aplicația din nou, răspunde aici:\n"
+                        + consentLink(code) + "\n\n"
+                        + "Dacă nu, nu ai nimic de făcut. Tot acolo poți cere și ștergerea datelor.");
+    }
+
     /** To the student whose parent agreed (in the app or on paper): nobody has to keep checking the waiting page. */
     public void sendConsentGiven(String email, String studentName) {
         send(email, "Contul tău Math LMS e deschis",

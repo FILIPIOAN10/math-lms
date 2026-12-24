@@ -286,11 +286,19 @@ describe('AccountPage', () => {
       await userEvent.click(within(box).getByRole('button', { name: 'Retrag acordul' }))
       const ask = await screen.findByRole('dialog')
       expect(ask).toHaveTextContent('nu se șterg')
+      expect(ask).not.toHaveTextContent('părintele') // theirs to give again
       expect(api.withdrawMyConsent).not.toHaveBeenCalled()
       await userEvent.click(within(ask).getByRole('button', { name: 'Retrag acordul' }))
 
       await waitFor(() => expect(auth.refreshUser).toHaveBeenCalled())
       expect(api.withdrawMyConsent).toHaveBeenCalled()
+    })
+
+    it('before taking back a parent’s agreement, says that the parent has to open the account again', async () => {
+      api.getMyConsent.mockResolvedValue(consent({ answeredBy: 'PARENT_EMAIL' }))
+      renderPage()
+      await userEvent.click(within(await section('Acordul pentru cont')).getByRole('button', { name: 'Retrag acordul' }))
+      expect(await screen.findByRole('dialog')).toHaveTextContent('doar cu un răspuns nou de la părintele tău')
     })
 
     it('the AI functions have their own switch: off at any time', async () => {

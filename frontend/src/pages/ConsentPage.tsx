@@ -173,6 +173,7 @@ const TITLES: Record<MyConsent['state'], { title: string; description: string }>
   },
   WAITING: { title: 'Așteptăm acordul părintelui', description: 'Contul tău e gata. Mai lipsește un singur răspuns.' },
   REFUSED: { title: 'Contul tău e oprit', description: 'Un părinte nu a fost de acord cu contul sau și-a retras acordul.' },
+  WITHDRAWN: { title: 'Contul tău e oprit', description: 'Ai retras acordul pentru cont.' },
   GIVEN: { title: 'Gata, poți intra', description: 'Acordul pentru contul tău e dat.' },
 }
 
@@ -229,6 +230,18 @@ export function ConsentPage() {
       <p className="text-sm">
         Dacă se răzgândește, poate răspunde din nou din același email sau îi poate spune profesorului tău.
       </p>
+    )
+  } else if (consent.state === 'WITHDRAWN') {
+    body = (
+      <div className="space-y-4">
+        <p className="text-sm">
+          Dacă te răzgândești, părintele tău poate răspunde din nou din emailul primit sau din contul lui, ori îi poate
+          spune profesorului tău.
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Ai împlinit 16 ani? Spune-i profesorului tău: te poate întreba aplicația din nou.
+        </p>
+      </div>
     )
   } else {
     // The account opens by itself (above); the button is for when that one call did not get through.

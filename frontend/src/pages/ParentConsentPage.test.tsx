@@ -89,6 +89,17 @@ describe('ParentConsentPage', () => {
     expect(api.answerParentRequest).toHaveBeenCalledWith('cod123', '', expect.objectContaining({ agree: false }))
   })
 
+  it('after the child took the agreement back, the same link says so and takes a new answer', async () => {
+    api.viewParentRequest.mockResolvedValue({ ...given, state: 'WITHDRAWN' })
+    renderPage()
+    expect(await screen.findByText(/Ana Pop a retras acordul/)).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Numele tău'), 'Maria Pop')
+    await userEvent.click(guardianTick())
+    await userEvent.click(screen.getByRole('button', { name: 'Sunt de acord' }))
+    expect(api.answerParentRequest).toHaveBeenCalledWith('cod123', 'Maria Pop', expect.objectContaining({ agree: true }))
+    expect(await screen.findByTestId('parent-answered')).toHaveTextContent('Acordul e dat')
+  })
+
   it('"Înapoi" from taking it back changes nothing', async () => {
     api.viewParentRequest.mockResolvedValue(given)
     renderPage()

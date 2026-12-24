@@ -13,6 +13,8 @@ public record ConsentEmailPayload(Long studentId, Kind kind, Instant at) {
         REQUEST,
         /** To the parent who answered from the email: what was noted, and how to take it back. */
         CONFIRMATION,
+        /** To the parent who agreed from the email: the student took that agreement back. */
+        WITHDRAWN,
         /** To the student: the account is open. */
         OPENED
     }

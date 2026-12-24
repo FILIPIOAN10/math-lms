@@ -94,6 +94,16 @@ class EmailServiceTest {
     }
 
     @Test
+    void theConsentWithdrawalSaysTheAccountIsStoppedAndCarriesTheSameLink() {
+        service.sendConsentWithdrawn("mama@mail.ro", "Ana Pop", "COD9");
+
+        SimpleMailMessage sent = captureSentMessage();
+        assertThat(sent.getTo()).containsExactly("mama@mail.ro");
+        assertThat(sent.getSubject()).isEqualTo("Ana Pop a retras acordul pentru cont");
+        assertThat(sent.getText()).contains("contul e oprit", FRONTEND + "/acord-parinte#COD9");
+    }
+
+    @Test
     void passwordResetEmailCarriesTokenLink() {
         service.sendPasswordResetEmail("ana@scoala.ro", "RESET9");
 

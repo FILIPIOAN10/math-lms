@@ -159,6 +159,18 @@ describe('ConsentPage', () => {
     expect(screen.queryByRole('radio')).toBeNull()
   })
 
+  it('a student who took a parent’s agreement back is not asked their age: the parent answers again', async () => {
+    api.getMyConsent.mockResolvedValue(consent({ state: 'WITHDRAWN', parentEmail: 'mama@x.ro', answeredBy: 'PARENT_EMAIL' }))
+    renderPage()
+    expect(await screen.findByRole('heading', { name: 'Contul tău e oprit' })).toBeInTheDocument()
+    expect(screen.getByText('Ai retras acordul pentru cont.')).toBeInTheDocument()
+    expect(screen.getByText(/părintele tău poate răspunde din nou/)).toBeInTheDocument()
+    expect(screen.queryByRole('radio')).toBeNull()
+    for (const name of ['Trimite cererea', 'Trimite din nou', 'Intră în aplicație']) {
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    }
+  })
+
   it('shows the server’s reason and where things stand now when an answer is not accepted', async () => {
     renderPage()
     await userEvent.click(await screen.findByRole('radio', { name: /Da, am 16 ani/ }))
