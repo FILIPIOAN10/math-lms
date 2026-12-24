@@ -1541,3 +1541,29 @@ ale lor. Cărțile și temele nu trec la clasa nouă, iar testele se copiază di
 **Teste automate:** `schoolYear.test.ts`, `AdminContentPage.test.tsx`, `AdminClassPage.test.tsx`, `AdminQuizzesPage.test.tsx`,
 `GradebookExportDialog.test.tsx`; backend: `ClassArchiveIntegrationTest`, `SchoolYearTest`, `OwnershipTest`,
 `QuizAdminServiceTest`.
+
+### 87. Desene de aprobat — ca administrator, apoi ca elev (`/admin/en-chapters/desene`)
+Figurile din „Lecția completă” sunt desenate din nou de aplicație. Cele găsite la fel cu cartea la verificarea automată intră
+singure în lecție; celelalte așteaptă aici, lângă pagina lor din carte. Elevul vede doar desenele aprobate; în locul
+celorlalte, lecția îi spune la ce pagină din carte e figura. Hotărârea se vede imediat, fără publicat din nou, și rămâne când
+lecțiile sunt publicate iar, cât timp desenul e același. Nu se folosește AI. Pregătire: `publish_lessons.py`, rulat o dată
+după V126 (până atunci toate desenele așteaptă).
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Administrator → **Capitole EN** → **Desene de aprobat** | „Au rămas … de desene”, apoi capitolele, fiecare cu câte i-au rămas (✓ la cele gata). Se deschide primul capitol cu desene rămase |
+| 2 | Compară desenul cu figura din pagina de alături → **E bun** sau **Nu** (tastele B și N) | Apare desenul următor, „Aprobat: …” sau „Respins: …” sub butoane, iar numărul rămas scade |
+| 3 | **←** | Desenul dinainte, cu hotărârea, cine și când; o poți schimba pe loc |
+| 4 | **→** fără să răspunzi | Treci mai departe; desenul sărit revine la sfârșitul capitolului |
+| 5 | Apasă pe desen sau pe pagină, apoi B | Imaginea mărită; cât e deschisă, tastele nu hotărăsc nimic |
+| 6 | Hotărăște toate desenele unui capitol | „Gata cu A4”, câte ai aprobat și respins, și **Mai departe: …** spre următorul capitol cu desene rămase |
+| 7 | **Arată și desenele hotărâte** | Toate desenele capitolului, și cele aprobate la verificarea automată; pe oricare îl poți schimba |
+| 8 | De pe telefon | Desenul, pagina din carte sub el, iar butoanele rămân jos pe ecran |
+| 9 | **Capitole EN** → capitolul → **Lecția completă** | „… desene așteaptă să le aprobi”, cu legătură spre ecran. Rândul îl vede doar administratorul |
+| 10 | Elev, la același capitol (lecția arătată elevilor) | Desenele aprobate; în locul celorlalte, „(…: o vezi pe pagina din carte.)” |
+| 11 | Elev, adresa unui desen neaprobat (`/api/en-chapters/<capitol>/drawings/<id>`) | 404 |
+| 12 | Publică din nou capitolul: `uv run python -X utf8 scripts/publish_lessons.py --chapters G3` | Hotărârile rămân. Un desen schimbat așteaptă iar, cu „S-a schimbat după hotărârea din …” |
+| 13 | **Jurnal** → „Desen din lecție aprobat” / „respins” | Capitolul, pagina din carte și figura, cine și când |
+
+**Teste automate:** `lessonDrawings.test.ts`, `AdminLessonDrawingsPage.test.tsx`, `EnChapterPages.test.tsx`; backend:
+`EnChapterDrawingsIntegrationTest`, `LessonDrawingsTest`, `EnChapterLessonIntegrationTest`; tutor: `test_lesson_pages.py`.

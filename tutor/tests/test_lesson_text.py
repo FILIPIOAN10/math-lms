@@ -17,6 +17,12 @@ def test_each_figure_becomes_the_drawing_the_text_or_a_note_about_the_book_page(
                     "*(O figură: o vezi pe pagina din carte.)*")
 
 
+def test_a_description_that_ends_in_a_full_stop_still_reads_as_one_sentence():
+    # The backend puts the same words in place of a drawing nobody approved (LessonDrawings.java).
+    assert app_markdown("[figura 1]", {1: Placed("Un cub din lemn. ")}) == "*(Un cub din lemn: o vezi pe pagina din carte.)*"
+    assert app_markdown("[figura 1]", {1: Placed(" . ")}) == "*(O figură: o vezi pe pagina din carte.)*"
+
+
 def test_the_markdown_and_html_the_reader_does_not_know_are_turned_into_what_it_does():
     text = app_markdown("<u>**Proprietăți**</u>\n1) _Laturile opuse sunt paralele_ ($AB||CD$, $x_1 + x_2$).\n"
                         "***Atenție!*** $a_n$", {})

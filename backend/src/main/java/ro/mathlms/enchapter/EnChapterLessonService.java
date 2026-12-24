@@ -8,13 +8,16 @@ import ro.mathlms.audit.AuditEvent;
 import ro.mathlms.audit.AuditLog;
 import ro.mathlms.tutor.LessonIndexTrigger;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * A chapter's book pages written out (V73): each photo's text with the app's drawings of its figures. The AI wrote
  * them (tutor/scripts/publish_lessons.py), so the teacher reads them first and shows them to students chapter by
- * chapter; until then a student or a parent gets no page and no drawing.
+ * chapter; until then a student or a parent gets no page and no drawing, and after that only the approved drawings
+ * (V126, {@link EnChapterDrawingService}).
  */
 @Service
 public class EnChapterLessonService {
@@ -29,9 +32,11 @@ public class EnChapterLessonService {
 
     /**
      * {@code photoCount}: the chapter's photos, written out or not, so the teacher sees what is missing (a student only
-     * gets the pages); {@code needsReview}: pages the teacher has still to look at (V77). Both 0 for a student.
+     * gets the pages); {@code needsReview}: pages the teacher has still to look at (V77); {@code pendingDrawings}: its
+     * drawings nobody has decided on yet (V126). All 0 for a student.
      */
-    public record LessonDto(boolean published, int photoCount, int needsReview, List<LessonPageDto> pages) {
+    public record LessonDto(boolean published, int photoCount, int needsReview, int pendingDrawings,
+                            List<LessonPageDto> pages) {
     }
 
     private final JdbcTemplate jdbc;
@@ -58,26 +63,38 @@ public class EnChapterLessonService {
 
     /**
      * The pages in book order (a photo not written out yet is left out); empty for a student before it is shown, and a
-     * page flagged for review after it was shown is left out for them too.
+     * page flagged for review after it was shown is left out for them too. The teacher reads the same text as a student
+     * will: in place of a drawing that is not approved, where the figure is in the book.
      */
     @Transactional(readOnly = true)
     public LessonDto lesson(Long chapterId, boolean teacher) {
         boolean published = published(chapterId);
         if (!published && !teacher) {
-            return new LessonDto(false, 0, 0, List.of());
+            return new LessonDto(false, 0, 0, 0, List.of());
         }
+        Set<Long> approved = new HashSet<>();
+        int[] pending = {0};
+        jdbc.query("SELECT d.id, d.status FROM en_photo_drawings d JOIN en_chapter_photos p ON p.id = d.photo_id "
+                + "WHERE p.chapter_id = ? AND d.status <> 'REJECTED'", rs -> {
+            if ("APPROVED".equals(rs.getString(2))) {
+                approved.add(rs.getLong(1));
+            } else {
+                pending[0]++;
+            }
+        }, chapterId);
         List<LessonPageDto> pages = jdbc.query(
                 "SELECT p.id, p.position, l.book_page, l.markdown, l.needs_review, l.review_note FROM en_chapter_photos p "
                         + "JOIN en_photo_lessons l ON l.photo_id = p.id WHERE p.chapter_id = ? "
                         + (teacher ? "" : "AND NOT l.needs_review ") + "ORDER BY p.position, p.id",
-                (rs, i) -> new LessonPageDto(rs.getLong(1), rs.getInt(2), (Integer) rs.getObject(3), rs.getString(4),
-                        rs.getBoolean(5), rs.getString(6)),
+                (rs, i) -> new LessonPageDto(rs.getLong(1), rs.getInt(2), (Integer) rs.getObject(3),
+                        LessonDrawings.onlyApproved(rs.getString(4), approved), rs.getBoolean(5), rs.getString(6)),
                 chapterId);
         if (!teacher) {
-            return new LessonDto(true, 0, 0, pages);
+            return new LessonDto(true, 0, 0, 0, pages);
         }
         int photos = photoCount(chapterId);
-        return new LessonDto(published, photos, (int) pages.stream().filter(LessonPageDto::needsReview).count(), pages);
+        return new LessonDto(published, photos, (int) pages.stream().filter(LessonPageDto::needsReview).count(),
+                pending[0], pages);
     }
 
     private int photoCount(Long chapterId) {
@@ -86,14 +103,14 @@ public class EnChapterLessonService {
         return count == null ? 0 : count;
     }
 
-    /** A drawing of one of the chapter's pages, the same way its text is reachable. */
+    /** A drawing of one of the chapter's pages: approved, once the chapter is shown; any of them for the teacher. */
     @Transactional(readOnly = true)
     public Optional<byte[]> drawing(Long chapterId, Long drawingId, boolean teacher) {
         if (!teacher && !published(chapterId)) {
             return Optional.empty();
         }
         return jdbc.query("SELECT d.png FROM en_photo_drawings d JOIN en_chapter_photos p ON p.id = d.photo_id "
-                        + "WHERE d.id = ? AND p.chapter_id = ?",
+                        + "WHERE d.id = ? AND p.chapter_id = ?" + (teacher ? "" : " AND d.status = 'APPROVED'"),
                 (rs, i) -> rs.getBytes(1), drawingId, chapterId).stream().findFirst();
     }
 

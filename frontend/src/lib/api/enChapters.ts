@@ -97,7 +97,7 @@ export function enChapterPhotoUrl(chapterId: number, photoId: number): string {
   return `/api/en-chapters/${chapterId}/photos/${photoId}`
 }
 
-/** One book page written out (V73): the photo it comes from and its text, with "![…](desen:<id>)" for each drawing. */
+/** One book page written out (V73): the photo it comes from and its text, "![…](desen:<id>)" for each approved drawing. */
 export interface EnLessonPage {
   photoId: number
   position: number
@@ -113,12 +113,14 @@ export interface EnLessonPage {
 /**
  * A chapter's book pages written out; a student gets them only once the teacher has shown them (published).
  * photoCount and needsReview are for the teacher (0 for a student): it can be shown only with every photo written out
- * and no page left to review.
+ * and no page left to review. pendingDrawings (V126, for the teacher too) does not hold it back: until a drawing is
+ * approved, the text says where its figure is in the book.
  */
 export interface EnLesson {
   published: boolean
   photoCount: number
   needsReview: number
+  pendingDrawings: number
   pages: EnLessonPage[]
 }
 
@@ -130,6 +132,45 @@ export async function getEnChapterLesson(id: number): Promise<EnLesson> {
 /** A drawing the app made of a figure; a redrawn figure gets a new id. */
 export function enChapterDrawingUrl(chapterId: number, drawingId: number): string {
   return `/api/en-chapters/${chapterId}/drawings/${drawingId}`
+}
+
+/** PENDING: nobody decided yet and the automatic check did not accept it; students see only an APPROVED one. */
+export type LessonDrawingStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+
+/** A drawing of a written-out page, for the teacher who decides whether students see it (V126). */
+export interface LessonDrawing {
+  id: number
+  photoId: number
+  /** The place of its page in the chapter (1 = the first photo). */
+  page: number
+  /** The page printed in the book; null when the transcript saw none. */
+  bookPage: number | null
+  /** Which figure of that page. */
+  number: number
+  description: string
+  status: LessonDrawingStatus
+  /** The last time a person decided; null when only the check has. On a PENDING one: about a picture changed since. */
+  decidedAt: string | null
+  decidedBy: string | null
+}
+
+export interface ChapterDrawings {
+  chapterId: number
+  code: string
+  title: string
+  drawings: LessonDrawing[]
+}
+
+/** Every lesson drawing, decided or not, by chapter and in book order. For the teacher only. */
+export async function listLessonDrawings(): Promise<ChapterDrawings[]> {
+  const response = await apiFetch('/admin/en-chapters/drawings')
+  return response.json()
+}
+
+/** The teacher's word on a drawing: students see it in the lesson from now on, or are sent to the book page instead. */
+export async function decideLessonDrawing(chapterId: number, drawingId: number, approved: boolean): Promise<LessonDrawing> {
+  const response = await putJson(`/admin/en-chapters/${chapterId}/drawings/${drawingId}`, { approved })
+  return response.json()
 }
 
 export async function showEnChapterLesson(id: number, published: boolean): Promise<void> {

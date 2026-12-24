@@ -21,7 +21,7 @@ final class CrawledRoutes {
             Viewer.ADMIN, List.of(
                     "/", "/admin/students", "/admin/pending", "/admin/links", "/admin/content", "/admin/quizzes",
                     "/admin/culegere", "/admin/journal", "/admin/scoli", "/admin/en-chapters",
-                    "/admin/en-chapters/legaturi", "/admin/en-chapters/:id", "/account"),
+                    "/admin/en-chapters/legaturi", "/admin/en-chapters/desene", "/admin/en-chapters/:id", "/account"),
             Viewer.TEACHER, List.of(
                     "/", "/admin/students", "/admin/students/:studentId", "/admin/content", "/admin/quizzes",
                     "/admin/quizzes/:quizId", "/admin/quizzes/:quizId/preview", "/admin/quizzes/:quizId/stats",

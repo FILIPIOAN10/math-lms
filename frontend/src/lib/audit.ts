@@ -34,6 +34,8 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   EN_CHAPTER_LESSON_SHOWN: 'Lecția completă arătată elevilor',
   EN_CHAPTER_LESSON_HIDDEN: 'Lecția completă ascunsă elevilor',
   EN_CHAPTER_LESSON_PAGE_REVIEWED: 'Pagină din lecție verificată',
+  EN_DRAWING_APPROVED: 'Desen din lecție aprobat',
+  EN_DRAWING_REJECTED: 'Desen din lecție respins',
   EN_LESSON_EDITED: 'Lecție nouă corectată',
   EN_LESSON_APPROVED: 'Lecție nouă aprobată',
   EN_EXAMPLE_ADDED: 'Model rezolvat adăugat',

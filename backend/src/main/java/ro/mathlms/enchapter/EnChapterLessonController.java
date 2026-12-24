@@ -19,7 +19,7 @@ import java.time.Duration;
 
 /**
  * A chapter's book pages written out, with the app's drawings (V73). Every active account may ask; a student or a
- * parent gets them only once the teacher has shown them.
+ * parent gets them only once the teacher has shown them, and of the drawings only the approved ones (V126).
  */
 @RestController
 @Validated

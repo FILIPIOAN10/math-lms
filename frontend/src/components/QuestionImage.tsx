@@ -14,12 +14,16 @@ export function ZoomableImage({
   testId,
   imgClassName = 'max-h-80',
   className,
+  onLoad,
+  onError,
 }: {
   src: string
   alt: string
   testId?: string
   imgClassName?: string
   className?: string
+  onLoad?: () => void
+  onError?: () => void
 }) {
   const [open, setOpen] = useState(false)
   return (
@@ -33,7 +37,8 @@ export function ZoomableImage({
           className,
         )}
       >
-        <img src={src} alt={alt} data-testid={testId} className={cn('max-w-full rounded-lg border bg-white object-contain', imgClassName)} />
+        <img src={src} alt={alt} data-testid={testId} onLoad={onLoad} onError={onError}
+          className={cn('max-w-full rounded-lg border bg-white object-contain', imgClassName)} />
       </button>
       <PhotoViewer
         urls={[src]}

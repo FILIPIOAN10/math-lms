@@ -34,6 +34,9 @@ public enum AuditAction {
     EN_CHAPTER_LESSON_HIDDEN(AuditCategory.CONTENT),
     /** A written-out page the transcription flagged ([?], a warning), read by the teacher (V77). */
     EN_CHAPTER_LESSON_PAGE_REVIEWED(AuditCategory.CONTENT),
+    /** A drawing of a written-out page, compared with the book by the teacher (V126): students see it, or not. */
+    EN_DRAWING_APPROVED(AuditCategory.CONTENT),
+    EN_DRAWING_REJECTED(AuditCategory.CONTENT),
     /** A chapter's new lesson (V78): the teacher corrected its text, or approved it for students. */
     EN_LESSON_EDITED(AuditCategory.CONTENT),
     EN_LESSON_APPROVED(AuditCategory.CONTENT),

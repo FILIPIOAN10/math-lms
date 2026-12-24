@@ -68,6 +68,11 @@ describe('AdminEnChaptersPage', () => {
     expect(row).toHaveTextContent('2 poze · 0 modele')
   })
 
+  it('leads to the drawings waiting for an answer', async () => {
+    renderAt('/admin/en-chapters')
+    expect(await screen.findByRole('link', { name: 'Desene de aprobat' })).toHaveAttribute('href', '/admin/en-chapters/desene')
+  })
+
   it('adds a chapter', async () => {
     api.createEnChapter.mockResolvedValue(chapter(21, { code: 'A12' }))
     renderAt('/admin/en-chapters')

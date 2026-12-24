@@ -56,6 +56,7 @@ const EnChapterPage = lazy(() => import('@/pages/EnChapterPage').then((m) => ({ 
 const ChapterPracticePage = lazy(() => import('@/pages/ChapterPracticePage').then((m) => ({ default: m.ChapterPracticePage })))
 const AdminEnChaptersPage = lazy(() => import('@/pages/AdminEnChaptersPage').then((m) => ({ default: m.AdminEnChaptersPage })))
 const AdminEnChapterSlotsPage = lazy(() => import('@/pages/AdminEnChapterSlotsPage').then((m) => ({ default: m.AdminEnChapterSlotsPage })))
+const AdminLessonDrawingsPage = lazy(() => import('@/pages/AdminLessonDrawingsPage').then((m) => ({ default: m.AdminLessonDrawingsPage })))
 const AdminEnChapterPage = lazy(() => import('@/pages/AdminEnChapterPage').then((m) => ({ default: m.AdminEnChapterPage })))
 const AdminRecapPage = lazy(() => import('@/pages/AdminRecapPage').then((m) => ({ default: m.AdminRecapPage })))
 const AdminQuestionBankPage = lazy(() => import('@/pages/AdminQuestionBankPage').then((m) => ({ default: m.AdminQuestionBankPage })))
@@ -483,6 +484,14 @@ function App() {
               element={
                 <AdminRoute adminOnly>
                   <AdminEnChapterSlotsPage />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/admin/en-chapters/desene"
+              element={
+                <AdminRoute adminOnly>
+                  <AdminLessonDrawingsPage />
                 </AdminRoute>
               }
             />

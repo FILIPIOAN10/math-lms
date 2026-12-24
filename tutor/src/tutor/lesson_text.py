@@ -1,7 +1,7 @@
 """A lesson photo's transcript as the app shows it (V73, en_photo_lessons): the LaTeX repaired, the bits of Markdown and
 HTML the app's reader (frontend MarkdownText) does not know turned into ones it does, and every [figura N] replaced by
 the app's drawing of it, by the figure written as text (a table, a calculation), or by a note sending the reader to
-the book page. Pure text in, text out: tutor/scripts/publish_lessons.py writes the result, clean_lessons.py shows it.
+the book page. Pure text in, text out: tutor.lesson_pages writes the result, clean_lessons.py shows it.
 """
 
 import re
@@ -24,7 +24,8 @@ _WARNING = re.compile(r"<!--\s*warning:\s*(.*?)\s*-->", re.S)
 
 
 def drawing_trusted(entry: dict) -> bool:
-    """A drawing may stand in for the book's figure only when it holds its own marks (`check`) AND the second look
+    """A drawing may stand in for the book's figure without the teacher's look (V126: approved from the start, instead
+    of waiting for them in the app) only when it holds its own marks (`check`) AND the second look
     compared it with the book and found the same figure (`polish`, pilot_figures_redraw.py --polish). The free checks
     alone only say the drawing agrees with itself: a right triangle can be "right" and still not be the book's."""
     return bool(entry.get("drawable") and entry.get("figure")
@@ -73,8 +74,13 @@ def _alt(description: str) -> str:
     return re.sub(r"[\[\]\n]", " ", description).strip() or "Figură"
 
 
+def page_body(transcript: str) -> str:
+    """What the book page says: the transcript without its header and the warnings of the transcription."""
+    return _WARNING.sub("", _HEADER.sub("", transcript, count=1)).strip()
+
+
 def app_markdown(transcript: str, figures: dict[int, Placed]) -> str:
-    text = readable(_WARNING.sub("", _HEADER.sub("", transcript, count=1)).strip())
+    text = readable(page_body(transcript))
     text = _SYSTEM.sub(lambda m: f"\n\n$${m.group(1)}$$\n\n" if "\n" in m.group(1) else m.group(0), text)
     text = _TAGS.sub("", text)
     text = re.sub(r"\*\*\*(.+?)\*\*\*", r"**\1**", text)
@@ -86,8 +92,9 @@ def app_markdown(transcript: str, figures: dict[int, Placed]) -> str:
             return f"\n\n![{_alt(figure.description)}](desen:{figure.drawing_id})\n\n"
         if figure is not None and figure.text:
             return f"\n\n{readable(figure.text).strip()}\n\n"
-        what = figure.description.strip() if figure is not None and figure.description.strip() else "O figură"
-        return f"\n\n*({what}: o vezi pe pagina din carte.)*\n\n"
+        # The backend puts the same words in place of a drawing nobody approved (LessonDrawings.java).
+        what = re.sub(r"[.\s]+$", "", figure.description.strip()) if figure is not None else ""
+        return f"\n\n*({what or 'O figură'}: o vezi pe pagina din carte.)*\n\n"
 
     text = MARKER.sub(place, text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()

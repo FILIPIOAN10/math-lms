@@ -155,6 +155,7 @@ describe('EnChapterPage', () => {
       published,
       photoCount: 2,
       needsReview: 0,
+      pendingDrawings: 0,
       pages: [
         { photoId: 8, position: 2, bookPage: 143, markdown: '## Teorema lui Pitagora\n\n$a^2 + b^2 = c^2$\n\n![Triunghiul ABC](desen:41)', needsReview: false, reviewNote: null },
         { photoId: 7, position: 1, bookPage: 144, markdown: 'A doua pagină.', needsReview: false, reviewNote: null },
@@ -188,6 +189,28 @@ describe('EnChapterPage', () => {
       expect(await screen.findByText('2 din 3 pagini scrise.')).toBeInTheDocument()
       expect(within(screen.getByTestId('lesson-page-7')).queryByRole('button', { name: 'Am verificat pagina' }))
         .not.toBeInTheDocument()
+    })
+
+    it('tells the teacher how many drawings wait for an answer, without holding the lesson back for them', async () => {
+      auth.value.user.role = 'ADMIN'
+      api.getEnChapter.mockResolvedValue(page({ notes: 'Rezumat.', photos: [{ id: 7 }, { id: 8 }] }))
+      api.getEnChapterLesson.mockResolvedValue({ ...lesson(false), pendingDrawings: 3 })
+      const { unmount } = renderAt('/capitole/1')
+
+      expect(await screen.findByRole('link', { name: '3 desene așteaptă să le aprobi' }))
+        .toHaveAttribute('href', '/admin/en-chapters/desene?capitol=1')
+      expect(screen.getByRole('button', { name: 'Arată-o elevilor' })).toBeEnabled()
+      unmount()
+
+      api.getEnChapterLesson.mockResolvedValue({ ...lesson(true), pendingDrawings: 1 })
+      const { unmount: leave } = renderAt('/capitole/1')
+      expect(await screen.findByRole('link', { name: 'Un desen așteaptă să-l aprobi' })).toBeInTheDocument()
+      leave()
+
+      api.getEnChapterLesson.mockResolvedValue(lesson(true))
+      renderAt('/capitole/1')
+      expect(await screen.findByRole('button', { name: 'Ascunde-o elevilor' })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /aprobi/ })).not.toBeInTheDocument()
     })
 
     it('opens the lesson at the page a link names ("Deschide lecția G4, pagina 144")', async () => {

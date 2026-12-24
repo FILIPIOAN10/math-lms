@@ -104,6 +104,7 @@ export function AdminEnChaptersPage() {
           breadcrumbs={[{ label: 'Clase', to: '/admin/content' }, { label: 'Capitole EN' }]}
           actions={
             <>
+              <Link to="/admin/en-chapters/desene" className={buttonVariants({ variant: 'outline' })}>Desene de aprobat</Link>
               <Link to="/admin/en-chapters/legaturi" className={buttonVariants({ variant: 'outline' })}>Legături automate</Link>
               <Button onClick={() => setDialog('new')}>Adaugă capitol</Button>
             </>

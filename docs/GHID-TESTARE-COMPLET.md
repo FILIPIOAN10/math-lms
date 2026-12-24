@@ -111,7 +111,7 @@ Cel mai important test: un rol nu ajunge unde nu are voie. Scrii adresa direct �
 |---|---|---|---|---|---|
 | `/admin/students`, `/admin/content`, `/admin/quizzes`, `/admin/grading` | ✅ | ✅ (doar ale lui) | ⛔ | ⛔ | → `/login` |
 | `/admin/journal` | ✅ | ⛔ | ⛔ | ⛔ | → `/login` |
-| `/admin/en-chapters`, `/admin/en-chapters/legaturi` | ✅ | ⛔ | ⛔ | ⛔ | → `/login` |
+| `/admin/en-chapters`, `/admin/en-chapters/legaturi`, `/admin/en-chapters/desene` | ✅ | ⛔ | ⛔ | ⛔ | → `/login` |
 | `/quizzes`, `/review`, `/progress` | — | — | ✅ | ⛔ | → `/login` |
 | `/parent`, `/parent/children/:id` | — | — | ⛔ | ✅ (doar copiii lui) | → `/login` |
 | `/capitole`, `/content`, `/account` | ✅ | ✅ | ✅ | ✅ | → `/login` |

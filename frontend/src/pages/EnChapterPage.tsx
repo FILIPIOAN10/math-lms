@@ -39,6 +39,7 @@ import {
   withoutRepeatedTitle,
 } from '@/lib/enChapters'
 import { errorMessage } from '@/lib/errors'
+import { roCount } from '@/lib/format'
 import { markStepBeforeLeaving, PLAN_PATH } from '@/lib/studyPlan'
 import { cn } from '@/lib/utils'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -400,6 +401,14 @@ export function EnChapterPage() {
             <p className="text-sm font-medium text-warning-foreground">
               {`${lesson.pages.length} din ${lesson.photoCount} pagini scrise`}
               {lesson.needsReview > 0 ? `, ${lesson.needsReview} de revizuit.` : '.'}
+            </p>
+          )}
+          {teacher && lesson.pendingDrawings > 0 && (
+            <p className="text-sm text-muted-foreground">
+              <Link to={`/admin/en-chapters/desene?capitol=${page.id}`} className="font-medium text-primary underline underline-offset-4">
+                {lesson.pendingDrawings === 1 ? 'Un desen așteaptă să-l aprobi' : `${roCount(lesson.pendingDrawings, 'desen', 'desene')} așteaptă să le aprobi`}
+              </Link>
+              . Până atunci, în lecție scrie la ce pagină din carte e figura.
             </p>
           )}
           <div className="flex flex-wrap gap-2">

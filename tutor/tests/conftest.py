@@ -18,11 +18,13 @@ VERSIONS = [
     "V37__tutor_chunk_source.sql",
     "V38__en_chapter_sections.sql",
     "V73__en_photo_lessons.sql",
+    "V74__en_photo_lessons_book_page.sql",
     "V75__tutor_chunk_source_manual.sql",
     "V76__en_chapter_notes_generated.sql",
     "V77__lesson_pages_review.sql",
     "V78__en_chapter_lessons.sql",
     "V79__tutor_chunk_source_lesson.sql",
+    "V126__lesson_drawing_review.sql",
 ]
 
 
@@ -39,7 +41,7 @@ def conn():
     admin.execute(f'CREATE DATABASE "{name}"')
     connection = psycopg.connect(make_conninfo(settings.psycopg_dsn, dbname=name), autocommit=True)
     try:
-        # V78 points at users (who approved a lesson); the tutor's tests need only its key.
+        # V78 and V126 point at users (who approved a lesson or a drawing); the tutor's tests need only the key.
         connection.execute("CREATE TABLE users (id BIGINT PRIMARY KEY)")
         for version in VERSIONS:
             connection.execute((MIGRATIONS / version).read_text(encoding="utf-8"))

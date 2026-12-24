@@ -67,6 +67,7 @@ import {
   getStudentWeakSpots,
   listClassInvites,
   listExplanationRequests,
+  listLessonDrawings,
   listQuizTemplates,
   getShuffle,
   getMyAssignments,
@@ -228,6 +229,8 @@ export const useEnChapterPage = (id: number) =>
 /** The written-out lesson of a chapter: only for „Lecția completă”, so a refusal is not asked again. */
 export const useEnLesson = (id: number) =>
   useQuery({ queryKey: queryKeys.chapters.enLesson(id), queryFn: () => getEnChapterLesson(id), retry: false }, useAppQueryClient())
+export const useLessonDrawings = () =>
+  useQuery({ queryKey: queryKeys.chapters.drawings(), queryFn: () => listLessonDrawings() }, useAppQueryClient())
 export const useEnChapterSlots = () =>
   useQuery({ queryKey: queryKeys.chapters.enSlots(), queryFn: () => getEnChapterSlots() }, useAppQueryClient())
 

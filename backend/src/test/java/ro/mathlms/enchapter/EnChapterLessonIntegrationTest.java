@@ -99,10 +99,10 @@ class EnChapterLessonIntegrationTest {
         return ((Number) JsonPath.read(body, "$.id")).longValue();
     }
 
-    /** What the import writes for one page: a drawing, then the page's text pointing at it. */
+    /** What the import writes for one page: a drawing the check approved, then the page's text pointing at it. */
     private long written(long photoId, String text) {
-        Long drawing = jdbc.queryForObject("INSERT INTO en_photo_drawings (photo_id, number, description, png) "
-                + "VALUES (?, 1, 'Triunghiul ABC', ?) RETURNING id", Long.class, photoId, PNG);
+        Long drawing = jdbc.queryForObject("INSERT INTO en_photo_drawings (photo_id, number, description, png, status) "
+                + "VALUES (?, 1, 'Triunghiul ABC', ?, 'APPROVED') RETURNING id", Long.class, photoId, PNG);
         jdbc.update("INSERT INTO en_photo_lessons (photo_id, markdown) VALUES (?, ?)",
                 photoId, text + "\n\n![Triunghiul ABC](desen:" + drawing + ")");
         return drawing;

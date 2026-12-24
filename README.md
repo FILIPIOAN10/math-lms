@@ -72,7 +72,8 @@ Tailwind CSS 4 · KaTeX + MathLive · Python 3.13 (FastAPI, LangChain) · Gemini
   before anything is saved. The marking scheme can be read from a photo too.
 - "Import from text": a pasted block (`*` = correct answer, `(2p)`, `R:` solution, `I:` hint) becomes questions.
 - A question bank, test templates, a collection of solved review exercises (*Culegere*), formula sheets, and lessons
-  per chapter that are only shown to students once the teacher has checked them.
+  per chapter that are only shown to students once the teacher has checked them. The lessons' figures, drawn again by
+  the app, are approved one by one next to the book page (two keys, no AI); until then students are sent to the book.
 - Paper tests: printable variants with a QR code per student, for classes that write on paper.
 
 ### Teaching and assessment
