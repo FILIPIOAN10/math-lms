@@ -27,8 +27,22 @@ final class ApiSeeder {
     private final CookieManager cookies = new CookieManager();
     private final HttpClient http = HttpClient.newBuilder().cookieHandler(cookies).build();
 
+    /** The address the requests seem to come from, or null for this computer's own. */
+    private final String address;
+
     ApiSeeder(String apiUrl) {
+        this(apiUrl, null);
+    }
+
+    /** Somebody at another address: the rate limits count per address, and nginx believes this header from a local proxy. */
+    ApiSeeder(String apiUrl, String address) {
         this.apiUrl = apiUrl;
+        this.address = address;
+    }
+
+    private HttpRequest.Builder requestTo(String path) {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(apiUrl + path));
+        return address == null ? request : request.header("X-Forwarded-For", address);
     }
 
     void login(String email, String password) {
@@ -553,7 +567,7 @@ final class ApiSeeder {
             System.arraycopy(head, 0, body, 0, head.length);
             System.arraycopy(bytes, 0, body, head.length, bytes.length);
             System.arraycopy(tail, 0, body, head.length + bytes.length, tail.length);
-            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(apiUrl + path))
+            HttpRequest.Builder request = requestTo(path)
                     .header("Content-Type", "multipart/form-data; boundary=" + boundary)
                     .method(method, HttpRequest.BodyPublishers.ofByteArray(body));
             xsrfToken().ifPresent(token -> request.header("X-XSRF-TOKEN", token));
@@ -633,11 +647,14 @@ final class ApiSeeder {
     }
 
     /** Any request as the signed-in account, its answer whatever the status (for a refusal to be checked). */
-    HttpResponse<String> raw(String method, String path, String contentType, byte[] body) {
+    HttpResponse<String> raw(String method, String path, String contentType, byte[] body, String... headers) {
         try {
-            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(apiUrl + path))
+            HttpRequest.Builder request = requestTo(path)
                     .header("Content-Type", contentType)
                     .method(method, HttpRequest.BodyPublishers.ofByteArray(body));
+            if (headers.length > 0) {
+                request.headers(headers);
+            }
             xsrfToken().ifPresent(token -> request.header("X-XSRF-TOKEN", token));
             return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
         } catch (IOException e) {
@@ -650,7 +667,7 @@ final class ApiSeeder {
 
     JsonNode send(String method, String path, Object body) {
         try {
-            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(apiUrl + path))
+            HttpRequest.Builder request = requestTo(path)
                     .header("Content-Type", "application/json");
             if (body == null) {
                 request.method(method, HttpRequest.BodyPublishers.noBody());
@@ -671,6 +688,23 @@ final class ApiSeeder {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(method + " " + path + " interrupted", e);
+        }
+    }
+
+    /** A live session's event stream, line by line, the way the browser's EventSource keeps it open; close it when done. */
+    java.util.stream.Stream<String> events(String path) {
+        try {
+            HttpResponse<java.util.stream.Stream<String>> response = http.send(
+                    requestTo(path).header("Accept", "text/event-stream").GET().build(), HttpResponse.BodyHandlers.ofLines());
+            if (response.statusCode() != 200) {
+                throw new IllegalStateException("GET " + path + " -> " + response.statusCode());
+            }
+            return response.body();
+        } catch (IOException e) {
+            throw new IllegalStateException("GET " + path + " failed", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("GET " + path + " interrupted", e);
         }
     }
 

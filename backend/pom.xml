@@ -23,8 +23,9 @@
 		<tomcat.version>11.0.27</tomcat.version>            <!-- tomcat auth/constraint bypasses (CVE-2026-65182/65905/68525): fixed from 11.0.25 -->
 		<!-- Testele @Tag("e2e") (Selenium, Step Q12) sunt excluse implicit: au nevoie de stack-ul
 		     pornit (backend :8080 + Vite :5173) si de Chrome. Rulare:
-		     ./mvnw test -Dgroups=e2e -DexcludedGroups= -->
-		<excludedGroups>e2e</excludedGroups>
+		     ./mvnw test -Dgroups=e2e -DexcludedGroups=
+		     @Tag("load") (ClassLoadTest, o clasa intreaga deodata) la fel: docs/testing/load.md -->
+		<excludedGroups>e2e,load</excludedGroups>
 		<!-- Empty default so @{argLine} below resolves even when JaCoCo's prepare-agent does not run (e.g. -Djacoco.skip). -->
 		<argLine></argLine>
 	</properties>

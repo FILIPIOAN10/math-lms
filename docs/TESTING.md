@@ -7,6 +7,7 @@ Cum rulezi și testezi math-lms. Ghidul e împărțit pe zone, în `docs/testing
 | [setup.md](testing/setup.md) | §A pornirea stack-ului local, §B conturile de test și setul de date (§B2) |
 | [automated.md](testing/automated.md) | §C teste automate: backend (`./mvnw test`), frontend (`npm test`, `npm run build`) |
 | [e2e.md](testing/e2e.md) | Testele E2E cu Selenium + Mailpit (`@Tag("e2e")`) |
+| [load.md](testing/load.md) | Testul de încărcare: o clasă întreagă deodată (`@Tag("load")`) și limitele măsurate |
 | [manual.md](testing/manual.md) | §D testare manuală, câte un capitol pe feature (lista mai jos) |
 | [debugging.md](testing/debugging.md) | §E unde te uiți când pică ceva, plus note (CSRF, poze, cookie) |
 
