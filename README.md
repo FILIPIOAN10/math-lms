@@ -137,7 +137,7 @@ flowchart LR
   B["Browser / PWA<br/>React 19 + Vite"] -->|"HTTPS"| C["TLS proxy<br/>(Caddy)"]
   C --> N["nginx<br/>SPA + /api proxy"]
   N --> S["Spring Boot 4.1<br/>REST API + SSE"]
-  S --> P[("PostgreSQL 16 + pgvector<br/>Flyway V1–V121")]
+  S --> P[("PostgreSQL 16 + pgvector<br/>Flyway V1–V128")]
   S --> R[("Redis 7<br/>refresh sessions · cache · rate limits")]
   S --> F[("Files<br/>local disk or S3")]
   S -->|"outbox"| M["Email (SMTP) · Web push"]
@@ -149,7 +149,7 @@ flowchart LR
 **Backend** (`backend/`, package `ro.mathlms`) is a modular monolith with one package per domain: `quiz`, `grading`,
 `assignment`, `mastery`, `review`, `studyplan`, `simulation`, `misconception`, `ingest`, `live`, `paper`, `messaging`,
 `gdpr`, `audit` and more (46 packages in all). Controllers return DTOs, services own the transactions, and Spring Data
-repositories sit underneath. Flyway owns the schema (121 migrations); JPA only validates it. Domain events (a paper
+repositories sit underneath. Flyway owns the schema (128 migrations); JPA only validates it. Domain events (a paper
 handed in, a paper graded) reach their listeners inside the same transaction, so a failing side effect rolls the
 change back with it.
 
@@ -245,7 +245,7 @@ GitHub Actions (`.github/workflows/`):
 
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | every push and PR | backend `mvn verify` with Testcontainers + JaCoCo; frontend lint, Vitest, build; tutor pytest; gitleaks; Trivy + dependency review; Docker builds |
+| `ci.yml` | every push and PR | backend `mvn verify` with Testcontainers + JaCoCo; frontend lint, Vitest, build; tutor pytest; the tests of the alert rules (promtool); gitleaks; Trivy + dependency review; Docker builds |
 | `codeql.yml` | push, PR, weekly | CodeQL static analysis |
 | `e2e-smoke.yml` | every push to `main` | the same stack as `e2e.yml`, running only sign-in, the core loop (take a test, grade it, see the grade) and the page crawl (every page, every role, computer and phone) |
 | `e2e.yml` | nightly, called by `deploy.yml`, manual | builds the images and runs the whole Selenium suite against `docker-compose.prod.yml` + Mailpit |

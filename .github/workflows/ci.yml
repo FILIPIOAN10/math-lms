@@ -121,6 +121,17 @@ jobs:
       - name: Unit + database tests
         run: uv run pytest -q -rs
 
+  alerts:
+    name: Alert rules (promtool)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Test the alert rules with the Prometheus that runs in production
+        run: |
+          image=$(grep -oE 'prom/prometheus:[^ ]+' docker-compose.prod.yml)
+          docker run --rm -v "$PWD/monitoring:/m:ro" --entrypoint promtool "$image" test rules /m/alert-rules.test.yml
+
   gitleaks:
     name: Gitleaks (secret scanning)
     runs-on: ubuntu-latest
