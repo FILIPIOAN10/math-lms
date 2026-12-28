@@ -137,7 +137,7 @@ Cel mai important test: un rol nu ajunge unde nu are voie. Scrii adresa direct �
 - [ ] **B1.1** 🤖 Login corect (email + parolă) → **Aștepți:** Acasă pe rolul tău.
 - [ ] **B1.2** 🤖 Parolă greșită → **Aștepți:** mesaj generic, *același* ca pentru email inexistent (nu dezvăluie dacă există contul).
 - [ ] **B1.3** Logout din meniu → apeși Înapoi în browser → **Aștepți:** nu revii în cont.
-- [ ] **B1.4** Rate limit: 6 loginuri greșite într-un minut → **Aștepți:** la al 6-lea, „prea multe încercări” (429), revine după 1 min.
+- [ ] **B1.4** Rate limit: 11 parole greșite la același cont → **Aștepți:** la a 11-a, „Prea multe încercări. Așteaptă 15 minute…” (429).
 - [ ] **B1.5** Sesiune lungă: lasă tab-ul deschis peste durata tokenului (sau șterge cookie-ul de acces din DevTools → Application,
   păstrând refresh-ul) și dă click → **Aștepți:** continui fără să fii delogat (refresh silențios).
 

@@ -12,6 +12,7 @@ import { useAuth } from '@/context/AuthContext'
 import { ApiError } from '@/lib/api'
 import { clearSignOutNotice, readSignOutNotice, type SignOutNotice } from '@/lib/idleSession'
 import { readLoginMethod, saveLoginMethod } from '@/lib/loginMethod'
+import { roCount } from '@/lib/format'
 import { usePageTitle } from '@/lib/usePageTitle'
 
 /** Turns a failed login into a message that is safe to show the user. */
@@ -21,7 +22,9 @@ function loginErrorMessage(error: unknown): string {
       return 'Email sau parolă greșite.'
     }
     if (error.status === 429) {
-      return 'Prea multe încercări. Așteaptă un minut și încearcă din nou.'
+      const seconds = Number(error.headers?.get('Retry-After')) // wrong passwords close it for more than a minute
+      const wait = seconds > 60 ? roCount(Math.ceil(seconds / 60), 'minut', 'minute') : 'un minut'
+      return `Prea multe încercări. Așteaptă ${wait} și încearcă din nou.`
     }
     if (error.status === 403) {
       switch (error.body) {

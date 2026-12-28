@@ -4,7 +4,7 @@
 
 1. **Testul**: încep, răspund la 10 grile, trimit o poză, predau, văd rezultatul. Punctajul fiecăruia se compară cu ce a ales.
 2. **Modul live**: intră cu codul, ascultă sesiunea, răspund la 3 întrebări; profesorul vede toate răspunsurile.
-3. **Conectarea de la școală**: toți de la aceeași adresă de internet. Doar măsoară câți sunt refuzați, nu pică.
+3. **Conectarea de la școală**: toți de la aceeași adresă de internet; trebuie să intre toți.
 
 Pică dacă o cerere e refuzată, dacă un răspuns se pierde sau se încurcă, ori dacă 95% din cereri depășesc 3 secunde
 (10 secunde la poze). Nu rulează în CI, nici în `./mvnw test`.
@@ -38,7 +38,10 @@ Imediat după pornirea serverului totul e mai lent: predarea 1,2 s, poza 6,7 s. 
 
 ## Limitele găsite
 
-- **Conectarea cu parolă de la școală:** 5 pe minut de la o adresă. Din 30 de elevi intră 5; ceilalți văd „Prea multe cereri”,
-  deci clasa ar avea nevoie de peste 5 minute. Regula `login` din `RateLimitConfig`.
-- **Reînnoirea sesiunii:** 30 pe minut de la o adresă. Din 40 de elevi, 10 sunt refuzați. Regula `refresh`.
+- **Conectarea cu parolă de la școală** (reparat): erau 5 pe minut de la o adresă, deci din 30 de elevi intrau 5. Acum sunt 60 pe
+  minut, adică o clasă cu tot cu greșeli. Dacă vin mai multe clase în același minut, restul așteaptă minutul următor.
+- **Parolele greșite** au limite separate: 10 în 15 minute pe un cont și 30 în 5 minute de la o adresă. La a doua, cât ține
+  blocarea, nu mai intră nimeni de la adresa aceea, nici cu parola bună.
+- **Reînnoirea sesiunii** (reparat): erau 30 pe minut de la o adresă, acum sunt 120. O clasă o face toată odată, la 15 minute.
+- **Primele poze pe un server nou** (reparat): sosite deodată, unele primeau eroare, fiindcă toate creau dosarul în același timp.
 - **Pozele** sunt partea cea mai grea: serverul le prelucrează pe rând, după câte procesoare are.

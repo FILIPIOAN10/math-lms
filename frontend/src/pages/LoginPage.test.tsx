@@ -108,6 +108,12 @@ describe('LoginPage error messages', () => {
     expect(await screen.findByText(/Prea multe încercări\. Așteaptă un minut/)).toBeInTheDocument()
   })
 
+  it('says how long to wait when too many wrong passwords closed it for longer', async () => {
+    login.mockRejectedValue(new ApiError(429, '', new Headers({ 'Retry-After': '250' })))
+    await submitWithPassword()
+    expect(await screen.findByText(/Așteaptă 5 minute/)).toBeInTheDocument()
+  })
+
   it.each([
     ['EMAIL_NOT_VERIFIED', /Confirmă-ți adresa de email/],
     ['PENDING_APPROVAL', /așteaptă aprobarea/],

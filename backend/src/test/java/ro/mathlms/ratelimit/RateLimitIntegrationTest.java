@@ -6,9 +6,14 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import ro.mathlms.TestcontainersConfiguration;
+import ro.mathlms.user.Role;
+import ro.mathlms.user.User;
+import ro.mathlms.user.UserRepository;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -32,6 +37,10 @@ class RateLimitIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+    @Autowired
+    private UserRepository users;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     /** Each test gets its own client address so the Redis counters of earlier tests cannot interfere. */
     private static RequestPostProcessor fromNewAddress() {
@@ -42,40 +51,59 @@ class RateLimitIntegrationTest {
         };
     }
 
-    private void wrongLogin(RequestPostProcessor from, int expectedStatus) throws Exception {
-        mockMvc.perform(post("/api/auth/login").with(from)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"nimeni@scoala.ro\",\"password\":\"gresita\"}"))
-                .andExpect(status().is(expectedStatus));
+    private ResultActions login(RequestPostProcessor from, String email, String password) throws Exception {
+        return mockMvc.perform(post("/api/auth/login").with(from)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"));
     }
 
     @Test
-    void theSixthLoginAttemptInAMinuteIsRefusedWith429() throws Exception {
-        RequestPostProcessor attacker = fromNewAddress();
-
-        for (int i = 0; i < 5; i++) {
-            wrongLogin(attacker, 401); // the login itself runs and says "wrong credentials"
+    void aWholeClassSignsInFromItsSchoolsOneAddress() throws Exception {
+        RequestPostProcessor school = fromNewAddress();
+        String hash = passwordEncoder.encode("parola-buna-1");
+        long run = System.nanoTime();
+        for (int i = 0; i < 35; i++) {
+            User student = User.registerLocal("elev" + i + "." + run + "@scoala.ro", "Elev", hash, Role.STUDENT);
+            student.verifyEmail();
+            student.approve(Role.STUDENT);
+            users.save(student);
         }
 
-        mockMvc.perform(post("/api/auth/login").with(attacker)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"nimeni@scoala.ro\",\"password\":\"gresita\"}"))
-                .andExpect(status().isTooManyRequests())
+        login(school, "elev0." + run + "@scoala.ro", "gresita").andExpect(status().isUnauthorized()); // a typo is no harm
+        for (int i = 0; i < 35; i++) {
+            login(school, "elev" + i + "." + run + "@scoala.ro", "parola-buna-1").andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void onePasswordTriedOnManyAccountsStopsAfterThirtyAndOtherAddressesAreFree() throws Exception {
+        RequestPostProcessor attacker = fromNewAddress();
+        for (int i = 0; i < 30; i++) {
+            login(attacker, "nimeni" + i + "@scoala.ro", "gresita").andExpect(status().isUnauthorized());
+        }
+
+        login(attacker, "nimeni30@scoala.ro", "gresita").andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"));
+        login(fromNewAddress(), "nimeni30@scoala.ro", "gresita").andExpect(status().isUnauthorized());
+
+        // and every request counts, right or wrong: the 61st in a minute does not reach the sign-in at all
+        for (int i = 31; i < 60; i++) {
+            login(attacker, "nimeni" + i + "@scoala.ro", "gresita");
+        }
+        login(attacker, "nimeni@scoala.ro", "gresita").andExpect(status().isTooManyRequests())
                 .andExpect(header().exists("Retry-After"))
-                .andExpect(header().string("X-RateLimit-Limit", "5"))
+                .andExpect(header().string("X-RateLimit-Limit", "60"))
                 .andExpect(header().string("X-RateLimit-Remaining", "0"));
     }
 
     @Test
-    void anotherAddressKeepsItsOwnBudget() throws Exception {
-        RequestPostProcessor busy = fromNewAddress();
-        for (int i = 0; i < 6; i++) {
-            mockMvc.perform(post("/api/auth/login").with(busy)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"email\":\"x@scoala.ro\",\"password\":\"y\"}"));
+    void oneAccountIsClosedToGuessesFromAnyAddressAfterTen() throws Exception {
+        String email = "tinta" + System.nanoTime() + "@scoala.ro";
+        for (int i = 0; i < 10; i++) {
+            login(fromNewAddress(), email, "gresita").andExpect(status().isUnauthorized());
         }
 
-        wrongLogin(fromNewAddress(), 401);
+        login(fromNewAddress(), email, "gresita").andExpect(status().isTooManyRequests());
     }
 
     @Test

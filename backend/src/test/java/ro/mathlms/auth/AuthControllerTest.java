@@ -40,6 +40,7 @@ class AuthControllerTest {
     private final RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
     private final ro.mathlms.audit.SecurityAuditLog securityAuditLog = mock(ro.mathlms.audit.SecurityAuditLog.class);
     private final LoginAccountRateLimiter loginLimiter = mock(LoginAccountRateLimiter.class);
+    private final org.springframework.mock.web.MockHttpServletRequest servletRequest = new org.springframework.mock.web.MockHttpServletRequest();
     private final AuthController controller = new AuthController(
             userRepository, registrationService, emailService, verificationTokenService,
             loginService, jwtCookieFactory, passwordResetService, refreshTokenService,
@@ -197,7 +198,7 @@ class AuthControllerTest {
         MockHttpServletResponse servletResponse = new MockHttpServletResponse();
 
         ResponseEntity<UserDto> response = controller.login(
-                new LoginRequest("ana@scoala.ro", "parola123"), servletResponse);
+                new LoginRequest("ana@scoala.ro", "parola123"), servletRequest, servletResponse);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isNotNull();
@@ -212,7 +213,7 @@ class AuthControllerTest {
         MockHttpServletResponse servletResponse = new MockHttpServletResponse();
 
         assertThatThrownBy(() -> controller.login(
-                new LoginRequest("ana@scoala.ro", "parola123"), servletResponse))
+                new LoginRequest("ana@scoala.ro", "parola123"), servletRequest, servletResponse))
                 .isInstanceOf(AccountNotActiveException.class);
 
         assertThat(servletResponse.getCookie(JwtCookieSuccessHandler.COOKIE_NAME)).isNull();
@@ -223,10 +224,10 @@ class AuthControllerTest {
         when(loginService.authenticate(anyString(), anyString()))
                 .thenThrow(new org.springframework.security.authentication.BadCredentialsException("Invalid credentials"));
 
-        assertThatThrownBy(() -> controller.login(new LoginRequest("ana@scoala.ro", "gresit"), new MockHttpServletResponse()))
+        assertThatThrownBy(() -> controller.login(new LoginRequest("ana@scoala.ro", "gresit"), servletRequest, new MockHttpServletResponse()))
                 .isInstanceOf(org.springframework.security.authentication.BadCredentialsException.class);
 
-        verify(loginLimiter).recordFailure("ana@scoala.ro");
+        verify(loginLimiter).recordFailure("ana@scoala.ro", servletRequest);
         verify(securityAuditLog).recordForEmail(ro.mathlms.audit.AuditAction.LOGIN_FAILED, "ana@scoala.ro",
                 "Date de conectare respinse");
     }
@@ -234,9 +235,9 @@ class AuthControllerTest {
     @Test
     void aBlockedAccountIsRefusedBeforeThePasswordIsEvenChecked() {
         org.mockito.Mockito.doThrow(new LoginRateLimitExceededException(600))
-                .when(loginLimiter).requireNotBlocked("ana@scoala.ro");
+                .when(loginLimiter).requireNotBlocked("ana@scoala.ro", servletRequest);
 
-        assertThatThrownBy(() -> controller.login(new LoginRequest("ana@scoala.ro", "parola123"), new MockHttpServletResponse()))
+        assertThatThrownBy(() -> controller.login(new LoginRequest("ana@scoala.ro", "parola123"), servletRequest, new MockHttpServletResponse()))
                 .isInstanceOf(LoginRateLimitExceededException.class);
 
         verify(loginService, never()).authenticate(anyString(), anyString());

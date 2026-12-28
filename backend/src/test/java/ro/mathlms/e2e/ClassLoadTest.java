@@ -187,10 +187,7 @@ class ClassLoadTest {
         nobodyWaitedLong(MAX_MS, "intrarea cu codul", "intrebarea ajunge la elev", "starea pe telefon", "raspunsul live");
     }
 
-    /**
-     * Not a pass mark but a measurement: at school everybody shares one address, and the sign-in limit counts per
-     * address. A refusal must say when to come back; how many are refused is printed (docs/testing/load.md).
-     */
+    /** At school everybody shares one address, and some limits count per address: the whole class must fit in them. */
     @Test
     @Order(3)
     void theClassSignsInFromTheSchoolsOneAddress() {
@@ -200,19 +197,15 @@ class ClassLoadTest {
             HttpResponse<String> answer = new ApiSeeder(E2eBase.API_URL, school).raw("POST", "/api/auth/login",
                     "application/json", bytes(Map.of("email", email(i), "password", E2eBase.PASSWORD)));
             statuses.add(answer.statusCode());
-            if (answer.statusCode() != 200) {
-                assertThat(answer.statusCode()).as(answer.body()).isEqualTo(429);
-                assertThat(answer.headers().firstValue("Retry-After")).isPresent();
-            }
         });
         // The access cookie lasts 15 minutes: a class that came in together renews it together too
         Queue<Integer> renewals = new ConcurrentLinkedQueue<>();
         together("reinnoire de la scoala", i -> renewals.add(students.get(i)
                 .raw("POST", "/api/auth/refresh", "application/json", new byte[0], "X-Forwarded-For", school).statusCode()));
         LINES.add("de la aceeasi adresa: conectati " + count(statuses, 200) + " din " + STUDENTS
-                + ", sesiuni reinnoite " + count(renewals, 200) + " din " + STUDENTS + " (restul: \"prea multe cereri\")");
-        assertThat(count(statuses, 200)).isPositive();
-        assertThat(renewals).allMatch(status -> status == 200 || status == 429);
+                + ", sesiuni reinnoite " + count(renewals, 200) + " din " + STUDENTS);
+        assertThat(statuses).hasSize(STUDENTS).containsOnly(200);
+        assertThat(renewals).hasSize(STUDENTS).containsOnly(200);
     }
 
     // --- the class ---

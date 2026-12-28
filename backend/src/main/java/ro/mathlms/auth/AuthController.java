@@ -107,15 +107,15 @@ public class AuthController {
     /** Authenticates a local account and issues the JWT cookie. */
     @PostMapping("/login")
     public ResponseEntity<UserDto> login(@Valid @RequestBody LoginRequest request,
-                                         HttpServletResponse response) {
+                                         HttpServletRequest http, HttpServletResponse response) {
         // Before the password is looked at: fail-closed (503) when Redis is down, 429 after too many wrong passwords.
-        loginAccountRateLimiter.requireNotBlocked(request.email());
+        loginAccountRateLimiter.requireNotBlocked(request.email(), http);
 
         User user;
         try {
             user = loginService.authenticate(request.email(), request.password());
         } catch (BadCredentialsException e) {
-            loginAccountRateLimiter.recordFailure(request.email());
+            loginAccountRateLimiter.recordFailure(request.email(), http);
             securityAuditLog.recordForEmail(AuditAction.LOGIN_FAILED, request.email(), "Date de conectare respinse");
             throw e;
         } catch (AccountNotActiveException e) {

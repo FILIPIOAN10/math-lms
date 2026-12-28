@@ -53,7 +53,7 @@ public class ApiExceptionHandler {
     public ResponseEntity<String> handleLoginRateLimited(LoginRateLimitExceededException ex) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header("Retry-After", String.valueOf(ex.retryAfterSeconds()))
-                .body("Prea multe încercări pentru acest cont. Încearcă din nou puțin mai târziu.");
+                .body("Prea multe parole greșite. Încearcă din nou puțin mai târziu.");
     }
 
     @ExceptionHandler(LoginRateLimitUnavailableException.class)

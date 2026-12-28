@@ -1,6 +1,6 @@
 package ro.mathlms.auth;
 
-/** The account-wide login bucket is full; the email itself is never included in the response or logs. */
+/** Too many wrong passwords for the account or from the address; neither is ever included in the response or logs. */
 public class LoginRateLimitExceededException extends RuntimeException {
     private final long retryAfterSeconds;
 

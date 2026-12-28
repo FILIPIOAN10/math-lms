@@ -3,6 +3,8 @@ package ro.mathlms.auth;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
+import ro.mathlms.common.ClientIp;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
@@ -27,6 +29,7 @@ class LoginAccountRateLimiterTest {
     private final Map<String, String> store = new HashMap<>();
     private StringRedisTemplate redis;
     private LoginAccountRateLimiter limiter;
+    private final MockHttpServletRequest school = from("10.0.0.1");
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -44,19 +47,19 @@ class LoginAccountRateLimiterTest {
         when(redis.getExpire(anyString())).thenReturn(600L);
         limiter = new LoginAccountRateLimiter(redis, new SimpleMeterRegistry(),
                 SecretKeys.derivedFrom(new AuthProperties(List.of(), List.of(),
-                        "jwt-secret-at-least-32-characters-long!!", 15)), true);
+                        "jwt-secret-at-least-32-characters-long!!", 15)), new ClientIp(false), true);
     }
 
     @Test
     void tenWrongPasswordsBlockTheAccountForTheWindow() {
         for (int i = 0; i < LoginAccountRateLimiter.MAX_FAILURES - 1; i++) {
-            limiter.recordFailure(EMAIL);
+            limiter.recordFailure(EMAIL, school);
         }
-        assertThatCode(() -> limiter.requireNotBlocked(EMAIL)).doesNotThrowAnyException();
+        assertThatCode(() -> limiter.requireNotBlocked(EMAIL, school)).doesNotThrowAnyException();
 
-        limiter.recordFailure(EMAIL);
+        limiter.recordFailure(EMAIL, school);
 
-        assertThatThrownBy(() -> limiter.requireNotBlocked(EMAIL))
+        assertThatThrownBy(() -> limiter.requireNotBlocked(EMAIL, school))
                 .isInstanceOf(LoginRateLimitExceededException.class)
                 .satisfies(e -> assertThat(((LoginRateLimitExceededException) e).retryAfterSeconds()).isEqualTo(600));
     }
@@ -64,7 +67,7 @@ class LoginAccountRateLimiterTest {
     @Test
     void merelyAskingNeverBlocksSoNobodyCanLockAnAccountByKnockingOnly() {
         for (int i = 0; i < 50; i++) {
-            limiter.requireNotBlocked(EMAIL);
+            limiter.requireNotBlocked(EMAIL, school);
         }
         assertThat(store).isEmpty();
     }
@@ -72,12 +75,12 @@ class LoginAccountRateLimiterTest {
     @Test
     void aRightPasswordStartsTheAccountClean() {
         for (int i = 0; i < LoginAccountRateLimiter.MAX_FAILURES - 1; i++) {
-            limiter.recordFailure(EMAIL);
+            limiter.recordFailure(EMAIL, school);
         }
         limiter.recordSuccess(EMAIL);
-        limiter.recordFailure(EMAIL);
+        limiter.recordFailure(EMAIL, school);
 
-        assertThatCode(() -> limiter.requireNotBlocked(EMAIL)).doesNotThrowAnyException();
+        assertThatCode(() -> limiter.requireNotBlocked(EMAIL, school)).doesNotThrowAnyException();
     }
 
     @Test
@@ -91,7 +94,37 @@ class LoginAccountRateLimiterTest {
     void withoutRedisTheSignInIsRefusedBeforeThePasswordIsChecked() {
         when(redis.opsForValue()).thenThrow(new RedisConnectionFailureException("down"));
 
-        assertThatThrownBy(() -> limiter.requireNotBlocked(EMAIL)).isInstanceOf(LoginRateLimitUnavailableException.class);
-        assertThatCode(() -> limiter.recordFailure(EMAIL)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> limiter.requireNotBlocked(EMAIL, school)).isInstanceOf(LoginRateLimitUnavailableException.class);
+        assertThatCode(() -> limiter.recordFailure(EMAIL, school)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void wrongPasswordsOnManyAccountsBlockTheirAddressButNoOther() {
+        for (int i = 0; i < LoginAccountRateLimiter.MAX_ADDRESS_FAILURES; i++) {
+            limiter.requireNotBlocked("elev" + i + "@scoala.ro", school);
+            limiter.recordFailure("elev" + i + "@scoala.ro", school);
+        }
+
+        assertThatThrownBy(() -> limiter.requireNotBlocked("altul@scoala.ro", school))
+                .isInstanceOf(LoginRateLimitExceededException.class);
+        assertThatCode(() -> limiter.requireNotBlocked("altul@scoala.ro", from("10.0.0.2"))).doesNotThrowAnyException();
+        assertThat(limiter.addressKey(school)).doesNotContain("10.0.0.1");
+    }
+
+    /** Else a guesser with one account of their own would sign in to it between guesses, and guess for ever. */
+    @Test
+    void aRightPasswordDoesNotCleanTheAddress() {
+        for (int i = 0; i < LoginAccountRateLimiter.MAX_ADDRESS_FAILURES; i++) {
+            limiter.recordFailure("elev" + i + "@scoala.ro", school);
+            limiter.recordSuccess(EMAIL);
+        }
+
+        assertThatThrownBy(() -> limiter.requireNotBlocked(EMAIL, school)).isInstanceOf(LoginRateLimitExceededException.class);
+    }
+
+    private static MockHttpServletRequest from(String address) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr(address);
+        return request;
     }
 }
