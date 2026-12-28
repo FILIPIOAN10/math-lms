@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { reportClientError } from '@/lib/clientErrors'
 import { reloadState } from '@/lib/staleBuild'
 
 interface State {
@@ -19,6 +20,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Eroare de afișare', error, info.componentStack)
+    reportClientError('RENDER', error)
   }
 
   render() {

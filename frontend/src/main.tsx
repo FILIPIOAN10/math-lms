@@ -5,11 +5,14 @@ import './index.css'
 import App from './App.tsx'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { queryClient } from '@/lib/queryClient'
+import { reportUncaughtErrors } from '@/lib/clientErrors'
 import { captureInstallPrompt, registerServiceWorker } from '@/lib/pwa'
 import { reloadOnStaleChunks } from '@/lib/staleBuild'
 import { initTheme } from '@/lib/theme'
 import { initTextSize } from '@/lib/textSize'
 
+// First of all, so an error of the start-up itself is told too.
+reportUncaughtErrors()
 // E11: before React draws anything - the install prompt can fire that early.
 captureInstallPrompt()
 registerServiceWorker()

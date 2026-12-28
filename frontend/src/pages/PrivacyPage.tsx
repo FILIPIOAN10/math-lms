@@ -156,7 +156,7 @@ export function PrivacyPage() {
               'O conectare: cel mult 7 zile, sau o oră în care nu folosești aplicația.',
               'Notificările: 60 de zile după ce le citești, 180 dacă nu le citești.',
               info?.aiQuestions && 'Întrebările la care căsuța „Nu înțeleg…” nu a știut să răspundă: 30 de zile.',
-              'Jurnalele tehnice ale serverului (adresa IP, ora, pagina cerută) se suprascriu pe măsură ce se umplu.',
+              'Jurnalele tehnice ale serverului (adresa IP, ora, pagina cerută, erorile apărute în pagină) se suprascriu pe măsură ce se umplu.',
             ].filter(Boolean)} />
           </Section>
 

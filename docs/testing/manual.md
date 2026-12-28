@@ -1595,3 +1595,17 @@ Aplicația nu cere data nașterii. Pentru pașii cu email, pornește Mailpit (`s
 **Teste automate:** `ConsentPage.test.tsx`, `ParentConsentPage.test.tsx`, `PrivacyPage.test.tsx`, `ChildConsents.test.tsx`,
 `AdminStudentsPage.test.tsx`, `AccountPage.test.tsx`; backend: `ConsentIntegrationTest`, `PrivacyNoticeTest`,
 `OwnershipTest`, `EndpointPermissionsTest`; în browser: `ConsentE2eTest`, `ClassSignUpE2eTest`.
+
+### 89. Erorile din browser ajung la tine — oricare cont
+Când o pagină se strică la cineva, aplicația trimite serverului pagina, rolul și eroarea, fără nume. Pe serverul de producție
+vine și o alertă pe email (`ALERT_EMAIL_TO`, `docs/DEPLOY.md` §5).
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Conectat ca elev, F12 → **Console** → `setTimeout(() => { throw new Error('proba') })` | În **Network**, o cerere `client-errors` cu răspunsul 204 |
+| 2 | Uită-te în consola backend-ului | O linie `Browser error ERROR on /… as STUDENT: Error: proba`, fără numele sau emailul elevului |
+| 3 | Repetă pasul 1 fără să reîncarci pagina | Nicio cerere nouă: aceeași eroare se trimite o singură dată |
+| 4 | Oprește internetul (Network → **Offline**) și apasă ceva | Mesajul obișnuit de conexiune; lipsa internetului nu se raportează |
+
+**Teste automate:** `clientErrors.test.ts`, `ErrorBoundary.test.tsx`; backend: `ClientErrorControllerTest`; în browser:
+`ClientErrorsE2eTest`; alertele: `monitoring/alert-rules.test.yml`.

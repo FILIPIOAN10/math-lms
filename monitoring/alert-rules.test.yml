@@ -1,4 +1,4 @@
-# promtool's tests of the alerts that only production can fire. Run (from the repo root, Git Bash: MSYS_NO_PATHCONV=1):
+# promtool's tests of the alerts for the server's disk, backups, slow pages and errors in browsers. Run (from the repo root, Git Bash: MSYS_NO_PATHCONV=1):
 #   docker run --rm -v "$PWD/monitoring:/m:ro" --entrypoint promtool prom/prometheus:v3.1.0 test rules /m/alert-rules.test.yml
 rule_files:
   - alert-rules.yml
@@ -79,3 +79,33 @@ tests:
         exp_alerts:
           - exp_labels: {severity: warning}
             exp_annotations: {summary: p95 request latency above 500 ms}
+
+  # One page that fell is told at once and passes; two script errors are not worth an email.
+  - interval: 1m
+    input_series:
+      - series: client_errors_total{kind="render"}
+        values: 0+0x9 1+0x40
+      - series: client_errors_total{kind="error"}
+        values: 0+0x9 2+0x40
+    alert_rule_test:
+      - {eval_time: 9m, alertname: PageBrokeInBrowser, exp_alerts: []}
+      - eval_time: 12m
+        alertname: PageBrokeInBrowser
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: 'A page broke for somebody and they saw the error screen (docker logs mathlms-prod-backend-1 | grep "Browser error")'}
+      - {eval_time: 40m, alertname: PageBrokeInBrowser, exp_alerts: []}
+      - {eval_time: 12m, alertname: BrowserErrors, exp_alerts: []}
+  # Ten are.
+  - interval: 1m
+    input_series:
+      - series: client_errors_total{kind="error"}
+        values: 0+0x9 4+0x40
+      - series: client_errors_total{kind="rejection"}
+        values: 0+0x9 6+0x40
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: BrowserErrors
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: 'Several script errors in people''s browsers (docker logs mathlms-prod-backend-1 | grep "Browser error")'}

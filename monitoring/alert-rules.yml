@@ -86,6 +86,23 @@ groups:
         annotations:
           summary: Timed tests past their deadline are not being auto-submitted (AttemptExpiryJob late or stuck)
 
+      # Errors in people's browsers (frontend lib/clientErrors.ts). The page fell for somebody: worth knowing the first time.
+      # The page and the error are in the backend's log, on the lines with "Browser error".
+      - alert: PageBrokeInBrowser
+        expr: sum(increase(client_errors_total{kind="render"}[15m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: A page broke for somebody and they saw the error screen (docker logs mathlms-prod-backend-1 | grep "Browser error")
+
+      # Other script errors: one can come from an odd browser, several mean a fault of ours.
+      - alert: BrowserErrors
+        expr: sum(increase(client_errors_total{kind!="render"}[15m])) > 5
+        labels:
+          severity: warning
+        annotations:
+          summary: Several script errors in people's browsers (docker logs mathlms-prod-backend-1 | grep "Browser error")
+
       # Production only from here: the `node` job is not in prometheus.yml, so none of these fires on a developer's machine.
       - alert: DiskSpaceLow
         expr: node_filesystem_avail_bytes{mountpoint="/textfile"} / node_filesystem_size_bytes{mountpoint="/textfile"} < 0.15

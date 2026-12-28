@@ -129,6 +129,8 @@ public class SecurityConfig {
                         // V127: the privacy page, and a parent's answer from the email (its code is the credential).
                         .requestMatchers(HttpMethod.GET, "/api/public/privacy").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/public/consent/view", "/api/public/consent/answer").permitAll()
+                        // An error in anyone's browser, the sign-in page's too: counted and logged, answers nothing.
+                        .requestMatchers(HttpMethod.POST, "/api/public/client-errors").permitAll()
                         // Staff area: each controller narrows it further (ADMIN-only, or TEACHER limited by TeacherScope).
                         .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "TEACHER")
                         // Feature endpoints (content, quiz — Faza 2+) require an approved account.

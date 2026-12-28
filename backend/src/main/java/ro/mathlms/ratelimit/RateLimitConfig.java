@@ -53,6 +53,9 @@ public class RateLimitConfig {
                 // Guessing a parent's link; roomy, since a parents' meeting answers from one school address.
                 new RateLimitRule("consent-link", "POST", "/api/public/consent/*", 120, Duration.ofMinutes(10),
                         RateLimitKeyType.IP, true),
+                // Errors from browsers: a page sends 5 at most (lib/clientErrors.ts), and this bounds the log and the alert.
+                new RateLimitRule("client-errors", "POST", "/api/public/client-errors", 30, Duration.ofMinutes(10),
+                        RateLimitKeyType.USER, true),
                 new RateLimitRule("gdpr-erase", "POST", "/api/users/gdpr/erase", 3, Duration.ofHours(1), RateLimitKeyType.USER),
                 // Each one builds a whole account into a ZIP (or emails a link): bounded per person.
                 new RateLimitRule("gdpr-export", "POST", "/api/users/gdpr/export", 5, Duration.ofHours(1), RateLimitKeyType.USER),

@@ -163,6 +163,10 @@ primește nimeni. După o schimbare: `$COMPOSE --profile monitoring up -d alertm
 ```bash
 docker exec mathlms-prod-alertmanager-1 amtool --alertmanager.url=http://localhost:9093 alert add alertname=TestAlerta severity=warning --annotation=summary=proba
 ```
+**„PageBrokeInBrowser” / „BrowserErrors”:** unei persoane i s-a stricat pagina. Ce și unde (pagina, rolul, eroarea, fără nume):
+```bash
+docker logs mathlms-prod-backend-1 2>&1 | grep "Browser error" | tail -20
+```
 Alertele rulează pe același server: dacă pică serverul cu totul, nu trimite nimeni nimic. Pentru asta folosește o verificare din afară.
 
 ## 6. Lista de verificare la producție (Pasul 6.8)

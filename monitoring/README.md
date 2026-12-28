@@ -21,7 +21,10 @@ Standard (no code): HTTP rate/latency/errors, JVM, Hikari pool, CPU. Custom: `se
 
 ## Alerts
 BackendDown · HighErrorRate · HighLatencyP95 · DatabaseConnectionPoolHigh · JVMHeapUsageHigh ·
-FailedLoginBruteForce · RateLimitSpike · OutboxDeadLetters · OutboxBacklog · TimedAttemptsNotAutoSubmitted
+FailedLoginBruteForce · RateLimitSpike · OutboxDeadLetters · OutboxBacklog · TimedAttemptsNotAutoSubmitted · PageBrokeInBrowser · BrowserErrors
+
+The last two count errors in people's browsers (`client_errors_total`). What broke, on which page and for which role is in the
+backend's log: `docker logs mathlms-prod-backend-1 2>&1 | grep "Browser error"`. No names, emails or codes from links.
 
 Production only (they need `node-exporter`): DiskSpaceLow · BackupTooOld · BackupNeverRan · NodeExporterDown.
 `deploy/backup.sh` writes the time of each good backup in `textfile/backup.prom`.

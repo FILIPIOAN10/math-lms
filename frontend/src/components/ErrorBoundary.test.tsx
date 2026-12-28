@@ -1,7 +1,10 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { reportClientError } from '@/lib/clientErrors'
 import { reloadState } from '@/lib/staleBuild'
+
+vi.mock('@/lib/clientErrors', () => ({ reportClientError: vi.fn() }))
 
 function Boom(): never {
   throw new Error('boom')
@@ -22,6 +25,7 @@ describe('ErrorBoundary', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Ceva n-a mers pe această pagină')
     expect(screen.getByRole('button', { name: 'Reîncarcă' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Acasă' })).toHaveAttribute('href', '/')
+    expect(reportClientError).toHaveBeenCalledWith('RENDER', expect.objectContaining({ message: 'boom' }))
     quiet.mockRestore()
   })
 
