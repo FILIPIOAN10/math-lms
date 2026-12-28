@@ -104,9 +104,9 @@ class GamificationAndGradebookE2eTest extends E2eBase {
         openMyBadges();
         List<WebElement> anaRows = leaderboardRows();
         assertThat(anaRows).hasSize(2);
-        assertThat(anaRows.get(0).getText()).contains("1", first, "(tu)", "4");
+        assertThat(anaRows.get(0).getText()).startsWith("1").contains(first, "(tu)", "4 întrebări");
         assertThat(anaRows.get(0).getAttribute("aria-current")).isEqualTo("true");
-        assertThat(anaRows.get(1).getText()).contains("2", "Elev 2").doesNotContain(second);
+        assertThat(anaRows.get(1).getText()).startsWith("2").contains("Elev 2").doesNotContain(second);
         logout();
 
         // Radu: second, and Ana is not named for him either

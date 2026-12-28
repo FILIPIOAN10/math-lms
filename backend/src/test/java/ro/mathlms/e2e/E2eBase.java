@@ -90,6 +90,9 @@ abstract class E2eBase {
             options.addArguments("--headless=new");
         }
         options.addArguments("--window-size=1280,900");
+        // No fade-ins: Selenium reads an element still at opacity 0 as empty text ("4 întrebări" on the leaderboard).
+        // The app keeps every such animation behind this setting (index.css).
+        options.addArguments("--force-prefers-reduced-motion");
         // The page's console, for PageCrawlE2eTest
         org.openqa.selenium.logging.LoggingPreferences console = new org.openqa.selenium.logging.LoggingPreferences();
         console.enable(org.openqa.selenium.logging.LogType.BROWSER, java.util.logging.Level.ALL);
