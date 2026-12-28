@@ -38,7 +38,7 @@ Frontend: **Vitest + Testing Library** (`npm test`, 356 de teste în 49 de fiși
 **Migrările peste o bază plină**: `FilledDatabaseMigrationTest` pune datele din
 `backend/src/test/resources/migration/filled-v<N>.sql.gz` (ce lasă o rulare E2E completă, doar conturi de test) la
 versiunea N și rulează migrările de după. Pică dacă o migrare nu se potrivește cu datele sau pierde rânduri. O tabelă
-nouă intră în test abia cu un fișier nou; din când în când, după o rulare E2E completă pe stack-ul de producție local:
+nouă intră în test abia cu un fișier nou (aceleași date le folosește `DevResetScriptsTest`, pentru `deploy/dev-*.sql`); din când în când, după o rulare E2E completă pe stack-ul de producție local:
 
 ```bash
 docker compose … exec -T postgres pg_dump -U mathlms -d mathlms --data-only --no-owner \

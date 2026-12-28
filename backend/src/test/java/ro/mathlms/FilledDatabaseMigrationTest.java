@@ -48,21 +48,13 @@ class FilledDatabaseMigrationTest {
 
     @Test
     void theNewMigrationsRunOverRealShapedDataAndLoseNone() throws Exception {
-        Path data;
-        try (var files = Files.list(FOLDER)) {
-            data = files.filter(f -> NAME.matcher(f.getFileName().toString()).matches()).findFirst().orElseThrow();
-        }
-        Matcher version = NAME.matcher(data.getFileName().toString());
-        assertThat(version.matches()).isTrue();
-
-        flyway(version.group(1)).migrate();
-        load(data);
-        Map<String, Long> before = rows();
+        fill(POSTGRES);
+        Map<String, Long> before = rows(POSTGRES.getJdbcUrl());
         assertThat(before.values().stream().filter(n -> n > 0).count()).as("tables with data").isGreaterThan(FILLED);
 
-        flyway("latest").migrate(); // a migration the data does not fit fails here, with the row it stopped at
+        flyway(POSTGRES, "latest").migrate(); // a migration the data does not fit fails here, with the row it stopped at
 
-        Map<String, Long> after = rows();
+        Map<String, Long> after = rows(POSTGRES.getJdbcUrl());
         List<String> lost = new ArrayList<>();
         before.forEach((table, count) -> {
             Long now = after.get(table);
@@ -73,27 +65,39 @@ class FilledDatabaseMigrationTest {
         assertThat(lost).as("rows lost by a migration; if that is meant, say so in MEANT_TO_LOSE_ROWS").isEmpty();
     }
 
-    private static Flyway flyway(String target) {
-        return Flyway.configure().dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+    /** The schema at the data's version, with the data in it. */
+    static void fill(PostgreSQLContainer postgres) throws Exception {
+        Path data;
+        try (var files = Files.list(FOLDER)) {
+            data = files.filter(f -> NAME.matcher(f.getFileName().toString()).matches()).findFirst().orElseThrow();
+        }
+        Matcher version = NAME.matcher(data.getFileName().toString());
+        assertThat(version.matches()).isTrue();
+        flyway(postgres, version.group(1)).migrate();
+        load(postgres, data);
+    }
+
+    static Flyway flyway(PostgreSQLContainer postgres, String target) {
+        return Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration").target(target).load();
     }
 
     /** In place of the rows the migrations themselves put in: the file has those too, as the app left them. */
-    private static void load(Path data) throws SQLException, IOException, InterruptedException {
-        try (Connection connection = connect(); Statement statement = connection.createStatement()) {
-            statement.execute("truncate " + String.join(", ", rows().keySet()) + " restart identity cascade");
+    private static void load(PostgreSQLContainer postgres, Path data) throws SQLException, IOException, InterruptedException {
+        try (Connection connection = connect(postgres.getJdbcUrl()); Statement statement = connection.createStatement()) {
+            statement.execute("truncate " + String.join(", ", rows(postgres.getJdbcUrl()).keySet()) + " restart identity cascade");
         }
-        POSTGRES.copyFileToContainer(MountableFile.forHostPath(data), "/tmp/data.sql.gz");
+        postgres.copyFileToContainer(MountableFile.forHostPath(data), "/tmp/data.sql.gz");
         // replica: the tables come in any order, so the foreign keys are not checked row by row
-        ExecResult loaded = POSTGRES.execInContainer("bash", "-c", "set -o pipefail; (echo 'set session_replication_role = replica;'; "
-                + "gunzip -c /tmp/data.sql.gz) | psql -q -v ON_ERROR_STOP=1 -U " + POSTGRES.getUsername()
-                + " -d " + POSTGRES.getDatabaseName());
+        ExecResult loaded = postgres.execInContainer("bash", "-c", "set -o pipefail; (echo 'set session_replication_role = replica;'; "
+                + "gunzip -c /tmp/data.sql.gz) | psql -q -v ON_ERROR_STOP=1 -U " + postgres.getUsername()
+                + " -d " + postgres.getDatabaseName());
         assertThat(loaded.getExitCode()).as(loaded.getStderr()).isZero();
     }
 
-    private static Map<String, Long> rows() throws SQLException {
+    static Map<String, Long> rows(String jdbcUrl) throws SQLException {
         Map<String, Long> rows = new TreeMap<>();
-        try (Connection connection = connect(); Statement statement = connection.createStatement()) {
+        try (Connection connection = connect(jdbcUrl); Statement statement = connection.createStatement()) {
             List<String> tables = new ArrayList<>();
             try (ResultSet found = statement.executeQuery("select tablename from pg_tables where schemaname = 'public'"
                     + " and tablename <> 'flyway_schema_history'")) {
@@ -111,7 +115,7 @@ class FilledDatabaseMigrationTest {
         return rows;
     }
 
-    private static Connection connect() throws SQLException {
-        return DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+    private static Connection connect(String jdbcUrl) throws SQLException {
+        return DriverManager.getConnection(jdbcUrl, POSTGRES.getUsername(), POSTGRES.getPassword());
     }
 }

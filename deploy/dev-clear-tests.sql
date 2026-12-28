@@ -2,10 +2,11 @@
 -- again from scratch. Unlike dev-reset.sql it deletes NO account and changes no password.
 --
 -- Deletes: quizzes with their questions, variants, hints, requirements a)/b), every attempt and answer (with the
--- points per requirement and the photo pages' rows), daily-review answers, homework, AI imports (from textbook photos),
--- queued emails and the teachers' journal. Ids restart at 1.
+-- points per requirement and the photo pages' rows), daily-review answers, homework, live lessons, paper prints, AI imports
+-- (from textbook photos), what came out of them (mistakes notebook, daily problems, badges, notifications, reports, weekly
+-- digests), queued emails and the teachers' journal. Ids restart at 1.
 -- Keeps: every account and its parent link, classes and who is enrolled, books/chapters/exercises, invite links,
--- the teachers' saved grading comments.
+-- the teachers' saved grading comments, messages, the EN chapters with their lessons, the culegere.
 --
 -- Also clear classes and the content bank (books, chapters, exercises), keeping only the accounts: add  -v clase=1
 --
@@ -18,28 +19,54 @@
 \set ON_ERROR_STOP on
 BEGIN;
 
-TRUNCATE review_answers, response_part_points, response_photos, item_responses, quiz_attempts,
-         quiz_item_hints, quiz_options, quiz_item_parts, quiz_items, assignments, ai_imports, quizzes,
-         outbox_event, admin_audit_log
-         RESTART IDENTITY;
+-- DELETE, not TRUNCATE: TRUNCATE refuses a table that another one references, so its list broke at every new table.
+-- DELETE follows each foreign key's own rule (rows go along, or only lose the link); only what has none is listed first.
+DELETE FROM item_responses;
+DELETE FROM quiz_attempts;
+DELETE FROM review_answers;
+DELETE FROM quiz_item_hints;
+DELETE FROM quiz_options;
+DELETE FROM quiz_items;
+DELETE FROM quizzes;
+DELETE FROM assignments;
+DELETE FROM differentiated_homework;
+DELETE FROM ai_imports;
+DELETE FROM ai_barem_reads;
+-- What the app worked out from those tests, or that links to them (the ids start again at 1: an old link would open
+-- another test)
+DELETE FROM daily_problems;
+DELETE FROM notifications;
+DELETE FROM student_badges;
+DELETE FROM weekly_digests;
+DELETE FROM progress_reports;
+DELETE FROM en_prediction_snapshots;
+DELETE FROM idempotency_keys;
+DELETE FROM outbox_event;
+DELETE FROM admin_audit_log;
 
 \if :{?clase}
--- users point at invite_links and invite_links at school_classes: unhook, then delete, then restart the ids.
-UPDATE users SET invite_link_id = NULL;
-DELETE FROM invite_links;
--- DELETE, not TRUNCATE: the (already empty) quiz tables still reference these, and TRUNCATE refuses that.
 DELETE FROM exercises;
 DELETE FROM chapters;
 DELETE FROM books;
 DELETE FROM enrollments;
-DELETE FROM school_classes;
-ALTER TABLE invite_links ALTER COLUMN id RESTART WITH 1;
-ALTER TABLE exercises ALTER COLUMN id RESTART WITH 1;
-ALTER TABLE chapters ALTER COLUMN id RESTART WITH 1;
-ALTER TABLE books ALTER COLUMN id RESTART WITH 1;
-ALTER TABLE enrollments ALTER COLUMN id RESTART WITH 1;
-ALTER TABLE school_classes ALTER COLUMN id RESTART WITH 1;
+DELETE FROM school_classes; -- with their invite links, announcements and co-teachers
+DELETE FROM invite_links;   -- the ones for teachers and parents, which have no class
 \endif
+
+-- Ids start again at 1 in every table that is now empty.
+DO $$
+DECLARE t text; seq text; empty boolean;
+BEGIN
+  FOR t IN SELECT table_name FROM information_schema.columns
+            WHERE table_schema = 'public' AND column_name = 'id' LOOP
+    seq := pg_get_serial_sequence(quote_ident(t), 'id');
+    CONTINUE WHEN seq IS NULL;
+    EXECUTE format('SELECT NOT EXISTS (SELECT 1 FROM %I)', t) INTO empty;
+    IF empty THEN
+      PERFORM setval(seq, 1, false);
+    END IF;
+  END LOOP;
+END $$;
 
 \echo '--- after clearing:'
 SELECT email, role, status FROM users ORDER BY role, email;
