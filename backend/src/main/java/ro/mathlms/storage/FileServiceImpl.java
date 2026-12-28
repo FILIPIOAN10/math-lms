@@ -30,13 +30,9 @@ public class FileServiceImpl implements FileService {
     public String uploadImage(String path, MultipartFile file) throws IOException {
         String fileName = UUID.randomUUID() + extensionOf(file.getOriginalFilename());
 
-        // mkdirs (not mkdir) so nested paths like "uploads/quiz-photos" are created.
-        File folder = new File(path);
-        if (!folder.exists() && !folder.mkdirs()) {
-            throw new IOException("Could not create storage directory: " + folder.getAbsolutePath());
-        }
-
         Path base = Paths.get(path).toAbsolutePath().normalize();
+        // Not File.mkdirs: it answers "no" to whoever comes second when a class sends its first photos at once.
+        Files.createDirectories(base);
         Path target = base.resolve(fileName).normalize();
         // defense in depth, like loadImage: never outside the folder, and right in it (not a sub-folder)
         if (!target.startsWith(base) || !base.equals(target.getParent())) {

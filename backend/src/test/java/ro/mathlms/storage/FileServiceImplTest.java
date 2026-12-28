@@ -6,6 +6,10 @@ import org.springframework.mock.web.MockMultipartFile;
 
 import java.io.File;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -102,5 +106,27 @@ class FileServiceImplTest {
         assertThatThrownBy(() -> fileService.deleteImage(dir.resolve("quiz-photos").toString(), "../keep.txt"))
                 .isInstanceOf(java.io.IOException.class);
         assertThat(outside).exists();
+    }
+
+    /** On a new server a class sends its first photos at once, and each one finds the folder missing. */
+    @Test
+    void theFirstPhotosSentAtOnceAllFindTheirFolder(@TempDir Path root) throws Exception {
+        try (var threads = Executors.newFixedThreadPool(8)) {
+            for (int round = 0; round < 200; round++) {
+                String folder = root.resolve("uploads" + round).resolve("quiz-photos").toString();
+                var together = new CyclicBarrier(8);
+                var photos = new ArrayList<Future<String>>();
+                for (int i = 0; i < 8; i++) {
+                    photos.add(threads.submit(() -> {
+                        together.await();
+                        return fileService.uploadImage(folder,
+                                new MockMultipartFile("file", "poza.png", "image/png", new byte[]{1}));
+                    }));
+                }
+                for (var photo : photos) {
+                    assertThat(Path.of(folder, photo.get())).exists();
+                }
+            }
+        }
     }
 }
