@@ -238,6 +238,7 @@ services:
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.retention.time=15d'
+      - '--web.external-url=http://localhost:9090'   # the links in the alert emails: they open over the SSH tunnel
     ports:
       - "127.0.0.1:9090:9090"
     depends_on:
@@ -249,10 +250,39 @@ services:
     restart: unless-stopped
     logging: *logging
     mem_limit: ${ALERTMANAGER_MEM_LIMIT:-64m}
+    # Alerts by email, to ALERT_EMAIL_TO through the app's own SMTP account (monitoring/alertmanager-start.sh).
+    entrypoint: ["/bin/sh", "/etc/alertmanager/start.sh"]
+    environment:
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
     volumes:
+      - ./monitoring/alertmanager-start.sh:/etc/alertmanager/start.sh:ro
       - ./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
     ports:
       - "127.0.0.1:9093:9093"
+
+  # Free disk space and the time of the last good backup (deploy/backup.sh writes it in monitoring/textfile). That folder
+  # is on the server's disk, so its free space is the server's: nothing else of the host is mounted here.
+  node-exporter:
+    profiles: ["monitoring"]
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: ${NODE_EXPORTER_MEM_LIMIT:-32m}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command:
+      - '--collector.disable-defaults'
+      - '--collector.filesystem'
+      - '--collector.textfile'
+      - '--collector.textfile.directory=/textfile'
+    volumes:
+      - ./monitoring/textfile:/textfile:ro
 
   grafana:
     profiles: ["monitoring"]

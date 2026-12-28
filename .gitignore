@@ -39,6 +39,9 @@ ROADMAP.md
 # Prometheus scrape token (Phase 6.3)
 monitoring/secrets/*
 !monitoring/secrets/.gitkeep
+# Written on the server by deploy/backup.sh
+monitoring/textfile/*
+!monitoring/textfile/.gitkeep
 
 # Production environment (secrets)
 .env.prod

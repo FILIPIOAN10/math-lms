@@ -30,12 +30,28 @@ if [ "${3:-}" != "--yes" ]; then
   [ "$answer" = "restore" ] || { echo "aborted"; exit 1; }
 fi
 
+# Before anything is stopped or deleted: both files must open with this key and be whole.
+echo "checking the backup files"
+plain "$DB_FILE" | $COMPOSE exec -T postgres sh -c 'pg_restore --list > /dev/null; code=$?; cat > /dev/null; exit $code' \
+  || { echo "cannot read $DB_FILE (wrong key, or a damaged file) - nothing was changed" >&2; exit 1; }
+plain "$UPLOADS_FILE" | tar tz > /dev/null \
+  || { echo "cannot read $UPLOADS_FILE (wrong key, or a damaged file) - nothing was changed" >&2; exit 1; }
+
 echo "stopping the app (database and cache keep running)"
 $COMPOSE stop frontend backend
 
 echo "restoring the database"
-# --clean --if-exists drops what is there first; --no-owner avoids role mismatches between servers.
-$COMPOSE exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < <(plain "$DB_FILE")
+# Emptied first, whole: a backup of an older version does not know the newer tables, and `pg_restore --clean` stops at the
+# first one that points to a table it must replace. The app then brings the old schema up to date at start (Flyway).
+$COMPOSE exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q -v ON_ERROR_STOP=1' <<'SQL'
+SET client_min_messages = warning;
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+ WHERE datname = current_database() AND pid <> pg_backend_pid() \g /dev/null
+DROP SCHEMA public CASCADE;
+CREATE SCHEMA public;
+SQL
+# --no-owner avoids role mismatches between servers.
+$COMPOSE exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error' < <(plain "$DB_FILE")
 
 echo "restoring the photos"
 $COMPOSE run --rm --no-deps -T --entrypoint sh backend -c 'rm -rf /app/uploads/* && tar xzf - -C /app' < <(plain "$UPLOADS_FILE")

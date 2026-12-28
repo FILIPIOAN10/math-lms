@@ -110,6 +110,13 @@ for file in "$DB_FILE" "$UPLOADS_FILE"; do
 done
 echo "[$(date -Is)] copied to s3://$BUCKET/backups/${ENDPOINT:+ at $ENDPOINT}"
 
+# The time of this good backup, for the BackupTooOld alert (node-exporter reads the folder). Never fails the backup.
+STATUS_DIR=monitoring/textfile
+{ mkdir -p "$STATUS_DIR" \
+    && printf 'mathlms_backup_last_success_timestamp_seconds %s\n' "$(date +%s)" > "$STATUS_DIR/backup.tmp" \
+    && chmod 644 "$STATUS_DIR/backup.tmp" && mv "$STATUS_DIR/backup.tmp" "$STATUS_DIR/backup.prom"; } \
+  || echo "[$(date -Is)] WARNING: could not write $STATUS_DIR/backup.prom - the BackupTooOld alert will fire"
+
 find "$BACKUP_DIR" \( -name 'db-*.dump.age' -o -name 'uploads-*.tar.gz.age' \) -mtime +"$KEEP_DAYS" -print -delete
 # Backups made before encryption (plain .dump / .tar.gz) are personal data in clear: say so every day until a human
 # deletes them (never deleted here - they may be the only copy of an older day).

@@ -109,7 +109,7 @@ if [ "$SRC" != "$DEPLOY_PATH" ]; then
   # monitoring/secrets is excluded on purpose: it holds the DEV token; the prod one is written from .env.prod below.
   tar -C "$SRC" --exclude=monitoring/secrets -cf - docker-compose.prod.yml monitoring deploy | tar -C "$DEPLOY_PATH" -xf -
 fi
-mkdir -p "$DEPLOY_PATH/monitoring/secrets"
+mkdir -p "$DEPLOY_PATH/monitoring/secrets" "$DEPLOY_PATH/monitoring/textfile"
 chmod +x "$DEPLOY_PATH"/deploy/*.sh
 
 ENV="$DEPLOY_PATH/.env.prod"
@@ -147,6 +147,9 @@ if [ -n "$DOMAIN" ] && [ "$(get FRONTEND_BASE_URL)" != "https://$DOMAIN" ]; then
   echo "warning: FRONTEND_BASE_URL is $(get FRONTEND_BASE_URL) but DOMAIN is $DOMAIN - links in emails and the Google redirect URI must use the same address"
 fi
 [ "$(get NOTIFY_RESULT_READY)" = "true" ] && [ -z "$(get SMTP_USER)" ] && echo "warning: NOTIFY_RESULT_READY=true but SMTP_USER is empty"
+for key in ALERT_EMAIL_TO SMTP_USER SMTP_PASS; do
+  [ -n "$(get "$key")" ] || echo "WARNING: $key is empty - alerts (site down, disk full, failed backup) will reach nobody"
+done
 
 # Prometheus reads the metrics bearer token from a file (no trailing newline).
 printf '%s' "$(get METRICS_TOKEN)" > "$DEPLOY_PATH/monitoring/secrets/metrics-token"

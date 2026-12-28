@@ -138,7 +138,8 @@ asumabil prin OIDC de repo-ul ăsta). Manual, de pe calculatorul tău:
 `AGE_IDENTITY=math-lms-backup.txt BACKUP_S3_BUCKET=… ./deploy/restore-test.sh`.
 
 **Restaurarea pe server** (înlocuiește baza și pozele curente, cere confirmare, oprește aplicația cât durează): copiezi cheia privată
-pe server doar pentru restaurare și o ștergi după.
+pe server doar pentru restaurare și o ștergi după. Verifică întâi ambele fișiere (cheie greșită sau fișier stricat = nu schimbă nimic).
+Un backup făcut de o versiune mai veche e în regulă: aplicația îi aduce schema la zi la pornire. Invers nu merge.
 ```bash
 AGE_IDENTITY=~/math-lms-backup.txt ./deploy/restore.sh backups/db-AAAALLZZ-HHMMSS.dump.age backups/uploads-AAAALLZZ-HHMMSS.tar.gz.age
 ```
@@ -155,8 +156,14 @@ apoi își activează din nou.
 ## 5. Monitorizare
 
 Profilul `monitoring` pornește Prometheus (`127.0.0.1:9090`), Alertmanager (`127.0.0.1:9093`) și Grafana (`127.0.0.1:3000`) — accesibile
-doar prin tunel SSH: `ssh -L 3000:localhost:3000 server`. Detalii și lista alertelor: `monitoring/README.md`. Pentru alerte pe email,
-completează `monitoring/alertmanager.yml` (exemplu comentat în fișier).
+doar prin tunel SSH: `ssh -L 3000:localhost:3000 server`. Detalii și lista alertelor: `monitoring/README.md`.
+
+**Alertele pe email:** `ALERT_EMAIL_TO=adresa ta` în `.env.prod`; pleacă prin același cont `SMTP_*` ca emailurile aplicației. Gol = nu le
+primește nimeni. După o schimbare: `$COMPOSE --profile monitoring up -d alertmanager`. Probă:
+```bash
+docker exec mathlms-prod-alertmanager-1 amtool --alertmanager.url=http://localhost:9093 alert add alertname=TestAlerta severity=warning --annotation=summary=proba
+```
+Alertele rulează pe același server: dacă pică serverul cu totul, nu trimite nimeni nimic. Pentru asta folosește o verificare din afară.
 
 ## 6. Lista de verificare la producție (Pasul 6.8)
 
@@ -167,6 +174,7 @@ completează `monitoring/alertmanager.yml` (exemplu comentat în fișier).
 - [ ] `SECURITY_LOG_LEVEL=INFO` (implicit); `RATE_LIMIT_ENABLED=true`
 - [ ] SMTP real (`SMTP_*`) înainte de `NOTIFY_RESULT_READY=true` și `NOTIFY_ASSIGNMENT_REMINDER=true`
 - [ ] Expeditorul emailurilor: `MAIL_FROM_NAME` (implicit „Math LMS”) și, cu un email relay (Brevo / Amazon SES), `MAIL_FROM` = adresa no-reply verificată la relay + `SMTP_*` ale relay-ului; fără `MAIL_FROM` emailurile arată adresa din `SMTP_USER`
+- [ ] `ALERT_EMAIL_TO` completat și o alertă de probă primită (§5)
 - [ ] Backup-ul rulează zilnic **și** a fost testată o restaurare
 - [ ] `/actuator/prometheus` NU e accesibil din exterior (`curl https://<domeniu>/actuator/prometheus` → 404)
 - [ ] GitHub: branch protection pe `main` (CI verde obligatoriu), secrete de deploy puse doar pe mediul `production`

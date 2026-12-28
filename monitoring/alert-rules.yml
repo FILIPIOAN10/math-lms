@@ -17,8 +17,9 @@ groups:
         annotations:
           summary: More than 0.05 server errors (5xx) per second
 
+      # Without the live lessons' event streams: one of those requests lasts as long as the lesson.
       - alert: HighLatencyP95
-        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket[5m]))) > 0.5
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{uri!~".*/live/.*/events"}[5m]))) > 0.5
         for: 2m
         labels:
           severity: warning
@@ -84,3 +85,37 @@ groups:
           severity: warning
         annotations:
           summary: Timed tests past their deadline are not being auto-submitted (AttemptExpiryJob late or stuck)
+
+      # Production only from here: the `node` job is not in prometheus.yml, so none of these fires on a developer's machine.
+      - alert: DiskSpaceLow
+        expr: node_filesystem_avail_bytes{mountpoint="/textfile"} / node_filesystem_size_bytes{mountpoint="/textfile"} < 0.15
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: Less than 15% of the server's disk is free (old images, old dumps in pre-update/)
+
+      # The backup runs daily at 03:15. A failed one writes no new time, so this also means "the last one failed".
+      - alert: BackupTooOld
+        expr: time() - mathlms_backup_last_success_timestamp_seconds > 26 * 3600
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: No good backup in the last 26 hours (see /var/log/math-lms-backup.log)
+
+      - alert: BackupNeverRan
+        expr: absent(mathlms_backup_last_success_timestamp_seconds) and on() up{job="node"} == 1
+        for: 1h
+        labels:
+          severity: critical
+        annotations:
+          summary: This server has never made a good backup (run deploy/backup.sh, see /var/log/math-lms-backup.log)
+
+      - alert: NodeExporterDown
+        expr: up{job="node"} == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Disk space and backups are not being watched (node-exporter does not answer)

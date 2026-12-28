@@ -1,0 +1,81 @@
+# promtool's tests of the alerts that only production can fire. Run (from the repo root, Git Bash: MSYS_NO_PATHCONV=1):
+#   docker run --rm -v "$PWD/monitoring:/m:ro" --entrypoint promtool prom/prometheus:v3.1.0 test rules /m/alert-rules.test.yml
+rule_files:
+  - alert-rules.yml
+evaluation_interval: 1m
+
+tests:
+  # A backup made at 0:00 and no other: quiet for a day, an alert after 26 hours.
+  - interval: 1m
+    input_series:
+      - series: mathlms_backup_last_success_timestamp_seconds{job="node"}
+        values: 0+0x2000
+      - series: up{job="node"}
+        values: 1+0x2000
+    alert_rule_test:
+      - {eval_time: 25h, alertname: BackupTooOld, exp_alerts: []}
+      - {eval_time: 25h, alertname: BackupNeverRan, exp_alerts: []}
+      - eval_time: 27h
+        alertname: BackupTooOld
+        exp_alerts:
+          - exp_labels: {job: node, severity: critical}
+            exp_annotations: {summary: No good backup in the last 26 hours (see /var/log/math-lms-backup.log)}
+
+  # A server that never made one.
+  - interval: 1m
+    input_series:
+      - series: up{job="node"}
+        values: 1+0x120
+    alert_rule_test:
+      - {eval_time: 30m, alertname: BackupNeverRan, exp_alerts: []}
+      - eval_time: 90m
+        alertname: BackupNeverRan
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: "This server has never made a good backup (run deploy/backup.sh, see /var/log/math-lms-backup.log)"}
+
+  # A developer's machine has no `node` job: silence.
+  - interval: 1m
+    input_series:
+      - series: up{job="math-lms"}
+        values: 1+0x120
+    alert_rule_test:
+      - {eval_time: 110m, alertname: BackupNeverRan, exp_alerts: []}
+      - {eval_time: 110m, alertname: NodeExporterDown, exp_alerts: []}
+
+  # 20% free, then 10%.
+  - interval: 1m
+    input_series:
+      - series: node_filesystem_avail_bytes{job="node", mountpoint="/textfile"}
+        values: 20+0x30 10+0x60
+      - series: node_filesystem_size_bytes{job="node", mountpoint="/textfile"}
+        values: 100+0x91
+    alert_rule_test:
+      - {eval_time: 25m, alertname: DiskSpaceLow, exp_alerts: []}
+      - eval_time: 60m
+        alertname: DiskSpaceLow
+        exp_alerts:
+          - exp_labels: {job: node, mountpoint: /textfile, severity: critical}
+            exp_annotations: {summary: "Less than 15% of the server's disk is free (old images, old dumps in pre-update/)"}
+
+  # A live lesson's stream closes after 40 minutes: not a slow page. A slow page is.
+  - interval: 1m
+    input_series:
+      - series: http_server_requests_seconds_bucket{uri="/api/live/{id}/events", le="1"}
+        values: 0+0x30
+      - series: http_server_requests_seconds_bucket{uri="/api/live/{id}/events", le="+Inf"}
+        values: 0+30x30
+    alert_rule_test:
+      - {eval_time: 20m, alertname: HighLatencyP95, exp_alerts: []}
+  - interval: 1m
+    input_series:
+      - series: http_server_requests_seconds_bucket{uri="/api/quizzes", le="1"}
+        values: 0+0x30
+      - series: http_server_requests_seconds_bucket{uri="/api/quizzes", le="+Inf"}
+        values: 0+30x30
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HighLatencyP95
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: p95 request latency above 500 ms}
