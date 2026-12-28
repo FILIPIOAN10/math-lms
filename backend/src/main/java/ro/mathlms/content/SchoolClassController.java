@@ -50,6 +50,8 @@ public class SchoolClassController {
             classes = enrollmentService.myClasses(authentication.getName());
         } else if (access.isParent(authentication)) {
             classes = enrollmentService.classesOfMyChildren(authentication.getName());
+        } else if (!access.isStaff(authentication)) {
+            classes = List.of(); // a PRINCIPAL reads their school's classes in numbers, at /api/principal/classes
         } else {
             classes = scope.keepOwnedClasses(service.list(), SchoolClass::getId); // a TEACHER: their own only
         }

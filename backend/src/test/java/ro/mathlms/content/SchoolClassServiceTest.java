@@ -24,7 +24,7 @@ class SchoolClassServiceTest {
     private final SchoolClassRepository repository = mock(SchoolClassRepository.class);
     private final AuditLog auditLog = mock(AuditLog.class);
     private final SchoolClassService service = new SchoolClassService(repository, auditLog, new TeacherScope(null, org.mockito.Mockito.mock(ro.mathlms.audit.SecurityAuditLog.class)),
-            mock(ro.mathlms.user.UserRepository.class), mock(ClassTestRemoval.class));
+            mock(ro.mathlms.user.UserRepository.class), mock(ClassTestRemoval.class), mock(CoTeachersOfOtherSchools.class));
 
     @Test
     void classesAreListedInNaturalOrderSoTenthGradeComesAfterNinth() {

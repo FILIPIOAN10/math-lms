@@ -175,6 +175,29 @@ class GdprErasureServiceTest {
         assertThat(userRepository.findById(id).orElseThrow().getOfficeHoursNote()).isNull();
     }
 
+    /** What other people's bells say about them: the start of their messages, and their name. */
+    @Test
+    void erasingAStudentTakesTheirWordsAndTheirNameOutOfTheOthersBells() {
+        Long id = seedStudentWithData("elev-clopotel@scoala.ro").userId();
+        Long teacher = active("prof-clopotel@scoala.ro", Role.TEACHER).getId();
+        Long conversation = jdbc.queryForObject("insert into conversations (teacher_id, other_id, student_id, last_message_at)"
+                + " values (?, ?, ?, now()) returning id", Long.class, teacher, id, id);
+        String bell = "insert into notifications (user_id, type, title, body, link) values (?, ?, ?, ?, ?)";
+        jdbc.update(bell, teacher, "MESSAGE_RECEIVED", "Mesaj nou de la Elev Pop", "Sunt bolnav", "/mesaje/" + conversation);
+        jdbc.update(bell, teacher, "SUBMISSION_RECEIVED", "Lucrare predată: Elev Pop", "Elev Pop · Teză", "/admin/grading");
+        jdbc.update(bell, teacher, "SUBMISSION_RECEIVED", "Lucrare predată: Elev Popescu", null, "/admin/grading");
+        jdbc.update(bell, teacher, "CONSENT", "x".repeat(191) + " Elev Pop", null, null); // 200: too long with the new name
+
+        service.confirmErasure(tokenService.generate("elev-clopotel@scoala.ro", TokenPurpose.ERASE_ACCOUNT));
+
+        assertThat(jdbc.queryForList("select title || coalesce(' / ' || body, '') from notifications"
+                + " where user_id = ? and type <> 'CONSENT' order by id", String.class, teacher))
+                .containsExactly("Lucrare predată: Utilizator șters / Utilizator șters · Teză",
+                        "Lucrare predată: Elev Popescu"); // another student, whose name only starts the same
+        assertThat(jdbc.queryForObject("select title from notifications where user_id = ? and type = 'CONSENT'",
+                String.class, teacher)).endsWith("x Utilizat").hasSize(200);
+    }
+
     private User active(String email, Role role) {
         User user = User.registerLocal(email, "Nume " + role, "HASH", role);
         user.verifyEmail();

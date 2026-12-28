@@ -11,7 +11,8 @@ import ro.mathlms.teaching.TeacherScope;
  *
  * <p>A STUDENT only reads content of the classes they are enrolled in, a PARENT only the classes one
  * of their linked children is enrolled in; a TEACHER only their own classes (through {@link TeacherScope}); ADMIN is
- * not restricted. Every miss is
+ * not restricted. Anybody else (a PRINCIPAL, who reads only the numbers of {@code /api/principal}) reads nothing here.
+ * Every miss is
  * a {@link ContentNotFoundException} (404, same as a missing id): a guessed id must not confirm that
  * another class's book or exercise exists. Writes are staff-only and check {@link TeacherScope} directly.
  */
@@ -20,6 +21,8 @@ public class ContentAccess {
 
     private static final String STUDENT_AUTHORITY = "ROLE_STUDENT";
     private static final String PARENT_AUTHORITY = "ROLE_PARENT";
+    private static final String TEACHER_AUTHORITY = "ROLE_TEACHER";
+    private static final String ADMIN_AUTHORITY = "ROLE_ADMIN";
 
     private final UserRepository userRepository;
     private final EnrollmentRepository enrollmentRepository;
@@ -47,9 +50,14 @@ public class ContentAccess {
         return hasAuthority(authentication, PARENT_AUTHORITY);
     }
 
-    /** Students and parents are limited to "their" classes; admins see everything. */
+    /** Works with the content: an admin all of it, a teacher what {@link TeacherScope} leaves them. */
+    public boolean isStaff(Authentication authentication) {
+        return hasAuthority(authentication, ADMIN_AUTHORITY) || hasAuthority(authentication, TEACHER_AUTHORITY);
+    }
+
+    /** Everybody but the staff: a new role reads nothing until it is given something. */
     public boolean isRestricted(Authentication authentication) {
-        return isStudent(authentication) || isParent(authentication);
+        return !isStaff(authentication);
     }
 
     private static boolean hasAuthority(Authentication authentication, String wanted) {
@@ -93,14 +101,15 @@ public class ContentAccess {
 
     /**
      * Throws "No {what} with id {id}" — identical to a genuinely missing row — unless the caller may
-     * read the class: a student must attend it, a parent must have a child who does (not once it is in the archive).
+     * read the class: a student must attend it, a parent must have a child who does (not once it is in the archive);
+     * nobody else may.
      */
     private void requireEnrolled(Long classId, Authentication authentication, String what, Long id) {
         User user = userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new ContentNotFoundException(what, id));
         boolean allowed = isStudent(authentication)
                 ? enrollmentRepository.attends(user.getId(), classId)
-                : enrollmentRepository.childAttends(user.getId(), classId);
+                : isParent(authentication) && enrollmentRepository.childAttends(user.getId(), classId);
         if (!allowed) {
             throw new ContentNotFoundException(what, id);
         }

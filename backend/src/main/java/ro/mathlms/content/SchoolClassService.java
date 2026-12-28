@@ -25,9 +25,12 @@ public class SchoolClassService {
     private final TeacherScope scope;
     private final UserRepository userRepository;
     private final ClassTestRemoval classTests;
+    private final CoTeachersOfOtherSchools coTeachers;
 
     public SchoolClassService(SchoolClassRepository repository, AuditLog auditLog, TeacherScope scope,
-                              UserRepository userRepository, ClassTestRemoval classTests) {
+                              UserRepository userRepository, ClassTestRemoval classTests,
+                              CoTeachersOfOtherSchools coTeachers) {
+        this.coTeachers = coTeachers;
         this.classTests = classTests;
         this.repository = repository;
         this.auditLog = auditLog;
@@ -68,7 +71,7 @@ public class SchoolClassService {
 
     /**
      * Hands a class (with its books, homework and invite links) to another teacher — an ADMIN's decision. The new owner
-     * must be an active TEACHER or ADMIN.
+     * must be an active TEACHER or ADMIN. The class goes to their school, without the co-teachers of the old one.
      */
     @Transactional
     public SchoolClass assignTeacher(Long id, Long teacherId) {
@@ -80,7 +83,10 @@ public class SchoolClassService {
         schoolClass.assignTeacher(teacher.getId());
         auditLog.record(AuditEvent.of(AuditAction.CLASS_UPDATED, id, schoolClass.getName())
                 .about(teacher).details("clasa a fost dată altui profesor")); // the name lives on the user row only
-        return repository.save(schoolClass);
+        SchoolClass saved = repository.save(schoolClass);
+        repository.moveToSchoolOf(id, teacher.getId());
+        coTeachers.removeFrom(id);
+        return saved;
     }
 
     @Transactional

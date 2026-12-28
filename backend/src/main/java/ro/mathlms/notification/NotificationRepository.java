@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,6 +29,11 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Modifying
     @Query("delete from Notification n where n.link = :link")
     int deleteByLink(@Param("link") String link);
+
+    /** The same for several. */
+    @Modifying
+    @Query("delete from Notification n where n.link in :links")
+    int deleteByLinkIn(@Param("links") Collection<String> links);
 
     @Modifying
     @Query("update Notification n set n.readAt = :now where n.userId = :userId and n.readAt is null")

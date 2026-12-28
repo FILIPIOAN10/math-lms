@@ -40,6 +40,12 @@ public interface SchoolClassRepository extends JpaRepository<SchoolClass, Long> 
             + " where id = :classId", nativeQuery = true)
     int placeInSchoolOf(@Param("classId") Long classId, @Param("teacherId") Long teacherId);
 
+    /** 7.5: a class handed over goes to its new teacher's school; it stays where it is if they have none (an ADMIN). */
+    @Modifying(flushAutomatically = true)
+    @Query(value = "update school_classes c set school_id = u.school_id from users u"
+            + " where c.id = :classId and u.id = :teacherId and u.school_id is not null", nativeQuery = true)
+    int moveToSchoolOf(@Param("classId") Long classId, @Param("teacherId") Long teacherId);
+
     /** 7.5: a class's co-teachers (not its owner). */
     @Query(value = "select teacher_id from class_teachers where school_class_id = :classId order by teacher_id",
             nativeQuery = true)

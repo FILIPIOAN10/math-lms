@@ -394,6 +394,120 @@ class SchoolAccessIntegrationTest {
     }
 
     @Test
+    void aPrincipalReadsNumbersNotTheClassesTheirBooksOrChapters() throws Exception {
+        for (SchoolClass any : new SchoolClass[]{schoolClass, classB}) {
+            Book book = bookRepository.saveAndFlush(new Book(any, "Culegere " + any.getId() + " " + stamp, null));
+            Chapter chapter = chapterRepository.saveAndFlush(new Chapter(book, "Capitol " + stamp, null));
+            for (String url : new String[]{"/api/classes/" + any.getId(), "/api/classes/" + any.getId() + "/books",
+                    "/api/books/" + book.getId(), "/api/books/" + book.getId() + "/chapters",
+                    "/api/chapters/" + chapter.getId(), "/api/chapters/" + chapter.getId() + "/exercises"}) {
+                mockMvc.perform(get(url).with(as(principalA, "PRINCIPAL"))).andExpect(status().isNotFound());
+            }
+        }
+        mockMvc.perform(get("/api/classes").with(as(principalA, "PRINCIPAL")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void aCoTeacherTakenOutOfTheSchoolLosesItsClasses() throws Exception {
+        mockMvc.perform(delete("/api/admin/schools/" + schoolA + "/members/" + full.getId()).with(admin()).with(csrf()))
+                .andExpect(status().isNoContent());
+
+        assertSeesNothingOfTheClass(full);
+        // the others of the school stay
+        mockMvc.perform(get("/api/classes/" + schoolClass.getId()).with(teacher(grader))).andExpect(status().isOk());
+        mockMvc.perform(get("/api/classes/" + schoolClass.getId()).with(teacher(owner))).andExpect(status().isOk());
+        assertThat(removals(full)).isEqualTo(1);
+    }
+
+    @Test
+    void aCoTeacherWhoMovesToAnotherSchoolLosesTheOldOnesClasses() throws Exception {
+        putInSchool(schoolB, grader);
+
+        assertSeesNothingOfTheClass(grader);
+        assertThat(removals(grader)).isEqualTo(1);
+    }
+
+    @Test
+    void aMemberSetAgainInTheSameSchoolKeepsTheirClasses() throws Exception {
+        putInSchool(schoolA, full);
+
+        mockMvc.perform(get("/api/classes/" + schoolClass.getId()).with(teacher(full))).andExpect(status().isOk());
+        assertThat(removals(full)).isZero();
+    }
+
+    @Test
+    void anOwnerWhoMovesTakesTheClassButNotTheOldSchoolsCoTeachers() throws Exception {
+        putInSchool(schoolB, owner);
+
+        mockMvc.perform(get("/api/classes/" + schoolClass.getId()).with(teacher(owner))).andExpect(status().isOk());
+        assertSeesNothingOfTheClass(full);
+        assertSeesNothingOfTheClass(grader);
+        mockMvc.perform(get("/api/principal/classes/" + schoolClass.getId()).with(as(principalA, "PRINCIPAL")))
+                .andExpect(status().isNotFound());
+    }
+
+    /** A new school is filled one teacher at a time: the colleague not added yet must not lose the class meanwhile. */
+    @Test
+    void aClassJoiningItsFirstSchoolKeepsTheCoTeacherWhoIsAddedAfterTheOwner() throws Exception {
+        jdbc.update("update users set school_id = null where id in (?, ?)", owner.getId(), full.getId());
+        jdbc.update("update school_classes set school_id = null where id = ?", schoolClass.getId());
+
+        putInSchool(schoolA, owner);
+        mockMvc.perform(get("/api/classes/" + schoolClass.getId()).with(teacher(full))).andExpect(status().isOk());
+        putInSchool(schoolA, full);
+
+        mockMvc.perform(get("/api/classes/" + schoolClass.getId()).with(teacher(full))).andExpect(status().isOk());
+        assertThat(removals(full)).isZero();
+    }
+
+    @Test
+    void aClassGivenToAnotherSchoolsTeacherLeavesTheOldSchool() throws Exception {
+        mockMvc.perform(put("/api/admin/classes/" + schoolClass.getId() + "/teacher").with(admin()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"teacherId\":" + stranger.getId() + "}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/classes/" + schoolClass.getId()).with(teacher(stranger))).andExpect(status().isOk());
+        assertSeesNothingOfTheClass(full);
+        mockMvc.perform(get("/api/principal/classes/" + schoolClass.getId()).with(as(principalA, "PRINCIPAL")))
+                .andExpect(status().isNotFound());
+        assertThat(removals(full)).isEqualTo(1);
+    }
+
+    @Test
+    void aClassGivenToAColleagueKeepsItsCoTeachers() throws Exception {
+        mockMvc.perform(put("/api/admin/classes/" + schoolClass.getId() + "/teacher").with(admin()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"teacherId\":" + colleague.getId() + "}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/classes/" + schoolClass.getId()).with(teacher(full))).andExpect(status().isOk());
+        mockMvc.perform(get("/api/principal/classes/" + schoolClass.getId()).with(as(principalA, "PRINCIPAL")))
+                .andExpect(status().isOk());
+    }
+
+    private void putInSchool(long school, User teacher) throws Exception {
+        mockMvc.perform(put("/api/admin/schools/" + school + "/members").with(admin()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + teacher.getEmail() + "\",\"role\":\"TEACHER\"}"))
+                .andExpect(status().isNoContent());
+    }
+
+    private void assertSeesNothingOfTheClass(User teacher) throws Exception {
+        for (String url : new String[]{"/api/classes/" + schoolClass.getId(),
+                "/api/admin/classes/" + schoolClass.getId() + "/grades", "/api/admin/students/" + student.getId(),
+                "/api/admin/quiz/attempts/" + attempt.getId()}) {
+            mockMvc.perform(get(url).with(teacher(teacher))).andExpect(status().isNotFound());
+        }
+        mockMvc.perform(get("/api/admin/quiz/attempts").with(teacher(teacher)))
+                .andExpect(jsonPath("$[*].attemptId", not(hasItem(attempt.getId().intValue()))));
+    }
+
+    private long removals(User teacher) {
+        return jdbc.queryForObject("select count(*) from admin_audit_log where action = 'CLASS_TEACHER_REMOVED'"
+                + " and entity_id = ? and related_user_id = ?", Long.class, schoolClass.getId(), teacher.getId());
+    }
+
+    @Test
     void onlyThePlatformAdminRunsSchools() throws Exception {
         mockMvc.perform(get("/api/admin/schools").with(teacher(owner))).andExpect(status().isForbidden());
         String created = mockMvc.perform(post("/api/admin/schools").with(admin()).with(csrf())

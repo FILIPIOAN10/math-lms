@@ -9,6 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 import ro.mathlms.audit.AuditAction;
 import ro.mathlms.audit.AuditEvent;
 import ro.mathlms.audit.AuditLog;
+import ro.mathlms.content.CoTeachersOfOtherSchools;
 import ro.mathlms.content.ContentNotFoundException;
 import ro.mathlms.content.SchoolClass;
 import ro.mathlms.content.SchoolClassRepository;
@@ -40,9 +41,12 @@ public class SchoolService {
     private final UserRepository userRepository;
     private final TeacherScope scope;
     private final AuditLog auditLog;
+    private final CoTeachersOfOtherSchools coTeachers;
 
     public SchoolService(NamedParameterJdbcTemplate jdbc, SchoolClassRepository classRepository,
-                         UserRepository userRepository, TeacherScope scope, AuditLog auditLog) {
+                         UserRepository userRepository, TeacherScope scope, AuditLog auditLog,
+                         CoTeachersOfOtherSchools coTeachers) {
+        this.coTeachers = coTeachers;
         this.jdbc = jdbc;
         this.classRepository = classRepository;
         this.userRepository = userRepository;
@@ -85,7 +89,8 @@ public class SchoolService {
 
     /**
      * Puts a staff account (a teacher or a principal) in the school as a teacher or a principal. The classes the
-     * account owns move with it. Students, parents and admins are refused: a school is for the staff.
+     * account owns move with it; co-teachers stay with their own school. Students,
+     * parents and admins are refused: a school is for the staff.
      */
     @Transactional
     public void setMember(Long schoolId, String email, Role role) {
@@ -104,10 +109,12 @@ public class SchoolService {
                 .addValue("role", role.name());
         jdbc.update("update users set school_id = :school, role = :role where id = :id", params);
         jdbc.update("update school_classes set school_id = :school where teacher_id = :id", params);
+        coTeachers.removeAfterMoving(user.getId());
         auditLog.record(AuditEvent.of(AuditAction.SCHOOL_MEMBER_SET, schoolId, schoolName).with(user)
                 .details(role == Role.PRINCIPAL ? "director" : "profesor"));
     }
 
+    /** The classes they own stay theirs until an admin hands them over; the ones they only help with do not. */
     @Transactional
     public void removeMember(Long schoolId, Long userId) {
         requireSchool(schoolId);
@@ -116,6 +123,7 @@ public class SchoolService {
         if (changed == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Contul nu e în această școală.");
         }
+        coTeachers.removeAfterMoving(userId);
     }
 
     // --- a class's teachers ---

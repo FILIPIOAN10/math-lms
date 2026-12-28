@@ -1,4 +1,83 @@
-# Security Audit — math-lms (2026-09-03)
+# Security audit: math-lms (2026-12-28)
+
+**Scope:** what was added since the first audit (2026-09-03, further down) and holds personal data: schools, principals
+and co-teachers, the parent's agreement, export and erasure, files in external storage, messages, reports, live sessions
+and the AI assistant. The question asked everywhere: *who can see whose data?* Commit `b67ae11e`.
+
+**Tools:** gitleaks 8.24.3 over the whole history, Trivy 0.70.0 on the dependency files and Dockerfiles, `npm audit`,
+then a manual review. Every suspicion was tried with real requests on a throwaway PostgreSQL; what could not be shown is
+not in the list.
+
+## Summary
+
+**0 critical, 0 high, 3 medium (all fixed), 1 low (fixed).** The checks on classes, students, papers, homework, reports,
+messages and live sessions hold: a foreign id gives the same 404 as a missing one. The three mediums share one cause: a
+rule was right when it was written, and a later change (a school, a role, a bell) went around it. Open points and limits
+accepted on purpose are not listed here, because this repository is public.
+
+## Findings
+
+### [MEDIUM, fixed] M1. A co-teacher kept a class after leaving its school (A01)
+- **Where:** `school/SchoolService.java` (`setMember`, `removeMember`), `content/SchoolClassService.java` (`assignTeacher`).
+- **Issue:** a co-teacher had to be of the class's school only when added. Nothing looked again when the teacher was
+  taken out of the school, moved to another one, or when the class was handed to a teacher of another school. A class
+  handed over also stayed in the numbers of the old principal.
+- **Impact:** a teacher who had left went on reading the students, the papers and the grades (with the full right, also
+  changing them).
+- **Evidence:** after `DELETE /api/admin/schools/{id}/members/{userId}` the class, the student's page, the paper and the
+  gradebook still answered 200 to that teacher.
+- **Fix:** `content/CoTeachersOfOtherSchools` takes them out in the same transaction and writes it in the journal; a class
+  handed over moves to its new teacher's school. Tests: `SchoolAccessIntegrationTest`.
+
+### [MEDIUM, fixed] M2. A principal read the classes and books of every school (A01)
+- **Where:** `content/ContentAccess.java`, `GET /api/classes`.
+- **Issue:** only students and parents were limited, and teachers through `TeacherScope`. The PRINCIPAL role came later
+  and fell through as if it were an admin.
+- **Impact:** class names, books, chapters and exercises of other schools. No student names and no grades.
+- **Evidence:** `GET /api/classes/{id}/books` of another school answered 200, while `/api/principal/classes/{id}` gave 404.
+- **Fix:** the rule is turned around: whoever is not staff, a student of the class or the parent of one reads nothing, so
+  a role added later starts with nothing. Tests: `ContentAccessTest`, `SchoolAccessIntegrationTest`.
+
+### [MEDIUM, fixed] M3. An erased account stayed in other people's bells (GDPR Art. 17)
+- **Where:** `messaging/MessagingPersonalData.java`, `notification/NotificationPersonalData.java`.
+- **Issue:** the erasure deleted the conversations and the person's own notifications, not the ones about them.
+- **Impact:** the teacher's bell kept the name and the start of the message (up to 60 days once read, 180 if not).
+- **Evidence:** after the erasure the bell still read "Mesaj nou de la …" with the text of the message under it.
+- **Fix:** the entries of the deleted conversations go too; in the others the name becomes "Utilizator șters". Test:
+  `GdprErasureServiceTest`.
+
+### [LOW, fixed] L1. `opentelemetry-api` 1.45.1 in the assistant (A06)
+- CVE-2026-126360, slow regular expression. Updated to 1.46.2 in `tutor/uv.lock`.
+
+## Checked and ruled out
+
+- **Teacher and class ids:** every `/api/admin/**` address a teacher reaches checks `TeacherScope`, in the controller or
+  in the service (AI imports and barem reads by their own `teacher_id`). A student id sent beside a class id is checked
+  against the class (reports, homework for some students, exceptions, scanned papers).
+- **A test without a class** would reach the students of every school: only an admin may make one.
+- **Parents:** every `/api/parent/children/{id}/**` checks the link; a paper must also be that child's.
+- **The parent's agreement:** the link code is 160 random bits, sent in the body of a POST, limited per address, and stops
+  working when the address changes. Without the agreement an account opens only its own agreement page, and its calendar
+  link stops. The AI calls that carry a student's own words or photos check the separate agreement.
+- **Export and erasure:** single-use links; the erasure steps were compared with every table that points to an account.
+- **External storage:** the bucket is private and every file goes through the application's checks; a stored name can
+  only be one the application made; only pictures are served as pictures.
+- **The assistant service:** no public port, a token compared in constant time, no answer without one, parameterised SQL,
+  sizes limited, formulas read without running code. It receives the question, never who asked.
+- **SQL and HTML:** no query is built from what a user types; no `dangerouslySetInnerHTML`, no token in `localStorage`.
+- **The visitor's address** used by the limits cannot be chosen by the visitor: nginx sets it, and believes only a proxy
+  on a private network.
+- **gitleaks:** one match in 779 commits, an invented code in a test ("this invite does not exist").
+- **CVE-2026-142242 (`jjwt-impl` 0.13.0, high, no fix yet):** a compressed token that expands in memory. Tried on this
+  version: a forged one is refused on its signature first (3 MB used); only a token signed with our key is expanded.
+- **`orjson` 3.13.0 (1 critical, 2 high, 1 medium, no fix yet):** comes with `langsmith` and `langgraph-sdk`; the assistant's code never
+  calls it and tracing is off. **`pillow`** (CVE-2026-137940): in `ImageMath`, not used.
+
+These libraries have no fixed version, so CI does not stop on them; look again when one appears.
+
+---
+
+# First audit (2026-09-03)
 
 **Scope:** whole repo at commit `acc6661` — Spring Boot backend (`ro.mathlms.*`) + React/Vite
 frontend. Defensive review.
@@ -66,11 +145,11 @@ _Fix: `org.springframework.security` log level defaults to INFO via `SECURITY_LO
 
 ## Not findings (checked, ruled out)
 
-- **SQL/JPQL injection** — no `nativeQuery`, no string-built queries; all Spring Data derived or
+- **SQL/JPQL injection** (true then; native queries came later, checked again above) — no `nativeQuery`, no string-built queries; all Spring Data derived or
   `:param` `@Query`. No `Runtime.exec`/`ProcessBuilder`.
 - **IDOR (quiz)** — student attempt endpoints enforce `attempt.student.email == caller`
   (`requireOwnedInProgress`); item∈quiz and option∈item validated. Teacher/admin endpoints are ADMIN-only.
-- **IDOR (content)** — Book/Chapter/Exercise/Class/Enrollment reads are shared curriculum (STATUS_ACTIVE),
+- **IDOR (content)** (true then; since the classes have owners, reads are limited per class) — Book/Chapter/Exercise/Class/Enrollment reads are shared curriculum (STATUS_ACTIVE),
   writes are ADMIN under `/api/admin/**`; nothing is per-user owned.
 - **Privilege escalation / mass assignment** — registration role comes from a signed invite token, never
   the request body; user role changes are ADMIN-only.
@@ -92,11 +171,10 @@ _Fix: `org.springframework.security` log level defaults to INFO via `SECURITY_LO
 - ~~No refresh-token rotation / server-side revocation~~ — **DONE (`cab1083`)**: Redis refresh-token
   rotation + device sessions; logout and GDPR erasure revoke sessions. (Access JWT itself is still
   valid until its ≤60min expiry — inherent to stateless JWT.)
-- No login lockout / rate limiting on auth endpoints (brute-force). Consider adding
-  (`spring-redis-rate-limiting`).
+- ~~No login lockout / rate limiting on auth endpoints~~: **done**. Limits per address on every sign-in address
+  (`ratelimit/RateLimitConfig`), and wrong passwords counted per account and per address
+  (`auth/LoginAccountRateLimiter`).
 
-## Recommended: wire scanners into CI
+## Scanners in CI
 
-Since `gitleaks`/`trivy`/`dependency-check` aren't available locally, add them to CI (the
-`github-actions-fullstack-cicd` skill ships gitleaks + Trivy fs + dependency-review + CodeQL jobs) so
-every PR is scanned for secrets and CVEs automatically.
+Done: every push runs gitleaks, Trivy and CodeQL; a pull request also gets a dependency review.

@@ -118,6 +118,17 @@ class ContentAccessTest {
         assertThat(access.isRestricted(as("prof@scoala.ro", "ROLE_ADMIN"))).isFalse();
     }
 
+    /** A principal has the numbers of their school (/api/principal), not the content; so has any role added later. */
+    @Test
+    void aRoleThatIsNeitherStaffNorStudentNorParentReadsNothing() {
+        Authentication principal = as("ana@scoala.ro", "ROLE_PRINCIPAL");
+        anaIsEnrolledIn(5L, true); // even with rows that would let a student or a parent in
+        when(enrollmentRepository.childAttends(7L, 5L)).thenReturn(true);
+
+        assertThat(access.isRestricted(principal)).isTrue();
+        assertThatThrownBy(() -> access.checkClass(5L, principal)).isInstanceOf(ContentNotFoundException.class);
+    }
+
     @Test
     void aStudentWithoutAnAccountRowGetsNothing() {
         when(userRepository.findByEmail("ana@scoala.ro")).thenReturn(Optional.empty());

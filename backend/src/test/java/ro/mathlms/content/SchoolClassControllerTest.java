@@ -26,6 +26,7 @@ class SchoolClassControllerTest {
 
     @Test
     void listMapsToDtos() {
+        when(access.isStaff(auth)).thenReturn(true);
         when(service.list()).thenReturn(List.of(new SchoolClass("Clasa a 9-a", "Algebră")));
 
         List<SchoolClassDto> result = controller.list(auth);
