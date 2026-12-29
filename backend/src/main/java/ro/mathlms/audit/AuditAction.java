@@ -137,6 +137,8 @@ public enum AuditAction {
     CONSENT_REQUESTED(AuditCategory.PEOPLE),
     CONSENT_GIVEN(AuditCategory.PEOPLE),
     CONSENT_REFUSED(AuditCategory.PEOPLE),
+    /** A teacher confirmed who had given it: a parent, or a student who is 16. */
+    CONSENT_CONFIRMED(AuditCategory.PEOPLE),
     /** The student took it back, or the teacher has them asked from the start. */
     CONSENT_WITHDRAWN(AuditCategory.PEOPLE),
     /** The separate agreement for the AI functions, changed by the student. */

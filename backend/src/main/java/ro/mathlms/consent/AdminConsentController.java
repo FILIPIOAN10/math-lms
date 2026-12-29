@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import ro.mathlms.consent.ConsentDtos.AskParentRequest;
+import ro.mathlms.consent.ConsentDtos.ConfirmConsentsRequest;
 import ro.mathlms.consent.ConsentDtos.PaperConsentRequest;
 import ro.mathlms.consent.ConsentDtos.StudentConsentDto;
 import ro.mathlms.teaching.TeacherScope;
@@ -40,6 +41,14 @@ public class AdminConsentController {
     public ResponseEntity<Void> recordPaper(@Valid @RequestBody PaperConsentRequest request) {
         request.studentIds().forEach(scope::requireStudent);
         service.recordPaper(Set.copyOf(request.studentIds()), request.ai(), scope.currentUserId());
+        return ResponseEntity.noContent().build();
+    }
+
+    /** The answers waiting for a teacher: who gave them is who should have. */
+    @PostMapping("/confirm")
+    public ResponseEntity<Void> confirm(@Valid @RequestBody ConfirmConsentsRequest request) {
+        request.answers().forEach(answer -> scope.requireStudent(answer.studentId()));
+        service.confirm(request.answers());
         return ResponseEntity.noContent().build();
     }
 

@@ -380,6 +380,10 @@ notează ce versiune a fost citită.
 (art. 8): sub 16 ani răspunde un părinte, de la 16 elevul. Până la acord elevul vede doar pagina `/acord` și nu primește
 emailuri sau notificări. **Și elevii care au deja cont** sunt întrebați la prima intrare după actualizare. Ca să nu se
 oprească lecția, strânge înainte acordurile pe hârtie și notează-le din Elevi și părinți → **Acordul părinților**.
+Aplicația nu poate afla singură cine a răspuns, așa că profesorul confirmă înainte ca un cont să se deschidă: când elevul
+spune că are 16 ani și când răspunsul vine de la o adresă scrisă de elev (Elevi și părinți → **De confirmat**). Nu mai e
+nevoie de confirmare când răspunde părintele legat de elev, când adresa a scris-o profesorul sau când acordul e pe hârtie.
+Linkul din **Invită părintele** trimite-l direct părintelui: cine îl folosește devine părintele legat de elev.
 Elevul poate retrage oricând acordul. Dacă îl dăduse un părinte, tot un părinte (sau profesorul) îi deschide din nou contul.
 Cu `CONSENT_REQUIRED=false` nu mai e întrebat nimeni (de exemplu dacă școala ține acordurile sau are alt temei legal); atunci
 schimbă și textul paginii, care spune că acordul se cere.

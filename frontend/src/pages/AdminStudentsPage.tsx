@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { MissingConsentsCard, StudentConsentDialog } from '@/components/consent/StudentConsents'
+import { ConsentsToConfirmCard, MissingConsentsCard, StudentConsentDialog } from '@/components/consent/StudentConsents'
 import { CopyLinkField } from '@/components/CopyLinkField'
 import { FilterBar, FilterSelect, NoMatches } from '@/components/FilterBar'
 import { HelpTip } from '@/components/HelpTip'
@@ -254,7 +254,10 @@ export function AdminStudentsPage() {
         />
         {isAdmin && <PendingAccountsCard onApproved={() => void loadPeople()} />}
         {!loading && !error && (
-          <MissingConsentsCard students={students} classesOf={(id) => rows[id]?.classes ?? []} onOpen={setConsentOf} />
+          <>
+            <ConsentsToConfirmCard students={students} classesOf={(id) => rows[id]?.classes ?? []} onOpen={setConsentOf} />
+            <MissingConsentsCard students={students} classesOf={(id) => rows[id]?.classes ?? []} onOpen={setConsentOf} />
+          </>
         )}
         <Card>
           <CardHeader>

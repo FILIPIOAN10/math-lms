@@ -87,10 +87,17 @@ class EmailServiceTest {
 
     @Test
     void theConsentConfirmationSaysHowToTakeItBack() {
-        service.sendConsentConfirmation("mama@mail.ro", "Ana Pop", "COD9");
+        service.sendConsentConfirmation("mama@mail.ro", "Ana Pop", "COD9", false);
 
         assertThat(captureSentMessage().getText()).contains(FRONTEND + "/acord-parinte#COD9",
-                FRONTEND + "/confidentialitate", "Dacă nu ai răspuns tu");
+                FRONTEND + "/confidentialitate", "Dacă nu ai răspuns tu").doesNotContain("profesorul");
+    }
+
+    @Test
+    void theConsentConfirmationSaysWhenTheTeacherStillHasToConfirm() {
+        service.sendConsentConfirmation("mama@mail.ro", "Ana Pop", "COD9", true);
+
+        assertThat(captureSentMessage().getText()).contains("Contul se deschide după ce profesorul confirmă că ai răspuns tu.");
     }
 
     @Test

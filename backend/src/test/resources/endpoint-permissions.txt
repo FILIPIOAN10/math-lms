@@ -81,6 +81,7 @@
 /api/admin/comment-snippets/{id} DELETE | TEACHER ADMIN
 /api/admin/comment-snippets/{id}/use POST | TEACHER ADMIN
 /api/admin/consents GET | TEACHER ADMIN
+/api/admin/consents/confirm POST | TEACHER ADMIN
 /api/admin/consents/paper POST | TEACHER ADMIN
 /api/admin/consents/{studentId}/ask-again POST | TEACHER ADMIN
 /api/admin/consents/{studentId}/request POST | TEACHER ADMIN

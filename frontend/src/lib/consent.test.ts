@@ -48,6 +48,11 @@ describe('the words of the agreement', () => {
     expect(consentStatus(consent())).toBe('Elevul nu a răspuns încă')
     expect(consentStatus(consent({ state: 'WAITING', parentEmail: 'mama@x.ro', sentAt: '2026-12-20T10:00:00Z' })))
       .toMatch(/Cerere trimisă la mama@x\.ro, pe 20 dec/)
+    expect(consentStatus(consent({ state: 'TO_CONFIRM', answeredBy: 'STUDENT', answeredAt: '2026-12-21T10:00:00Z' })))
+      .toMatch(/^Spune că are 16 ani împliniți, pe 21 dec/)
+    expect(consentStatus(consent({
+      state: 'TO_CONFIRM', answeredBy: 'PARENT_EMAIL', parentName: 'Maria Pop', parentEmail: 'mama@x.ro', answeredAt: '2026-12-21T10:00:00Z',
+    }))).toMatch(/^Maria Pop a răspuns de la mama@x\.ro, pe 21 dec/)
     expect(consentStatus(consent({ state: 'REFUSED' }))).toBe('Părintele nu e de acord')
     expect(consentStatus(consent({ state: 'REFUSED', erasureRequested: true }))).toContain('cere ștergerea datelor')
     expect(consentStatus(consent({ state: 'WITHDRAWN', answeredBy: 'PARENT_EMAIL', answeredAt: '2026-12-21T10:00:00Z' })))

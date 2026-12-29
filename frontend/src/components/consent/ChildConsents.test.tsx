@@ -22,6 +22,16 @@ describe('a parent’s agreement from their own account', () => {
   })
   afterEach(() => vi.resetAllMocks())
 
+  it('a child whose answer waits for the teacher: the linked parent may answer instead', async () => {
+    api.listChildConsents.mockResolvedValue([child({ state: 'TO_CONFIRM', answeredBy: 'STUDENT', answeredAt: '2026-12-22T10:00:00Z' })])
+    renderWithQuery(<MemoryRouter><ChildConsentCards /></MemoryRouter>)
+    const card = await screen.findByTestId('child-consent')
+    expect(card).toHaveTextContent('așteaptă confirmarea profesorului')
+    expect(card).toHaveTextContent('A spus că are 16 ani împliniți.')
+    await userEvent.click(within(card).getByRole('button', { name: 'Răspund eu' }))
+    expect(await screen.findByRole('dialog', { name: 'Contul lui Ana Pop' })).toBeInTheDocument()
+  })
+
   it('the home shows only the child who waits, and the card leaves once the parent agrees', async () => {
     renderWithQuery(<MemoryRouter><ChildConsentCards /></MemoryRouter>)
     const card = await screen.findByTestId('child-consent')

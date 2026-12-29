@@ -83,6 +83,19 @@ describe('ParentConsentPage', () => {
     expect(screen.getByRole('button', { name: 'M-am răzgândit' })).toBeInTheDocument()
   })
 
+  it('an answer the teacher has yet to confirm says so, and can be taken back at once', async () => {
+    api.answerParentRequest.mockResolvedValue({ ...given, state: 'TO_CONFIRM' })
+    renderPage()
+    await userEvent.type(await screen.findByLabelText('Numele tău'), 'Maria Pop')
+    await userEvent.click(guardianTick())
+    await userEvent.click(screen.getByRole('button', { name: 'Sunt de acord' }))
+    const answered = await screen.findByTestId('parent-answered')
+    expect(answered).toHaveTextContent('Acordul e dat')
+    expect(answered).toHaveTextContent('se deschide după ce profesorul confirmă')
+    expect(answered).not.toHaveTextContent('poate folosi aplicația')
+    expect(screen.getByRole('button', { name: 'Retrag acordul' })).toBeInTheDocument()
+  })
+
   it('the same link takes the agreement back later, as easily as it was given', async () => {
     api.viewParentRequest.mockResolvedValue(given)
     renderPage()

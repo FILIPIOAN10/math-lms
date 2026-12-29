@@ -6,6 +6,8 @@ public enum ConsentState {
     NOT_ASKED,
     /** Under 16: the request went to a parent, who has not answered. */
     WAITING,
+    /** The answer was yes, but the app cannot tell who gave it: a teacher confirms it first (V129). */
+    TO_CONFIRM,
     GIVEN,
     /** The parent said no, or took their agreement back. */
     REFUSED,

@@ -53,7 +53,7 @@ public class ConsentEmailHandler implements OutboxHandler {
             case REQUEST -> emailService.sendConsentRequest(consent.getParentEmail(), student.getFullName(),
                     classes.namesOf(student.getId()), consent.getLinkCode());
             case CONFIRMATION -> emailService.sendConsentConfirmation(consent.getParentEmail(), student.getFullName(),
-                    consent.getLinkCode());
+                    consent.getLinkCode(), student.getConsentState() == ConsentState.TO_CONFIRM);
             case WITHDRAWN -> emailService.sendConsentWithdrawn(consent.getParentEmail(), student.getFullName(),
                     consent.getLinkCode());
             case OPENED -> emailService.sendConsentGiven(student.getEmail(), student.getFullName());
@@ -67,7 +67,7 @@ public class ConsentEmailHandler implements OutboxHandler {
         return switch (event.kind()) {
             case REQUEST -> student.getConsentState() == ConsentState.WAITING && consent.getParentEmail() != null
                     && event.at().equals(consent.getSentAt());
-            case CONFIRMATION -> given && hasLink;
+            case CONFIRMATION -> hasLink && (given || student.getConsentState() == ConsentState.TO_CONFIRM && sameAnswer);
             case WITHDRAWN -> student.getConsentState() == ConsentState.WITHDRAWN && sameAnswer && hasLink;
             case OPENED -> given;
         };

@@ -69,17 +69,33 @@ describe('ConsentPage', () => {
     expect(screen.queryByRole('button', { name: 'Trimite cererea' })).toBeNull()
   })
 
-  it('from 16 the student agrees for themselves, and the account opens', async () => {
+  it('from 16 the student agrees for themselves, and then waits for the teacher', async () => {
     renderPage()
     await userEvent.click(await screen.findByRole('radio', { name: /Da, am 16 ani/ }))
     expect(screen.getByTestId('consent-points')).toHaveTextContent('Cine răspunde de date: Școala 1')
     expect(screen.getByTestId('consent-points')).toHaveTextContent('Ce păstrăm')
     expect(screen.queryByRole('checkbox')).toBeNull() // no AI function is on here: nothing to ask
 
-    api.getMyConsent.mockResolvedValue(consent({ state: 'GIVEN', answeredBy: 'STUDENT' }))
+    expect(screen.getByText(/profesorul tău confirmă, apoi se deschide contul/)).toBeInTheDocument()
+
+    api.getMyConsent.mockResolvedValue(consent({ state: 'TO_CONFIRM', answeredBy: 'STUDENT' }))
     await userEvent.click(screen.getByRole('button', { name: 'Sunt de acord' }))
 
     expect(api.agreeForMyself).toHaveBeenCalledWith(false)
+    expect(await screen.findByRole('heading', { name: 'Așteptăm confirmarea profesorului' })).toBeInTheDocument()
+    expect(screen.getByText(/Ai spus că ai 16 ani împliniți/)).toBeInTheDocument()
+    expect(screen.queryByRole('radio')).toBeNull()
+    expect(auth.value.refreshUser).not.toHaveBeenCalled()
+  })
+
+  it('finds out by itself that the teacher confirmed the parent’s answer', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    api.getMyConsent.mockResolvedValue({ ...waiting, state: 'TO_CONFIRM', answeredBy: 'PARENT_EMAIL' })
+    renderPage()
+    expect(await screen.findByText(/Un părinte a fost de acord, din email/)).toBeInTheDocument()
+
+    api.getMyConsent.mockResolvedValue({ ...waiting, state: 'GIVEN', answeredBy: 'PARENT_EMAIL' })
+    await act(() => vi.advanceTimersByTimeAsync(20_000))
     await waitFor(() => expect(auth.value.refreshUser).toHaveBeenCalled())
   })
 

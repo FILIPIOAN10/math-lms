@@ -182,7 +182,8 @@ export function PrivacyPage() {
           <Section title="Dacă ai sub 16 ani">
             <p>
               La prima intrare te întrebăm dacă ai împlinit 16 ani. Dacă nu, cerem acordul unui părinte sau al tutorelui legal:
-              pe email, în contul lui sau pe hârtie, la profesor. Până răspunde, contul e oprit. Când împlinești 16 ani, acordul
+              pe email, în contul lui sau pe hârtie, la profesor. Aplicația nu poate verifica singură cine a răspuns, așa că profesorul confirmă, și când spui
+              că ai 16 ani. Până atunci contul e oprit. Când împlinești 16 ani, acordul
               lui rămâne valabil, iar tu îl poți retrage oricând din „Contul meu”.
             </p>
           </Section>

@@ -15,12 +15,15 @@ const NO_CODE = 'Linkul nu e întreg. Deschide-l exact cum a venit în email.'
 
 /** Where the parent's answer stands, with the way to change it: one press to take it back, as the law asks. */
 function Answered({ request, onChange, onWithdraw }: { request: ParentRequest; onChange: () => void; onWithdraw: () => void }) {
-  const agreed = request.state === 'GIVEN'
+  const toConfirm = request.state === 'TO_CONFIRM'
+  const agreed = request.state === 'GIVEN' || toConfirm
   return (
     <div className="space-y-3" data-testid="parent-answered">
       <p role="status" className="text-sm">
         {agreed ? '✓ Acordul e dat' : 'Răspunsul e: nu sunt de acord'} (pe {formatDate(request.answeredAt)}).{' '}
-        {agreed ? `${request.studentName} poate folosi aplicația.` : `Contul lui ${request.studentName} e oprit.`}
+        {toConfirm
+          ? `Contul lui ${request.studentName} se deschide după ce profesorul confirmă că ai răspuns tu. Dacă te întreabă, spune-i.`
+          : agreed ? `${request.studentName} poate folosi aplicația.` : `Contul lui ${request.studentName} e oprit.`}
         {agreed && request.ai && ' Acordul e și pentru funcțiile AI.'}
       </p>
       <p className="text-sm text-muted-foreground">Păstrează emailul: din el îți poți schimba răspunsul oricând.</p>
@@ -65,7 +68,7 @@ export function ParentConsentPage() {
     setOpen(null)
   }
 
-  const waiting = request !== null && request.state !== 'GIVEN' && request.state !== 'REFUSED'
+  const waiting = request !== null && (request.state === 'WAITING' || request.state === 'WITHDRAWN' || request.state === 'NOT_ASKED')
   const classes = request && request.classes.length > 0 ? ` din ${request.classes.join(', ')}` : ''
 
   return (

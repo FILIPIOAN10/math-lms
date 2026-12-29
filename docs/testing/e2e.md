@@ -36,8 +36,8 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   `PasswordChangeE2eTest` (Contul meu → Parola).
 - Capitolul 2: `SignUpWithApprovalE2eTest` (linkul general → confirmare → „Cont în așteptare” → Aprobă / Respinge),
   `ClassSignUpE2eTest` (formularul refuză ce e greșit; cu linkul clasei intri direct în clasă, iar la prima conectare elevul
-  de 16 ani își dă singur acordul), `ConsentE2eTest` (sub 16 ani: cererea către părinte, răspunsul lui din email, acordul
-  retras; acordul pe hârtie, notat de profesor), `TeacherInviteE2eTest`
+  de 16 ani își dă singur acordul, confirmat de profesor), `ConsentE2eTest` (sub 16 ani: cererea către părinte, răspunsul lui din email,
+  confirmarea profesorului, acordul retras; acordul pe hârtie, notat de profesor), `TeacherInviteE2eTest`
   (invitație de profesor, aprobare, link folosit și revocat), `ParentInviteE2eTest` (Invită părintele; Leagă, „✓ Legat de …”,
   Schimbă), `PasswordResetE2eTest`, `ExportAndErasureE2eTest` (ZIP-ul cu `manifest.json`, ștergerea elevului și a părintelui).
 - Capitolul 3: `ClassesAndContentE2eTest` (clasă adăugată și editată, elevi adăugați din „Adaugă sau scoate elevi”, „Selectează tot”,

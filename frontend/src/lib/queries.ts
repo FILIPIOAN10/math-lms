@@ -607,13 +607,13 @@ export const useMyAnnouncements = (role: 'STUDENT' | 'PARENT') =>
 /** Who answers for the data and which AI functions are on: the same for everyone, so kept until the tab closes. */
 export const usePrivacyInfo = () =>
   useQuery({ queryKey: queryKeys.consent.privacy(), queryFn: () => getPrivacyInfo(), staleTime: Infinity }, useAppQueryClient())
-/** The student's own agreement; while a parent is awaited it is asked again every `pollMs`. */
+/** The student's own agreement; while a parent or the teacher is awaited it is asked again every `pollMs`. */
 export const useMyConsent = (enabled: boolean, pollMs?: number) =>
   useQuery({
     queryKey: queryKeys.consent.mine(),
     queryFn: () => getMyConsent(),
     enabled,
-    refetchInterval: (query) => (query.state.data?.state === 'WAITING' ? pollMs ?? false : false),
+    refetchInterval: (query) => (['WAITING', 'TO_CONFIRM'].includes(query.state.data?.state ?? '') ? pollMs ?? false : false),
   }, useAppQueryClient())
 export const useChildConsents = (enabled = true) =>
   useQuery({ queryKey: queryKeys.consent.children(), queryFn: () => listChildConsents(), enabled }, useAppQueryClient())

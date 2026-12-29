@@ -309,6 +309,8 @@ class OwnershipTest {
         accepted(problems, "TEACHER", "GET", "/api/admin/classes/" + strangersClass + "/earlier-questions?quizId=" + quizId, null);
         accepted(problems, "TEACHER", "POST", "/api/admin/classes/school-year",
                 Map.of("classes", List.of(Map.of("classId", strangersClass), Map.of("classId", classId))));
+        accepted(problems, "TEACHER", "POST", "/api/admin/consents/confirm", Map.of("answers",
+                List.of(Map.of("studentId", strangersStudent, "answeredAt", soon), Map.of("studentId", studentId, "answeredAt", soon))));
         accepted(problems, "TEACHER", "POST", "/api/admin/consents/paper",
                 Map.of("studentIds", List.of(strangersStudent, studentId), "ai", true));
         accepted(problems, "TEACHER", "POST", "/api/admin/live", Map.of("quizId", quizId, "classId", strangersClass));

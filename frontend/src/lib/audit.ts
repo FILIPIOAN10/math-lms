@@ -103,6 +103,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   CONSENT_REQUESTED: 'Acord cerut unui părinte',
   CONSENT_GIVEN: 'Acord dat pentru cont',
   CONSENT_REFUSED: 'Acord refuzat sau retras de părinte',
+  CONSENT_CONFIRMED: 'Acord confirmat de profesor',
   CONSENT_WITHDRAWN: 'Acord retras',
   CONSENT_AI_CHANGED: 'Acord pentru AI schimbat',
   LOGIN_FAILED: 'Conectare respinsă',

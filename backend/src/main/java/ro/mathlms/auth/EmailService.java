@@ -194,11 +194,12 @@ public class EmailService {
                         + "Dacă nu ești părintele sau tutorele legal al copilului, ignoră acest mesaj.");
     }
 
-    /** To the parent who agreed from the email: what was noted, and the way back. */
-    public void sendConsentConfirmation(String email, String studentName, String code) {
+    /** To the parent who agreed from the email: what was noted, and the way back; {@code toConfirm}: a teacher opens the account. */
+    public void sendConsentConfirmation(String email, String studentName, String code, boolean toConfirm) {
         send(email, "Am notat acordul tău pentru contul lui " + studentName,
                 "Bună!\n\n"
-                        + "Ai fost de acord ca " + studentName + " să folosească Math LMS.\n\n"
+                        + "Ai fost de acord ca " + studentName + " să folosească Math LMS.\n"
+                        + (toConfirm ? "Contul se deschide după ce profesorul confirmă că ai răspuns tu.\n\n" : "\n")
                         + "Vezi răspunsul sau răzgândește-te oricând, aici:\n"
                         + consentLink(code) + "\n\n"
                         + "Ce date păstrăm și cine le vede: " + frontendBaseUrl + "/confidentialitate\n\n"
@@ -216,11 +217,11 @@ public class EmailService {
                         + "Dacă nu, nu ai nimic de făcut. Tot acolo poți cere și ștergerea datelor.");
     }
 
-    /** To the student whose parent agreed (in the app or on paper): nobody has to keep checking the waiting page. */
+    /** To the student whose agreement is complete (a parent's, on paper, or confirmed by the teacher): nobody has to keep checking the waiting page. */
     public void sendConsentGiven(String email, String studentName) {
         send(email, "Contul tău Math LMS e deschis",
                 "Salut, " + studentName + "!\n\n"
-                        + "Avem acordul părintelui tău. Poți intra în cont:\n"
+                        + "Acordul pentru contul tău e în regulă. Poți intra în cont:\n"
                         + frontendBaseUrl + "/");
     }
 

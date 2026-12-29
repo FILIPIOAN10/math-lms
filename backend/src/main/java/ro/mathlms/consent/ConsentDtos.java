@@ -1,5 +1,6 @@
 package ro.mathlms.consent;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -71,6 +72,13 @@ public final class ConsentDtos {
         ParentAnswer answer() {
             return new ParentAnswer(agree, guardian, ai, erase);
         }
+    }
+
+    /** The answers the teacher confirms: whose, and which one ({@code answeredAt}) was on their screen. */
+    public record ConfirmConsentsRequest(@NotEmpty @Size(max = 500) List<@NotNull @Valid SeenAnswer> answers) {
+    }
+
+    public record SeenAnswer(@NotNull Long studentId, @NotNull Instant answeredAt) {
     }
 
     /** Agreements the teacher holds on paper. */

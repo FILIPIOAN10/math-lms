@@ -35,6 +35,10 @@ public class StudentConsent {
     @Column(name = "link_code", length = 40)
     private String linkCode;
 
+    /** Is {@link #parentEmail} known to be a parent's: a linked account's, or written or confirmed by the teacher? */
+    @Column(name = "address_confirmed", nullable = false)
+    private boolean addressConfirmed;
+
     /** When the request last went to {@link #parentEmail}. */
     @Column(name = "sent_at")
     private Instant sentAt;
@@ -65,12 +69,17 @@ public class StudentConsent {
         this.studentId = Objects.requireNonNull(studentId, "studentId");
     }
 
-    /** The request goes to this address. The same one keeps its link, so an earlier email still works. */
-    public void ask(String email, String newCode, Instant now) {
+    /**
+     * The request goes to this address. The same one keeps its link, so an earlier email still works, and stays as
+     * confirmed as it was.
+     */
+    public void ask(String email, boolean confirmed, String newCode, Instant now) {
         forgetAnswer();
-        if (linkCode == null || !email.equalsIgnoreCase(parentEmail)) {
+        boolean same = email.equalsIgnoreCase(parentEmail);
+        if (linkCode == null || !same) {
             linkCode = newCode;
         }
+        addressConfirmed = confirmed || same && addressConfirmed;
         parentEmail = email;
         sentAt = now;
     }
@@ -84,6 +93,13 @@ public class StudentConsent {
         erasureRequestedAt = null;
         if (by == AnsweredBy.STUDENT) {
             forgetParent();
+        }
+    }
+
+    /** The teacher knows who answered: from now on this parent's link needs nobody else. */
+    public void confirm() {
+        if (answeredBy == AnsweredBy.PARENT_EMAIL) {
+            addressConfirmed = true;
         }
     }
 
@@ -109,6 +125,7 @@ public class StudentConsent {
     private void forgetParent() {
         parentEmail = null;
         linkCode = null;
+        addressConfirmed = false;
         sentAt = null;
     }
 }

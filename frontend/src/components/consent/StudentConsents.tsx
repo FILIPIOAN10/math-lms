@@ -12,16 +12,21 @@ import { Label } from '@/components/ui/label'
 import {
   askParentOf,
   askStudentAgain,
+  confirmConsents,
   recordPaperConsents,
   withdrawConsentOf,
   type AdminUserSummary,
   type StudentConsent,
 } from '@/lib/api'
-import { asksAboutAi, consentStatus } from '@/lib/consent'
+import { asksAboutAi, consentStatus, toConfirmText } from '@/lib/consent'
 import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
 import { usePrivacyInfo, useStudentConsents } from '@/lib/queries'
 import { toast } from '@/lib/toast'
+
+/** Confirms these answers, exactly as they are on the screen. */
+const confirmAnswers = (consents: StudentConsent[]) =>
+  confirmConsents(consents.map((consent) => ({ studentId: consent.studentId, answeredAt: consent.answeredAt! })))
 
 /** The tick for the AI functions on a paper agreement, shown only where one of them is on. */
 function PaperAiTick({ checked, onChange, disabled }: { checked: boolean; onChange: (on: boolean) => void; disabled: boolean }) {
@@ -37,7 +42,9 @@ export function StudentConsentDialog({ student, consent, onClose, onDone }: {
   onClose: () => void
   onDone: () => Promise<unknown>
 }) {
-  const [email, setEmail] = useState(consent.parentEmail ?? '')
+  const toConfirm = consent.state === 'TO_CONFIRM'
+  // While an answer waits, the form is for another address than the one it came from.
+  const [email, setEmail] = useState(toConfirm ? '' : consent.parentEmail ?? '')
   const [ai, setAi] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -73,9 +80,14 @@ export function StudentConsentDialog({ student, consent, onClose, onDone }: {
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }} title={`Acordul pentru contul lui ${student.fullName}`}>
       <div className="space-y-4 text-sm">
         <p data-testid="consent-status">
-          {consentStatus(consent)}.{consent.parentName && ` Părintele: ${consent.parentName}.`}{given && consent.ai && ' Și pentru funcțiile AI.'}
-          {!given && ' Contul e oprit până la acord.'}
+          {consentStatus(consent)}.{consent.parentName && !toConfirm && ` Părintele: ${consent.parentName}.`}{(given || toConfirm) && consent.ai && ' Și pentru funcțiile AI.'}
+          {!given && (toConfirm ? ' Contul se deschide după ce confirmi.' : ' Contul e oprit până la acord.')}
         </p>
+        {toConfirm && (
+          <Button disabled={busy} onClick={() => void run(() => confirmAnswers([consent]), 'Confirmat. Contul e deschis.')}>
+            {byStudent ? 'Confirm: are 16 ani' : 'Confirm: e părintele'}
+          </Button>
+        )}
         {consent.erasureRequested && (
           <p className="text-destructive">
             Părintele cere ștergerea datelor: un administrator o face cu „Șterge elevul”, în cel mult o lună.
@@ -83,7 +95,10 @@ export function StudentConsentDialog({ student, consent, onClose, onDone }: {
         )}
         {canAsk && (
           <form className="space-y-2" onSubmit={ask} noValidate>
-            {byStudent && <p className="text-muted-foreground">Nu are 16 ani? Cere acordul unui părinte; până răspunde, contul se oprește.</p>}
+            {toConfirm && !byStudent && (
+              <p className="text-muted-foreground">Nu e părintele? Trimite cererea la adresa lui; primul link nu mai merge.</p>
+            )}
+            {byStudent && <p className="text-muted-foreground">Nu are 16 ani? Cere acordul unui părinte; până răspunde, contul {given ? 'se oprește' : 'rămâne oprit'}.</p>}
             {student.parentId === null ? (
               <>
                 <Label htmlFor="consent-parent-email">Emailul părintelui</Label>
@@ -123,6 +138,131 @@ export function StudentConsentDialog({ student, consent, onClose, onDone }: {
   )
 }
 
+/**
+ * On „Elevi și părinți”, only while there are any: the answers the app cannot check, a student who says they are 16 or a
+ * parent's from an address the student typed. No "tick all" here: each one is a question for the teacher.
+ */
+export function ConsentsToConfirmCard({ students, classesOf, onOpen }: {
+  students: AdminUserSummary[]
+  classesOf: (studentId: number) => string[]
+  onOpen: (studentId: number) => void
+}) {
+  const query = useStudentConsents()
+  const [ticked, setTicked] = useState<Set<number>>(new Set())
+  const [busy, setBusy] = useState(false)
+  const byId = new Map((query.data ?? []).map((consent) => [consent.studentId, consent]))
+  const rows = students.flatMap((student) => {
+    const consent = byId.get(student.id)
+    return consent?.state === 'TO_CONFIRM' ? [{ student, consent }] : []
+  })
+  if (rows.length === 0) return null
+  const chosen = rows.filter((row) => ticked.has(row.student.id)).map((row) => row.consent)
+
+  async function confirm(consents: StudentConsent[]) {
+    setBusy(true)
+    try {
+      await confirmAnswers(consents)
+      setTicked(new Set())
+      toast({ tone: 'success', message: consents.length === 1 ? 'Confirmat. Contul e deschis.' : `${roCount(consents.length, 'cont deschis', 'conturi deschise')}.` })
+    } catch (e) {
+      toast({ tone: 'danger', message: errorMessage(e) }) // not in the card: it may be gone with its last row
+    } finally {
+      await query.refetch() // also after a refusal: an answer has changed meanwhile
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card data-testid="consents-to-confirm" className="ring-primary/40">
+      <CardHeader>
+        <CardTitle className="text-xl">De confirmat ({rows.length})</CardTitle>
+        <CardDescription>
+          Aplicația nu poate afla singură cine a răspuns. Confirmă doar dacă știi: adresa e a părintelui (întreabă-l la ședință
+          sau la telefon) ori elevul a împlinit 16 ani. Până atunci contul e oprit.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <DataTable label="Răspunsuri de confirmat">
+          <thead>
+            <tr>
+              <Th>Elev</Th>
+              <Th>Răspunsul</Th>
+              <Th><span className="sr-only">Acțiuni</span></Th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ student, consent }) => (
+              <Tr key={student.id}>
+                <Td>
+                  <StudentTick
+                    student={student}
+                    classes={classesOf(student.id)}
+                    checked={ticked.has(student.id)}
+                    disabled={busy}
+                    onToggle={() => setTicked((old) => toggled(old, student.id))}
+                  />
+                </Td>
+                <Td className="break-words">{toConfirmText(consent)}{consent.ai && ' · și pentru funcțiile AI'}</Td>
+                <Td numeric>
+                  <span className="inline-flex flex-wrap justify-end gap-2">
+                    <Button size="sm" disabled={busy} aria-label={`Confirm: ${student.fullName}`} onClick={() => void confirm([consent])}>
+                      Confirm
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      aria-label={`${consent.answeredBy === 'STUDENT' ? 'Nu are 16 ani' : 'Nu e părintele'}: ${student.fullName}`}
+                      onClick={() => onOpen(student.id)}
+                    >
+                      {consent.answeredBy === 'STUDENT' ? 'Nu are 16 ani' : 'Nu e părintele'}
+                    </Button>
+                  </span>
+                </Td>
+              </Tr>
+            ))}
+          </tbody>
+        </DataTable>
+        {chosen.length > 1 && (
+          <Button size="sm" disabled={busy} onClick={() => void confirm(chosen)}>Confirm cei bifați ({chosen.length})</Button>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** The same ticks with this student's put or taken away. */
+function toggled(ticked: Set<number>, id: number): Set<number> {
+  const next = new Set(ticked)
+  if (!next.delete(id)) next.add(id)
+  return next
+}
+
+/** A row's tick, with the student's name and classes. */
+function StudentTick({ student, classes, checked, disabled, onToggle }: {
+  student: AdminUserSummary
+  classes: string[]
+  checked: boolean
+  disabled: boolean
+  onToggle: () => void
+}) {
+  return (
+    <label className="flex items-center gap-2.5">
+      <input
+        type="checkbox"
+        className="size-4 shrink-0 accent-primary"
+        checked={checked}
+        disabled={disabled}
+        onChange={onToggle}
+      />
+      <span>
+        <span className="font-medium">{student.fullName}</span>
+        {classes.length > 0 && <span className="block text-xs text-muted-foreground">{classes.join(', ')}</span>}
+      </span>
+    </label>
+  )
+}
+
 /** Rows shown before „Arată toți”: a new class of 30 must not push the list of students off the screen. */
 const SHOWN_AT_FIRST = 8
 
@@ -147,7 +287,7 @@ export function MissingConsentsCard({ students, classesOf, onOpen }: {
   const byId = new Map((query.data ?? []).map((consent) => [consent.studentId, consent]))
   const missing = students.flatMap((student) => {
     const consent = byId.get(student.id)
-    return consent && consent.state !== 'GIVEN' ? [{ student, consent, classes: classesOf(student.id) }] : []
+    return consent && consent.state !== 'GIVEN' && consent.state !== 'TO_CONFIRM' ? [{ student, consent, classes: classesOf(student.id) }] : []
   })
   if (missing.length === 0) return null
   const classNames = [...new Set(missing.flatMap((row) => row.classes))]
@@ -229,23 +369,13 @@ export function MissingConsentsCard({ students, classesOf, onOpen }: {
             {shown.map(({ student, consent, classes }) => (
               <Tr key={student.id}>
                 <Td>
-                  <label className="flex items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      className="size-4 shrink-0 accent-primary"
-                      checked={ticked.has(student.id)}
-                      disabled={busy}
-                      onChange={() => setTicked((old) => {
-                        const next = new Set(old)
-                        if (!next.delete(student.id)) next.add(student.id)
-                        return next
-                      })}
-                    />
-                    <span>
-                      <span className="font-medium">{student.fullName}</span>
-                      {classes.length > 0 && <span className="block text-xs text-muted-foreground">{classes.join(', ')}</span>}
-                    </span>
-                  </label>
+                  <StudentTick
+                    student={student}
+                    classes={classes}
+                    checked={ticked.has(student.id)}
+                    disabled={busy}
+                    onToggle={() => setTicked((old) => toggled(old, student.id))}
+                  />
                 </Td>
                 <Td className={consent.state === 'REFUSED' ? 'text-destructive' : 'text-muted-foreground'}>{consentStatus(consent)}</Td>
                 <Td numeric>

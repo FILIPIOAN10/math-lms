@@ -195,7 +195,7 @@ Folosește `admin2fa@mathlms.local`, nu `admin@` (E2E-urile au nevoie de `admin@
 - [ ] **C6** (ADMIN) Leagă manual un părinte de un elev → Maria îl vede. (TESTING §4)
 - [ ] **C7** (TEACHER) Încearcă să aprobi un cont → **Aștepți:** nu ai cardul / API-ul răspunde 403 (aprobarea e doar a adminului).
 - [ ] **C8** 🤖 Acordul pentru contul elevului: de la 16 ani și-l dă singur, sub 16 ani răspunde un părinte (din email, din contul
-  lui sau pe hârtie) → **Aștepți:** până atunci elevul vede doar `/acord`. Pașii: TESTING §88.
+  lui sau pe hârtie), iar profesorul confirmă ce a venit doar pe cuvântul elevului → **Aștepți:** până atunci elevul vede doar `/acord`. Pașii: TESTING §88.
 
 ---
 

@@ -15,12 +15,12 @@ import { formatDate } from '@/lib/format'
 import { useMyConsent, usePrivacyInfo } from '@/lib/queries'
 import { usePageTitle } from '@/lib/usePageTitle'
 
-/** While a parent is awaited, how often the page looks for their answer by itself. */
+/** While a parent or the teacher is awaited, how often the page looks for their answer by itself. */
 const POLL_MS = 20_000
 
 type Run = (action: () => Promise<void>) => Promise<boolean>
 
-/** From 16 the student answers for themselves. */
+/** From 16 the student answers for themselves; the teacher confirms it. */
 function OwnAnswer({ busy, run }: { busy: boolean; run: Run }) {
   const privacy = usePrivacyInfo().data ?? null
   const [ai, setAi] = useState(false)
@@ -33,6 +33,7 @@ function OwnAnswer({ busy, run }: { busy: boolean; run: Run }) {
           <span className="text-muted-foreground">{aiSentence(privacy, 'tale')} Aplicația merge la fel și fără AI.</span>
         </Tick>
       )}
+      <p className="text-sm text-muted-foreground">După ce răspunzi, profesorul tău confirmă, apoi se deschide contul.</p>
       <Button disabled={busy} onClick={() => void run(() => agreeForMyself(ai))}>
         {busy ? 'Se trimite…' : 'Sunt de acord'}
       </Button>
@@ -70,7 +71,8 @@ function AskParent({ linkedParent, busy, run, onSent }: {
       ) : (
         <>
           <p className="text-sm">
-            Sub 16 ani răspunde un părinte sau tutorele legal. Îi trimitem un email cu un link; nu îi trebuie cont.
+            Sub 16 ani răspunde un părinte sau tutorele legal. Îi trimitem un email cu un link; nu îi trebuie cont. După ce
+            răspunde, profesorul tău confirmă că adresa e a lui.
           </p>
           <div className="flex flex-col gap-2">
             <Label htmlFor="parent-email">Emailul părintelui</Label>
@@ -172,6 +174,7 @@ const TITLES: Record<MyConsent['state'], { title: string; description: string }>
     description: 'Aplicația îți păstrează testele și notele, așa că are nevoie de un acord: al tău sau al unui părinte.',
   },
   WAITING: { title: 'Așteptăm acordul părintelui', description: 'Contul tău e gata. Mai lipsește un singur răspuns.' },
+  TO_CONFIRM: { title: 'Așteptăm confirmarea profesorului', description: 'Răspunsul e notat. Mai lipsește un singur pas.' },
   REFUSED: { title: 'Contul tău e oprit', description: 'Un părinte nu a fost de acord cu contul sau și-a retras acordul.' },
   WITHDRAWN: { title: 'Contul tău e oprit', description: 'Ai retras acordul pentru cont.' },
   GIVEN: { title: 'Gata, poți intra', description: 'Acordul pentru contul tău e dat.' },
@@ -179,7 +182,7 @@ const TITLES: Record<MyConsent['state'], { title: string; description: string }>
 
 /**
  * `/acord` (V127): what a student sees until their account has an agreement. From 16 they give it themselves; under 16
- * the app asks a parent by email and waits here. No birth date is asked, nothing is ticked in advance.
+ * the app asks a parent by email and waits here, and for the teacher where the app cannot tell who answered. No birth date is asked, nothing is ticked in advance.
  */
 export function ConsentPage() {
   usePageTitle('Acordul pentru cont')
@@ -225,6 +228,16 @@ export function ConsentPage() {
     body = <AgeQuestion consent={consent} busy={busy} run={run} />
   } else if (consent.state === 'WAITING') {
     body = <Waiting consent={consent} busy={busy} run={run} />
+  } else if (consent.state === 'TO_CONFIRM') {
+    body = (
+      <div className="space-y-4">
+        <p className="text-sm">
+          {consent.answeredBy === 'STUDENT' ? 'Ai spus că ai 16 ani împliniți.' : 'Un părinte a fost de acord, din email.'}{' '}
+          Profesorul tău a primit o notificare. După ce confirmă, intri singur în aplicație de pe pagina asta.
+        </p>
+        <p className="text-xs text-muted-foreground">Răspunsul e greșit? Spune-i profesorului tău: te poate întreba aplicația din nou.</p>
+      </div>
+    )
   } else if (consent.state === 'REFUSED') {
     body = (
       <p className="text-sm">

@@ -57,8 +57,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * The agreement a student's account needs (V127), on real Postgres and through the real sign-in cookie: closed until a
- * parent answers (from the email, their account or on paper) or the student says they are 16; and closed again the
- * moment it is taken back.
+ * parent answers (from the email, their account or on paper) or the student says they are 16, confirmed by the teacher
+ * where only the student's word stands behind it; and closed again the moment it is taken back.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = {"app.consent.required=true", "app.privacy.operator=Școala de probă",
@@ -143,6 +143,15 @@ class ConsentIntegrationTest {
 
         call(ana, "POST", "/api/consent/own", Map.of("ai", false)).andExpect(status().isNoContent());
 
+        // Their word alone opens nothing: a teacher confirms it.
+        call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isForbidden());
+        assertThat(mine(ana).get("state").asString()).isEqualTo("TO_CONFIRM");
+        assertThat(bells(prof)).containsExactly("De confirmat: acordul pentru Ana Pop");
+        call(ana, "POST", "/api/consent/own", Map.of("ai", false)).andExpect(status().isConflict());
+        call(ana, "POST", "/api/consent/parent-request", Map.of("parentEmail", "x." + stamp + "@mail.ro")).andExpect(status().isConflict());
+
+        confirm(ana);
+
         call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isOk());
         assertThat(read(call(ana, "GET", "/api/auth/me", null)).get("consentNeeded").asBoolean()).isFalse();
         JsonNode mine = mine(ana);
@@ -158,6 +167,7 @@ class ConsentIntegrationTest {
     void theLinkedParentSaysTheChildIsUnderSixteenAndAnswersInstead() throws Exception {
         link(ana, maria);
         call(ana, "POST", "/api/consent/own", Map.of("ai", true)).andExpect(status().isNoContent());
+        confirm(ana);
 
         // Without saying the child is under 16, the child's own answer stays.
         answerFromAccount(maria, ana, false, false).andExpect(status().isBadRequest());
@@ -166,6 +176,123 @@ class ConsentIntegrationTest {
         answerFromAccount(maria, ana, false, true).andExpect(status().isNoContent());
         call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isForbidden());
         assertThat(mine(ana).get("state").asString()).isEqualTo("REFUSED");
+    }
+
+    @Test
+    void theLinkedParentNeedsNoTeacherToAnswerForAChildWhoSaidSixteen() throws Exception {
+        link(ana, maria);
+        call(ana, "POST", "/api/consent/own", Map.of("ai", true)).andExpect(status().isNoContent());
+
+        answerFromAccount(maria, ana, true, true).andExpect(status().isNoContent());
+
+        assertThat(mine(ana).get("answeredBy").asString()).isEqualTo("PARENT_ACCOUNT");
+        assertThat(state(ana)).isEqualTo(ConsentState.GIVEN);
+        assertThat(mine(ana).get("ai").asBoolean()).isFalse(); // the parent did not agree to it
+    }
+
+    // --- the teacher confirms who answered (V129) ---
+
+    /** The hole this closes: a second address of the student's own, written as the parent's. */
+    @Test
+    void anAnswerFromAnAddressTheStudentTypedOpensNothingUntilTheTeacherConfirmsIt() throws Exception {
+        String second = "ana.a.doua." + stamp + "@mail.ro";
+        ask(ana, second);
+        String code = codeSentTo(second);
+
+        JsonNode answered = read(answerWithAi(code).andExpect(status().isOk()));
+
+        assertThat(answered.get("state").asString()).isEqualTo("TO_CONFIRM");
+        call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isForbidden());
+        assertThat(bells(ana)).isEmpty();
+        sendQueuedEmails(ana);
+        verify(emails).sendConsentConfirmation(second, "Ana Pop", code, true);
+        verify(emails, never()).sendConsentGiven(any(), any());
+        JsonNode row = rowOf(prof, ana); // what the teacher decides on
+        assertThat(row.get("parentEmail").asString()).isEqualTo(second);
+        assertThat(row.get("parentName").asString()).isEqualTo("Maria Pop");
+        assertThat(row.get("ai").asBoolean()).isTrue();
+        // Answered again, the teacher is not told again.
+        answerWithAi(code).andExpect(status().isOk());
+        assertThat(bells(prof)).containsExactly("De confirmat: acordul pentru Ana Pop");
+
+        // It was not a parent: the link dies, and the student is asked from the start.
+        call(prof, "POST", "/api/admin/consents/" + ana.getId() + "/ask-again", null).andExpect(status().isNoContent());
+        answerWithAi(code).andExpect(status().isGone());
+        assertThat(mine(ana).get("state").asString()).isEqualTo("NOT_ASKED");
+        assertThat(mine(ana).get("ai").asBoolean()).isFalse();
+    }
+
+    @Test
+    void onceConfirmedTheParentsLinkNeedsNobodyElse() throws Exception {
+        String mama = "mama." + stamp + "@mail.ro";
+        ask(ana, mama);
+        String code = codeSentTo(mama);
+        answerWithAi(code).andExpect(status().isOk());
+        confirm(ana);
+        assertThat(mine(ana).get("ai").asBoolean()).isTrue();
+        sendQueuedEmails(ana);
+        verify(emails).sendConsentGiven(ana.getEmail(), "Ana Pop");
+
+        answerFromLink(code, null, false, false).andExpect(status().isOk());
+        answerFromLink(code, "Maria Pop", true, true).andExpect(status().isOk());
+
+        call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isOk());
+        assertThat(journal(ana)).containsExactly("CONSENT_REQUESTED", "CONSENT_GIVEN", "CONSENT_CONFIRMED", "CONSENT_REFUSED",
+                "CONSENT_GIVEN");
+    }
+
+    @Test
+    void aNoCountsAtOnceEvenFromAnAddressNobodyConfirmed() throws Exception {
+        ask(ana, "tata." + stamp + "@mail.ro");
+        String code = codeSentTo("tata." + stamp + "@mail.ro");
+        agreeOnPaper(ana);
+        // The paper stands: such an address may stop the account, not change what was agreed (the AI, for one).
+        answerWithAi(code).andExpect(status().isConflict());
+        assertThat(mine(ana).get("ai").asBoolean()).isFalse();
+        call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isOk());
+
+        answerFromLink(code, null, false, false).andExpect(status().isOk());
+
+        call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isForbidden());
+        answerFromLink(code, "Ion Pop", true, true).andExpect(status().isOk());
+        assertThat(state(ana)).isEqualTo(ConsentState.TO_CONFIRM);
+    }
+
+    @Test
+    void anAddressTheTeacherWroteNeedsNoConfirmationButOneTheySentAgainDoes() throws Exception {
+        String typed = "scrisa.de.elev." + stamp + "@mail.ro";
+        ask(ana, typed);
+        askAsTeacher(typed).andExpect(status().isNoContent());
+        answerFromLink(codeSentTo(typed), "Cineva", true, true).andExpect(status().isOk());
+        assertThat(state(ana)).isEqualTo(ConsentState.TO_CONFIRM);
+
+        String known = "mama." + stamp + "@mail.ro";
+        askAsTeacher(known).andExpect(status().isNoContent());
+        ask(ana, null); // the student sends it again, to the same address: still the teacher's
+        answerFromLink(codeSentTo(known), "Maria Pop", true, true).andExpect(status().isOk());
+
+        assertThat(state(ana)).isEqualTo(ConsentState.GIVEN);
+    }
+
+    @Test
+    void theTeacherConfirmsOnlyTheAnswerOnTheirScreenAndOnlyForTheirStudents() throws Exception {
+        call(ana, "POST", "/api/consent/own", Map.of("ai", false)).andExpect(status().isNoContent());
+        String seen = rowOf(prof, ana).get("answeredAt").asString();
+        // Meanwhile a colleague has the student asked again, and another answer comes.
+        call(prof, "POST", "/api/admin/consents/" + ana.getId() + "/ask-again", null).andExpect(status().isNoContent());
+        confirm(prof, ana, seen).andExpect(status().isConflict());
+        ask(ana, "alta." + stamp + "@mail.ro");
+        answerFromLink(codeSentTo("alta." + stamp + "@mail.ro"), "Altcineva", true, true).andExpect(status().isOk());
+
+        confirm(prof, ana, seen).andExpect(status().isConflict()).andExpect(content().string(containsString("s-a schimbat")));
+        assertThat(state(ana)).isEqualTo(ConsentState.TO_CONFIRM);
+
+        String now = rowOf(prof, ana).get("answeredAt").asString();
+        confirm(account("alt-prof", "Alt Prof", Role.TEACHER), ana, now).andExpect(status().isNotFound());
+        confirm(ana, ana, now).andExpect(status().isForbidden());
+        confirm(prof, ana, now).andExpect(status().isNoContent());
+        confirm(prof, ana, now).andExpect(status().isNoContent()); // pressed twice
+        assertThat(journal(ana)).containsOnlyOnce("CONSENT_CONFIRMED");
     }
 
     // --- under 16: the parent's email ---
@@ -186,17 +313,18 @@ class ConsentIntegrationTest {
         answerFromLink(code, " ", true, true).andExpect(status().isBadRequest())
                 .andExpect(content().string(containsString("numele")));
         answerFromLink(code, "Maria Pop", true, true).andExpect(status().isOk());
+        confirm(ana);
 
         call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isOk());
         assertThat(mine(ana).get("answeredBy").asString()).isEqualTo("PARENT_EMAIL");
         sendQueuedEmails(ana);
-        verify(emails).sendConsentConfirmation("mama.anei." + stamp + "@mail.ro", "Ana Pop", code);
+        verify(emails).sendConsentConfirmation("mama.anei." + stamp + "@mail.ro", "Ana Pop", code, false);
         verify(emails).sendConsentGiven(ana.getEmail(), "Ana Pop");
 
         // The same link takes it back, with one press.
         answerFromLink(code, null, false, false).andExpect(status().isOk());
         call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isForbidden());
-        assertThat(journal(ana)).containsExactly("CONSENT_REQUESTED", "CONSENT_GIVEN", "CONSENT_REFUSED");
+        assertThat(journal(ana)).containsExactly("CONSENT_REQUESTED", "CONSENT_GIVEN", "CONSENT_CONFIRMED", "CONSENT_REFUSED");
     }
 
     @Test
@@ -250,6 +378,7 @@ class ConsentIntegrationTest {
         answerFromLink(code, null, false, false).andExpect(status().isOk());
         assertThat(bells(prof)).hasSize(1);
         answerFromLink(code, "Ion Pop", true, true).andExpect(status().isOk());
+        confirm(ana);
         call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isOk());
     }
 
@@ -346,12 +475,13 @@ class ConsentIntegrationTest {
     @Test
     void aStudentWhoAgreedForThemselvesTakesItBackAndIsAskedFromTheStart() throws Exception {
         call(ana, "POST", "/api/consent/own", Map.of("ai", false)).andExpect(status().isNoContent());
+        confirm(ana);
 
         call(ana, "DELETE", "/api/consent", null).andExpect(status().isNoContent());
 
         call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isForbidden());
         assertThat(mine(ana).get("state").asString()).isEqualTo("NOT_ASKED");
-        assertThat(bells(prof)).containsExactly("Ana Pop și-a retras acordul");
+        assertThat(bells(prof)).containsExactly("De confirmat: acordul pentru Ana Pop", "Ana Pop și-a retras acordul");
         call(ana, "POST", "/api/consent/own", Map.of("ai", false)).andExpect(status().isNoContent()); // theirs to give again
     }
 
@@ -362,6 +492,7 @@ class ConsentIntegrationTest {
         ask(ana, mama);
         String code = codeSentTo(mama);
         answerFromLink(code, "Maria Pop", true, true).andExpect(status().isOk()); // the account, not the AI
+        confirm(ana);
 
         call(ana, "DELETE", "/api/consent", null).andExpect(status().isNoContent());
 
@@ -372,7 +503,7 @@ class ConsentIntegrationTest {
         call(ana, "POST", "/api/consent/parent-request", Map.of("parentEmail", "alt." + stamp + "@mail.ro"))
                 .andExpect(status().isConflict());
         assertThat(state(ana)).isEqualTo(ConsentState.WITHDRAWN);
-        assertThat(bells(prof)).containsExactly("Ana Pop și-a retras acordul");
+        assertThat(bells(prof)).containsExactly("De confirmat: acordul pentru Ana Pop", "Ana Pop și-a retras acordul");
 
         // The parent finds out, and the link they already have opens the account again.
         sendQueuedEmails(ana);
@@ -381,7 +512,8 @@ class ConsentIntegrationTest {
                 .get("state").asString()).isEqualTo("WITHDRAWN");
         answerFromLink(code, "Maria Pop", true, true).andExpect(status().isOk());
         call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isOk());
-        assertThat(journal(ana)).containsExactly("CONSENT_REQUESTED", "CONSENT_GIVEN", "CONSENT_WITHDRAWN", "CONSENT_GIVEN");
+        assertThat(journal(ana)).containsExactly("CONSENT_REQUESTED", "CONSENT_GIVEN", "CONSENT_CONFIRMED", "CONSENT_WITHDRAWN",
+                "CONSENT_GIVEN");
     }
 
     @Test
@@ -415,6 +547,7 @@ class ConsentIntegrationTest {
         call(ana, "DELETE", "/api/consent", null).andExpect(status().isNoContent());
         call(prof, "POST", "/api/admin/consents/" + ana.getId() + "/ask-again", null).andExpect(status().isNoContent());
         call(ana, "POST", "/api/consent/own", Map.of("ai", false)).andExpect(status().isNoContent());
+        confirm(ana);
         call(ana, "GET", "/api/quiz/quizzes", null).andExpect(status().isOk());
     }
 
@@ -431,6 +564,7 @@ class ConsentIntegrationTest {
         // Who agreed for themselves switches it on and off as they like.
         call(prof, "POST", "/api/admin/consents/" + ana.getId() + "/ask-again", null).andExpect(status().isNoContent());
         call(ana, "POST", "/api/consent/own", Map.of("ai", false)).andExpect(status().isNoContent());
+        confirm(ana);
         call(ana, "PUT", "/api/consent/ai", Map.of("ai", true)).andExpect(status().isNoContent());
         assertThat(read(call(ana, "GET", box, null)).get("enabled").asBoolean()).isTrue();
     }
@@ -526,6 +660,25 @@ class ConsentIntegrationTest {
     private void agreeOnPaper(User student) throws Exception {
         call(prof, "POST", "/api/admin/consents/paper", Map.of("studentIds", List.of(student.getId()), "ai", false))
                 .andExpect(status().isNoContent());
+    }
+
+    private ResultActions askAsTeacher(String parentEmail) throws Exception {
+        return call(prof, "POST", "/api/admin/consents/" + ana.getId() + "/request", Map.of("parentEmail", parentEmail));
+    }
+
+    /** The teacher confirms the answer their list shows now. */
+    private void confirm(User student) throws Exception {
+        confirm(prof, student, rowOf(prof, student).get("answeredAt").asString()).andExpect(status().isNoContent());
+    }
+
+    private ResultActions confirm(User who, User student, String answeredAt) throws Exception {
+        return call(who, "POST", "/api/admin/consents/confirm",
+                Map.of("answers", List.of(Map.of("studentId", student.getId(), "answeredAt", answeredAt))));
+    }
+
+    private ResultActions answerWithAi(String code) throws Exception {
+        return call(null, "POST", "/api/public/consent/answer",
+                Map.of("code", code, "parentName", "Maria Pop", "agree", true, "guardian", true, "ai", true));
     }
 
     private ResultActions answerFromLink(String code, String name, boolean agree, boolean guardian) throws Exception {

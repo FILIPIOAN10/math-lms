@@ -9,8 +9,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The agreement a student's account needs (V127). Under 16 a parent answers from their email, with no account, and can
- * take the answer back from the same link; or the teacher notes an agreement brought on paper. Until then, and after it
- * is taken back, the student sees only /acord. From 16: {@link ClassSignUpE2eTest}. Needs Mailpit.
+ * take the answer back from the same link; the teacher confirms that it was a parent, or notes an agreement on paper.
+ * Until then, and after it is taken back, the student sees only /acord. From 16: {@link ClassSignUpE2eTest}. Needs Mailpit.
  */
 class ConsentE2eTest extends E2eBase {
 
@@ -26,7 +26,9 @@ class ConsentE2eTest extends E2eBase {
         String name = "Elev Minor " + System.nanoTime();
         String student = freshEmail("minor");
         String parent = freshEmail("mama");
-        signUpToClass(signedIn(ADMIN, PASSWORD).createClass("E2E invitatie " + System.nanoTime()), name, student, PASS);
+        long classId = signedIn(ADMIN, PASSWORD).createClass("E2E invitatie " + System.nanoTime());
+        signUpToClass(classId, name, student, PASS);
+        String teacher = newTeacher(classId, "Prof Confirma", PASS);
 
         // The student: under 16, so a parent is asked; no other page opens meanwhile
         submitLogin(student, PASS);
@@ -48,9 +50,22 @@ class ConsentE2eTest extends E2eBase {
         waitForText("Bifează că ești părintele sau tutorele legal.");
         clickLabel("Sunt părintele sau tutorele legal");
         clickText("Sunt de acord");
-        waitForText("Acordul e dat");
+        waitForText("se deschide după ce profesorul confirmă");
 
-        open("/");
+        // The student typed that address, so the account waits for a teacher, who sees who answered and from where
+        open("/quizzes");
+        waitForText("Așteptăm confirmarea profesorului");
+        clickText("Deconectează-te");
+        wait.until(ExpectedConditions.urlContains("/login"));
+        login(teacher, PASS);
+        open("/admin/students");
+        assertThat(byTestId("consents-to-confirm").getText()).contains("De confirmat (1)", name, "Maria Minor", parent);
+        clickText("Confirm");
+        waitForText("Confirmat. Contul e deschis.");
+        wait.until(ExpectedConditions.invisibilityOfElementLocated(By.cssSelector("[data-testid='consents-to-confirm']")));
+        logout();
+
+        login(student, PASS);
         assertThat(byTestId("welcome").getText()).contains(name);
 
         // The same link, later: the parent changes their mind and the account closes again

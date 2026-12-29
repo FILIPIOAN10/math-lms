@@ -3,10 +3,11 @@ import { apiFetch, del, postJson, putJson } from './client'
 // ---------- The agreement a student's account needs (V127), and the privacy page ----------
 
 /**
- * NOT_ASKED: the student has not said yet if they are 16; WAITING: a parent was asked; WITHDRAWN: the student took back
- * the agreement a parent gave, so a parent answers again. Only GIVEN opens the account.
+ * NOT_ASKED: the student has not said yet if they are 16; WAITING: a parent was asked; TO_CONFIRM: the answer was yes, but
+ * a teacher confirms first who gave it; WITHDRAWN: the student took back the agreement a parent gave, so a parent answers
+ * again. Only GIVEN opens the account.
  */
-export type ConsentState = 'NOT_ASKED' | 'WAITING' | 'GIVEN' | 'REFUSED' | 'WITHDRAWN'
+export type ConsentState = 'NOT_ASKED' | 'WAITING' | 'TO_CONFIRM' | 'GIVEN' | 'REFUSED' | 'WITHDRAWN'
 
 export type ConsentAnsweredBy = 'STUDENT' | 'PARENT_EMAIL' | 'PARENT_ACCOUNT' | 'PAPER'
 
@@ -44,7 +45,7 @@ export async function getMyConsent(): Promise<MyConsent> {
   return response.json()
 }
 
-/** "I am 16 or older and I agree": 409 once a parent was asked or answered. */
+/** "I am 16 or older and I agree", which a teacher then confirms: 409 once a parent was asked or answered. */
 export async function agreeForMyself(ai: boolean): Promise<void> {
   await postJson('/consent/own', { ai })
 }
@@ -129,6 +130,11 @@ export interface StudentConsent {
 export async function listStudentConsents(): Promise<StudentConsent[]> {
   const response = await apiFetch('/admin/consents')
   return response.json()
+}
+
+/** The teacher knows who gave these answers. `answeredAt` says which one was on the screen: 409 if another came since. */
+export async function confirmConsents(answers: { studentId: number; answeredAt: string }[]): Promise<void> {
+  await postJson('/admin/consents/confirm', { answers })
 }
 
 /** Agreements the teacher holds on paper: all of these students or none. */

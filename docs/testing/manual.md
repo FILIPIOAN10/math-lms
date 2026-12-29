@@ -1577,11 +1577,13 @@ Aplicația nu cere data nașterii. Pentru pașii cu email, pornește Mailpit (`s
 |---|---|---|
 | 1 | Fără cont: pagina de conectare → **Confidențialitate** | Ce date se păstrează, de ce, cine le vede și cât timp; sus, numele din `PRIVACY_OPERATOR` (gol = „nu e completat încă”) |
 | 2 | Elev nou, prima conectare | În loc de meniu, „Ai împlinit 16 ani?”, fără nimic ales dinainte |
-| 3 | **Da, am 16 ani sau mai mult** → **Sunt de acord** | Se deschide aplicația; în **Contul meu** apare „Acordul pentru cont” |
+| 3 | **Da, am 16 ani sau mai mult** → **Sunt de acord** | „Așteptăm confirmarea profesorului”. După confirmare (pasul 7a) se deschide aplicația; în **Contul meu** apare „Acordul pentru cont” |
 | 4 | Alt elev nou → **Nu, am mai puțin de 16 ani** → emailul unui părinte → **Trimite cererea** | „Așteptăm acordul părintelui”, cu **Trimite din nou** și **Schimbă adresa**. Orice altă adresă din aplicație duce tot aici |
-| 5 | Părintele deschide linkul din email, fără cont | Al cui e contul și ce se păstrează. **Sunt de acord** cere numele lui și bifa că e părintele. După răspuns, elevul intră singur în cel mult 20 de secunde |
+| 5 | Părintele deschide linkul din email, fără cont | Al cui e contul și ce se păstrează. **Sunt de acord** cere numele lui și bifa că e părintele. După răspuns, pagina spune că profesorul mai trebuie să confirme, iar elevul vede „Așteptăm confirmarea profesorului” |
 | 6 | Același link, mai târziu → **Retrag acordul** → **Nu sunt de acord** | Elevul ajunge la „Contul tău e oprit” la următoarea pagină, iar profesorul primește o notificare |
 | 7 | La refuz, bifează și ștergerea datelor | Administratorul primește o notificare, iar la elev scrie „cere ștergerea datelor”. Nimic nu se șterge singur: o face **Șterge elevul** |
+| 7a | Profesor → **Elevi și părinți** → „De confirmat (n)” | Cine a răspuns, de la ce adresă și când. **Confirm** deschide contul; elevul intră singur în cel mult 20 de secunde. **Nu e părintele** / **Nu are 16 ani** deschide fereastra unde scrii adresa corectă sau pui elevul să răspundă din nou; linkul vechi nu mai merge |
+| 7b | Fără confirmare | Părintele legat de elev răspunde din contul lui; adresa a scris-o profesorul; acordul e pe hârtie; părintele deja confirmat se răzgândește din același link. Un **refuz** oprește contul imediat, oricine l-ar trimite |
 | 8 | Elev legat de un părinte cu cont | Nu mai scrie nicio adresă. Părintele are o notificare și un card pe Acasă: **Citește și răspunde** |
 | 9 | Profesor → **Elevi și părinți** → „Acordul părinților (n)” → bifează elevi → **Am acordul pe hârtie** | Elevii dispar din listă și pot intra. Cardul nu mai apare când nu mai lipsește nimeni |
 | 10 | **Formular de tipărit** | O pagină A4, bună de copiat pentru toată clasa |

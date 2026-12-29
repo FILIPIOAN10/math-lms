@@ -139,6 +139,19 @@ final class ApiSeeder {
         send("POST", "/api/admin/consents/paper", Map.of("studentIds", List.of(userId("STUDENT", studentEmail)), "ai", true));
     }
 
+    /** Admin: confirms the answer that waits on this student's account ("Am 16 ani", or a parent's from the email). */
+    void confirmConsent(String studentEmail) {
+        long studentId = userId("STUDENT", studentEmail);
+        for (JsonNode consent : send("GET", "/api/admin/consents", null)) {
+            if (consent.get("studentId").asLong() == studentId) {
+                send("POST", "/api/admin/consents/confirm", Map.of("answers",
+                        List.of(Map.of("studentId", studentId, "answeredAt", consent.get("answeredAt").asString()))));
+                return;
+            }
+        }
+        throw new IllegalStateException("No agreement of " + studentEmail);
+    }
+
     /** Student under 16: sends the request for the agreement to this address. */
     void askParent(String parentEmail) {
         send("POST", "/api/consent/parent-request", Map.of("parentEmail", parentEmail));

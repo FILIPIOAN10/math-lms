@@ -52,6 +52,13 @@ export function answeredText(by: ConsentAnsweredBy | null, at: string | null): s
   return `${by === null ? '' : `${who[by]}, `}pe ${formatDay(at)}`
 }
 
+/** What the teacher has to confirm: who says they answered, and from where. */
+export function toConfirmText(consent: StudentConsent): string {
+  return consent.answeredBy === 'STUDENT'
+    ? `Spune că are 16 ani împliniți, pe ${formatDay(consent.answeredAt)}`
+    : `${consent.parentName ?? 'Un părinte'} a răspuns de la ${consent.parentEmail ?? 'o adresă ștearsă între timp'}, pe ${formatDay(consent.answeredAt)}`
+}
+
 /** Where a student's agreement stands, in the teacher's words. */
 export function consentStatus(consent: StudentConsent): string {
   switch (consent.state) {
@@ -59,6 +66,8 @@ export function consentStatus(consent: StudentConsent): string {
       return 'Elevul nu a răspuns încă'
     case 'WAITING':
       return `Cerere trimisă la ${consent.parentEmail ?? 'un părinte'}, pe ${formatDay(consent.sentAt)}`
+    case 'TO_CONFIRM':
+      return toConfirmText(consent)
     case 'REFUSED':
       return consent.erasureRequested ? 'Părintele nu e de acord și cere ștergerea datelor' : 'Părintele nu e de acord'
     case 'WITHDRAWN':

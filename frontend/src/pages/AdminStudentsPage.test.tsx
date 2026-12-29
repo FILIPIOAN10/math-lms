@@ -26,6 +26,7 @@ const api = vi.hoisted(() => ({
   askParentOf: vi.fn(),
   withdrawConsentOf: vi.fn(),
   askStudentAgain: vi.fn(),
+  confirmConsents: vi.fn(),
   getPrivacyInfo: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
@@ -170,6 +171,67 @@ describe('AdminStudentsPage', () => {
       await screen.findByRole('link', { name: 'Ana Pop' })
       await waitFor(() => expect(api.listStudentConsents).toHaveBeenCalledTimes(2))
       expect(screen.queryByTestId('missing-consents')).toBeNull()
+    })
+
+    describe('the answers only the teacher can check', () => {
+      const sixteen = consent(1, { state: 'TO_CONFIRM', answeredBy: 'STUDENT', answeredAt: '2026-12-22T10:00:00Z' })
+      const byEmail = consent(2, {
+        state: 'TO_CONFIRM', answeredBy: 'PARENT_EMAIL', answeredAt: '2026-12-23T10:00:00Z', parentName: 'Ion Pop', parentEmail: 'x@mail.ro',
+      })
+
+      it('shows who answered and from where, and opens the account on "Confirm"', async () => {
+        api.listStudentConsents.mockResolvedValue([sixteen, byEmail])
+        renderPage()
+        const card = await screen.findByTestId('consents-to-confirm')
+        expect(card).toHaveTextContent('De confirmat (2)')
+        expect(card).toHaveTextContent(/Spune că are 16 ani împliniți, pe 22 dec/)
+        expect(card).toHaveTextContent(/Ion Pop a răspuns de la x@mail\.ro, pe 23 dec/)
+        expect(screen.queryByTestId('missing-consents')).toBeNull() // they are not asked for on paper as well
+
+        api.listStudentConsents.mockResolvedValue([given(1), byEmail])
+        await userEvent.click(within(card).getByRole('button', { name: 'Confirm: Ana Pop' }))
+        expect(api.confirmConsents).toHaveBeenCalledWith([{ studentId: 1, answeredAt: '2026-12-22T10:00:00Z' }])
+        await waitFor(() => expect(screen.getByTestId('consents-to-confirm')).toHaveTextContent('De confirmat (1)'))
+      })
+
+      it('confirms several ticked ones together, and offers no way to tick all', async () => {
+        api.listStudentConsents.mockResolvedValue([sixteen, byEmail])
+        renderPage()
+        const card = await screen.findByTestId('consents-to-confirm')
+        const ticks = within(card).getAllByRole('checkbox')
+        expect(ticks).toHaveLength(2)
+        for (const tick of ticks) await userEvent.click(tick)
+        await userEvent.click(within(card).getByRole('button', { name: 'Confirm cei bifați (2)' }))
+        expect(api.confirmConsents).toHaveBeenCalledWith([
+          { studentId: 1, answeredAt: '2026-12-22T10:00:00Z' }, { studentId: 2, answeredAt: '2026-12-23T10:00:00Z' },
+        ])
+      })
+
+      it('"Nu e părintele" asks for the right address and does not offer the wrong one again', async () => {
+        api.listStudentConsents.mockResolvedValue([{ ...byEmail, studentId: 1 }, given(2)])
+        renderPage()
+        const card = await screen.findByTestId('consents-to-confirm')
+        await userEvent.click(within(card).getByRole('button', { name: /^Nu e părintele/ }))
+        const dialog = await screen.findByRole('dialog')
+        expect(within(dialog).getByRole('button', { name: 'Confirm: e părintele' })).toBeInTheDocument()
+        const address = within(dialog).getByLabelText('Emailul părintelui')
+        expect(address).toHaveValue('')
+        await userEvent.type(address, 'mama@mail.ro')
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Trimite cererea' }))
+        expect(api.askParentOf).toHaveBeenCalledWith(1, 'mama@mail.ro')
+        expect(api.confirmConsents).not.toHaveBeenCalled()
+      })
+
+      it('an answer that changed meanwhile stays unconfirmed, and the list is loaded again', async () => {
+        api.listStudentConsents.mockResolvedValue([sixteen])
+        api.confirmConsents.mockRejectedValue(new ApiError(409, 'Răspunsul s-a schimbat între timp.'))
+        renderPage()
+        const button = await screen.findByRole('button', { name: 'Confirm: Ana Pop' })
+        const calls = api.listStudentConsents.mock.calls.length
+        await userEvent.click(button)
+        await waitFor(() => expect(api.listStudentConsents.mock.calls.length).toBeGreaterThan(calls))
+        expect(screen.getByTestId('consents-to-confirm')).toBeInTheDocument()
+      })
     })
 
     it('a teacher ticks the agreements brought on paper, for a class at once', async () => {

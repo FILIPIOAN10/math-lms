@@ -317,13 +317,16 @@ public class User {
         this.calendarTokenHash = hash;
     }
 
-    /** A new answer about this student's agreement; the one about the AI provider goes with the first. */
+    /**
+     * A new answer about this student's agreement; the one about the AI provider goes with the first, also while it waits
+     * for the teacher (it counts only once given: {@link ConsentPolicy#allowsAi}).
+     */
     public void changeConsent(ConsentState state, boolean ai) {
         if (role != Role.STUDENT) {
             throw new IllegalArgumentException("Only a student needs an agreement, was " + role);
         }
         this.consentState = Objects.requireNonNull(state, "state");
-        this.aiConsent = ai && state == ConsentState.GIVEN;
+        this.aiConsent = ai && (state == ConsentState.GIVEN || state == ConsentState.TO_CONFIRM);
     }
 
     /** Invalidates every access JWT issued before this call. */

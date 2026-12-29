@@ -222,7 +222,12 @@ abstract class E2eBase {
         waitForText("Ai împlinit 16 ani?");
         clickLabel("Da, am 16 ani sau mai mult");
         clickText("Sunt de acord");
-        wait.until(ExpectedConditions.urlToBe(BASE_URL + "/"));
+        waitForText("Așteptăm confirmarea profesorului");
+        ApiSeeder admin = new ApiSeeder(API_URL);
+        admin.login(ADMIN, PASSWORD);
+        admin.confirmConsent(email);
+        open("/");
+        byTestId("welcome");
     }
 
     /** The radio button or tick whose sentence contains this text. */

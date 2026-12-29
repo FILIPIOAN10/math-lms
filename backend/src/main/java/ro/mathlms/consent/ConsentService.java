@@ -11,6 +11,7 @@ import ro.mathlms.consent.ConsentDtos.LinkAnswerRequest;
 import ro.mathlms.consent.ConsentDtos.MyConsentDto;
 import ro.mathlms.consent.ConsentDtos.ParentAnswer;
 import ro.mathlms.consent.ConsentDtos.ParentRequestDto;
+import ro.mathlms.consent.ConsentDtos.SeenAnswer;
 import ro.mathlms.consent.ConsentDtos.StudentConsentDto;
 import ro.mathlms.consent.ConsentEmailPayload.Kind;
 import ro.mathlms.content.ContentNotFoundException;
@@ -29,6 +30,7 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -39,9 +41,10 @@ import java.util.stream.Collectors;
 
 /**
  * The agreement a student's account needs (V127). Under 16 a parent gives it: from the link in an email, from their own
- * account, or on paper to the teacher. From 16 the student gives it. The app takes their word for the age, as the
- * guidelines allow where the risk is low, but once a parent was asked or answered, saying "16" is no longer a way around
- * them: the teacher has the student asked again. Whoever agreed can take it back as easily. So can the student, but a
+ * account, or on paper to the teacher. From 16 the student gives it. The app cannot check an age, nor whose address a
+ * student types as a parent's, so a "yes" that rests on the student's word alone opens the account only after a teacher
+ * confirms it; a "no" counts at once. Once a parent was asked or answered, saying "16" is no longer a way around them:
+ * the teacher has the student asked again. Whoever agreed can take it back as easily. So can the student, but a
  * parent's agreement taken back is again a parent's to give.
  *
  * <p>Every change holds the student's row ({@link UserRepository#lockById}), so two answers at once cannot mix.
@@ -51,6 +54,7 @@ public class ConsentService {
 
     /** What the journal's rows are about; the student is named beside it, never in it. */
     private static final String LABEL = "Acordul pentru cont";
+    private static final String AWAITS_TEACHER = "; așteaptă confirmarea profesorului";
 
     private final UserRepository users;
     private final StudentConsentRepository consents;
@@ -88,21 +92,26 @@ public class ConsentService {
                 student.isAiConsent());
     }
 
-    /** The student is 16 or older and agrees for themselves. Their linked parent is told, in case that is not so. */
+    /**
+     * The student says they are 16 or older and agrees for themselves; a teacher confirms it. Their linked parent is told
+     * too, in case that is not so.
+     */
     @Transactional
     public void agreeOwn(String email, boolean ai) {
         User student = locked(idOf(email));
         switch (student.getConsentState()) {
             case NOT_ASKED -> { }
             case GIVEN -> throw ConsentException.conflict("Acordul pentru contul tău e dat deja.");
+            case TO_CONFIRM -> throw toBeConfirmed();
             case WAITING, REFUSED, WITHDRAWN -> throw ConsentException.conflict("Pentru contul tău răspunde un părinte."
                     + " Dacă ai împlinit 16 ani, spune-i profesorului tău: te poate întreba aplicația din nou.");
         }
-        student.changeConsent(ConsentState.GIVEN, ai);
+        student.changeConsent(ConsentState.TO_CONFIRM, ai);
         StudentConsent consent = consentOf(student);
         consent.answer(AnsweredBy.STUDENT, null, PrivacyProperties.NOTICE_VERSION, student.getId(), now());
         consents.save(consent);
-        auditLog.record(event(AuditAction.CONSENT_GIVEN, student, "dat de elev, care spune că a împlinit 16 ani"));
+        auditLog.record(event(AuditAction.CONSENT_GIVEN, student, "dat de elev, care spune că a împlinit 16 ani" + AWAITS_TEACHER));
+        tellTeachersToConfirm(student, "Spune că a împlinit 16 ani.");
         User parent = linkedParent(student);
         if (parent != null) {
             notifications.notify(parent, NotificationType.CONSENT, student.getFullName() + " a spus că are 16 ani",
@@ -115,8 +124,9 @@ public class ConsentService {
     public void askParent(String email, String parentEmail) {
         User student = locked(idOf(email));
         switch (student.getConsentState()) {
-            case NOT_ASKED, WAITING -> send(student, parentEmail);
+            case NOT_ASKED, WAITING -> send(student, parentEmail, false);
             case GIVEN -> throw ConsentException.conflict("Acordul pentru contul tău e dat deja.");
+            case TO_CONFIRM -> throw toBeConfirmed();
             // A parent has answered: not another one now, at an address the student types.
             case REFUSED, WITHDRAWN -> throw ConsentException.conflict("Contul tău e oprit. Părintele tău poate răspunde"
                     + " din nou din același email, din contul lui sau îi poate spune profesorului tău.");
@@ -225,8 +235,15 @@ public class ConsentService {
                 && (!answer.erase() || consent.getErasureRequestedAt() != null)) {
             return; // said already: nobody is told twice
         }
-        boolean opens = answer.agree() && student.getConsentState() != ConsentState.GIVEN;
-        student.changeConsent(answer.agree() ? ConsentState.GIVEN : ConsentState.REFUSED, answer.ai());
+        ConsentState before = student.getConsentState();
+        boolean known = by == AnsweredBy.PARENT_ACCOUNT || consent.isAddressConfirmed();
+        if (answer.agree() && !known && before == ConsentState.GIVEN) {
+            // Agreed on paper or from an account since: an address nobody confirmed changes nothing about that.
+            throw ConsentException.conflict("Acordul e dat deja, pe hârtie sau din contul părintelui. Ca să-l schimbi,"
+                    + " spune-i profesorului.");
+        }
+        ConsentState after = !answer.agree() ? ConsentState.REFUSED : known ? ConsentState.GIVEN : ConsentState.TO_CONFIRM;
+        student.changeConsent(after, answer.ai());
         consent.answer(by, parentName, PrivacyProperties.NOTICE_VERSION, account == null ? null : account.getId(), now());
         if (!answer.agree() && answer.erase()) {
             consent.requestErasure(now());
@@ -235,12 +252,15 @@ public class ConsentService {
         String how = by == AnsweredBy.PARENT_EMAIL ? "de un părinte, din email" : "de părinte, din contul lui";
         if (answer.agree()) {
             auditLog.recordAs(account, event(AuditAction.CONSENT_GIVEN, student, "dat " + how
-                    + (student.isAiConsent() ? ", și pentru funcțiile AI" : "")).with(account));
+                    + (student.isAiConsent() ? ", și pentru funcțiile AI" : "") + (known ? "" : AWAITS_TEACHER)).with(account));
             if (by == AnsweredBy.PARENT_EMAIL) {
                 email(student, Kind.CONFIRMATION, consent.getAnsweredAt());
             }
-            if (opens) {
+            if (after == ConsentState.GIVEN && before != ConsentState.GIVEN) {
                 email(student, Kind.OPENED, consent.getAnsweredAt());
+            }
+            if (after == ConsentState.TO_CONFIRM && before != ConsentState.TO_CONFIRM) {
+                tellTeachersToConfirm(student, "Un părinte a răspuns din email.");
             }
             return;
         }
@@ -282,7 +302,33 @@ public class ConsentService {
         if (student.getConsentState() == ConsentState.GIVEN && consentOf(student).getAnsweredBy() != AnsweredBy.STUDENT) {
             throw ConsentException.conflict("Părintele a fost deja de acord.");
         }
-        send(student, parentEmail);
+        send(student, parentEmail, true);
+    }
+
+    /**
+     * The teacher knows who answered: these accounts open. Each answer is named by its moment, so one given meanwhile, from
+     * another address, is not confirmed unseen; one confirmed already is left alone.
+     */
+    @Transactional
+    public void confirm(List<SeenAnswer> answers) {
+        answers.stream().sorted(Comparator.comparing(SeenAnswer::studentId)).forEach(seen -> { // as in recordPaper
+            User student = locked(seen.studentId());
+            StudentConsent consent = consentOf(student);
+            boolean same = seen.answeredAt().equals(consent.getAnsweredAt());
+            if (same && student.getConsentState() == ConsentState.GIVEN) {
+                return;
+            }
+            if (!same || student.getConsentState() != ConsentState.TO_CONFIRM) {
+                throw ConsentException.conflict("Răspunsul pentru " + student.getFullName()
+                        + " s-a schimbat între timp. Uită-te din nou, apoi confirmă.");
+            }
+            student.changeConsent(ConsentState.GIVEN, student.isAiConsent());
+            consent.confirm();
+            consents.save(consent);
+            auditLog.record(event(AuditAction.CONSENT_CONFIRMED, student, consent.getAnsweredBy() == AnsweredBy.STUDENT
+                    ? "elevul are 16 ani împliniți" : "un părinte a răspuns din email"));
+            email(student, Kind.OPENED, consent.getAnsweredAt());
+        });
     }
 
     /** Agreements the teacher holds on paper; a parent's answer given in the app stays as it is. */
@@ -316,21 +362,28 @@ public class ConsentService {
         auditLog.record(event(AuditAction.CONSENT_REFUSED, student, "retras de părinte, notat de profesor"));
     }
 
-    /** The student is asked from the start, e.g. they turned 16, or wrongly said they had. */
+    /**
+     * The student is asked from the start, e.g. they turned 16, or the answer waiting for the teacher was not a parent's;
+     * then its link is no good any more.
+     */
     @Transactional
     public void askAgain(Long studentId) {
         User student = locked(studentId);
+        boolean refused = student.getConsentState() == ConsentState.TO_CONFIRM;
         startOver(student);
-        auditLog.record(event(AuditAction.CONSENT_WITHDRAWN, student, "elevul e întrebat din nou"));
+        auditLog.record(event(AuditAction.CONSENT_WITHDRAWN, student,
+                (refused ? "răspunsul nu a fost confirmat; " : "") + "elevul e întrebat din nou"));
     }
 
     // ---------------------------------------------------------------- helpers
 
-    private void send(User student, String typed) {
+    private void send(User student, String typed, boolean byTeacher) {
         StudentConsent consent = consentOf(student);
         User parent = linkedParent(student);
         String to = parent != null ? parent.getEmail() : address(student, typed, consent);
-        consent.ask(to, newCode(), now());
+        // An address the student typed does not become a parent's because the teacher sent the request there once more.
+        boolean confirmed = parent != null || byTeacher && !to.equalsIgnoreCase(consent.getParentEmail());
+        consent.ask(to, confirmed, newCode(), now());
         consents.save(consent);
         student.changeConsent(ConsentState.WAITING, false);
         email(student, Kind.REQUEST, consent.getSentAt());
@@ -351,6 +404,16 @@ public class ConsentService {
             throw ConsentException.invalid("Asta e adresa elevului. Scrie-o pe a unui părinte sau a tutorelui legal.");
         }
         return address;
+    }
+
+    private void tellTeachersToConfirm(User student, String who) {
+        notifications.notifyMany(classes.teachersOf(student.getId()), NotificationType.CONSENT,
+                "De confirmat: acordul pentru " + student.getFullName(),
+                who + " Contul se deschide după ce confirmi.", "/admin/students");
+    }
+
+    private static ConsentException toBeConfirmed() {
+        return ConsentException.conflict("Acordul e dat și așteaptă confirmarea profesorului tău. Dacă e o greșeală, spune-i lui.");
     }
 
     private void startOver(User student) {

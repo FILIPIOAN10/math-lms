@@ -52,6 +52,11 @@ function useAnswerDialog(onAnswered: () => Promise<unknown>) {
   return { ask: (child: ChildConsent, withdraw = false) => setAsked({ child, withdraw }), dialog }
 }
 
+/** The answer a teacher has yet to confirm, in the parent's words. */
+const toConfirmWords = (child: ChildConsent) => child.answeredBy === 'STUDENT'
+  ? 'A spus că are 16 ani împliniți.'
+  : `Cineva a răspuns din email, ca părinte, pe ${formatDay(child.answeredAt)}.`
+
 /** The card's words: a child who waits for an answer, one this parent stopped, one who took the agreement back. */
 function cardWords(child: ChildConsent): { title: string; text: string; button: string } {
   switch (child.state) {
@@ -60,6 +65,12 @@ function cardWords(child: ChildConsent): { title: string; text: string; button: 
         title: `Contul lui ${child.studentName} e oprit`,
         text: `Ai răspuns că nu ești de acord, pe ${formatDay(child.answeredAt)}. Te poți răzgândi oricând.`,
         button: 'M-am răzgândit',
+      }
+    case 'TO_CONFIRM':
+      return {
+        title: `Contul lui ${child.studentName} așteaptă confirmarea profesorului`,
+        text: `${toConfirmWords(child)} Dacă răspunzi tu de aici, nu mai e nevoie de profesor.`,
+        button: 'Răspund eu',
       }
     case 'WITHDRAWN':
       return {
@@ -106,6 +117,7 @@ export function ChildConsentCards() {
 /** Where one child's agreement stands, in the parent's words. */
 function childStatus(child: ChildConsent): string {
   if (child.state === 'WITHDRAWN') return 'A retras acordul. Contul e oprit până îl dai din nou.'
+  if (child.state === 'TO_CONFIRM') return `${toConfirmWords(child)} Contul se deschide după ce profesorul confirmă sau răspunzi tu.`
   if (child.state !== 'GIVEN') return child.state === 'REFUSED' ? `Nu ești de acord (pe ${formatDay(child.answeredAt)}). Contul e oprit.` : 'Așteaptă răspunsul tău. Contul e oprit.'
   const ai = child.ai ? ' Și pentru funcțiile AI.' : ''
   if (child.answeredBy === 'STUDENT') return `A spus că are 16 ani împliniți și și-a dat singur acordul, pe ${formatDay(child.answeredAt)}.${ai} Dacă nu e așa, răspunde tu.`

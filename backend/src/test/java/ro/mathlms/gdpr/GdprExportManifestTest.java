@@ -147,7 +147,7 @@ class GdprExportManifestTest {
         student.approve(Role.STUDENT);
         student.changeConsent(ConsentState.GIVEN, true);
         StudentConsent agreement = new StudentConsent(1L);
-        agreement.ask("parinte@scoala.ro", "COD", WHEN);
+        agreement.ask("parinte@scoala.ro", true, "COD", WHEN);
         agreement.answer(AnsweredBy.PARENT_ACCOUNT, "Parinte Pop", "2026-12-23", 2L, WHEN.plusSeconds(3600));
         when(consents.findById(1L)).thenReturn(Optional.of(agreement));
         when(consents.findByRecordedByAndAnsweredBy(1L, AnsweredBy.PARENT_ACCOUNT)).thenReturn(List.of(agreement));
