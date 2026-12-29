@@ -19,15 +19,12 @@ Tailwind CSS 4 · KaTeX + MathLive · Python 3.13 (FastAPI, LangChain) · Gemini
 
 ## Screenshots
 
-> These were taken before the December 2026 visual refresh (side menu, new cards and tables). The screens work the
-> same way, but they look different today.
-
 ### Teacher
 
 | | |
 |---|---|
 | ![Teacher dashboard](docs/screenshots/01-teacher-dashboard.png) | ![EN mock exam in the test builder](docs/screenshots/02-quiz-builder-en.png) |
-| **Home.** What needs attention today: work to grade, accounts to approve, deadlines and who has handed in. | **Test builder.** An EN-format paper: *Subiectul I* multiple choice and *Subiectul al III-lea* with requirements a)/b), each with its own points and marking scheme, linked to its EN chapter. |
+| **Home.** What needs attention today: work to grade, accounts to approve, deadlines and who has handed in. | **Test builder.** An EN-format paper: *Subiectul I* and *al II-lea* are multiple choice, *Subiectul al III-lea* has requirements a)/b), each with its own points and marking scheme. Every question is linked to its EN chapter. |
 | ![Grading a photographed answer](docs/screenshots/03-grading-photo.png) | ![Class mastery heatmap](docs/screenshots/04-class-mastery.png) |
 | **Grading.** The student's photo next to the marking scheme, points per requirement, a comment bank, and "finish and go to the next one". | **Mastery per chapter.** Each student × each EN chapter, from their latest answers in tests and practice. |
 
@@ -41,18 +38,18 @@ Tailwind CSS 4 · KaTeX + MathLive · Python 3.13 (FastAPI, LangChain) · Gemini
 | | |
 |---|---|
 | ![Student dashboard](docs/screenshots/06-student-dashboard.png) | ![Taking the timed mock exam](docs/screenshots/07-take-exam.png) |
-| **Home.** New grades, homework, today's review and the latest result. | **Taking a test.** The server owns the deadline, answers save as you go and are queued offline. |
+| **Home.** The next thing to do, homework, today's review, the latest grade and the daily goal. | **Taking a test.** The server owns the deadline, answers save as you go and are queued offline. |
 | ![Practice mode with hints](docs/screenshots/08-practice-hints.png) | ![Result with teacher feedback](docs/screenshots/09-result-feedback.png) |
 | **Practice.** Answers are checked on the spot with no grade, and hints appear one at a time. | **Result.** Points per question, the teacher's comment, and "practise what you got wrong". |
 | ![Progress over time](docs/screenshots/10-progress.png) | ![EN chapter page](docs/screenshots/11-en-chapter.png) |
-| **Progress.** Mastery per chapter and a chart of every graded test. | **EN chapters.** Theory and worked examples for each of the 25 chapters; a wrong answer links to its chapter. |
+| **Progress.** The target grade and the days left, the weak chapters to practise, and a chart of every graded test. | **EN chapters.** Theory and worked examples for each of the 25 chapters; a wrong answer links to its chapter. |
 
 ### Parent and phone
 
 | | | |
 |---|---|---|
 | ![Parent view of a child](docs/screenshots/12-parent-child.png) | ![Mobile dashboard](docs/screenshots/13-mobile-dashboard.png) | ![Mobile daily review](docs/screenshots/14-mobile-review.png) |
-| **Parent.** Homework, mastery, progress and every graded test. | **Phone (PWA).** Installable, works offline for the test in progress. | **Daily review.** Spaced repetition of wrong answers. |
+| **Parent.** What is left to do, progress over time, homework, the mistakes notebook and every graded test. | **Phone (PWA).** Installable, works offline for the test in progress. | **Daily review.** Spaced repetition of wrong answers. |
 
 ---
 
