@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { ItemDialog } from '@/pages/AdminQuizzesPage'
+import { ItemDialog } from '@/components/quiz/ItemDialog'
 import type { ItemInput, QuizItemDto } from '@/lib/api'
 import { axeAfterEach } from '@/test/axe'
 

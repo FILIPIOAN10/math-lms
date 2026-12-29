@@ -1,25 +1,16 @@
 import { Page } from '@/components/Page'
-import { ListCard, ListRow } from '@/components/ListCard'
-import { ResultMark } from '@/components/VerdictPanel'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
-import { EmptyState } from '@/components/EmptyState'
-import { EMPTY } from '@/lib/emptyStates'
-import { Progress } from '@/components/ui/progress'
-import { activePicker, givePoints, gradingKey, neighbourPaper, stepPicker } from '@/lib/gradingKeys'
-import { toast } from '@/lib/toast'
-import { Link, useSearchParams } from 'react-router-dom'
+import { neighbourPaper } from '@/lib/gradingKeys'
+import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
 import { Card, CardContent } from '@/components/ui/card'
-import { AttemptStatusBadge } from '@/components/AttemptStatusBadge'
 import { MathContent } from '@/components/MathContent'
 import { QuestionImage } from '@/components/QuestionImage'
-import { FilterBar, FilterSelect, NoMatches } from '@/components/FilterBar'
 import { GradeByItem } from '@/components/GradeByItem'
 import { FollowUpComparison } from '@/components/FollowUpComparison'
 import { FollowUpTestDialog } from '@/components/FollowUpTestDialog'
 import { AiAutoProposalsSwitch } from '@/components/grading/AiAutoProposalsSwitch'
-import { GradingMistake } from '@/components/grading/GradingMistake'
 import { useConfirm } from '@/components/useConfirm'
 import { SectionHeadingView } from '@/components/SectionHeadingView'
 import { numberItems } from '@/lib/sections'
@@ -44,34 +35,28 @@ import {
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { PageRetryContext } from '@/lib/pageRetry'
-import { scoreLine } from '@/lib/grades'
-import { roCount } from '@/lib/format'
-import { FILTER_FROM, matchesQuery } from '@/lib/search'
 import { NAV_COUNTS_CHANGED } from '@/lib/roles'
 import { PageHeader } from '@/components/PageHeader'
-import { type SaveStatus } from '@/lib/useAutosave'
 import { useCommentSnippets } from '@/lib/useCommentSnippets'
-import { cn } from '@/lib/utils'
-import { LoadingCards } from '@/components/LoadingCards'
 import { cacheGeneration, readStored, writeStored } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
-import { selectClass } from '@/lib/formClasses'
-import { groupByQuiz } from '@/lib/grading'
 
 import { OverallComment } from '@/components/grading/OverallComment'
 
 import { OpenItemGrader } from '@/components/grading/OpenItemGrader'
-import { GradingKeysDialog } from '@/components/grading/GradingKeysDialog'
+import { GradingKeysButton, GradingKeysDialog } from '@/components/grading/GradingKeysDialog'
+import { AutoMarkedAnswer } from '@/components/grading/AutoMarkedAnswer'
+import { FinishPaper } from '@/components/grading/FinishPaper'
+import { GradingProgress } from '@/components/grading/GradingProgress'
+import { GradingQueue } from '@/components/grading/GradingQueue'
+import { PaperHeader } from '@/components/grading/PaperHeader'
+import { useQueueFilters } from '@/components/grading/useQueueFilters'
+import { useGradingShortcuts } from '@/lib/useGradingShortcuts'
+import { usePendingSaves } from '@/lib/usePendingSaves'
 import { useAiProposals } from '@/lib/useAiProposals'
 
 /** How often the AI's proposals are asked for while some are still being made. */
 const AI_POLL_MS = 5000
-
-function formatDate(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleString('ro-RO', { dateStyle: 'medium', timeStyle: 'short' }) : '—'
-}
-
-// ---------- The page ----------
 
 /**
  * Where the first page of one queue is kept between visits: the same entry the teacher's home and the menu's number
@@ -88,8 +73,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
   const [filter, setFilter] = useState<QuizAttemptStatus>('SUBMITTED')
   // The queue shows what it had at once on the way back to it, then refreshes (lib/queryClient readStored; first page only).
   const [attempts, setAttempts] = useState<AdminAttemptSummary[]>(() => readStored(queueCacheKey('SUBMITTED')) ?? [])
-  const [query, setQuery] = useState('')
-  const [classFilter, setClassFilter] = useState('')
+  const filters = useQueueFilters(attempts)
   const [detail, setDetail] = useState<AdminAttemptDetail | null>(null)
   const [granting, setGranting] = useState(false)
   const [granted, setGranted] = useState<string | null>(null) // "Ana mai poate da testul o dată." after "+1 încercare"
@@ -107,31 +91,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
   const [sessionDone, setSessionDone] = useState(0)
   const [showKeys, setShowKeys] = useState(false)
   const bank = useCommentSnippets()
-  // Every form on the open paper: how it stands, and how to send what it still holds (before finalising).
-  const flushes = useRef(new Map<string, () => Promise<boolean>>())
-  const [statuses, setStatuses] = useState<Record<string, SaveStatus>>({})
-  const registerFlush = useCallback((key: string, flush: (() => Promise<boolean>) | null) => {
-    if (flush) flushes.current.set(key, flush)
-    else flushes.current.delete(key)
-  }, [])
-  const reportStatus = useCallback((key: string, status: SaveStatus) => {
-    setStatuses((all) => (all[key] === status ? all : { ...all, [key]: status }))
-  }, [])
-  const unsaved = Object.values(statuses).some((st) => st === 'dirty' || st === 'saving' || st === 'error' || st === 'incomplete')
-
-  // Closing the tab with something not yet on the server: the browser asks first.
-  useEffect(() => {
-    if (!unsaved) return
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [unsaved])
-
-  /** Sends everything still pending on the open paper; false if something could not be saved. */
-  async function flushAll(): Promise<boolean> {
-    const results = await Promise.all([...flushes.current.values()].map((f) => f()))
-    return results.every(Boolean)
-  }
+  const { registerFlush, reportStatus, flushAll, forget } = usePendingSaves()
 
   /** Leaving the open paper: what is still being typed goes to the server first; if it cannot, the paper stays open. */
   async function leave(then: () => void) {
@@ -267,7 +227,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
     try {
       const paper = await getAttemptForGrading(attemptId)
       if (turn !== loadTurn.current) return // the address moved on while this one was on its way
-      setStatuses({}) // the forms of the paper before are gone
+      forget() // the forms of the paper before are gone
       setDetail(paper)
     } catch (e) {
       setLoadError(errorMessage(e))
@@ -358,21 +318,8 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
     if (yes) await reopen(attemptId)
   }
 
-  const filtering = query.trim() !== '' || classFilter !== ''
-  const classNames = [...new Set(attempts.map((a) => a.schoolClassName).filter((n): n is string => n !== null))]
-    .sort((a, b) => a.localeCompare(b, 'ro', { numeric: true }))
-  const visibleAttempts = attempts.filter((a) =>
-    matchesQuery(query, a.studentName, a.quizTitle, a.schoolClassName)
-    && (classFilter === '' || a.schoolClassName === classFilter))
-  const byItemGroups = groupByQuiz(visibleAttempts)
-  const clearFilters = () => {
-    setQuery('')
-    setClassFilter('')
-  }
-
   const allOpenGraded = detail?.items.every((i) => i.type !== 'OPEN' || i.awardedPoints !== null) ?? false
   const othersWaiting = detail ? attempts.filter((a) => a.status === 'SUBMITTED' && a.attemptId !== detail.attemptId).length : 0
-  const pointsSoFar = detail?.items.reduce((sum, i) => sum + (i.awardedPoints ?? 0), 0) ?? 0
   const waitingCount = attempts.filter((a) => a.status === 'SUBMITTED').length
 
   /** N / P: another paper of the list, after whatever is still being typed here has been saved. */
@@ -384,54 +331,19 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
     }
     await goToPaper(attemptId)
   }
-  // The page's keys (lib/gradingKeys), read through a ref so the listener always sees this render's paper and list.
-  const onGradingKey = useRef<(e: KeyboardEvent) => void>(() => undefined)
-  onGradingKey.current = (e) => {
-    if (!detail && !byItem) return
-    const key = gradingKey(e, document.querySelector('[role="dialog"]') !== null)
-    if (!key) return
-    if (typeof key === 'object') {
-      // A digit with no question being graded: the points go to the active one (lib/gradingKeys) and focus moves on.
-      const picker = activePicker(document, document.activeElement)
-      if (!picker) return
-      e.preventDefault()
-      if (givePoints(document, picker, key.value) === 'too-high') {
-        toast({ message: `Întrebarea are maxim ${picker.querySelectorAll('[role="radio"]').length - 1}p.`, tone: 'warning', key: 'points-max' })
-      }
-      return
-    }
-    if (key === 'itemNext' || key === 'itemPrev') {
-      if (stepPicker(document, document.activeElement, key === 'itemNext' ? 1 : -1)) e.preventDefault()
-      return
-    }
-    if (key === 'help') {
-      e.preventDefault()
-      setShowKeys(true)
-      return
-    }
-    if (byItem || !detail) return // N / P / C / Enter: one paper at a time only
-    e.preventDefault()
-    if (key === 'finish') {
-      if (finalizing || detail.status !== 'SUBMITTED') return
-      if (!allOpenGraded) {
-        toast({ message: 'Mai sunt întrebări fără punctaj.', tone: 'warning', key: 'points-missing' })
-        return
-      }
-      void finish(othersWaiting > 0 ? 'next' : 'list')
-    } else if (key === 'comment') {
-      const box = document.querySelector<HTMLTextAreaElement>('[data-grading-comment]')
-      box?.scrollIntoView?.({ block: 'center' })
-      box?.focus({ preventScroll: true })
-    } else {
-      const to = neighbourPaper(visibleAttempts.map((a) => a.attemptId), detail.attemptId, key === 'next' ? 1 : -1)
-      if (to !== null) void moveTo(to)
-    }
-  }
-  useEffect(() => {
-    const listen = (e: KeyboardEvent) => onGradingKey.current(e)
-    window.addEventListener('keydown', listen)
-    return () => window.removeEventListener('keydown', listen)
-  }, [])
+  useGradingShortcuts({
+    active: detail !== null || byItem !== null,
+    onHelp: () => setShowKeys(true),
+    paper: byItem || !detail ? null : {
+      open: detail.status === 'SUBMITTED' && !finalizing,
+      allGraded: allOpenGraded,
+      onFinish: () => void finish(othersWaiting > 0 ? 'next' : 'list'),
+      onStep: (step) => {
+        const to = neighbourPaper(filters.visible.map((a) => a.attemptId), detail.attemptId, step)
+        if (to !== null) void moveTo(to)
+      },
+    },
+  })
   // „De ce e greșit” from the paper: the same helpers as on Statistici, hidden where the server has them off.
   const [mistakeAiOn, setMistakeAiOn] = useState(false)
   const [tutorOn, setTutorOn] = useState(false)
@@ -517,9 +429,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
         {byItem ? (
           <>
           <div className="flex justify-end">
-            <Button variant="ghost" size="sm" onClick={() => setShowKeys(true)} aria-keyshortcuts="?">
-              Scurtături <kbd className="rounded border px-1 font-mono text-xs">?</kbd>
-            </Button>
+            <GradingKeysButton onClick={() => setShowKeys(true)} />
           </div>
           <GradeByItem
             bank={bank}
@@ -539,84 +449,19 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               {filter === 'SUBMITTED' && sessionDone + waitingCount > 0 && (
-                <div data-testid="grading-progress" className="min-w-48 flex-1 space-y-1">
-                  <p className="text-sm text-muted-foreground">
-                    <span className="font-medium text-foreground">{sessionDone} din {sessionDone + waitingCount}</span> corectate
-                  </p>
-                  <Progress
-                    value={sessionDone}
-                    max={sessionDone + waitingCount}
-                    label="Lucrări corectate"
-                    valueText={`${sessionDone} din ${sessionDone + waitingCount}`}
-                    tone={waitingCount === 0 ? 'success' : 'primary'}
-                  />
-                </div>
+                <GradingProgress done={sessionDone} waiting={waitingCount} />
               )}
-              <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setShowKeys(true)} aria-keyshortcuts="?">
-                Scurtături <kbd className="rounded border px-1 font-mono text-xs">?</kbd>
-              </Button>
+              <GradingKeysButton className="ml-auto" onClick={() => setShowKeys(true)} />
             </div>
-            <Card>
-              <CardContent className="flex flex-wrap items-center justify-between gap-2 py-3">
-                <div>
-                  <p className="font-medium">{detail.studentName}</p>
-                  <p className="text-sm text-muted-foreground">Trimis: {formatDate(detail.submittedAt)}</p>
-                  {detail.paperVariant && (
-                    <p className="text-sm font-medium" data-testid="paper-variant">Pe hârtie · Varianta {detail.paperVariant}</p>
-                  )}
-                  {detail.focusLostCount != null && (
-                    <p data-testid="focus-lost-count" className="text-sm text-muted-foreground">
-                      {detail.focusLostCount === 0
-                        ? 'Nu a ieșit din test cât a lucrat.'
-                        : `A ieșit din test ${detail.focusLostCount === 1 ? 'o dată' : `de ${detail.focusLostCount} ori`} cât a lucrat.`}
-                    </p>
-                  )}
-                  {detail.attemptsAllowed !== null && (
-                    <p data-testid="attempts-line" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                      Încercări: {detail.attemptsUsed} din {detail.attemptsAllowed}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        aria-label={`+1 încercare pentru ${detail.studentName}`}
-                        disabled={granting}
-                        onClick={() => void grantOne(detail)}
-                      >
-                        +1 încercare
-                      </Button>
-                    </p>
-                  )}
-                  {granted && <p role="status" className="text-sm text-success-foreground">{granted}</p>}
-                  {followUpDone?.attemptId === detail.attemptId && (
-                    <p role="status" data-testid="follow-up-done" className="text-sm text-success-foreground">
-                      {followUpDone.text}{' '}
-                      <Link className="underline" to={`/admin/quizzes/${followUpDone.quizId}/preview`}>Vezi testul</Link>
-                    </p>
-                  )}
-                  {detail.status === 'SUBMITTED' && (
-                    <p className="text-xs text-muted-foreground">
-                      Din tastatură: <kbd className="rounded border px-1 font-mono">0–9</kbd> dă punctajul și trece la
-                      următorul, săgețile îl schimbă{aiOn && <>, <kbd className="rounded border px-1 font-mono">Enter</kbd> ia
-                      propunerea AI</>}, <kbd className="rounded border px-1 font-mono">N</kbd> /{' '}
-                      <kbd className="rounded border px-1 font-mono">P</kbd> lucrarea următoare / dinainte.
-                    </p>
-                  )}
-                </div>
-                <div className="flex items-center gap-3">
-                  {detail.status === 'GRADED' && detail.items.some((i) => i.points > 0 && (i.awardedPoints ?? 0) < i.points) && (
-                    <Button size="sm" variant="outline" onClick={() => setFollowUpOpen(true)}
-                            title="Un test doar pentru acest elev, cu întrebări asemănătoare celor greșite (fără AI)">
-                      Test asemănător
-                    </Button>
-                  )}
-                  <AttemptStatusBadge status={detail.status} />
-                  <span className="text-sm">
-                    {detail.status === 'GRADED' && detail.score !== null
-                      ? scoreLine(detail.score, detail.maxScore)
-                      : `${pointsSoFar} / ${detail.maxScore} p`}
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
+            <PaperHeader
+              paper={detail}
+              aiOn={aiOn}
+              granting={granting}
+              granted={granted}
+              onGrant={() => void grantOne(detail)}
+              followUp={followUpDone?.attemptId === detail.attemptId ? followUpDone : null}
+              onFollowUp={() => setFollowUpOpen(true)}
+            />
 
             <FollowUpComparison
               key={followUpDone?.attemptId === detail.attemptId ? `made-${followUpDone.quizId}` : 'paper'}
@@ -649,33 +494,13 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
                   <QuestionImage itemId={item.itemId} image={item.image} />
 
                   {item.type !== 'OPEN' ? (
-                    <div className="space-y-1 text-sm">
-                      <p className={cn('flex flex-wrap items-center gap-x-1.5', item.correct ? 'text-success-foreground' : 'text-destructive')}>
-                        <ResultMark right={item.correct === true} />{item.type === 'NUMERIC' ? 'Scris' : 'Ales'}:{' '}
-                        {item.selectedOptionText === null ? (
-                          <em>fără răspuns</em>
-                        ) : (
-                          <>
-                            {item.selectedOptionLetter && `${item.selectedOptionLetter}) `}
-                            <MathContent inline>{item.selectedOptionText}</MathContent>
-                          </>
-                        )}{' '}
-                        ({item.awardedPoints ?? 0} p, corectat automat)
-                      </p>
-                      {!item.correct && item.correctOptionText !== null && (
-                        <p>
-                          Corect: {item.correctOptionLetter && `${item.correctOptionLetter}) `}
-                          <MathContent inline>{item.correctOptionText}</MathContent>
-                        </p>
-                      )}
-                      <GradingMistake
-                        item={item}
-                        aiOn={mistakeAiOn}
-                        tutorOn={tutorOn}
-                        onSaved={(mistake, lesson) => mistakeSaved(item.selectedOptionId!, mistake, lesson)}
-                        onTagged={(misconceptionId) => optionTagged(item.selectedOptionId!, misconceptionId)}
-                      />
-                    </div>
+                    <AutoMarkedAnswer
+                      item={item}
+                      aiOn={mistakeAiOn}
+                      tutorOn={tutorOn}
+                      onSaved={(mistake, lesson) => mistakeSaved(item.selectedOptionId!, mistake, lesson)}
+                      onTagged={(misconceptionId) => optionTagged(item.selectedOptionId!, misconceptionId)}
+                    />
                   ) : (
                     <OpenItemGrader
                       key={`${detail.attemptId}-${item.itemId}`}
@@ -714,133 +539,33 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
               onStatus={(st) => reportStatus('overall', st)}
             />
 
-            {/* A test of grile only has nothing to correct: the server marked it. */}
-            {detail.status === 'GRADED' && detail.items.some((i) => i.type === 'OPEN') && (
-              <div className="flex justify-end">
-                <Button variant="outline" onClick={() => void askToReopen(detail.attemptId)} data-testid="grade-reopen">
-                  Redeschide lucrarea
-                </Button>
-              </div>
-            )}
-
-            {detail.status === 'SUBMITTED' && (
-              <div className="space-y-2">
-                {!allOpenGraded && (
-                  <p data-testid="grade-finalize-why" className="text-right text-sm text-muted-foreground">
-                    Notează toate întrebările cu rezolvare ca să poți finaliza.
-                  </p>
-                )}
-                {/* One main button: with papers still waiting it is "finish and go on"; finishing alone is the quiet one. */}
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <Button
-                    variant={othersWaiting > 0 ? 'ghost' : 'default'}
-                    onClick={() => void finish('list')}
-                    disabled={!allOpenGraded || finalizing}
-                    data-testid="grade-finalize"
-                  >
-                    {finalizing ? 'Se finalizează...' : othersWaiting > 0 ? 'Doar finalizează' : 'Finalizează nota'}
-                  </Button>
-                  {othersWaiting > 0 && (
-                    <Button onClick={() => void finish('next')} disabled={!allOpenGraded || finalizing} data-testid="grade-finalize-next">
-                      Finalizează și treci la următoarea ({othersWaiting} {othersWaiting === 1 ? 'rămasă' : 'rămase'})
-                    </Button>
-                  )}
-                </div>
-              </div>
-            )}
+            <FinishPaper
+              paper={detail}
+              allGraded={allOpenGraded}
+              finalizing={finalizing}
+              othersWaiting={othersWaiting}
+              onFinish={(then) => void finish(then)}
+              onReopen={() => void askToReopen(detail.attemptId)}
+            />
           </div>
         ) : (
           /* ----- The queue ----- */
-          <>
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-medium">Lucrări</h2>
-              <select
-                aria-label="Ce lucrări arăți"
-                className={selectClass}
-                value={filter}
-                onChange={(e) => {
-                  setLoading(true)
-                  setError(null)
-                  setLoadError(null)
-                  setFilter(e.target.value as QuizAttemptStatus)
-                }}
-              >
-                <option value="SUBMITTED">De corectat</option>
-                <option value="GRADED">Notate</option>
-              </select>
-            </div>
-            {loading && <LoadingCards />}
-            {!loading && attempts.length >= FILTER_FROM && (
-              <FilterBar
-                label="Caută elev, test sau clasă"
-                search={query}
-                onSearch={setQuery}
-                active={filtering}
-                onClear={clearFilters}
-                shown={visibleAttempts.length}
-                total={attempts.length}
-              >
-                {classNames.length > 1 && (
-                  <FilterSelect
-                    label="Clasa"
-                    value={classFilter}
-                    onChange={setClassFilter}
-                    options={[{ value: '', label: 'Toate clasele' }, ...classNames.map((name) => ({ value: name, label: name }))]}
-                  />
-                )}
-              </FilterBar>
-            )}
-            {!loading && attempts.length > 0 && visibleAttempts.length === 0 && <NoMatches onClear={clearFilters} />}
-            {!loading && filter === 'SUBMITTED' && byItemGroups.length > 0 && (
-              <section aria-label="Pe întrebare" className="space-y-2">
-                <p className="text-sm text-muted-foreground">
-                  Mai repede și mai unitar: aceeași întrebare la toate lucrările unui test, una după alta.
-                </p>
-                <ListCard label="Teste cu lucrări de corectat">
-                  {byItemGroups.map((g) => (
-                    <ListRow key={g.quizId} data-testid="quiz-group">
-                      <p className="min-w-0 font-medium">
-                        {g.quizTitle}{' '}
-                        <span className="font-normal text-muted-foreground">· {roCount(g.attemptIds.length, 'lucrare', 'lucrări')}</span>
-                      </p>
-                      <Button size="sm" variant="secondary" onClick={() => setByItem({ quizTitle: g.quizTitle, attemptIds: g.attemptIds })}>
-                        Corectează pe întrebare
-                      </Button>
-                    </ListRow>
-                  ))}
-                </ListCard>
-                <h3 className="pt-3 text-sm font-medium">Sau lucrare cu lucrare</h3>
-              </section>
-            )}
-            {!loading && !loadError && attempts.length === 0 && (
-              <EmptyState text={filter === 'SUBMITTED' ? EMPTY.teacher.nothingToGrade : EMPTY.teacher.nothingGraded} />
-            )}
-            {visibleAttempts.length > 0 && (
-              <ListCard label="Lucrări">
-                {visibleAttempts.map((a) => (
-                  <ListRow key={a.attemptId} data-testid="attempt-row" className="flex-nowrap">
-                    <div className="min-w-0 space-y-1">
-                      <p className="truncate font-medium">{a.studentName} — {a.quizTitle}</p>
-                      <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                        <AttemptStatusBadge status={a.status} />
-                        {a.schoolClassName && <span data-testid="attempt-class">{a.schoolClassName}</span>}
-                        <span>{formatDate(a.submittedAt)}</span>
-                        {a.score !== null && <span className="text-foreground">{scoreLine(a.score, a.maxScore)}</span>}
-                      </p>
-                    </div>
-                    <Button size="sm" variant={a.status === 'SUBMITTED' ? 'default' : 'outline'} onClick={() => open(a.attemptId)} data-testid="attempt-open">
-                      {a.status === 'SUBMITTED' ? 'Corectează' : 'Vezi'}
-                    </Button>
-                  </ListRow>
-                ))}
-              </ListCard>
-            )}
-            {!loading && filter === 'GRADED' && more && (
-              <Button variant="outline" onClick={() => void loadOlder()} disabled={loadingMore} data-testid="graded-older">
-                {loadingMore ? 'Se încarcă...' : 'Mai vechi'}
-              </Button>
-            )}
-          </>
+          <GradingQueue
+            status={filter}
+            onStatus={(status) => {
+              setLoading(true)
+              setError(null)
+              setLoadError(null)
+              setFilter(status)
+            }}
+            attempts={attempts}
+            filters={filters}
+            loading={loading}
+            failed={loadError !== null}
+            onByItem={setByItem}
+            onOpen={open}
+            older={filter === 'GRADED' && more ? { loading: loadingMore, onLoad: () => void loadOlder() } : null}
+          />
         )}
       </Page>
       {confirmDialog}

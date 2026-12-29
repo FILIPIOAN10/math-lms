@@ -33,3 +33,12 @@ export function GradingKeysDialog({ open, onOpenChange, byItem }: {
     </Dialog>
   )
 }
+
+/** Opens the list of keys; „?” does the same. */
+export function GradingKeysButton({ onClick, className }: { onClick: () => void; className?: string }) {
+  return (
+    <Button variant="ghost" size="sm" className={className} onClick={onClick} aria-keyshortcuts="?">
+      Scurtături <kbd className="rounded border px-1 font-mono text-xs">?</kbd>
+    </Button>
+  )
+}

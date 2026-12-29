@@ -3,37 +3,19 @@ import { useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { EmptyState } from '@/components/EmptyState'
 import { EMPTY } from '@/lib/emptyStates'
-import { MathContent } from '@/components/MathContent'
 import { ErrorState } from '@/components/ErrorState'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChapterQuizDialog } from '@/components/ChapterQuizDialog'
 import { ClassTabs } from '@/components/ClassTabs'
-import { ClassInviteDialog } from '@/components/ClassInviteDialog'
-import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
-import { ClassTeachersDialog } from '@/components/ClassTeachersDialog'
-import { SimulationSettingsDialog } from '@/components/SimulationSettingsDialog'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth } from '@/context/AuthContext'
 import {
   archiveClass,
   assignClassTeacher,
-  createBook,
-  createChapter,
-  createClass,
-  createExercise,
   deleteBook,
   deleteChapter,
-  attemptsInProgress,
-  classContents,
-  deleteClass,
   deleteExercise,
   moveChapter,
   restoreClass,
-  updateBook,
-  updateChapter,
-  updateClass,
-  updateExercise,
   type AdminUserSummary,
   type Book,
   type Chapter,
@@ -49,24 +31,16 @@ import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
 import { managesClass } from '@/lib/school'
 import { LoadingCards } from '@/components/LoadingCards'
-import { TitleDescriptionDialog, ExerciseDialog, TeacherDialog } from '@/components/content/ContentDialogs'
-import { ClassArchive, ClassNumbers } from '@/components/content/ClassArchive'
-import { SchoolYearDialog } from '@/components/content/SchoolYearDialog'
+import { ClassArchive } from '@/components/content/ClassArchive'
+import { ClassCard } from '@/components/content/ClassCard'
+import { ContentPageDialogs, type ContentDialog } from '@/components/content/ContentPageDialogs'
+import { ContentRows } from '@/components/content/ContentRows'
+import { ExerciseList } from '@/components/content/ExerciseList'
+import { useRemoveClasses } from '@/components/content/useRemoveClasses'
+import { SelectionBar } from '@/components/SelectionBar'
+import { useSelection } from '@/lib/useSelection'
 import { undoToast } from '@/lib/undo'
 import { toast } from '@/lib/toast'
-
-type Dialogs =
-  | { kind: 'class'; item: SchoolClass | null }
-  | { kind: 'book'; item: Book | null }
-  | { kind: 'chapter'; item: Chapter | null }
-  | { kind: 'exercise'; item: Exercise | null }
-  | { kind: 'invite'; schoolClass: SchoolClass }
-  | { kind: 'teacher'; schoolClass: SchoolClass }
-  | { kind: 'coteachers'; schoolClass: SchoolClass }
-  | { kind: 'simulations'; schoolClass: SchoolClass }
-  | { kind: 'chapterQuiz' }
-  | { kind: 'schoolYear' }
-  | null
 
 /**
  * Clase: every class of this year, each opening its own page, and the archive under them. With a class in the address
@@ -92,7 +66,7 @@ export function AdminContentPage() {
   const navigate = useNavigate()
   const { confirm, dialog: confirmDialog } = useConfirm()
   // Classes ticked on the left, for one delete of several.
-  const [selectedClasses, setSelectedClasses] = useState<Set<number>>(new Set())
+  const selection = useSelection()
   const cls = classId === undefined ? null : classes.find((c) => c.id === Number(classId)) ?? null
   const [openedBook, setBook] = useState<Book | null>(null)
   const [openedChapter, setChapter] = useState<Chapter | null>(null)
@@ -111,7 +85,7 @@ export function AdminContentPage() {
   const step = chapter ? exercisesQuery : book ? chaptersQuery : cls ? booksQuery : null
   const loading = classesQuery.isPending || (step?.isPending ?? false)
   const [error, setError] = useState<string | null>(null)
-  const [dialog, setDialog] = useState<Dialogs>(null)
+  const [dialog, setDialog] = useState<ContentDialog | null>(null)
   const stepError = step?.error && !step.data ? errorMessage(step.error) : null
   const missing = classId !== undefined && classesQuery.data !== undefined && cls === null
   const loadError = missing ? 'Clasa nu există, nu e a ta sau e în arhivă.' : stepError ?? (classesQuery.error && !classesQuery.data ? errorMessage(classesQuery.error) : null)
@@ -124,6 +98,14 @@ export function AdminContentPage() {
   const loadTeachers = () => Promise.all([teacherQuery.refetch(), adminQuery.refetch()])
 
   const reloadClasses = () => refresh(queryKeys.classes.all)
+  const removeClasses = useRemoveClasses({
+    confirm,
+    onError: setError,
+    onDone: () => {
+      selection.clear()
+      return reloadClasses()
+    },
+  })
   const teacherOf = (c: SchoolClass) => (isAdmin ? teachers.find((t) => t.id === c.teacherId)?.fullName ?? null : null)
 
   async function archive(c: SchoolClass) {
@@ -191,94 +173,6 @@ export function AdminContentPage() {
     }
   }
 
-  /**
-   * Deletes one class (its ⋯ menu) or several (the ticks), each after one question. A class that still has books or tests
-   * is asked about a second time, naming what would go; one with a test students are writing right now, a third time.
-   */
-  async function removeClasses(chosen: SchoolClass[]) {
-    if (chosen.length === 0) return
-    const many = chosen.length > 1
-    const names = <ul className="mb-2 list-disc pl-5">{chosen.map((c) => <li key={c.id}>{c.name}</li>)}</ul>
-    const first = await confirm({
-      title: many ? `Ștergi ${roCount(chosen.length, 'clasă', 'clase')}?` : `Ștergi clasa „${chosen[0].name}"?`,
-      body: many ? names : undefined,
-      confirmLabel: 'Șterge',
-      destructive: true,
-    })
-    if (!first) return
-    setError(null)
-    const failures: string[] = []
-    const withContents: { c: SchoolClass; books: number; quizzes: number }[] = []
-    for (const c of chosen) {
-      try {
-        await deleteClass(c.id)
-      } catch (e) {
-        const contents = classContents(e)
-        if (contents === null) failures.push(many ? `${c.name}: ${errorMessage(e)}` : errorMessage(e))
-        else withContents.push({ c, ...contents })
-      }
-    }
-    const beingWritten: SchoolClass[] = []
-    if (withContents.length > 0) {
-      const what = ({ books, quizzes }: { books: number; quizzes: number }) => [
-        books > 0 ? `${roCount(books, 'carte', 'cărți')} (cu capitolele și exercițiile lor)` : null,
-        quizzes > 0 ? `${roCount(quizzes, 'test', 'teste')} doar ale ei (cu notele elevilor)` : null,
-      ].filter(Boolean).join(' și ')
-      const single = withContents.length === 1
-      const yes = await confirm({
-        title: single ? `Ștergi clasa „${withContents[0].c.name}” cu tot conținutul?` : `Ștergi ${roCount(withContents.length, 'clasă', 'clase')} cu tot conținutul?`,
-        body: (
-          <>
-            {single ? <>Clasa are {what(withContents[0])}. </> : (
-              <ul className="mb-2 list-disc pl-5">{withContents.map((x) => <li key={x.c.id}>{x.c.name}: {what(x)}</li>)}</ul>
-            )}
-            Dacă continui, se șterg definitiv odată cu ea. Elevii rămân cu conturile lor, iar teoria (capitolele EN) nu se
-            atinge. Nu se poate anula.
-          </>
-        ),
-        confirmLabel: 'Șterge tot',
-        destructive: true,
-      })
-      if (yes) {
-        for (const { c } of withContents) {
-          try {
-            await deleteClass(c.id, true)
-          } catch (e) {
-            if (attemptsInProgress(e) !== null) beingWritten.push(c)
-            else failures.push(many ? `${c.name}: ${errorMessage(e)}` : errorMessage(e))
-          }
-        }
-      }
-    }
-    if (beingWritten.length > 0) {
-      const yes = await confirm({
-        title: beingWritten.length === 1
-          ? 'Elevii lucrează chiar acum la un test al clasei. Ștergi oricum?'
-          : `Elevii lucrează chiar acum la teste din ${roCount(beingWritten.length, 'clasă', 'clase')}. Le ștergi oricum?`,
-        body: (
-          <>
-            <ul className="mb-2 list-disc pl-5">{beingWritten.map((c) => <li key={c.id}>{c.name}</li>)}</ul>
-            Elevii care scriu acum nu mai pot preda: încercările lor neterminate se șterg odată cu testele.
-          </>
-        ),
-        confirmLabel: 'Șterge oricum',
-        destructive: true,
-      })
-      if (yes) {
-        for (const c of beingWritten) {
-          try {
-            await deleteClass(c.id, true, true)
-          } catch (e) {
-            failures.push(many ? `${c.name}: ${errorMessage(e)}` : errorMessage(e))
-          }
-        }
-      }
-    }
-    setSelectedClasses(new Set())
-    if (failures.length > 0) setError(failures.join(' · '))
-    await reloadClasses()
-  }
-
   async function handleMoveChapter(chapterId: number, up: boolean) {
     setError(null)
     try {
@@ -288,8 +182,6 @@ export function AdminContentPage() {
       setError(errorMessage(e))
     }
   }
-
-  const closeDialog = () => setDialog(null)
 
   return (
     <>
@@ -339,47 +231,19 @@ export function AdminContentPage() {
         {loading && <LoadingCards />}
 
         {/* Exercises level */}
-        {!loading && chapter && exercises.length > 0 && (
-          <Card data-testid="chapter-quiz-cta" className="border-primary/30 bg-primary/5">
-            <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <p className="text-sm">
-                <span className="font-medium">Fă un test din aceste exerciții.</span>{' '}
-                <span className="text-muted-foreground">Alegi exercițiile, iar testul se creează pentru clasa capitolului.</span>
-              </p>
-              <Button size="sm" onClick={() => setDialog({ kind: 'chapterQuiz' })}>Creează test din capitol</Button>
-            </CardContent>
-          </Card>
-        )}
         {!loading && chapter && (
-          exercises.length === 0 ? <EmptyState text={EMPTY.teacher.noExercises} /> : (
-            <div className="space-y-2">
-              {exercises.map((ex, i) => (
-                <Card key={ex.id}>
-                  <CardHeader>
-                    <div className="flex items-center justify-between gap-2">
-                      <CardTitle className="text-base">Exercițiul {i + 1}{ex.difficulty ? ` · ${ex.difficulty}` : ''}</CardTitle>
-                      <RowMenu
-                        label={`Mai multe acțiuni pentru exercițiul ${i + 1}`}
-                        items={[
-                          { label: 'Editează', onClick: () => setDialog({ kind: 'exercise', item: ex }) },
-                          { label: 'Șterge', destructive: true, onClick: () => void removeWithConfirm('acest exercițiu', () => deleteExercise(ex.id), reloadExercises) },
-                        ]}
-                      />
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <MathContent className="text-sm text-muted-foreground">{ex.statement}</MathContent>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )
+          <ExerciseList
+            exercises={exercises}
+            onCreateTest={() => setDialog({ kind: 'chapterQuiz' })}
+            onEdit={(ex) => setDialog({ kind: 'exercise', item: ex })}
+            onDelete={(ex) => void removeWithConfirm('acest exercițiu', () => deleteExercise(ex.id), reloadExercises)}
+          />
         )}
 
         {/* Chapters level */}
         {!loading && book && !chapter && (
           chapters.length === 0 ? <EmptyState text={EMPTY.teacher.noChapters} /> : (
-            <RowList
+            <ContentRows
               rows={chapters.map((c, i) => ({
                 id: c.id, title: c.title, description: c.description,
                 onOpen: () => openChapter(c),
@@ -395,7 +259,7 @@ export function AdminContentPage() {
         {/* Books level */}
         {!loading && cls && !book && (
           books.length === 0 ? <EmptyState text={EMPTY.teacher.noBooks} /> : (
-            <RowList
+            <ContentRows
               rows={books.map((b) => ({
                 id: b.id, title: b.title, description: b.description,
                 onOpen: () => openBook(b),
@@ -410,38 +274,17 @@ export function AdminContentPage() {
         {!loading && classId === undefined && (
           classes.length === 0 ? <EmptyState text={EMPTY.teacher.noClasses} /> : (
             <div className="space-y-2">
-              <div className="flex min-h-9 flex-wrap items-center gap-3 px-4 text-sm">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-primary"
-                    checked={classes.every((c) => selectedClasses.has(c.id))}
-                    onChange={() => setSelectedClasses(classes.every((c) => selectedClasses.has(c.id)) ? new Set() : new Set(classes.map((c) => c.id)))}
-                  />
-                  <span>Selectează toate</span>
-                </label>
-                {classes.some((c) => selectedClasses.has(c.id)) && (
-                  <>
-                    <span className="text-muted-foreground">
-                      {roCount(classes.filter((c) => selectedClasses.has(c.id)).length, 'clasă selectată', 'clase selectate')}
-                    </span>
-                    <Button size="sm" variant="destructive" onClick={() => void removeClasses(classes.filter((c) => selectedClasses.has(c.id)))}>
-                      Șterge selectate
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setSelectedClasses(new Set())}>Deselectează</Button>
-                  </>
-                )}
-              </div>
+              <SelectionBar
+                visible={classes.map((c) => c.id)}
+                selection={selection}
+                counted={(n) => roCount(n, 'clasă selectată', 'clase selectate')}
+                onDelete={() => void removeClasses(classes.filter((c) => selection.has(c.id)))}
+              />
               {classes.map((c) => (
                 <ClassCard
                   key={c.id}
-                  selected={selectedClasses.has(c.id)}
-                  onToggle={() => setSelectedClasses((old) => {
-                    const next = new Set(old)
-                    if (next.has(c.id)) next.delete(c.id)
-                    else next.add(c.id)
-                    return next
-                  })}
+                  selected={selection.has(c.id)}
+                  onToggle={() => selection.toggle(c.id)}
                   schoolClass={c}
                   summary={summaries[c.id] ?? null}
                   teacherName={teacherOf(c)}
@@ -487,159 +330,17 @@ export function AdminContentPage() {
         )}
       </Page>
 
-      {/* Dialogs */}
-      {dialog?.kind === 'class' && (
-        <TitleDescriptionDialog
-          open onClose={closeDialog}
-          heading={dialog.item ? 'Editează clasa' : 'Adaugă clasă'} nameLabel="Nume"
-          initialName={dialog.item?.name ?? ''} initialDescription={dialog.item?.description ?? ''}
-          onSubmit={async (name, desc) => { if (dialog.item) await updateClass(dialog.item.id, name, desc); else await createClass(name, desc); await reloadClasses() }}
-        />
-      )}
-      {dialog?.kind === 'schoolYear' && (
-        <SchoolYearDialog
-          classes={classes}
-          summaries={summaries}
-          onClose={closeDialog}
-          onStarted={async (opened, ended) => {
-            toast({
-              message: `Anul școlar nou a început: ${opened.length > 0 ? `${roCount(opened.length, 'clasă nouă', 'clase noi')}, ` : ''}${roCount(ended, 'clasă', 'clase')} în arhivă.`,
-              tone: 'success',
-            })
-            await reloadClasses()
-          }}
-        />
-      )}
-      {dialog?.kind === 'book' && cls && (
-        <TitleDescriptionDialog
-          open onClose={closeDialog}
-          heading={dialog.item ? 'Editează cartea' : 'Adaugă carte'} nameLabel="Titlu"
-          initialName={dialog.item?.title ?? ''} initialDescription={dialog.item?.description ?? ''}
-          onSubmit={async (title, desc) => { if (dialog.item) await updateBook(dialog.item.id, title, desc); else await createBook(cls.id, title, desc); await reloadBooks() }}
-        />
-      )}
-      {dialog?.kind === 'chapter' && book && (
-        <TitleDescriptionDialog
-          open onClose={closeDialog}
-          heading={dialog.item ? 'Editează capitolul' : 'Adaugă capitol'} nameLabel="Titlu"
-          initialName={dialog.item?.title ?? ''} initialDescription={dialog.item?.description ?? ''}
-          onSubmit={async (title, desc) => { if (dialog.item) await updateChapter(dialog.item.id, title, desc); else await createChapter(book.id, title, desc); await reloadChapters() }}
-        />
-      )}
-      {dialog?.kind === 'exercise' && chapter && (
-        <ExerciseDialog
-          open onClose={closeDialog} initial={dialog.item}
-          onSubmit={async (input) => {
-            if (dialog.item) {
-              await updateExercise(dialog.item.id, { ...input, version: dialog.item.version })
-            } else {
-              await createExercise(chapter.id, input)
-            }
-            await reloadExercises()
-          }}
-        />
-      )}
-      {dialog?.kind === 'invite' && (
-        <ClassInviteDialog open onClose={closeDialog} schoolClass={dialog.schoolClass} />
-      )}
-      {dialog?.kind === 'coteachers' && <ClassTeachersDialog schoolClass={dialog.schoolClass} onClose={closeDialog} />}
-      {dialog?.kind === 'simulations' && (
-        <SimulationSettingsDialog classId={dialog.schoolClass.id} className={dialog.schoolClass.name} onClose={closeDialog} />
-      )}
-      {dialog?.kind === 'teacher' && (
-        <TeacherDialog
-          schoolClass={dialog.schoolClass}
-          teachers={teachers}
-          onClose={closeDialog}
-          onSave={async (teacherId) => {
-            await changeTeacher(dialog.schoolClass, teacherId)
-            closeDialog()
-          }}
-        />
-      )}
-      {dialog?.kind === 'chapterQuiz' && chapter && (
-        <ChapterQuizDialog
-          open onClose={closeDialog} chapter={chapter} exercises={exercises}
-          onCreated={(quiz) => navigate(`/admin/quizzes/${quiz.id}`)}
-        />
-      )}
+      <ContentPageDialogs
+        dialog={dialog}
+        onClose={() => setDialog(null)}
+        opened={{ cls, book, chapter }}
+        exercises={exercises}
+        classes={classes}
+        summaries={summaries}
+        teachers={teachers}
+        onChangeTeacher={changeTeacher}
+        reload={{ classes: reloadClasses, books: reloadBooks, chapters: reloadChapters, exercises: reloadExercises }}
+      />
     </>
-  )
-}
-
-interface AdminRow {
-  id: number
-  title: string
-  description: string | null
-  onOpen: () => void
-  onEdit: () => void
-  onDelete: () => void
-  onMoveUp?: () => void
-  onMoveDown?: () => void
-}
-
-function RowList({ rows }: { rows: AdminRow[] }) {
-  return (
-    <div className="space-y-2">
-      {rows.map((row) => (
-        <Card key={row.id} data-testid="content-row">
-          <CardContent className="flex items-center justify-between gap-3 py-3">
-            <div className="min-w-0">
-              <p className="truncate font-medium">{row.title}</p>
-              {row.description && <p className="truncate text-sm text-muted-foreground">{row.description}</p>}
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <Button size="sm" variant="outline" onClick={row.onOpen}>Deschide</Button>
-              <RowMenu
-                label={`Mai multe acțiuni pentru ${row.title}`}
-                items={[
-                  ...(row.onMoveUp ? [{ label: 'Mută mai sus', onClick: row.onMoveUp }] : []),
-                  ...(row.onMoveDown ? [{ label: 'Mută mai jos', onClick: row.onMoveDown }] : []),
-                  { label: 'Editează', onClick: row.onEdit },
-                  { label: 'Șterge', destructive: true, onClick: row.onDelete },
-                ]}
-              />
-            </div>
-          </CardContent>
-        </Card>
-      ))}
-    </div>
-  )
-}
-
-function ClassCard({ schoolClass, summary, teacherName, onOpen, onInvite, menu, selected, onToggle }: {
-  schoolClass: SchoolClass
-  selected: boolean
-  onToggle: () => void
-  summary: ClassSummary | null
-  teacherName: string | null
-  onOpen: () => void
-  onInvite: () => void
-  menu: RowMenuItem[]
-}) {
-  return (
-    <Card data-testid="class-card" className="hover-lift">
-      <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
-        <div className="flex min-w-0 items-start gap-3">
-        <input
-          type="checkbox"
-          aria-label={`Selectează ${schoolClass.name}`}
-          className="mt-1 size-4 shrink-0 accent-primary"
-          checked={selected}
-          onChange={onToggle}
-        />
-        <div className="min-w-0">
-          <p className="truncate font-medium">{schoolClass.name}</p>
-          {schoolClass.description && <p className="truncate text-sm text-muted-foreground">{schoolClass.description}</p>}
-          <ClassNumbers summary={summary} teacherName={teacherName} />
-        </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" onClick={onInvite}>Invită elevi</Button>
-          <Button size="sm" onClick={onOpen}>Deschide</Button>
-          <RowMenu label={`Mai multe acțiuni pentru ${schoolClass.name}`} items={menu} />
-        </div>
-      </CardContent>
-    </Card>
   )
 }

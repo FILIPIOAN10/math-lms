@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { AssignmentDialog } from '@/pages/AdminAssignmentsPage'
+import { AssignmentDialog } from '@/components/assignments/AssignmentDialog'
 import type { AssignmentInput, QuizSummary, SchoolClass } from '@/lib/api'
 import { isoToLocalInput } from '@/lib/assignments'
 import { axeAfterEach } from '@/test/axe'
