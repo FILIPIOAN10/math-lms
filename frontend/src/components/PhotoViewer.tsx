@@ -25,32 +25,34 @@ export function PhotoViewer({
   onIndexChange: (index: number) => void
   onClose: () => void
 }) {
-  // Per page: a photo taken sideways stays turned while going back and forth.
-  const [turns, setTurns] = useState<Record<number, number>>({})
+  // Per photo: one taken sideways stays turned while going back and forth, another message's photo starts straight.
+  const [turns, setTurns] = useState<Record<string, number>>({})
   const [actualSize, setActualSize] = useState(false)
   const open = index !== null
   const page = index ?? 0
-  const turn = turns[page] ?? 0
+  const url = urls[page]
+  const turn = turns[url] ?? 0
   const sideways = turn % 180 !== 0
 
-  const rotate = () => setTurns((t) => ({ ...t, [page]: ((t[page] ?? 0) + 90) % 360 }))
+  const rotate = () => setTurns((t) => ({ ...t, [url]: ((t[url] ?? 0) + 90) % 360 }))
   const go = (to: number) => {
     if (to >= 0 && to < urls.length) onIndexChange(to)
   }
 
   // On the window, not the dialog: after "→" on the last page that button is disabled and focus falls to the page.
+  // In the capture phase: the dialog stops the arrow keys from going further up while the focus is inside it.
   useEffect(() => {
     if (!open) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft' && page > 0) onIndexChange(page - 1)
       else if (e.key === 'ArrowRight' && page < urls.length - 1) onIndexChange(page + 1)
-      else if (e.key === 'r' || e.key === 'R') setTurns((t) => ({ ...t, [page]: ((t[page] ?? 0) + 90) % 360 }))
+      else if (e.key === 'r' || e.key === 'R') setTurns((t) => ({ ...t, [url]: ((t[url] ?? 0) + 90) % 360 }))
       else return
       e.preventDefault()
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, page, urls.length, onIndexChange])
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [open, page, url, urls.length, onIndexChange])
 
   // Turned a quarter, the photo's width runs along the screen's height: swap the limits so it still fits.
   const fit: CSSProperties = sideways
