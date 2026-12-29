@@ -4,6 +4,9 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminAuditPage } from '@/pages/AdminAuditPage'
 import { type AuditEntry } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   getAuditLog: vi.fn(),

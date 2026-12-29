@@ -3,6 +3,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TeacherHome } from '@/components/home/TeacherHome'
 import type { AdminAttemptSummary } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   listAttemptsForGrading: vi.fn(),

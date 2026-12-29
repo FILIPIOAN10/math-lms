@@ -10,6 +10,9 @@ import type { ClassTeacher, PrincipalClass, PrincipalClassDetail } from '@/lib/a
 import { navItems, roleLabel, secondaryNavItems } from '@/lib/roles'
 import { formatPercent } from '@/lib/school'
 import { PrincipalClassPage } from '@/pages/PrincipalClassPage'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const cls = (over: Partial<PrincipalClass> = {}): PrincipalClass => ({
   id: 3, name: '8A', students: 24, teachers: ['Ana Pop', 'Dan Ion'], average: 72.5, averageHidden: false,

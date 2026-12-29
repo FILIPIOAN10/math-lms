@@ -5,6 +5,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminStudentsPage } from '@/pages/AdminStudentsPage'
 import { ApiError, type AdminUserSummary, type InviteLink, type StudentConsent, type User } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const auth = vi.hoisted(() => ({ value: { user: null as User | null, loading: false, logout: vi.fn() } }))
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth.value }))

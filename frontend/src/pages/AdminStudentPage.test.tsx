@@ -3,6 +3,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminStudentPage } from '@/pages/AdminStudentPage'
 import { ApiError, type MyAttemptDto, type StudentAssignment, type StudentProfile } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   getStudentProfile: vi.fn(),

@@ -18,7 +18,7 @@ export async function axeViolations(root: Element = document.body): Promise<stri
 
 /**
  * Called once at the top of a page's test file: whatever each test leaves on the screen (empty, loaded, an error, an
- * open dialog) goes through axe. On every page a student or a parent opens - see pagesA11y.test.ts.
+ * open dialog) goes through axe. On every page - see pagesA11y.test.ts.
  */
 export function axeAfterEach() {
   afterEach(async ({ task }) => {

@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type AssignmentSummary } from '@/lib/api'
 import { AdminClassPage } from '@/pages/AdminClassPage'
 import { renderWithQuery } from '@/test/query'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   listClasses: vi.fn(), getClassReview: vi.fn(), listStudentRows: vi.fn(), listAssignments: vi.fn(),

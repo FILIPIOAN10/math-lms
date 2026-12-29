@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminContentPage } from '@/pages/AdminContentPage'
 import type { Book, Chapter, ClassSummary, SchoolClass, User } from '@/lib/api'
 import { clearToasts, readToasts } from '@/lib/toast'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const auth = vi.hoisted(() => ({ value: { user: null as User | null, loading: false } }))
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth.value }))

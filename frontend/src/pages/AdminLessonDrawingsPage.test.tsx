@@ -6,6 +6,9 @@ import { ApiError, type ChapterDrawings, type LessonDrawing } from '@/lib/api'
 import { queryKeys } from '@/lib/queryKeys'
 import { axeViolations } from '@/test/axe'
 import { renderWithQuery } from '@/test/query'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({ listLessonDrawings: vi.fn(), decideLessonDrawing: vi.fn() }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))

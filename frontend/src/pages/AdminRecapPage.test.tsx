@@ -5,6 +5,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminRecapPage } from '@/pages/AdminRecapPage'
 import type { RecapExercise } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const auth = vi.hoisted(() => ({ value: { user: { role: 'ADMIN' }, loading: false } as unknown }))
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth.value }))

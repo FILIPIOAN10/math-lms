@@ -9,6 +9,9 @@ const api = vi.hoisted(() => ({ listClassReports: vi.fn(), previewReport: vi.fn(
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
 import { AdminReportsPage } from '@/pages/AdminReportsPage'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 // The main flow (comment, preview, send) is in ReportPages.test.tsx; here: the edges around it.
 

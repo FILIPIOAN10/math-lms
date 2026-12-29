@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AssignmentDialog } from '@/pages/AdminAssignmentsPage'
 import type { AssignmentInput, QuizSummary, SchoolClass } from '@/lib/api'
 import { isoToLocalInput } from '@/lib/assignments'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({ getEarlierQuestions: vi.fn() }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))

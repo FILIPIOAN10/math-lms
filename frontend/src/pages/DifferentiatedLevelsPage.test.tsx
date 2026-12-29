@@ -8,6 +8,9 @@ const api = vi.hoisted(() => ({ getDifferentiatedLevels: vi.fn() }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
 import { DifferentiatedLevelsPage } from '@/pages/DifferentiatedLevelsPage'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const student = (over: object) => ({ studentId: 1, name: 'Ana', assignmentId: 1, quizId: 5, overridden: false, handedIn: false, percent: null, suggestUp: false, ...over })
 

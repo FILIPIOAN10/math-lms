@@ -4,6 +4,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminEnChapterSlotsPage } from '@/pages/AdminEnChapterSlotsPage'
 import type { EnChapterSummary } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   listEnChapters: vi.fn(),

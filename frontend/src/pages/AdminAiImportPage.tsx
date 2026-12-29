@@ -276,9 +276,9 @@ function UploadView({ classes, chapters }: { classes: SchoolClass[]; chapters: C
               <span className="self-center text-xs text-muted-foreground">sau lipește (Ctrl+V) o captură</span>
             </div>
             <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden"
-                   data-testid="ai-camera" onChange={(e) => { add(e.target.files); e.target.value = '' }} />
+                   data-testid="ai-camera" aria-label="Fă o poză" onChange={(e) => { add(e.target.files); e.target.value = '' }} />
             <input ref={gallery} type="file" accept="image/*,application/pdf,.pdf" multiple className="hidden"
-                   data-testid="ai-gallery" onChange={(e) => { add(e.target.files); e.target.value = '' }} />
+                   data-testid="ai-gallery" aria-label="Alege poze sau PDF" onChange={(e) => { add(e.target.files); e.target.value = '' }} />
             {pages.length > 0 && (
               <ul className="flex flex-wrap gap-3" aria-label="Paginile alese">
                 {pages.map((page, i) => (

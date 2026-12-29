@@ -13,7 +13,7 @@ frontend:  cd frontend && npx vitest run src/<path>.test.tsx
 tutor:     cd tutor && uv run ruff check && uv run mypy && uv run pytest tests/<file>.py
 After changing a DTO or an endpoint: cd backend && ./mvnw -q test -Dtest=ApiContractTest -Dcontract.update=true,
 then cd frontend && npx vitest run src/test/apiContract.test.ts.
-A new student or parent page: its test file calls axeAfterEach() (src/test/axe.ts); pagesA11y.test.ts asks for it.
+A new page: its test file calls axeAfterEach() (src/test/axe.ts); pagesA11y.test.ts asks for it.
 Run the whole suite only when asked.
 
 ## How to work

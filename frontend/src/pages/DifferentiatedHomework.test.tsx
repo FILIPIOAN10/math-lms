@@ -9,6 +9,9 @@ import { moveStudent } from '@/lib/differentiation'
 import { queryKeys } from '@/lib/queryKeys'
 import { AdminAssignmentsPage } from '@/pages/AdminAssignmentsPage'
 import { DifferentiatedLevelsPage } from '@/pages/DifferentiatedLevelsPage'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   listEnChapters: vi.fn(),

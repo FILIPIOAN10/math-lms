@@ -5,6 +5,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminQuizStatsPage } from '@/pages/AdminQuizStatsPage'
 import type { QuizStatsDto } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   getQuizStats: vi.fn(), correctAnswerKey: vi.fn(), correctAnswerNumber: vi.fn(), getQuizStudents: vi.fn(),

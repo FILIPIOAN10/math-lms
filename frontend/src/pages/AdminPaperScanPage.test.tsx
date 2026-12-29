@@ -5,6 +5,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminPaperScanPage } from '@/pages/AdminPaperScanPage'
 import { ApiError, type PaperAttempt, type PaperPrintInfo } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   getPaperPrint: vi.fn(), scanPaperFor: vi.fn(), choosePaperOptionAsTeacher: vi.fn(), submitPaperAsTeacher: vi.fn(),

@@ -4,6 +4,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminMisconceptionsPage } from '@/pages/AdminMisconceptionsPage'
 import type { Misconception } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   listMisconceptions: vi.fn(), listUntaggedExplanations: vi.fn(), listEnChapters: vi.fn(), createMisconception: vi.fn(),

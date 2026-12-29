@@ -16,7 +16,7 @@ export function HelpTip({ label, children }: { label: string; children: ReactNod
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner sideOffset={6} className="z-50">
-          <Popover.Popup className="max-w-xs rounded-lg bg-popover p-3 text-sm font-normal text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none">
+          <Popover.Popup aria-label={label} className="max-w-xs rounded-lg bg-popover p-3 text-sm font-normal text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none">
             {children}
           </Popover.Popup>
         </Popover.Positioner>

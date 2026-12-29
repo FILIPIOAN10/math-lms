@@ -9,6 +9,9 @@ import { ApiError, type AdminAttemptDetail, type AdminAttemptSummary, type AiPro
 import { NAV_COUNTS_CHANGED } from '@/lib/roles'
 import { queryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   listAttemptsForGrading: vi.fn(),

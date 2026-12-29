@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminEnChaptersPage } from '@/pages/AdminEnChaptersPage'
 import { AdminEnChapterPage } from '@/pages/AdminEnChapterPage'
 import { ApiError, type EnChapterPage, type EnChapterSummary } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   listEnChapters: vi.fn(),

@@ -6,6 +6,9 @@ import { clearToasts, readToasts } from '@/lib/toast'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminQuizzesPage } from '@/pages/AdminQuizzesPage'
 import type { QuizDetail, QuizSummary } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   listQuizzes: vi.fn(),

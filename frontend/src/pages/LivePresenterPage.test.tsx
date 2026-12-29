@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LivePresenterPage } from '@/pages/LivePresenterPage'
 import { ApiError, type LiveReport, type LiveTeacherState } from '@/lib/api'
 import { formatCode } from '@/lib/live'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   getLiveTeacherState: vi.fn(), getLiveReport: vi.fn(), liveAction: vi.fn(), endLive: vi.fn(),

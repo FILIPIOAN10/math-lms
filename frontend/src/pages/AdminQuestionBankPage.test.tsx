@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminQuestionBankPage } from '@/pages/AdminQuestionBankPage'
 import { clearToasts, readToasts } from '@/lib/toast'
 import type { BankItem } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   searchQuestionBank: vi.fn(),

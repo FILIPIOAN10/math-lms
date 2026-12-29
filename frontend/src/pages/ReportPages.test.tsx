@@ -8,6 +8,9 @@ import { SentReportsSection } from '@/components/reports/SentReportsSection'
 import type { ProgressReport } from '@/lib/api'
 import { currentSemester } from '@/lib/reportPeriod'
 import { AdminReportsPage } from '@/pages/AdminReportsPage'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   listClassReports: vi.fn(),
