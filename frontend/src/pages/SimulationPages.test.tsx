@@ -7,6 +7,9 @@ import { SimulationIntroPage } from '@/pages/SimulationIntroPage'
 import { SimulationReportPage } from '@/pages/SimulationReportPage'
 import { SimulationSelfGradePage } from '@/pages/SimulationSelfGradePage'
 import type { SimulationHistory, SimulationReport } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   getSimulationHistory: vi.fn(),

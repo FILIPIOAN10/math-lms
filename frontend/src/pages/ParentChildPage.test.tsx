@@ -5,6 +5,9 @@ import { ParentChildPage } from '@/pages/ParentChildPage'
 import { ApiError, type StudentAssignment } from '@/lib/api'
 import { queryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   getChildAttempts: vi.fn(),

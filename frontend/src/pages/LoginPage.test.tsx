@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LoginPage } from '@/pages/LoginPage'
 import { ApiError } from '@/lib/api'
 import { noteSignOut } from '@/lib/idleSession'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const login = vi.hoisted(() => vi.fn())
 const verifyTwoFactor = vi.hoisted(() => vi.fn())

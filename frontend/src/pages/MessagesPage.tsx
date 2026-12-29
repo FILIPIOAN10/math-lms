@@ -44,7 +44,7 @@ function QuickReplies({ onPick }: { onPick: (text: string) => void }) {
   const bank = useCommentSnippets()
   if (!bank.snippets.length) return null
   return (
-    <div className="flex flex-wrap gap-1" aria-label="Comentarii din banca de comentarii">
+    <div className="flex flex-wrap gap-1" role="group" aria-label="Comentarii din banca de comentarii">
       {bank.snippets.map((snippet) => (
         <button key={snippet.id} type="button" className="rounded-full border px-2 py-1 text-xs hover:bg-muted"
           onClick={() => { onPick(snippet.text); bank.markUsed(snippet.id) }}>
@@ -271,7 +271,7 @@ export function MessagesPage() {
           <CardContent className="space-y-3 p-3">
             <Button className="w-full" size="sm" onClick={() => void openContactPicker()}>Mesaj nou</Button>
             {showContacts && (
-              <div className="space-y-1 rounded-md border p-2" aria-label="Alege destinatarul">
+              <div className="space-y-1 rounded-md border p-2" role="group" aria-label="Alege destinatarul">
                 <p className="px-2 py-1 text-xs font-medium text-muted-foreground">Alege persoana</p>
                 {contacts.length === 0 && <p className="px-2 py-2 text-xs text-muted-foreground">Nu ai încă persoane disponibile pentru mesaje.</p>}
                 {contacts.map((contact, index) => (
@@ -283,7 +283,7 @@ export function MessagesPage() {
                 ))}
               </div>
             )}
-            <div className="flex flex-wrap gap-1" aria-label="Filtre conversații">
+            <div className="flex flex-wrap gap-1" role="group" aria-label="Filtre conversații">
               {shownFilters.map((entry) => (
                 <button key={entry.value} type="button" aria-pressed={filter === entry.value} onClick={() => setFilter(entry.value)}
                   className={`rounded-full border px-2 py-1 text-xs ${filter === entry.value ? 'border-primary bg-primary/10 text-primary' : 'text-muted-foreground'}`}>
@@ -365,7 +365,7 @@ export function MessagesPage() {
                   <Link className="mt-1 inline-block text-xs text-primary underline" to={user?.role === 'PARENT' ? `/parent/children/${conversation.studentId}/attempts/${conversation.attemptId}` : `/quizzes/attempts/${conversation.attemptId}/result`}>Deschide lucrarea</Link>
                 </div>
               )}
-              <div className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite" aria-label="Mesaje">
+              <div className="flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-live="polite" aria-label="Mesaje">
                 {messages.map((message) => (
                   <article key={message.id} className={`max-w-[90%] rounded-2xl px-3 py-2 text-sm ${message.mine ? 'ml-auto bg-primary/10' : 'bg-muted'}`}>
                     <p className="mb-1 text-xs font-medium text-muted-foreground">{message.mine ? 'Tu' : message.senderName} · {formatDate(message.createdAt)}</p>
@@ -397,7 +397,7 @@ export function MessagesPage() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2">
                     <Button type="button" size="icon" variant="outline" aria-label="Atașează imagini" disabled={busy || images.length >= 3} onClick={() => fileInput.current?.click()}><ImagePlus aria-hidden="true" /></Button>
-                    <input ref={fileInput} type="file" accept="image/jpeg,image/png" multiple className="hidden" onChange={(event) => setImages((old) => [...old, ...Array.from(event.target.files ?? [])].slice(0, 3))} />
+                    <input ref={fileInput} type="file" aria-label="Fișiere imagine" accept="image/jpeg,image/png" multiple className="hidden" onChange={(event) => setImages((old) => [...old, ...Array.from(event.target.files ?? [])].slice(0, 3))} />
                     <span className="text-xs text-muted-foreground">Enter trimite · Shift+Enter trece la rând nou</span>
                   </span>
                   <Button type="submit" size="sm" disabled={busy || !draft.trim()}><Send aria-hidden="true" className="mr-1 size-4" />Trimite</Button>

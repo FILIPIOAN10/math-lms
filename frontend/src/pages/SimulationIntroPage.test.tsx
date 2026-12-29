@@ -5,6 +5,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SimulationIntroPage } from '@/pages/SimulationIntroPage'
 import { ApiError, type SimulationHistory, type SimulationSummary } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({ getSimulationHistory: vi.fn(), startSimulation: vi.fn() }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))

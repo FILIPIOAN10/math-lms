@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProgressReport } from '@/lib/api'
 import { clearCached } from '@/lib/queryClient'
 import { ParentReportPage } from '@/pages/ParentReportPage'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({ getSentReport: vi.fn() }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))

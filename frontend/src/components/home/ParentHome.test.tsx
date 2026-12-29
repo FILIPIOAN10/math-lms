@@ -23,6 +23,9 @@ const api = vi.hoisted(() => ({
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
 import { ParentHome } from '@/components/home/ParentHome'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const digest = { weekStart: '2026-12-14', weekEnd: '2026-12-20', studentName: 'Ana', questions: 12 } as WeeklyDigest
 

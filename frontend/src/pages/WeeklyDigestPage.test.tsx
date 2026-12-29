@@ -5,6 +5,9 @@ import { WeeklyDigestPage } from '@/pages/WeeklyDigestPage'
 import type { WeeklyDigest } from '@/lib/api'
 import { clearCached, queryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   getMyLatestDigest: vi.fn(),

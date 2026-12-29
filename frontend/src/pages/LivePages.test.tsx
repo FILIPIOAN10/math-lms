@@ -8,6 +8,9 @@ import { formatCode, joinUrl, secondsLeft } from '@/lib/live'
 import { followLive } from '@/lib/liveEvents'
 import { LiveJoinPage, LivePlayerPage } from '@/pages/LivePlayerPage'
 import { LivePresenterPage } from '@/pages/LivePresenterPage'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   joinLive: vi.fn(),

@@ -5,6 +5,9 @@ import { type StudyPlan } from '@/lib/api'
 import { queryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
 import { ParentStudyPlanPage } from './ParentStudyPlanPage'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({ getChildStudyPlan: vi.fn(), listMyChildren: vi.fn() }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))

@@ -5,6 +5,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountPage } from '@/pages/AccountPage'
 import { ApiError, type Account, type DeviceSession, type MyConsent } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const auth = vi.hoisted(() => ({ logout: vi.fn(), refreshUser: vi.fn() }))
 vi.mock('@/context/AuthContext', () => ({

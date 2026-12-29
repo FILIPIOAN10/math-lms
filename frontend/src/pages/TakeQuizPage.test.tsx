@@ -13,6 +13,9 @@ import {
   type StartedAttemptDto,
   type StudentAssignment,
 } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   startQuizAttempt: vi.fn(),

@@ -15,6 +15,9 @@ import type {
   StudentAssignment,
   User,
 } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const auth = vi.hoisted(() => ({ value: { user: null as User | null, loading: false } }))
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth.value }))

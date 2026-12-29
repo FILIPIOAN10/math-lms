@@ -7,7 +7,7 @@ export function SectionHeadingView({ heading, className }: { heading: SectionHea
   return (
     <div className={cn('pt-2', className)} data-testid="section-heading">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <h3 className="text-sm font-semibold tracking-wide uppercase">{heading.title}</h3>
+        <h2 className="text-sm font-semibold tracking-wide uppercase">{heading.title}</h2>
         {heading.total !== undefined && heading.total > 0 && (
           <span className="text-sm font-medium text-muted-foreground">({roCount(heading.total, 'punct', 'puncte')})</span>
         )}

@@ -3,6 +3,9 @@ import { renderWithQuery } from '@/test/query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ContentBrowserPage } from '@/pages/ContentBrowserPage'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   listMyClasses: vi.fn(),

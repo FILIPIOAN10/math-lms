@@ -4,6 +4,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PendingPage } from '@/pages/PendingPage'
 import type { User } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const auth = vi.hoisted(() => ({
   value: { user: null as User | null, loading: false, logout: vi.fn(), refreshUser: vi.fn() },

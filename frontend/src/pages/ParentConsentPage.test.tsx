@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, type ParentRequest } from '@/lib/api'
 import { renderWithQuery } from '@/test/query'
 import { ParentConsentPage } from '@/pages/ParentConsentPage'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({ viewParentRequest: vi.fn(), answerParentRequest: vi.fn(), getPrivacyInfo: vi.fn() }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))

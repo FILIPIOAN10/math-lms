@@ -4,6 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CalendarPage } from './CalendarPage'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const state = vi.hoisted(() => ({
   user: { email: 'ana@example.test', fullName: 'Ana', role: 'STUDENT' as 'STUDENT' | 'PARENT' | 'TEACHER' | 'ADMIN', status: 'ACTIVE' as const },

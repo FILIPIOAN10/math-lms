@@ -23,6 +23,9 @@ import { FormulaSheetPrintPage } from '@/pages/FormulaSheetPrintPage'
 import { MistakeNotebookPrintPage } from '@/pages/MistakeNotebookPrintPage'
 import { ParentAttemptResultPage } from '@/pages/ParentAttemptResultPage'
 import { PrintReportsPage } from '@/pages/PrintReportsPage'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 /** The four print/read-only pages: what they load, what they show, and that the print dialog opens by itself. */
 

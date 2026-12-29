@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, type MyConsent, type User } from '@/lib/api'
 import { renderWithQuery } from '@/test/query'
 import { ConsentPage } from '@/pages/ConsentPage'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const auth = vi.hoisted(() => ({
   value: { user: null as User | null, loading: false, logout: vi.fn(), refreshUser: vi.fn() },

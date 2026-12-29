@@ -5,6 +5,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EnChapterPage } from '@/pages/EnChapterPage'
 import { ApiError, type EnChapterPage as EnChapterPageDto, type EnChapterSummary } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const auth = vi.hoisted(() => ({ value: { user: { role: 'STUDENT' } } }))
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth.value }))

@@ -8,6 +8,9 @@ import { MarkdownText } from '@/components/MarkdownText'
 import { FormulaDrillPage } from '@/pages/FormulaDrillPage'
 import { FormulaSheetPage } from '@/pages/FormulaSheetPage'
 import type { FormulaEntry } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   getFormulaSheet: vi.fn(),

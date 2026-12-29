@@ -5,6 +5,9 @@ import { AttemptResultPage } from '@/pages/AttemptResultPage'
 import { type AttemptResultViewDto, type ItemResultDto } from '@/lib/api'
 import { NAV_COUNTS_CHANGED } from '@/lib/roles'
 import { clearCached } from '@/lib/queryClient'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   getAttemptResult: vi.fn(),

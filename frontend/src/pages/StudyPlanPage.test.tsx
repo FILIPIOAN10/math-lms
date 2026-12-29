@@ -5,6 +5,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type ReviewToday, type StudyPlan, type StudyPlanItem } from '@/lib/api'
 import { StudyPlanPage } from './StudyPlanPage'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({ getMyStudyPlan: vi.fn(), setMyEnGoal: vi.fn(), getReviewToday: vi.fn() }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))

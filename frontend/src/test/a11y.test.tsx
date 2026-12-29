@@ -26,7 +26,8 @@ import { PrivacyPage } from '@/pages/PrivacyPage'
 /**
  * One axe pass over the screens most people use: signing in, taking a test, grading an answer, writing a question,
  * the principal's board, the agreement for an account (parents who never saw the app open it). A new problem there (a field with no label, a button with no name, a wrong ARIA attribute)
- * fails here with the rule and the element.
+ * fails here with the rule and the element. The student's and the parent's pages are checked whole, in their own test
+ * files (axeAfterEach).
  */
 describe('accessibility (axe)', () => {
   it('sign-in page', async () => {

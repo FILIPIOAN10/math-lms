@@ -109,7 +109,7 @@ export function InkEditorDialog({ open, draftKey, maxPages, initialDoc, onDone, 
           </div>
 
           <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2">
-            <div className="flex items-center gap-1" aria-label="Pagini">
+            <div className="flex items-center gap-1" role="group" aria-label="Pagini">
               {doc.pages.map((_, i) => (
                 <Button key={i} size="sm" variant={i === doc.current ? 'default' : 'outline'}
                   aria-label={`Pagina ${i + 1}`} aria-current={i === doc.current ? 'page' : undefined}

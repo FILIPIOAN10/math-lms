@@ -1,4 +1,6 @@
 import axe from 'axe-core'
+import { cleanup } from '@testing-library/react'
+import { afterEach, expect, vi } from 'vitest'
 
 /**
  * The accessibility problems axe finds in `root`, one line each ("rule: what, where"). jsdom draws nothing, so the
@@ -12,4 +14,20 @@ export async function axeViolations(root: Element = document.body): Promise<stri
   })
   return result.violations.flatMap((v) =>
     v.nodes.map((n) => `${v.id}: ${v.help} — ${n.target.join(' ')}`))
+}
+
+/**
+ * Called once at the top of a page's test file: whatever each test leaves on the screen (empty, loaded, an error, an
+ * open dialog) goes through axe. On every page a student or a parent opens - see pagesA11y.test.ts.
+ */
+export function axeAfterEach() {
+  afterEach(async ({ task }) => {
+    if (task.result?.state === 'fail') return // its own failure says more
+    vi.useRealTimers() // axe waits on timers
+    try {
+      expect(await axeViolations()).toEqual([])
+    } finally {
+      cleanup() // a failed hook skips the shared one in setup.ts, and the next test would find this page still there
+    }
+  })
 }

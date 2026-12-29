@@ -9,6 +9,9 @@ import { PrintTestPage } from '@/pages/PrintTestPage'
 import { PaperUploadPage } from '@/pages/PaperUploadPage'
 import { ApiError } from '@/lib/api'
 import type { PaperAttempt, PrintVariant } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   getPaperPrint: vi.fn(),

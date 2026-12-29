@@ -194,7 +194,7 @@ function OwnFormulaForm({ onSaved }: { onSaved: () => void }) {
         <Input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder="Numele (de ex. „Aria cercului”)" aria-label="Numele formulei" />
         <Textarea value={latex} maxLength={1000} onChange={(e) => setLatex(e.target.value)} placeholder="Formula, de ex. A = \pi r^2" aria-label="Formula" />
         {latex.trim() && (
-          <div className="rounded-md bg-muted p-2" aria-label="Previzualizare">
+          <div className="rounded-md bg-muted p-2" role="group" aria-label="Previzualizare">
             <MathContent>{latex.includes('$') ? latex : `$${latex}$`}</MathContent>
           </div>
         )}

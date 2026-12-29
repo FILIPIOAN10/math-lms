@@ -5,6 +5,9 @@ import { ApiError } from '@/lib/api'
 import { renderWithQuery } from '@/test/query'
 import { PrintConsentFormPage } from '@/pages/PrintConsentFormPage'
 import { PrivacyPage } from '@/pages/PrivacyPage'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({ getPrivacyInfo: vi.fn() }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))

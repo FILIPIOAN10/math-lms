@@ -454,7 +454,7 @@ export function EnChapterPage() {
                         <Button size="sm" variant="outline" onClick={() => pageReviewed(written.photoId)}>Am verificat pagina</Button>
                       </div>
                     )}
-                    <MarkdownText photoUrl={photoUrl} drawingUrl={(id) => enChapterDrawingUrl(page.id, id)} headingLevel={4}>
+                    <MarkdownText photoUrl={photoUrl} drawingUrl={(id) => enChapterDrawingUrl(page.id, id)} headingLevel={3}>
                       {written.markdown}
                     </MarkdownText>
                   </article>

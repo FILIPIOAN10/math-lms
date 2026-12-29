@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearCached, queryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
 import { StudentProgressPage } from '@/pages/StudentProgressPage'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   getMyProgress: vi.fn(),

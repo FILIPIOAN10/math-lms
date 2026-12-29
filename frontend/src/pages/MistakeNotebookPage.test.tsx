@@ -4,6 +4,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MistakeNotebookPage } from '@/pages/MistakeNotebookPage'
 import { type MistakeEntry, type MistakeNotebook } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   getMistakeNotebook: vi.fn(),

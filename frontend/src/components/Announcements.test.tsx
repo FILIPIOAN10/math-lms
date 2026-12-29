@@ -3,8 +3,11 @@ import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { AnnouncementsList, AnnouncementsStrip, ClassAnnouncements } from '@/components/Announcements'
+import { AnnouncementsList, AnnouncementsPage, AnnouncementsStrip, ClassAnnouncements } from '@/components/Announcements'
 import type { Announcement, TeacherAnnouncement } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   getMyAnnouncements: vi.fn(),
@@ -80,7 +83,7 @@ describe('AnnouncementsStrip', () => {
   it('shows it unread again, with a message, when marking it read fails', async () => {
     api.getMyAnnouncements.mockResolvedValue([reader()])
     api.markAnnouncementRead.mockRejectedValue(new Error('down'))
-    renderWithQuery(<MemoryRouter><AnnouncementsList role="STUDENT" /></MemoryRouter>)
+    renderWithQuery(<MemoryRouter><AnnouncementsPage role="STUDENT" /></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'Am citit' }))
     expect(await screen.findByRole('button', { name: 'Am citit' })).toBeInTheDocument()
   })

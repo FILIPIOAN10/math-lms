@@ -6,6 +6,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ReviewPage } from '@/pages/ReviewPage'
 import { ApiError, type ReviewToday } from '@/lib/api'
+import { axeAfterEach } from '@/test/axe'
+
+axeAfterEach()
 
 const api = vi.hoisted(() => ({
   getReviewToday: vi.fn(), answerReview: vi.fn(), getReviewExtra: vi.fn(), answerReviewExtra: vi.fn(),

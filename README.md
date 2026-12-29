@@ -216,7 +216,7 @@ by default; `backend/.env.example` explains each one.
 | Layer | Tools | Size |
 |---|---|---|
 | Backend unit + integration | JUnit 5, Mockito, AssertJ, Spring Boot Test, **Testcontainers** (real Postgres + Redis) | ~2,250 tests |
-| Frontend | Vitest, Testing Library, axe-core for accessibility | ~2,100 tests |
+| Frontend | Vitest, Testing Library, axe-core for accessibility (every student and parent page) | ~2,400 tests |
 | End to end | Selenium in Chrome against the production stack, Mailpit for emails (`@Tag("e2e")`) | ~100 tests in 48 classes |
 | Tutor | pytest, plus an answer-quality evaluation set | ~530 tests |
 
