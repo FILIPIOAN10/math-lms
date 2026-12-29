@@ -56,6 +56,7 @@ jobs:
           SMTP_PORT=1025
           SMTP_USER=e2e@mathlms.test
           SMTP_PASS=e2e
+          NOTIFY_RESULT_READY=true
           AI_IMPORT_ENABLED=true
           AI_PROVIDER=fake
           AI_GRADING_ENABLED=true

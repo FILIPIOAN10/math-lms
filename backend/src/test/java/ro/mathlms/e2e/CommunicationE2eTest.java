@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -181,6 +182,52 @@ class CommunicationE2eTest extends E2eBase {
         WebElement readBy = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
                 announcementPath("teacher-announcement", text) + "//*[@data-testid='read-count']")));
         assertThat(readBy.getText()).isEqualTo("citit de 2 din 2");
+    }
+
+    @Test
+    void anAnnouncementGoesByEmailToTheStudentAndTheParentOnlyWhenTheTeacherTicksIt() {
+        long stamp = System.nanoTime();
+        String teacherName = "Profesor Email " + stamp;
+        String studentEmail = freshEmail("elevemail");
+        String parentEmail = freshEmail("parinteemail");
+        long classId = newStudent("Elev Email " + stamp, studentEmail, STUDENT_PASSWORD);
+        newParent(studentEmail, "Parinte Email " + stamp, parentEmail, PARENT_PASSWORD);
+        String teacher = newTeacher(classId, teacherName, TEACHER_PASSWORD);
+        pastTheTour(parentEmail, PARENT_PASSWORD);
+        String onlyInTheApp = "Fișa e la clasă " + stamp + ".";
+        String alsoByEmail = "Mâine începem la ora 9 " + stamp + ".";
+
+        login(teacher, TEACHER_PASSWORD);
+        announce(classId, onlyInTheApp, false);
+        announce(classId, alsoByEmail, true);
+        String className = wait.until(d -> d.findElement(By.tagName("h1")).getText());
+        logout();
+
+        for (String reader : List.of(studentEmail, parentEmail)) {
+            Mailbox.Email email = Mailbox.email(reader, "Anunț nou · " + className, alsoByEmail);
+            assertThat(email.text()).contains(teacherName + " a scris clasei " + className);
+            assertThat(Mailbox.emails(reader)).extracting(Mailbox.Email::text).noneMatch(text -> text.contains(onlyInTheApp));
+        }
+
+        // Its link, opened signed out: the login, then the announcements, with both of them
+        open(Mailbox.email(parentEmail, "Anunț nou · " + className, alsoByEmail).linkTo("/anunturi"));
+        wait.until(ExpectedConditions.urlContains("/login"));
+        submitLogin(parentEmail, PARENT_PASSWORD);
+        wait.until(ExpectedConditions.urlContains("/anunturi"));
+        wait.until(ExpectedConditions.visibilityOfElementLocated(announcementOf("announcement", alsoByEmail)));
+        assertThat(driver.findElements(announcementOf("announcement", onlyInTheApp))).hasSize(1);
+    }
+
+    /** The teacher, on the class's page: a new announcement, by email too or only in the app. */
+    private void announce(long classId, String text, boolean byEmail) {
+        open("/admin/classes/" + classId);
+        byTestId("class-announcements").findElement(By.xpath(".//button[normalize-space()='Anunț nou']")).click();
+        field("Textul anunțului").sendKeys(text);
+        if (byEmail) {
+            clickLabel("Trimite și pe email");
+        }
+        clickText("Trimite anunțul");
+        wait.until(ExpectedConditions.visibilityOfElementLocated(announcementOf("teacher-announcement", text)));
     }
 
     @Test

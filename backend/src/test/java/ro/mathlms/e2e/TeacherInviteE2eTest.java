@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Chapter 2, group 3: a teacher invited from Elevi ("Invitații pentru profesori") signs up once, waits for the admin's
- * approval, then sees only their own (no) classes; a used or revoked link is unavailable. Needs Mailpit.
+ * approval - the admin is told by email, with a link to the waiting accounts - then sees only their own (no) classes; a used or revoked link is unavailable. Needs Mailpit.
  */
 class TeacherInviteE2eTest extends E2eBase {
 
@@ -48,6 +48,17 @@ class TeacherInviteE2eTest extends E2eBase {
         // The link is spent: a second sign-up through it is refused before the form
         open(register);
         waitForText("Link indisponibil");
+
+        // The admin's email names the newcomer and leads, after the login, to the account that waits
+        Mailbox.Email alert = Mailbox.email(ADMIN, "Cont nou de profesor/admin de aprobat în MathLMS", email);
+        assertThat(alert.text()).contains("Profesor Doi (" + email + ")").contains("Contul NU a fost activat automat");
+        open(alert.linkTo("/admin/students"));
+        wait.until(ExpectedConditions.urlContains("/login"));
+        submitLogin(ADMIN, PASSWORD);
+        wait.until(ExpectedConditions.urlContains("/admin/students"));
+        By waiting = By.xpath("//*[@data-testid='pending-accounts']//tr[.//*[normalize-space()='" + email + "']]");
+        wait.until(ExpectedConditions.visibilityOfElementLocated(waiting));
+        logout();
 
         admin.approve(email, "TEACHER");
         login(email, "TestProf2!");

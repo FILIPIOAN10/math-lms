@@ -37,7 +37,7 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
 - Capitolul 2: `SignUpWithApprovalE2eTest` (linkul general → confirmare → „Cont în așteptare” → Aprobă / Respinge),
   `ClassSignUpE2eTest` (formularul refuză ce e greșit; cu linkul clasei intri direct în clasă, iar la prima conectare elevul
   de 16 ani își dă singur acordul, confirmat de profesor), `ConsentE2eTest` (sub 16 ani: cererea către părinte, răspunsul lui din email,
-  confirmarea profesorului, acordul retras; acordul pe hârtie, notat de profesor), `TeacherInviteE2eTest`
+  confirmarea profesorului, acordul retras de părinte sau de elev, fiecare pas cu emailul lui; acordul pe hârtie, notat de profesor), `TeacherInviteE2eTest`
   (invitație de profesor, aprobare, link folosit și revocat), `ParentInviteE2eTest` (Invită părintele; Leagă, „✓ Legat de …”,
   Schimbă), `PasswordResetE2eTest`, `ExportAndErasureE2eTest` (ZIP-ul cu `manifest.json`, ștergerea elevului și a părintelui).
 - Capitolul 3: `ClassesAndContentE2eTest` (clasă adăugată și editată, elevi adăugați din „Adaugă sau scoate elevi”, „Selectează tot”,
@@ -72,7 +72,8 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   că tema întârziată primește un termen peste câteva secunde și testul așteaptă să treacă. Tema programată apare la minut
   fix și jobul care o anunță rulează o dată pe minut, deci testul ei durează ~2 min și are tagul `slow`. Testele se numesc
   „E2E teme …”.
-- Lotul 2, Comunicare: `CommunicationE2eTest` (5 teste, conturi noi prin Mailpit). Profesorul scrie din „Mesaj nou” elevului
+- Lotul 2, Comunicare: `CommunicationE2eTest` (6 teste, conturi noi prin Mailpit). Un anunț cu „Trimite și pe email” ajunge în
+  inboxul elevului și al părintelui, cel nebifat rămâne doar în aplicație. Profesorul scrie din „Mesaj nou” elevului
   și părintelui, fiecare mesaj cu o poză, iar elevul și părintele o văd încărcată. „Primește mesaje de la părinți” e pornit
   la un profesor nou, deci părintele îi scrie; debifat, „Mesaj nou” nu-i mai arată profesorului părintele, nici părintelui
   profesorul („Nu ai încă persoane disponibile pentru mesaje.”), iar în conversația veche părintele citește „Profesorul nu
@@ -188,6 +189,9 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
 - Ora fără activitate: `IdleSessionE2eTest` (2 teste, pe stack-ul normal). Nu așteaptă: mută înainte ceasul paginii.
   „Rămân conectat” într-un tab îl ține conectat și pe celălalt; după o oră apare pagina de conectare cu motivul, iar
   sesiunea e închisă și pe server.
+- Emailul cu nota: `ResultEmailE2eTest` (1 test, Mailpit și un backend cu `NOTIFY_RESULT_READY=true`). Abia după „Finalizează
+  nota” elevul și părintele primesc „Rezultatul … este gata”, cu punctajul; linkul, deschis fără conectare, trece prin login și
+  ajunge la lucrare.
 - Rezumatul săptămânal: `WeeklyDigestE2eTest` (1 test, **cere** `-De2e.digest=true`, Mailpit și un backend cu
   `NOTIFY_WEEKLY_DIGEST=true WEEKLY_DIGEST_CRON="0 * * * * *"`). Emailul ajunge la părinte; cel care l-a oprit din cont nu
   primește. În CI rulează ultimul, singur, după ce `e2e.yml` repornește backendul cu jobul la fiecare minut. Tot el

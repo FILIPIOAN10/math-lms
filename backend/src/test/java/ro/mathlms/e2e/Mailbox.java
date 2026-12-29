@@ -64,6 +64,47 @@ final class Mailbox {
                 + ARRIVAL.toSeconds() + " s. Is the backend sending to Mailpit (SMTP_HOST=localhost, SMTP_PORT=1025)?");
     }
 
+    /** An email as its reader sees it. */
+    record Email(String subject, String text) {
+
+        /** The path of the link in it that contains {@code path}, to open against the stack under test. */
+        String linkTo(String path) {
+            Matcher link = LINK.matcher(text);
+            while (link.find()) {
+                if (link.group().contains(path)) {
+                    return E2eBase.pathOf(link.group());
+                }
+            }
+            throw new AssertionError("No link to " + path + " in the email „" + subject + "”:\n" + text);
+        }
+    }
+
+    /** The newest email to {@code to} whose subject is {@code subject} and whose text has {@code words}, once it has arrived. */
+    static Email email(String to, String subject, String words) {
+        Instant giveUp = Instant.now().plus(ARRIVAL);
+        List<Email> all = List.of();
+        while (Instant.now().isBefore(giveUp)) {
+            all = emails(to);
+            for (Email email : all) {
+                if (email.subject().equals(subject) && email.text().contains(words)) {
+                    return email;
+                }
+            }
+            pause();
+        }
+        throw new AssertionError("No email „" + subject + "” with „" + words + "” to " + to + " in Mailpit after "
+                + ARRIVAL.toSeconds() + " s, only: " + all.stream().map(Email::subject).toList());
+    }
+
+    /** What has arrived for {@code to} so far, newest first. */
+    static List<Email> emails(String to) {
+        List<Email> emails = new ArrayList<>();
+        for (JsonNode message : messages(to)) {
+            emails.add(new Email(message.get("Subject").asString(), text(message)));
+        }
+        return emails;
+    }
+
     /** How many emails to {@code to} carry a link to {@code path}. */
     static int count(String to, String path) {
         return links(to, path).size();
@@ -71,11 +112,9 @@ final class Mailbox {
 
     /** Newest first, as Mailpit lists them: one link per email. */
     private static List<String> links(String to, String path) {
-        JsonNode found = get("/api/v1/search?query=" + URLEncoder.encode("to:\"" + to + "\"", StandardCharsets.UTF_8));
         List<String> links = new ArrayList<>();
-        for (JsonNode message : found.get("messages")) {
-            String text = get("/api/v1/message/" + message.get("ID").asString()).get("Text").asString();
-            Matcher link = LINK.matcher(text);
+        for (JsonNode message : messages(to)) {
+            Matcher link = LINK.matcher(text(message));
             while (link.find()) {
                 if (link.group().contains(path)) {
                     links.add(link.group());
@@ -84,6 +123,14 @@ final class Mailbox {
             }
         }
         return links;
+    }
+
+    private static JsonNode messages(String to) {
+        return get("/api/v1/search?query=" + URLEncoder.encode("to:\"" + to + "\"", StandardCharsets.UTF_8)).get("messages");
+    }
+
+    private static String text(JsonNode message) {
+        return get("/api/v1/message/" + message.get("ID").asString()).get("Text").asString().replace("\r\n", "\n");
     }
 
     private static JsonNode get(String path) {

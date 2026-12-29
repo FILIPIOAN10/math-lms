@@ -10,11 +10,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The agreement a student's account needs (V127). Under 16 a parent answers from their email, with no account, and can
  * take the answer back from the same link; the teacher confirms that it was a parent, or notes an agreement on paper.
- * Until then, and after it is taken back, the student sees only /acord. From 16: {@link ClassSignUpE2eTest}. Needs Mailpit.
+ * Until then, and after it is taken back - by the parent or by the student - the student sees only /acord. Each step is told
+ * by email to whoever it concerns. From 16: {@link ClassSignUpE2eTest}. Needs Mailpit.
  */
 class ConsentE2eTest extends E2eBase {
 
     private static final String PASS = "TestAcord1!";
+    private static final String OPENED = "Contul tău Math LMS e deschis";
 
     @BeforeEach
     void needsMailpit() {
@@ -52,6 +54,12 @@ class ConsentE2eTest extends E2eBase {
         clickText("Sunt de acord");
         waitForText("se deschide după ce profesorul confirmă");
 
+        // What was noted, by email, with the same link to change their mind
+        Mailbox.Email noted = Mailbox.email(parent, "Am notat acordul tău pentru contul lui " + name,
+                "Contul se deschide după ce profesorul confirmă că ai răspuns tu.");
+        assertThat(noted.linkTo("/acord-parinte")).isEqualTo(answer);
+        assertThat(Mailbox.emails(student)).extracting(Mailbox.Email::subject).doesNotContain(OPENED); // not yet
+
         // The student typed that address, so the account waits for a teacher, who sees who answered and from where
         open("/quizzes");
         waitForText("Așteptăm confirmarea profesorului");
@@ -65,6 +73,8 @@ class ConsentE2eTest extends E2eBase {
         wait.until(ExpectedConditions.invisibilityOfElementLocated(By.cssSelector("[data-testid='consents-to-confirm']")));
         logout();
 
+        // The student is told by email that the account is open
+        open(Mailbox.email(student, OPENED, "Salut, " + name + "!").linkTo("/"));
         login(student, PASS);
         assertThat(byTestId("welcome").getText()).contains(name);
 
@@ -78,6 +88,52 @@ class ConsentE2eTest extends E2eBase {
         open("/quizzes");
         waitForText("Contul tău e oprit");
         assertThat(driver.getCurrentUrl()).endsWith("/acord");
+    }
+
+    @Test
+    void theStudentTakesTheAgreementBackAndTheParentIsAskedAgainByEmail() {
+        String name = "Elev Retrage " + System.nanoTime();
+        String student = freshEmail("retrage");
+        String parent = freshEmail("tata");
+        long classId = signedIn(ADMIN, PASSWORD).createClass("E2E invitatie " + System.nanoTime());
+        signUpToClass(classId, name, student, PASS);
+        signedIn(student, PASS).askParent(parent);
+        String answer = pathOf(Mailbox.linkTo(parent, "/acord-parinte"));
+        open(answer);
+        agreeAsParent("Dan Retrage");
+        waitForText("se deschide după ce profesorul confirmă");
+        signedIn(ADMIN, PASSWORD).confirmConsent(student);
+        signedIn(student, PASS).finishTour();
+
+        // The student, in Contul meu: the account stops at once
+        login(student, PASS);
+        open("/account");
+        waitForText("Părintele tău a fost de acord");
+        clickText("Retrag acordul");
+        wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("[data-testid='confirm-yes']"))).click();
+        waitForText("Ai retras acordul pentru cont.");
+        open("/quizzes");
+        waitForText("Contul tău e oprit");
+        assertThat(driver.getCurrentUrl()).endsWith("/acord");
+
+        // The parent is told by email; the link in it asks them again
+        Mailbox.Email withdrawn = Mailbox.email(parent, name + " a retras acordul pentru cont", "așa că acum contul e oprit");
+        assertThat(withdrawn.text()).contains("Testele și notele nu s-au șters.");
+        open(withdrawn.linkTo("/acord-parinte"));
+        waitForText(name + " a retras acordul, așa că acum contul e oprit.");
+        agreeAsParent("Dan Retrage");
+        waitForText("Acordul e dat"); // at once: the teacher confirmed this address the first time
+        Mailbox.email(student, OPENED, "Salut, " + name + "!");
+
+        open("/");
+        assertThat(byTestId("welcome").getText()).contains(name);
+    }
+
+    /** On the page of the parent's link: their name, the tick, "Sunt de acord". */
+    private void agreeAsParent(String parentName) {
+        field("Numele tău").sendKeys(parentName);
+        clickLabel("Sunt părintele sau tutorele legal");
+        clickText("Sunt de acord");
     }
 
     @Test
