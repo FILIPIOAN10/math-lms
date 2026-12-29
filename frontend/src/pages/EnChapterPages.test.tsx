@@ -184,7 +184,7 @@ describe('EnChapterPage', () => {
       expect(screen.getByRole('button', { name: 'Arată-o elevilor' })).toBeDisabled()
 
       fireEvent.click(screen.getByRole('button', { name: /Citește lecția completă/ }))
-      const flagged = screen.getByTestId('lesson-page-7')
+      const flagged = await screen.findByTestId('lesson-page-7')
       expect(within(flagged).getByText('De revizuit: text necitit: [?]')).toBeInTheDocument()
       fireEvent.click(within(flagged).getByRole('button', { name: 'Am verificat pagina' }))
 

@@ -7,11 +7,13 @@ import { LoadingCards } from '@/components/LoadingCards'
 import { PageHeader } from '@/components/PageHeader'
 import { MyTypicalMistakes } from '@/components/misconceptions/TypicalMistakes'
 import { MistakeCard } from '@/components/mistakes/MistakeCard'
+import { ShowMore } from '@/components/ShowMore'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { type MistakeSourceName, type MistakeStatus } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
-import { chapterHeading } from '@/lib/mistakeNotebook'
+import { chapterHeading, firstMistakes } from '@/lib/mistakeNotebook'
+import { useGrowingList } from '@/lib/useShown'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
 
@@ -55,6 +57,8 @@ export function MistakeNotebookPage() {
   const chapters = (notebook?.chapters ?? [])
     .map((c) => ({ ...c, entries: c.entries.filter((e) => !source || e.source === source) }))
     .filter((c) => c.entries.length > 0)
+  const total = chapters.reduce((sum, c) => sum + c.entries.length, 0)
+  const { shown, more } = useGrowingList(5)
 
   return (
     <Page width="work">
@@ -106,7 +110,7 @@ export function MistakeNotebookPage() {
           </CardContent>
         </Card>
       )}
-      {chapters.map((chapter) => (
+      {firstMistakes(chapters, shown).map((chapter) => (
         <section key={chapter.code ?? 'none'} className="space-y-3" aria-label={chapter.title}>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-semibold">{chapterHeading(chapter)}</h2>
@@ -124,6 +128,7 @@ export function MistakeNotebookPage() {
           ))}
         </section>
       ))}
+      <ShowMore remaining={total - shown} onMore={more} />
     </Page>
   )
 }

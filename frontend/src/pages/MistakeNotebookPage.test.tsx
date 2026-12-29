@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MistakeNotebookPage } from '@/pages/MistakeNotebookPage'
 import { type MistakeEntry, type MistakeNotebook } from '@/lib/api'
@@ -35,6 +35,11 @@ const notebook = (entries: MistakeEntry[]): MistakeNotebook => ({
   chapters: [{ chapterId: 3, code: 'A3', title: 'Fracții', open: entries.length, learned: 0, entries }],
 })
 
+function BackButton() {
+  const navigate = useNavigate()
+  return <button type="button" onClick={() => navigate(-1)}>Înapoi</button>
+}
+
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={['/caiet-greseli']}>
@@ -59,6 +64,37 @@ describe('MistakeNotebookPage', () => {
     expect(screen.getByTestId('mistake-solution')).toHaveTextContent('2+2=4')
     expect(screen.getByText('Atenție la adunare')).toBeInTheDocument()
     expect(api.getMistakeNotebook).toHaveBeenCalledWith('open')
+  })
+
+  it('shows the first mistakes of a long notebook, more when asked, and as many again after Back', async () => {
+    api.getMistakeNotebook.mockResolvedValue({
+      open: 20, learned: 0,
+      chapters: ['A1', 'A2'].map((code, c) => ({
+        chapterId: c + 1, code, title: 'Capitol', open: 10, learned: 0,
+        entries: Array.from({ length: 10 }, (_, i) => entry({ id: c * 10 + i, statement: `Greșeala ${c * 10 + i}` })),
+      })),
+    })
+    render(
+      <MemoryRouter initialEntries={['/caiet-greseli']}>
+        <Routes>
+          <Route path="/caiet-greseli" element={<><MistakeNotebookPage /><Link to="/alta">Altă pagină</Link></>} />
+          <Route path="/alta" element={<BackButton />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findAllByTestId('mistake-card')).toHaveLength(5)
+    expect(screen.queryByRole('heading', { name: /A2/ })).not.toBeInTheDocument() // none of its mistakes is shown yet
+
+    await userEvent.click(screen.getByRole('button', { name: 'Arată încă (mai sunt 15)' }))
+    expect(screen.getAllByTestId('mistake-card')).toHaveLength(15)
+    expect(screen.getByRole('heading', { name: 'A2 Capitol · 10 de lucrat' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('link', { name: 'Altă pagină' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Înapoi' }))
+    expect(await screen.findAllByTestId('mistake-card')).toHaveLength(15)
+
+    await userEvent.selectOptions(screen.getByLabelText('Sursa'), 'TEST') // another list: from its top
+    expect(screen.getAllByTestId('mistake-card')).toHaveLength(5)
   })
 
   it('a slow answer for the tab just left never replaces the tab now open', async () => {

@@ -5,6 +5,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
 import { useAuth } from '@/context/AuthContext'
 import { Card, CardContent } from '@/components/ui/card'
+import { LessonPages } from '@/components/LessonPages'
 import { MarkdownText } from '@/components/MarkdownText'
 import { MathContent } from '@/components/MathContent'
 import { PageHeader } from '@/components/PageHeader'
@@ -13,7 +14,6 @@ import { ZoomableImage } from '@/components/QuestionImage'
 import { HomeSection } from '@/components/home/HomeBits'
 import { WrittenLessonSection } from '@/components/WrittenLessonSection'
 import {
-  enChapterDrawingUrl,
   enChapterPhotoUrl,
   enExampleImageUrl,
   showEnChapterLesson,
@@ -428,39 +428,14 @@ export function EnChapterPage() {
             )}
           </div>
           {lessonOpen && (
-            <div className="space-y-8">
-              {lesson.pages.map((written) => {
-                const index = page.photos.findIndex((p) => p.id === written.photoId)
-                return (
-                  <article
-                    key={written.photoId}
-                    id={`pagina-${written.photoId}`}
-                    data-testid={`lesson-page-${written.photoId}`}
-                    data-linked={written.photoId === linkedPage || undefined}
-                    className={cn('scroll-mt-20 space-y-2 border-t pt-4',
-                      written.photoId === linkedPage && 'rounded-lg bg-warning/10 px-3 ring-2 ring-warning/60')}
-                  >
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="text-xs text-muted-foreground">
-                        {written.bookPage !== null ? `Pagina ${written.bookPage} din carte` : ''}
-                      </span>
-                      {index >= 0 && (
-                        <Button size="sm" variant="ghost" onClick={() => setViewing(index)}>Vezi pagina din carte</Button>
-                      )}
-                    </div>
-                    {teacher && written.needsReview && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/60 bg-warning/10 px-3 py-2 text-sm">
-                        <span>{`De revizuit: ${written.reviewNote ?? 'compară pagina cu cartea'}`}</span>
-                        <Button size="sm" variant="outline" onClick={() => pageReviewed(written.photoId)}>Am verificat pagina</Button>
-                      </div>
-                    )}
-                    <MarkdownText photoUrl={photoUrl} drawingUrl={(id) => enChapterDrawingUrl(page.id, id)} headingLevel={3}>
-                      {written.markdown}
-                    </MarkdownText>
-                  </article>
-                )
-              })}
-            </div>
+            <LessonPages chapterId={page.id} pages={lesson.pages} linkedPage={linkedPage} photoUrl={photoUrl}
+              photoIndexOf={(photoId) => page.photos.findIndex((p) => p.id === photoId)} onOpenPhoto={setViewing}
+              reviewOf={(written) => teacher && written.needsReview && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/60 bg-warning/10 px-3 py-2 text-sm">
+                  <span>{`De revizuit: ${written.reviewNote ?? 'compară pagina cu cartea'}`}</span>
+                  <Button size="sm" variant="outline" onClick={() => pageReviewed(written.photoId)}>Am verificat pagina</Button>
+                </div>
+              )} />
           )}
         </HomeSection>
       )}

@@ -1,9 +1,12 @@
+import { useState } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
 import { HomeSection } from '@/components/home/HomeBits'
 import { MistakeCard } from '@/components/mistakes/MistakeCard'
+import { ShowMore } from '@/components/ShowMore'
 import { Card, CardContent } from '@/components/ui/card'
 import { useChildMistakeSummary, useStudentMistakes } from '@/lib/queries'
-import { chapterHeading } from '@/lib/mistakeNotebook'
+import { chapterHeading, firstMistakes } from '@/lib/mistakeNotebook'
+import { useGrowingList } from '@/lib/useShown'
 
 /** The parent's view of the notebook: how many mistakes to work on and learned, per chapter - never the answers. */
 export function ChildMistakesSummary({ childId }: { childId: number }) {
@@ -30,29 +33,35 @@ export function ChildMistakesSummary({ childId }: { childId: number }) {
   )
 }
 
-/** The teacher's view of one student's notebook, on the student's page: folded, every entry with the key. */
+/**
+ * The teacher's view of one student's notebook, on the student's page: folded, every entry with the key. Drawn only
+ * once it is opened: a hundred cards of formulas slowed the whole page down.
+ */
 export function StudentMistakesSection({ studentId }: { studentId: number }) {
   const notebookQuery = useStudentMistakes(studentId)
   const notebook = notebookQuery.data ?? null
+  const [opened, setOpened] = useState(false)
+  const { shown, more } = useGrowingList(5)
 
   if (notebookQuery.isError && !notebookQuery.isFetching) {
     return <LoadFailed message="Caietul de greșeli nu s-a încărcat." onRetry={() => void notebookQuery.refetch()} />
   }
   if (!notebook) return null
   return (
-    <details data-testid="student-mistakes" className="space-y-3">
+    <details data-testid="student-mistakes" className="space-y-3" onToggle={(e) => setOpened(e.currentTarget.open)}>
       <summary className="cursor-pointer font-medium">
         Caiet de greșeli ({notebook.open} de lucrat · {notebook.learned} învățate)
       </summary>
-      <div className="mt-3 space-y-4">
+      {opened && <div className="mt-3 space-y-4">
         {notebook.chapters.length === 0 && <p className="text-sm text-muted-foreground">Nicio greșeală.</p>}
-        {notebook.chapters.map((chapter) => (
+        {firstMistakes(notebook.chapters, shown).map((chapter) => (
           <section key={chapter.code ?? 'none'} className="space-y-2">
             <h3 className="font-medium">{chapterHeading(chapter)}</h3>
             {chapter.entries.map((entry) => <MistakeCard key={entry.id} entry={entry} readOnly teacherView />)}
           </section>
         ))}
-      </div>
+        <ShowMore remaining={notebook.chapters.reduce((sum, c) => sum + c.entries.length, 0) - shown} onMore={more} />
+      </div>}
     </details>
   )
 }

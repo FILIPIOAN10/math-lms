@@ -41,3 +41,13 @@ export function studentAnswerOf(entry: MistakeEntry): string | null {
   const points = entry.awardedPoints === null ? '' : `: ${entry.awardedPoints} p din ${entry.points}`
   return entry.photoIds.length > 0 ? `Rezolvarea ta (${pages})${points}` : `Rezolvarea ta${points}`
 }
+
+/** The first `count` mistakes, chapter after chapter; a chapter none of them is in is left out. */
+export function firstMistakes(chapters: MistakeChapterGroup[], count: number): MistakeChapterGroup[] {
+  let left = count
+  return chapters.flatMap((chapter) => {
+    const entries = chapter.entries.slice(0, left)
+    left -= entries.length
+    return entries.length > 0 ? [{ ...chapter, entries }] : []
+  })
+}
