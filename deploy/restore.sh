@@ -52,8 +52,9 @@ SELECT pg_terminate_backend(pid) FROM pg_stat_activity
 DROP SCHEMA public CASCADE;
 CREATE SCHEMA public;
 SQL
-# --no-owner avoids role mismatches between servers.
-$COMPOSE exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error' < <(plain "$DB_FILE")
+# --no-owner and --no-privileges: the accounts of the old server may not exist here. The tutor's gets its rights back when
+# the backend starts.
+$COMPOSE exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges --exit-on-error' < <(plain "$DB_FILE")
 
 echo "restoring the photos"
 $COMPOSE run --rm --no-deps -T --entrypoint sh backend -c 'rm -rf /app/uploads/* && tar xzf - -C /app' < <(plain "$UPLOADS_FILE")

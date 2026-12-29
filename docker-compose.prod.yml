@@ -155,6 +155,8 @@ services:
       TUTOR_ENABLED: ${TUTOR_ENABLED:-false}
       TUTOR_BASE_URL: http://tutor:8001
       TUTOR_SERVICE_TOKEN: ${TUTOR_SERVICE_TOKEN:?set TUTOR_SERVICE_TOKEN in .env.prod}
+      # The backend makes the tutor's own database account at start, with rights on the lessons only (db/tutor-account.sql).
+      TUTOR_DB_PASSWORD: ${TUTOR_DB_PASSWORD:?set TUTOR_DB_PASSWORD in .env.prod}
       # The student's "Nu înțeleg…" box: a second switch, a pupil's own text reaches the model provider.
       TUTOR_STUDENT_ENABLED: ${TUTOR_STUDENT_ENABLED:-false}
       TUTOR_STUDENT_DAILY_LIMIT: ${TUTOR_STUDENT_DAILY_LIMIT:-20}
@@ -189,7 +191,8 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-mathlms}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mathlms}
+      # Its own account, never the owner's: it reaches the lessons, not the people (made by the backend at start).
+      DATABASE_URL: postgresql+psycopg://mathlms_tutor:${TUTOR_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-mathlms}
       SERVICE_TOKEN: ${TUTOR_SERVICE_TOKEN:?set TUTOR_SERVICE_TOKEN in .env.prod}
       LLM_PROVIDER: ${TUTOR_LLM_PROVIDER:-gemini}
       GEMINI_PROJECT: ${GEMINI_PROJECT:-}

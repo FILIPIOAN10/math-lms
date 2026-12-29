@@ -297,6 +297,8 @@ app:
     enabled: ${TUTOR_ENABLED:false}
     base-url: ${TUTOR_BASE_URL:http://localhost:8001}
     token: ${TUTOR_SERVICE_TOKEN:}
+    # The tutor's own account in the database (TutorDatabaseAccount). Empty = none is made (development).
+    db-password: ${TUTOR_DB_PASSWORD:}
     timeout: ${TUTOR_TIMEOUT:55s}
     # The student's "Nu înțeleg…" box: OFF unless TUTOR_STUDENT_ENABLED=true as well, because there a pupil's own typed
     # text goes to the model provider (check its terms for apps used by minors first). Questions per student per day.

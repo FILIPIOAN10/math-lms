@@ -59,7 +59,7 @@ echo "database: restore into a throwaway $PG_IMAGE"
 docker run -d --name "$CONTAINER" -e POSTGRES_PASSWORD=restore -e POSTGRES_DB=restore "$PG_IMAGE" >/dev/null
 for _ in $(seq 1 60); do docker exec "$CONTAINER" pg_isready -U postgres -d restore >/dev/null 2>&1 && break; sleep 1; done
 age -d -i "$AGE_IDENTITY" "$DB_FILE" \
-  | docker exec -i "$CONTAINER" pg_restore -U postgres -d restore --no-owner --exit-on-error \
+  | docker exec -i "$CONTAINER" pg_restore -U postgres -d restore --no-owner --no-privileges --exit-on-error \
   || fail "pg_restore failed"
 
 query() { docker exec "$CONTAINER" psql -U postgres -d restore -tAc "$1"; }

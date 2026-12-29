@@ -63,7 +63,8 @@ accepted on purpose are not listed here, because this repository is public.
 - **External storage:** the bucket is private and every file goes through the application's checks; a stored name can
   only be one the application made; only pictures are served as pictures.
 - **The assistant service:** no public port, a token compared in constant time, no answer without one, parameterised SQL,
-  sizes limited, formulas read without running code. It receives the question, never who asked.
+  sizes limited, formulas read without running code. It receives the question, never who asked. Since 2026-12-29 it also
+  has its own database account, with rights on the lessons only (`backend/src/main/resources/db/tutor-account.sql`).
 - **SQL and HTML:** no query is built from what a user types; no `dangerouslySetInnerHTML`, no token in `localStorage`.
 - **The visitor's address** used by the limits cannot be chosen by the visitor: nginx sets it, and believes only a proxy
   on a private network.

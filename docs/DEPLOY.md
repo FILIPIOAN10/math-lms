@@ -174,7 +174,7 @@ Alertele rulează pe același server: dacă pică serverul cu totul, nu trimite 
 - [ ] `COOKIE_SECURE=true` și site-ul servit **doar** prin HTTPS
 - [ ] `JWT_SECRET` **nou** (nu cel din dezvoltare), minim 32 de caractere
 - [ ] Redirect URI-ul Google de producție în Google Console; `FRONTEND_BASE_URL` = URL-ul public (linkurile din emailuri)
-- [ ] `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `GRAFANA_PASSWORD` puternice și diferite
+- [ ] `POSTGRES_PASSWORD`, `TUTOR_DB_PASSWORD`, `REDIS_PASSWORD`, `GRAFANA_PASSWORD` puternice și diferite
 - [ ] `SECURITY_LOG_LEVEL=INFO` (implicit); `RATE_LIMIT_ENABLED=true`
 - [ ] SMTP real (`SMTP_*`) înainte de `NOTIFY_RESULT_READY=true` și `NOTIFY_ASSIGNMENT_REMINDER=true`
 - [ ] Expeditorul emailurilor: `MAIL_FROM_NAME` (implicit „Math LMS”) și, cu un email relay (Brevo / Amazon SES), `MAIL_FROM` = adresa no-reply verificată la relay + `SMTP_*` ale relay-ului; fără `MAIL_FROM` emailurile arată adresa din `SMTP_USER`
@@ -308,12 +308,16 @@ Containerul `tutor` nu are port publicat: îl apelează doar backend-ul, pe reț
 COMPOSE_PROFILES=tutor              # cu monitorizare: COMPOSE_PROFILES=tutor,monitoring
 TUTOR_ENABLED=true
 TUTOR_SERVICE_TOKEN=...             # openssl rand -hex 32 — același șir merge la backend și la tutor
+TUTOR_DB_PASSWORD=...               # openssl rand -hex 24 — alta decât POSTGRES_PASSWORD
 # același GEMINI_PROJECT și aceeași cheie JSON (./secrets/gcp-vertex.json) ca la importul din poze
 ```
 La un release (tag `v*`), workflow-ul de deploy pune și `TUTOR_IMAGE` și trage imaginea tutorului doar dacă profilul e pornit.
 
-**Atenție la `POSTGRES_PASSWORD`:** tutorul îl pune într-un URL (`postgresql+psycopg://user:parola@postgres/…`). Caracterele
-`@ : / # ? %` îl strică — folosește o parolă doar din litere și cifre (`openssl rand -hex 24`) sau codific-o în URL.
+**Contul din baza de date.** Tutorul nu intră cu contul aplicației, ci cu al lui, `mathlms_tutor`: citește și scrie lecțiile,
+vede doar enunțurile întrebărilor și nu ajunge la conturi, lucrări, note sau mesaje. Contul și drepturile
+(`backend/src/main/resources/db/tutor-account.sql`) le pune backend-ul la fiecare pornire, din `TUTOR_DB_PASSWORD`; compose
+nu pornește fără ea, nici cu tutorul oprit. În logul backend-ului apare „The tutor's database account mathlms_tutor is ready”.
+Parola intră într-un URL, deci doar litere și cifre. Backupurile nu conțin drepturi: după o restaurare le pune tot backend-ul.
 
 **Capitolele trebuie construite pe server** — fără ele tabela `tutor_chunks` e goală și tutorul răspunde doar „Nu am asta în
 manual.”. Pozele capitolului (încărcate din pagina capitolului EN, „Adaugă PDF”) stau în volumul `uploads`, pe care tutorul îl vede

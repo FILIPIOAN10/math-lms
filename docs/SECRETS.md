@@ -10,7 +10,8 @@ păstrată într-un serviciu de credențiale, nu în fișiere, și **rotită** d
 | `JWT_SECRET` | semnează cookie-ul de sesiune (tokenul de acces, 15 min) | backend `JwtService` | toți sunt delogați; refresh-ul (Redis) rămâne valid, deci reintră singuri | anual sau la suspiciune |
 | `EMAIL_TOKEN_SECRET` | semnează linkurile: verificare email, resetare parolă, ștergere cont, export GDPR, invitații pe rol | backend `SecretKeys` → `VerificationTokenService`, `InviteTokenService` | linkurile deja trimise nu mai merg (expiră oricum în ≤ 7 zile); invitațiile pe rol trebuie re-generate | anual sau la suspiciune |
 | `TOTP_ENC_KEY` | criptează secretele 2FA (AES-256-GCM, format `v1:`) | backend `TotpSecretCipher` | **nimeni nu își refă 2FA-ul**: cheia veche merge în `TOTP_ENC_KEY_PREVIOUS`, la pornire totul se re-criptează (`TotpKeyMigration`) | anual sau la suspiciune |
-| `POSTGRES_PASSWORD` | parola bazei | postgres, backend, tutor | `ALTER USER` + repornire backend și tutor | anual |
+| `POSTGRES_PASSWORD` | parola bazei | postgres, backend | `ALTER USER` + repornire backend | anual |
+| `TUTOR_DB_PASSWORD` | contul separat al tutorului în bază (`mathlms_tutor`: doar lecțiile, nimic despre oameni) | backend (îl creează la pornire), tutor | valoare nouă, apoi repornire backend și tutor (`up -d`) | anual |
 | `REDIS_PASSWORD` | parola Redis | redis, backend | repornirea întregii stive; sesiunile rămân în Redis (AOF) | anual |
 | `GOOGLE_CLIENT_SECRET` | login cu Google | backend | se generează în Google Cloud Console, apoi repornire | la suspiciune |
 | `SMTP_PASS` | trimiterea emailurilor | backend | parolă nouă de aplicație Gmail / relay, apoi repornire | la suspiciune |
@@ -85,6 +86,6 @@ secretele din §1, apoi „Deconectează-mă peste tot” pentru conturile de st
 
 ## 5. Calendar
 
-- **Anual (de exemplu, în ianuarie):** `JWT_SECRET`, `EMAIL_TOKEN_SECRET`, `TOTP_ENC_KEY`, parolele Postgres și Redis,
+- **Anual (de exemplu, în ianuarie):** `JWT_SECRET`, `EMAIL_TOKEN_SECRET`, `TOTP_ENC_KEY`, parolele Postgres (ambele) și Redis,
   `TUTOR_SERVICE_TOKEN`, `METRICS_TOKEN`, JSON-ul Gemini.
 - **După orice incident sau om plecat din proiect:** toate.
