@@ -4,11 +4,16 @@ import ro.mathlms.common.FrontendProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 class EmailServiceTest {
@@ -153,5 +158,48 @@ class EmailServiceTest {
         assertThat(sent.getText()).contains("Ana Pop").contains("Simulare EN")
                 .contains("6 octombrie 2026").contains("13:00")
                 .contains(FRONTEND + "/parent/children/2");
+    }
+
+    // --- the security notices: what happened to the account, what to do if it was not you ---
+
+    @Test
+    void aChangedPasswordIsToldToTheOwner() {
+        service.sendPasswordChangedNotice("ana@scoala.ro");
+
+        assertSecurityNotice("Parola contului tău Math LMS a fost schimbată.");
+    }
+
+    @Test
+    void turningOffTwoStepSignInIsToldToTheOwner() {
+        service.sendTwoFactorDisabledNotice("ana@scoala.ro");
+
+        assertSecurityNotice("Autentificarea în doi pași a fost dezactivată");
+    }
+
+    @Test
+    void newRecoveryCodesAreToldToTheOwner() {
+        service.sendRecoveryCodesRegeneratedNotice("ana@scoala.ro");
+
+        assertSecurityNotice("Codurile vechi nu mai funcționează.");
+    }
+
+    @Test
+    void aSecurityNoticeThatCannotBeSentDoesNotUndoTheChange() {
+        doThrow(new MailSendException("relay down")).when(mailSender).send(any(SimpleMailMessage.class));
+
+        assertThatCode(() -> {
+            service.sendPasswordChangedNotice("ana@scoala.ro");
+            service.sendTwoFactorDisabledNotice("ana@scoala.ro");
+            service.sendRecoveryCodesRegeneratedNotice("ana@scoala.ro");
+        }).doesNotThrowAnyException();
+        verify(mailSender, times(3)).send(any(SimpleMailMessage.class)); // each was tried
+    }
+
+    private void assertSecurityNotice(String what) {
+        SimpleMailMessage sent = captureSentMessage();
+        assertThat(sent.getTo()).containsExactly("ana@scoala.ro");
+        assertThat(sent.getSubject()).isEqualTo("Alertă de securitate Math LMS");
+        assertThat(sent.getText()).contains(what).contains("Dacă nu ai făcut tu această schimbare")
+                .contains(FRONTEND + "/login");
     }
 }

@@ -26,7 +26,8 @@ class AccountServiceTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
     private final PasswordEncoder encoder = new BCryptPasswordEncoder(4); // fast, still real hashing
-    private final AccountService service = new AccountService(userRepository, encoder, refreshTokenService);
+    private final EmailService emailService = mock(EmailService.class);
+    private final AccountService service = new AccountService(userRepository, encoder, refreshTokenService, emailService);
 
     private User localUser(String rawPassword) {
         User user = new User(EMAIL, "Ana Student", Role.STUDENT);
@@ -80,6 +81,7 @@ class AccountServiceTest {
         verify(refreshTokenService).revokeSession(EMAIL, "s2");
         verify(refreshTokenService).revokeSession(EMAIL, "s3");
         verify(refreshTokenService, never()).revokeSession(EMAIL, "s1"); // this device stays signed in
+        verify(emailService).sendPasswordChangedNotice(EMAIL);
     }
 
     @Test
@@ -93,6 +95,7 @@ class AccountServiceTest {
         assertThat(user.getPassword()).isEqualTo(before);
         verify(userRepository, never()).save(any());
         verify(refreshTokenService, never()).revokeSession(anyString(), anyString());
+        verify(emailService, never()).sendPasswordChangedNotice(anyString());
     }
 
     @Test

@@ -300,6 +300,27 @@ class TeacherScopeIntegrationTest {
     }
 
     @Test
+    void aTeacherRenamesTheirOwnBookAndChapterAndTheStudentReadsTheNewNames() throws Exception {
+        RequestPostProcessor owner = as(bogdan, "TEACHER");
+        mockMvc.perform(put("/api/admin/books/" + bookB.getId()).with(owner).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Manual nou " + stamp + "\",\"description\":\"Ediția 2026\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Manual nou " + stamp))
+                .andExpect(jsonPath("$.description").value("Ediția 2026"));
+        mockMvc.perform(put("/api/admin/chapters/" + chapterB.getId()).with(owner).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"Capitol nou " + stamp + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Capitol nou " + stamp));
+
+        RequestPostProcessor student = as(studentB, "STUDENT");
+        mockMvc.perform(get("/api/classes/" + classB.getId() + "/books").with(student))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[*].title", hasItem("Manual nou " + stamp)));
+        mockMvc.perform(get("/api/books/" + bookB.getId() + "/chapters").with(student))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[*].title", hasItem("Capitol nou " + stamp)));
+    }
+
+    @Test
     void everyContentEnrollmentAndClassInviteEndpointHidesAnotherTeachersResources() throws Exception {
         String chapterRequest = "{\"title\":\"Intrus " + stamp + "\"}";
         String bookRequest = "{\"title\":\"Intrus " + stamp + "\"}";

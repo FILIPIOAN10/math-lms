@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminContentPage } from '@/pages/AdminContentPage'
-import type { Book, Chapter, ClassSummary, SchoolClass, User } from '@/lib/api'
+import { ApiError, type Book, type Chapter, type ClassSummary, type SchoolClass, type User } from '@/lib/api'
 import { clearToasts, readToasts } from '@/lib/toast'
 import { axeAfterEach } from '@/test/axe'
 
@@ -20,6 +20,8 @@ const api = vi.hoisted(() => ({
   listBooks: vi.fn(),
   listChapters: vi.fn(),
   moveChapter: vi.fn(),
+  updateBook: vi.fn(),
+  updateChapter: vi.fn(),
   deleteClass: vi.fn(),
   listArchivedClasses: vi.fn(),
   archiveClass: vi.fn(),
@@ -113,6 +115,56 @@ describe('AdminContentPage — the chapters of a book', () => {
     const items = (await screen.findAllByRole('menuitem')).map((i) => i.textContent)
     expect(items).toContain('Mută mai sus')
     expect(items).not.toContain('Mută mai jos')
+  })
+
+  async function edit(name: string) {
+    await userEvent.click(await screen.findByRole('button', { name: `Mai multe acțiuni pentru ${name}` }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Editează' }))
+  }
+
+  it('renames a book: the dialog starts from what it has, the list shows the new name', async () => {
+    api.updateBook.mockResolvedValue(undefined)
+    renderAt('/admin/classes/1/carti')
+    await edit(book.title)
+    const dialog = await screen.findByRole('dialog', { name: 'Editează cartea' })
+    const title = within(dialog).getByLabelText('Titlu')
+    expect(title).toHaveValue('Matematică, clasa a VIII-a')
+
+    await userEvent.clear(title)
+    expect(within(dialog).getByRole('button', { name: 'Salvează' })).toBeDisabled() // no book without a name
+    await userEvent.type(title, '  Culegere  ')
+    await userEvent.type(within(dialog).getByLabelText('Descriere (opțional)'), 'Ediția 2026')
+    api.listBooks.mockResolvedValue([{ ...book, title: 'Culegere' }])
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvează' }))
+
+    expect(api.updateBook).toHaveBeenCalledWith(2, 'Culegere', 'Ediția 2026')
+    expect(await screen.findByText('Culegere')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.queryByText('Matematică, clasa a VIII-a')).not.toBeInTheDocument()
+  })
+
+  it('renames a chapter; a name already in the book is refused and the dialog stays open', async () => {
+    await openTheBook()
+    await edit('Numere reale')
+    const dialog = await screen.findByRole('dialog', { name: 'Editează capitolul' })
+    const title = within(dialog).getByLabelText('Titlu')
+    expect(title).toHaveValue('Numere reale')
+
+    api.updateChapter.mockRejectedValueOnce(new ApiError(409, 'Există deja un capitol cu acest titlu.'))
+    await userEvent.clear(title)
+    await userEvent.type(title, 'Calcul algebric')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvează' }))
+    expect(await within(dialog).findByText('Există deja un capitol cu acest titlu.')).toBeInTheDocument()
+
+    api.updateChapter.mockResolvedValue(undefined)
+    api.listChapters.mockResolvedValue([chapter(10, 'Mulțimea numerelor reale'), chapter(11, 'Calcul algebric')])
+    await userEvent.clear(title)
+    await userEvent.type(title, 'Mulțimea numerelor reale')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvează' }))
+
+    expect(api.updateChapter).toHaveBeenLastCalledWith(10, 'Mulțimea numerelor reale', null)
+    expect(await screen.findByText('Mulțimea numerelor reale')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })
 

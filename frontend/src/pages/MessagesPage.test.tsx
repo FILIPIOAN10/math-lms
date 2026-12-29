@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MessagesPage } from '@/pages/MessagesPage'
-import type { ConversationSummary, ThreadMessage } from '@/lib/api'
+import { ApiError, type ConversationSummary, type ThreadMessage } from '@/lib/api'
 import { axeAfterEach } from '@/test/axe'
 
 axeAfterEach()
@@ -15,6 +15,8 @@ const api = vi.hoisted(() => ({
   getConversation: vi.fn(),
   markConversationRead: vi.fn(),
   deleteConversation: vi.fn(),
+  deleteConversationMessage: vi.fn(),
+  resolveConversation: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 const who = vi.hoisted(() => ({ role: 'STUDENT' }))
@@ -143,5 +145,74 @@ describe('MessagesPage', () => {
     )
     expect(await screen.findByText('Prof. Ion')).toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
+  const openConversation = () => render(
+    <MemoryRouter initialEntries={['/mesaje/5']}>
+      <Routes><Route path="/mesaje/:id" element={<MessagesPage />} /></Routes>
+    </MemoryRouter>,
+  )
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+
+  it('takes back a message sent by mistake, then shows it as deleted', async () => {
+    const mine = { ...message(7, 'Am greșit poza'), mine: true, createdAt: minutesAgo(1) }
+    api.getConversationMessages
+      .mockResolvedValueOnce([mine])
+      .mockResolvedValue([{ ...mine, body: 'Mesaj șters', deletedAt: minutesAgo(0) }])
+    api.deleteConversationMessage.mockResolvedValue(undefined)
+    openConversation()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Șterge' }))
+
+    expect(api.deleteConversationMessage).toHaveBeenCalledWith(7)
+    expect(await screen.findByText('Mesaj șters')).toBeInTheDocument()
+    expect(screen.queryByText('Am greșit poza')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Șterge' })).not.toBeInTheDocument()
+  })
+
+  it("offers no delete after five minutes, nor on the other side's messages", async () => {
+    api.getConversationMessages.mockResolvedValue([
+      { ...message(7, 'Scris demult'), mine: true, createdAt: minutesAgo(6) },
+      { ...message(8, 'De la profesor'), createdAt: minutesAgo(1) },
+    ])
+    openConversation()
+
+    expect(await screen.findByText('Scris demult')).toBeInTheDocument()
+    expect(screen.getByText('De la profesor')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Șterge' })).not.toBeInTheDocument()
+  })
+
+  it('says why a message could not be deleted any more, and keeps it', async () => {
+    api.getConversationMessages.mockResolvedValue([{ ...message(7, 'Rămâne'), mine: true, createdAt: minutesAgo(4) }])
+    api.deleteConversationMessage.mockRejectedValue(new ApiError(409, 'Mesajul nu mai poate fi șters.'))
+    openConversation()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Șterge' }))
+
+    expect(await screen.findByText('Mesajul nu mai poate fi șters.')).toBeInTheDocument()
+    expect(screen.getByText('Rămâne')).toBeInTheDocument()
+  })
+
+  it('lets the teacher mark the conversation resolved, once', async () => {
+    who.role = 'TEACHER'
+    api.getConversationMessages.mockResolvedValue([message(1, 'Nu înțeleg')])
+    api.resolveConversation.mockImplementation(async () => {
+      api.getConversation.mockResolvedValue({ ...conversation, resolved: true })
+    })
+    openConversation()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Marchează rezolvat' }))
+
+    expect(api.resolveConversation).toHaveBeenCalledWith(5)
+    expect(await screen.findByText('Rezolvat')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Marchează rezolvat' })).not.toBeInTheDocument()
+  })
+
+  it('offers "Marchează rezolvat" to no student', async () => {
+    api.getConversationMessages.mockResolvedValue([message(1, 'Primul mesaj')])
+    openConversation()
+
+    expect(await screen.findByText('Primul mesaj')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Marchează rezolvat' })).not.toBeInTheDocument()
   })
 })

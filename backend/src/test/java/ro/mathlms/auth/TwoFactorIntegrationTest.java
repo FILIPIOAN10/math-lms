@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -22,6 +23,9 @@ import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -44,6 +48,7 @@ class TwoFactorIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @MockitoBean private EmailService emailService;
 
     private User admin;
 
@@ -194,6 +199,7 @@ class TwoFactorIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + code(enrolled.secret(), 1) + "\"}"))
                 .andExpect(status().isNoContent());
         assertThat(userRepository.findById(teacher.getId()).orElseThrow().isTwoFactorEnabled()).isFalse();
+        verify(emailService).sendTwoFactorDisabledNotice(teacher.getEmail());
 
         User student = active("elev", Role.STUDENT);
         mockMvc.perform(post("/api/me/2fa/setup").with(as(student, "STUDENT")).with(csrf())).andExpect(status().isForbidden());
@@ -241,5 +247,31 @@ class TwoFactorIntegrationTest {
         Integer leaks = jdbc.queryForObject("select count(*) from admin_audit_log where actor_id = ? and "
                 + "(details like ? or label like ?)", Integer.class, admin.getId(), "%@%", "%@%");
         assertThat(leaks).isZero();
+    }
+
+    @Test
+    void newRecoveryCodesReplaceTheOldOnesAndTheOwnerIsTold() throws Exception {
+        Enrolled enrolled = enrol(admin, "ADMIN");
+        mockMvc.perform(post("/api/me/2fa/recovery-codes").with(as(admin, "ADMIN")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"000000\"}"))
+                .andExpect(status().isBadRequest());
+        verify(emailService, never()).sendRecoveryCodesRegeneratedNotice(anyString());
+
+        String codes = mockMvc.perform(post("/api/me/2fa/recovery-codes").with(as(admin, "ADMIN")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + code(enrolled.secret(), 1) + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recoveryCodes.length()").value(10))
+                .andReturn().getResponse().getContentAsString();
+        String newRecovery = codes.replaceAll(".*\"recoveryCodes\":\\[\"([a-z0-9-]+)\".*", "$1");
+        assertThat(newRecovery).isNotEqualTo(enrolled.recoveryCode());
+        verify(emailService).sendRecoveryCodesRegeneratedNotice(admin.getEmail());
+
+        Cookie challenge = login(admin).getResponse().getCookie(MfaChallenges.COOKIE);
+        mockMvc.perform(post("/api/auth/2fa/verify").cookie(challenge).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + enrolled.recoveryCode() + "\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/auth/2fa/verify").cookie(challenge).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + newRecovery + "\"}"))
+                .andExpect(status().isOk());
     }
 }

@@ -8,6 +8,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.mock.web.MockPart;
 import org.springframework.test.web.servlet.MockMvc;
@@ -63,6 +64,7 @@ class MessagingIntegrationTest {
     @Autowired private EnrollmentRepository enrollmentRepository;
     @Autowired private ConversationRepository conversationRepository;
     @Autowired private MessageRepository messageRepository;
+    @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private ro.mathlms.quiz.QuizRepository quizRepository;
     @Autowired private ro.mathlms.quiz.QuizItemRepository itemRepository;
     @Autowired private ro.mathlms.quiz.QuizAttemptService attemptService;
@@ -408,5 +410,78 @@ class MessagingIntegrationTest {
         JsonNode thread = json(mockMvc.perform(get(base + "/messages").with(as(ana))).andExpect(status().isOk()));
         assertThat(thread.findValuesAsString("body")).doesNotContain("Intru și eu.");
         assertThat(thread.findValues("deletedAt")).allMatch(JsonNode::isNull);
+    }
+
+    @Test
+    void aSentMessageIsTakenBackWithItsPictureForBothSidesButOnlyByWhoWroteIt() throws Exception {
+        long id = startAsAna();
+        MockPart body = new MockPart("body", "Am greșit poza.".getBytes(StandardCharsets.UTF_8));
+        body.getHeaders().setContentType(MediaType.TEXT_PLAIN);
+        JsonNode sent = json(mockMvc.perform(multipart("/api/messages/conversations/" + id + "/messages")
+                .file(new MockMultipartFile("images", "t.png", MediaType.IMAGE_PNG_VALUE, png())).part(body)
+                .with(as(ana)).with(csrf())).andExpect(status().isCreated()));
+        long messageId = sent.get("id").asLong();
+        String url = sent.get("images").get(0).asString();
+        Path stored = Path.of(messageImagesDir, url.substring(url.lastIndexOf('/') + 1));
+        assertThat(Files.exists(stored)).isTrue();
+
+        // the other side of the same conversation cannot take it back
+        mockMvc.perform(delete("/api/messages/messages/" + messageId).with(as(teacher)).with(csrf()))
+                .andExpect(status().isConflict());
+        assertThat(messagesSeenBy(teacher, id)).containsExactly("Am greșit poza.");
+
+        mockMvc.perform(delete("/api/messages/messages/" + messageId).with(as(ana)).with(csrf()))
+                .andExpect(status().isNoContent());
+
+        for (User who : List.of(ana, teacher)) {
+            JsonNode message = json(mockMvc.perform(get("/api/messages/conversations/" + id + "/messages").with(as(who)))
+                    .andExpect(status().isOk())).get(0);
+            assertThat(message.get("body").asString()).isEqualTo("Mesaj șters");
+            assertThat(message.get("images").size()).isZero();
+            assertThat(message.get("deletedAt").isNull()).isFalse();
+        }
+        assertThat(Files.exists(stored)).isFalse();
+        mockMvc.perform(delete("/api/messages/messages/" + messageId).with(as(ana)).with(csrf()))
+                .andExpect(status().isConflict()); // once
+    }
+
+    @Test
+    void afterFiveMinutesAMessageStays() throws Exception {
+        long id = startAsAna();
+        long messageId = json(send(id, ana, "Rămâne.").andExpect(status().isCreated())).get("id").asLong();
+        jdbcTemplate.update("update messages set created_at = created_at - interval '6 minutes' where id = ?", messageId);
+
+        mockMvc.perform(delete("/api/messages/messages/" + messageId).with(as(ana)).with(csrf()))
+                .andExpect(status().isConflict());
+
+        assertThat(messagesSeenBy(teacher, id)).containsExactly("Rămâne.");
+    }
+
+    @Test
+    void onlyTheTeacherMarksAConversationResolvedAndANewMessageOpensItAgain() throws Exception {
+        long id = startAsAna();
+        send(id, ana, "Nu înțeleg exercițiul 4.").andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/messages/conversations/" + id + "/resolve").with(as(ana)).with(csrf()))
+                .andExpect(status().isNotFound());
+        assertThat(resolvedFor(teacher, id)).isFalse();
+
+        mockMvc.perform(post("/api/messages/conversations/" + id + "/resolve").with(as(teacher)).with(csrf()))
+                .andExpect(status().isNoContent());
+        assertThat(resolvedFor(teacher, id)).isTrue();
+        assertThat(resolvedFor(ana, id)).isTrue();
+
+        send(id, ana, "Tot nu înțeleg.").andExpect(status().isCreated());
+        assertThat(resolvedFor(teacher, id)).isFalse();
+    }
+
+    private List<String> messagesSeenBy(User who, long id) throws Exception {
+        return json(mockMvc.perform(get("/api/messages/conversations/" + id + "/messages").with(as(who)))
+                .andExpect(status().isOk())).findValuesAsString("body");
+    }
+
+    private boolean resolvedFor(User who, long id) throws Exception {
+        return json(mockMvc.perform(get("/api/messages/conversations/" + id).with(as(who)))
+                .andExpect(status().isOk())).get("resolved").asBoolean();
     }
 }

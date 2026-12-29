@@ -85,6 +85,7 @@ class PasswordResetServiceTest {
 
         assertThat(user.getPassword()).isEqualTo("NEW_HASH");
         verify(userRepository).save(user);
+        verify(emailService).sendPasswordChangedNotice("ana@scoala.ro");
     }
 
     @Test

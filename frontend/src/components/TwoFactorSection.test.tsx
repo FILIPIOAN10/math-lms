@@ -62,6 +62,24 @@ describe('TwoFactorSection', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Verifică ora telefonului')
   })
 
+  it('shows the new recovery codes once, after a current code', async () => {
+    api.getTwoFactorStatus
+      .mockResolvedValueOnce({ enabled: true, required: false, recoveryCodesLeft: 2 })
+      .mockResolvedValue({ enabled: true, required: false, recoveryCodesLeft: 10 })
+    api.regenerateRecoveryCodes.mockResolvedValue(codes)
+    renderWithQuery(<TwoFactorSection />)
+
+    await userEvent.type(await screen.findByLabelText('Codul din aplicație'), '654321')
+    await userEvent.click(screen.getByRole('button', { name: 'Coduri de recuperare noi' }))
+
+    expect(api.regenerateRecoveryCodes).toHaveBeenCalledWith('654321')
+    const shown = await screen.findByTestId('recovery-codes')
+    codes.forEach((code) => expect(shown).toHaveTextContent(code))
+    await userEvent.click(screen.getByRole('button', { name: 'Le-am salvat' }))
+    expect(await screen.findByText(/Coduri de recuperare rămase: 10/)).toBeInTheDocument()
+    expect(screen.queryByTestId('recovery-codes')).not.toBeInTheDocument()
+  })
+
   it('lets a teacher turn it off with a current code, but never an admin', async () => {
     api.getTwoFactorStatus.mockResolvedValue({ enabled: true, required: false, recoveryCodesLeft: 9 })
     api.disableTwoFactor.mockResolvedValue(undefined)
