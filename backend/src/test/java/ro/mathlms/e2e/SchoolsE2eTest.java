@@ -11,7 +11,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * 7.5 Școli: the admin creates a school on /admin/scoli and puts a teacher and a principal in it; the teacher's class
  * moves into the school. The principal sees only that school's classes, in numbers (never a student's name), opens one
- * class read-only, and gets nothing of another school's class nor of the staff pages. Needs Mailpit for the new accounts.
+ * class read-only, and gets nothing of another school's class nor of the staff pages. A test shared with the school is
+ * copied by a colleague („Test nou” → „Ale școlii”). Needs Mailpit for the new accounts.
  */
 class SchoolsE2eTest extends E2eBase {
 
@@ -92,5 +93,45 @@ class SchoolsE2eTest extends E2eBase {
         wait.until(ExpectedConditions.urlToBe(BASE_URL + "/"));
         open("/admin/scoli");
         wait.until(ExpectedConditions.urlToBe(BASE_URL + "/"));
+    }
+
+    @Test
+    void aTestSharedWithTheSchoolIsCopiedByAColleagueAndByNobodyElse() {
+        long stamp = System.nanoTime();
+        String title = "E2E scoala " + stamp;
+        String author = newTeacherAccount("Profesor Autor", PASS);
+        String colleague = newTeacherAccount("Profesor Coleg", PASS);
+        String stranger = newTeacherAccount("Profesor Strain", PASS);
+        ApiSeeder admin = signedIn(ADMIN, PASSWORD);
+        admin.createSchool("E2E scoala " + stamp, new String[] {author, "TEACHER"}, new String[] {colleague, "TEACHER"});
+        admin.createSchool("E2E scoala " + System.nanoTime(), new String[][] {{stranger, "TEACHER"}});
+        long classId = admin.createClass("E2E clasa " + stamp);
+        admin.giveClassTo(classId, author);
+        ApiSeeder prof = signedIn(author, PASS);
+        long quizId = prof.createDraftQuiz(title, classId, false);
+        prof.addChoice(quizId, 0, "Întrebare de împrumutat", "4", "5", null);
+        prof.publish(quizId);
+        assertThat(signedIn(colleague, PASS).send("GET", "/api/admin/quizzes/school", null)).as("not shared yet").isEmpty();
+
+        login(author, PASS);
+        open("/admin/quizzes");
+        chooseFromMenu(title, "Partajează cu școala");
+        waitForText("„" + title + "” e partajat cu școala.");
+        logout();
+
+        login(colleague, PASS);
+        open("/admin/quizzes");
+        clickText("Test nou");
+        wait.until(ExpectedConditions.elementToBeClickable(By.xpath("//button[starts-with(normalize-space(), 'Ale școlii')]")))
+                .click();
+        wait.until(ExpectedConditions.textToBePresentInElement(byTestId("school-quizzes"), title));
+        assertThat(byTestId("school-quizzes").getText()).contains("de prof. Profesor Autor · 1 întrebare");
+        driver.findElement(By.cssSelector("button[aria-label='Copiază „" + title + "” în testele mele']")).click();
+        wait.until(ExpectedConditions.urlMatches("/admin/quizzes/\\d+$"));
+        waitForText("Întrebare de împrumutat");
+        assertThat(driver.getCurrentUrl()).doesNotEndWith("/" + quizId); // their own copy, still a draft
+        assertThat(bodyText()).contains("Ciornă");
+
+        assertThat(signedIn(stranger, PASS).send("GET", "/api/admin/quizzes/school", null)).as("another school").isEmpty();
     }
 }

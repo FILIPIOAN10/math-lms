@@ -26,6 +26,15 @@ $env:SMTP_HOST='localhost'; $env:SMTP_PORT='1025'; $env:SMTP_USER='e2e@mathlms.t
 `PageCrawlE2eTest` cere și `$env:PRIVACY_OPERATOR='Test E2E'; $env:PRIVACY_CONTACT='e2e@mathlms.test'`: fără ele, formularul de
 acord avertizează că nu e completat numele celui care răspunde de date, iar testul vede avertismentul ca pe o eroare.
 
+**Testele cu baza de date.** O lucrare predată acum o lună și desenele unei lecții nu se pot face din aplicație, așa că trei
+teste (`EarlierQuestionsE2eTest`, `LessonDrawingsE2eTest` și „Am ghicit” din `DailyReviewE2eTest`) le scriu direct în bază
+(`TestDatabase`). Fără `-De2e.dbUrl` sunt sărite. Pe GitHub rulează mereu; `docker-compose.e2e.yml` deschide baza pe
+`localhost:54329`, doar pe calculatorul respectiv. Local, cu parola bazei de test în `E2E_DB_PASSWORD`:
+
+```bash
+./mvnw test "-Dgroups=e2e" "-DexcludedGroups=" "-De2e.dbUrl=jdbc:postgresql://localhost:54329/mathlms"
+```
+
 Variabilele din fereastră bat `backend/.env`, deci backend-ul pornit așa trimite tot spre Mailpit, nu spre Gmail. Pentru
 testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își face conturile lui, `e2e.<ce>.<număr>@mathlms.test`
 (`newStudent` în `E2eBase`: o clasă „E2E invitatie …”, linkul ei, înscrierea, linkul de confirmare și acordul pe hârtie), iar
@@ -84,7 +93,7 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   → Statistici, tabul „Pe întrebări” → „1 elev a întrebat …” → „Ce greșeală ascunde?” → elevul vede explicația sub „De ce
   e greșit”. Un părinte cu doi copii îi vede pe amândoi pe Acasă, iar `/parent/children/<id-ul altui copil>` arată eroarea,
   nu datele lui. Testul se numește „E2E comunicare …”. Rămân de mână termenele temelor și pașii planului în Calendar.
-- Lotul 3, Urmărire: `TrackingE2eTest` (5 teste, conturi noi prin Mailpit, ~1 min). Statistici pe trei lucrări cu note
+- Lotul 3, Urmărire: `TrackingE2eTest` (7 teste, conturi noi prin Mailpit, ~1,5 min). Statistici pe trei lucrări cu note
   știute dinainte (10, 5,50 și 1): media „nota 5,50”, „5 / 10 p · 50%”, distribuția, „Pe elevi” de la cel mai slab cu
   „Greșite: …”, „Pe întrebări” cu 67% / 33% și „cel mai greu”; „Schimbă răspunsul corect” → b) → „S-au schimbat 3 note.” și
   media devine „nota 7”. Clase → clasa → „Rezultate”: 100% / 50% / 0%, „Temă (1)” bifează doar elevul sub 50% (50% nu e sub),
@@ -100,7 +109,7 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   nivelul 3”; celălalt e pe Nivel 3, „nepredată”, iar Nivel 1, rămas gol, nu mai apare. Aplicația nu are mutare după ce
   tema a fost dată (fiecare elev are deja testul nivelului lui), deci asta e tot ce se poate verifica. Testele se numesc
   „E2E urmarire …” (cele diferențiate „E2E urmarire … · <elev>”).
-- Lotul 4, Examen EN: `EnExamE2eTest` (2 teste, conturi noi prin Mailpit, ~35 s). Adminul pune „Data EN” (azi + 70 de
+- Lotul 4, Examen EN: `EnExamE2eTest` (3 teste, conturi noi prin Mailpit, ~1 min). Adminul pune „Data EN” (azi + 70 de
   zile) pe pagina capitolelor EN („Salvat.”); profesorul pune un capitol EN de test în planul elevului, din pagina
   elevului („Pune în plan”); elevul intră din meniu („Progresul meu” → „Planul EN”), alege ținta „8,00”, iar planul arată
   „Ținta 8,00 · mai ai 70 de zile” și capitolul primul, „pus de profesor”. Lecția e pasul de mâine în Calendar („Plan EN:
@@ -148,7 +157,7 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   - Elevul: „Aspect” → Întunecat + Text Mare, păstrate după reîncărcare; „Scrie pe ecran” → o linie trasă cu mouse-ul →
     „Gata” → o pagină a răspunsului.
   Testele se numesc „E2E unelte …” (șablonul păstrează titlul testului).
-- Școli: `SchoolsE2eTest` (1 test, conturi noi prin Mailpit, ~17 s). Adminul face pe `/admin/scoli` școala „E2E scoala
+- Școli: `SchoolsE2eTest` (2 teste, conturi noi prin Mailpit, ~30 s). Adminul face pe `/admin/scoli` școala „E2E scoala
   <număr> · Cluj”, apoi la „Oamenii școlii” pune profesorul unei clase („Profesor”) și un al doilea cont de profesor ca
   „Director” → „1 profesori · 1 directori · 1 clase” (clasa profesorului intră în școală). Directorul vede pe Acasă doar
   clasa școlii lui (cu numele profesorului, fără numele elevilor, fără clasa altei școli), o deschide
@@ -189,6 +198,21 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
 - Ora fără activitate: `IdleSessionE2eTest` (2 teste, pe stack-ul normal). Nu așteaptă: mută înainte ceasul paginii.
   „Rămân conectat” într-un tab îl ține conectat și pe celălalt; după o oră apare pagina de conectare cu motivul, iar
   sesiunea e închisă și pe server.
+- Ce se verifica de mână până pe 2026-12-29 (conturi noi prin Mailpit):
+  - Anul școlar: `SchoolYearE2eTest` (2 teste): „An școlar nou” mută elevii din 5A în 6A, fără note, iar clasa veche rămâne în
+    „Arhivă” cu catalogul ei; „Arhivează” ascunde clasa de elevi, „Scoate din arhivă” o aduce înapoi cu testul și tema ei.
+  - Întrebări din capitole mai vechi: `EarlierQuestionsE2eTest` (cu baza de date): propuse la „Publică” dintr-un test de acum o
+    lună, nu din unul de azi; „Scoate” una; elevul le primește la final, sub titlul lor.
+  - `SchoolsE2eTest`: „Partajează cu școala” → colegul copiază testul din „Ale școlii”; cine e la altă școală nu îl vede.
+  - `TrackingE2eTest`: „De verificat” apare de la 6 lucrări, când cei mai buni elevi aleg altă variantă decât cea marcată; la o
+    problemă cu a) și b), câte un rând pentru fiecare cerință în „Pe întrebări”.
+  - `EnExamE2eTest`: „Simulări EN” → „Le corectez eu”, 1 pe săptămână: elevul vede limita, lucrarea ajunge la „De corectat”.
+  - Desene de aprobat: `LessonDrawingsE2eTest` (cu baza de date): „E bun” și „Nu”; elevul vede doar desenul aprobat.
+  - `DailyReviewE2eTest` (3 teste): „Problema zilei” dintr-un exercițiu al Culegerii („Ai 2 din 4 pași…”, apoi gata pe azi);
+    „Am ghicit” ține întrebarea în aceeași cutie; a doua încercare la „Exersează capitolul”.
+  - Rezultatul final: `FinalResultE2eTest`: `24,0` față de `24` → „✓ corect”, dar punctele sunt doar propuse.
+  - „Ascultă enunțul”: `ReadAloudE2eTest`: ce text primește vocea (formulele în cuvinte), cu o voce prefăcută. Cum sună
+    rămâne de ascultat de un om.
 - Emailul cu nota: `ResultEmailE2eTest` (1 test, Mailpit și un backend cu `NOTIFY_RESULT_READY=true`). Abia după „Finalizează
   nota” elevul și părintele primesc „Rezultatul … este gata”, cu punctajul; linkul, deschis fără conectare, trece prin login și
   ajunge la lucrare.

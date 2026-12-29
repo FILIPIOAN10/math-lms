@@ -74,7 +74,10 @@ jobs:
 
       - name: Run the E2E suite
         working-directory: backend
-        run: bash mvnw -B test -Dgroups=e2e -DexcludedGroups= -De2e.aiImport=true -De2e.aiGrading=true -De2e.baseUrl=http://localhost:8088 -De2e.apiUrl=http://localhost:8088
+        run: |
+          E2E_DB_PASSWORD="$(sed -n 's/^POSTGRES_PASSWORD=//p' ../.env.e2e)"
+          export E2E_DB_PASSWORD
+          bash mvnw -B test -Dgroups=e2e -DexcludedGroups= -De2e.aiImport=true -De2e.aiGrading=true -De2e.dbUrl=jdbc:postgresql://localhost:54329/mathlms -De2e.baseUrl=http://localhost:8088 -De2e.apiUrl=http://localhost:8088
 
       # Last, and on its own: with the job running every minute, every student of the other tests would get a bell.
       - name: Send the weekly digest every minute

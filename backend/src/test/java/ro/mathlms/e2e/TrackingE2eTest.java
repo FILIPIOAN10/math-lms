@@ -364,6 +364,74 @@ class TrackingE2eTest extends E2eBase {
         }
     }
 
+    @Test
+    void anAnswerKeyTheBestStudentsDisagreeWithAsksToBeChecked() {
+        long stamp = System.nanoTime();
+        long classId = newClass(stamp);
+        String[] emails = new String[6];
+        for (int i = 0; i < emails.length; i++) {
+            emails[i] = freshEmail("urmcheie" + i);
+            newClassmate(classId, "Elev Cheie " + i, emails[i], STUDENT_PASSWORD);
+        }
+        String teacher = newTeacher(classId, "Profesor Cheie " + stamp, TEACHER_PASSWORD);
+        ApiSeeder prof = signedIn(teacher, TEACHER_PASSWORD);
+        String title = quizTitle();
+        long quizId = prof.createQuiz(title, classId, null, false, null);
+        prof.addChoice(quizId, 0, "Cât face 7 · 8?", "54", "56", null); // the teacher's slip: 56 is right
+        prof.addChoice(quizId, 1, "Cât face 1 + 2?", "3", "4", null);
+        prof.addChoice(quizId, 2, "Cât face 5 · 2?", "10", "12", null);
+        prof.publish(quizId);
+        for (int i = 0; i < 5; i++) { // three who know everything, two who know little
+            signedIn(emails[i], STUDENT_PASSWORD).takeAndSubmit(quizId, i < 3 ? new String[] {"56", "3", "10"}
+                    : new String[] {"54", "4", "12"});
+        }
+
+        login(teacher, TEACHER_PASSWORD);
+        waitForText("Acasă");
+        assertThat(driver.findElements(By.cssSelector("[data-testid='key-to-check']"))).as("five papers prove nothing").isEmpty();
+        signedIn(emails[5], STUDENT_PASSWORD).takeAndSubmit(quizId, "54", "4", "12");
+        open("/");
+        WebElement warning = byTestId("key-to-check");
+        assertThat(warning.getText()).contains(title, "1 întrebare cu răspunsul marcat de verificat");
+        warning.click();
+
+        wait.until(ExpectedConditions.urlToBe(BASE_URL + "/admin/quizzes/" + quizId + "/stats"));
+        WebElement suspects = byTestId("stats-suspects");
+        assertThat(suspects.getText()).startsWith("De verificat întrebarea 1");
+        suspects.findElement(By.tagName("button")).click();
+        wait.until(ExpectedConditions.textToBePresentInElement(byTestId("stats-suspect"),
+                "Verifică răspunsul marcat: 3 din 3 elevi buni au ales varianta b)."));
+    }
+
+    @Test
+    void aProblemsRequirementsHaveARowEachInTheStatistics() {
+        long stamp = System.nanoTime();
+        long classId = newClass(stamp);
+        String[] emails = {freshEmail("urmcer1"), freshEmail("urmcer2")};
+        newClassmate(classId, "Elev Cerinte Unu", emails[0], STUDENT_PASSWORD);
+        newClassmate(classId, "Elev Cerinte Doi", emails[1], STUDENT_PASSWORD);
+        String teacher = newTeacher(classId, "Profesor Cerinte " + stamp, TEACHER_PASSWORD);
+        ApiSeeder prof = signedIn(teacher, TEACHER_PASSWORD);
+        long quizId = prof.createQuiz(quizTitle(), classId, null, false, null);
+        long problem = prof.addItem(quizId, java.util.Map.of("type", "OPEN", "position", 0, "statement", "Un triunghi dreptunghic.",
+                "points", 6, "parts", List.of(
+                        java.util.Map.of("statement", "Arată că e dreptunghic.", "points", 2, "solution", "Pitagora."),
+                        java.util.Map.of("statement", "Calculează aria.", "points", 4, "solution", "24."))));
+        prof.publish(quizId);
+        prof.gradePartsAndFinalize(signedIn(emails[0], STUDENT_PASSWORD).takeAndSubmit(quizId), quizId, problem, 2, 0);
+        prof.gradePartsAndFinalize(signedIn(emails[1], STUDENT_PASSWORD).takeAndSubmit(quizId), quizId, problem, 2, 1);
+
+        login(teacher, TEACHER_PASSWORD);
+        open("/admin/quizzes/" + quizId + "/stats");
+        clickTab("Pe întrebări");
+        List<WebElement> rows = wait.until(ExpectedConditions.numberOfElementsToBe(
+                By.cssSelector("[data-testid='stats-part']"), 2));
+        assertThat(rows.get(0).getText()).contains("a)", "Arată că e dreptunghic.", "în medie 2 / 2 p",
+                "2 din 2 cu punctaj maxim").doesNotContain("cel mai greu");
+        assertThat(rows.get(1).getText()).contains("b)", "Calculează aria.", "în medie 0,5 / 4 p",
+                "0 din 2 cu punctaj maxim · 1 cu 0 puncte", "cel mai greu");
+    }
+
     // --- data ---
 
     /** An E2E class with no student yet (made by the admin). Returns its id. */

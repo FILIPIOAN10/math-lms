@@ -172,6 +172,68 @@ class EnExamE2eTest extends E2eBase {
         assertThat(bodyText()).doesNotContain("Încă nicio simulare.");
     }
 
+    @Test
+    void theTeacherWhoCorrectsTheSimulationsGetsThePaperAndTheWeeklyLimitHolds() {
+        long stamp = System.nanoTime();
+        String studentEmail = freshEmail("ensimprof");
+        String studentName = "Elev Simulare Prof " + stamp;
+        String className = "E2E invitatie " + stamp;
+        long classId = signedIn(ADMIN, PASSWORD).createClass(className);
+        newClassmate(classId, studentName, studentEmail, STUDENT_PASSWORD);
+        String teacher = newTeacher(classId, "Profesor Simulare " + stamp, TEACHER_PASSWORD);
+        ApiSeeder student = signedIn(studentEmail, STUDENT_PASSWORD);
+        student.finishTour();
+        ApiSeeder prof = signedIn(teacher, TEACHER_PASSWORD);
+        bank(prof, classId, stamp);
+
+        // Clase → ⋯ → „Simulări EN”: the teacher corrects, one a week
+        login(teacher, TEACHER_PASSWORD);
+        open("/admin/content");
+        chooseFromMenu(className, "Simulări EN");
+        clickLabel("Le corectez eu");
+        WebElement perWeek = field("Simulări pe săptămână, de elev");
+        perWeek.sendKeys(org.openqa.selenium.Keys.chord(org.openqa.selenium.Keys.CONTROL, "a"), "1");
+        clickText("Salvează");
+        wait.until(ExpectedConditions.invisibilityOfElementLocated(By.cssSelector("[role='dialog']")));
+        logout();
+
+        login(studentEmail, STUDENT_PASSWORD);
+        open("/simulare");
+        waitForText("Poți face 1 pe săptămână. Îți mai rămân 1.");
+        assertThat(bodyText()).contains("La final, profesorul îți corectează problemele");
+        byTestId("simulation-start").click();
+        wait.until(ExpectedConditions.urlMatches("/quizzes/\\d+/take\\?simulare=1$"));
+        byTestId("quiz-start").click();
+        wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("[data-testid='quiz-submit']"))).click();
+        wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("[data-testid='confirm-yes']"))).click();
+        wait.until(ExpectedConditions.urlMatches("/simulare/\\d+/raport$"));
+        String report = driver.getCurrentUrl();
+        assertThat(byTestId("simulation-grade").getText()).contains("problemele așteaptă corectura")
+                .doesNotContain("Corectează-ți problemele");
+        open("/simulare");
+        waitForText("Ai terminat simulările de săptămâna asta. Revino luni.");
+        assertThat(byTestId("simulation-start").isEnabled()).isFalse();
+        logout();
+
+        // The paper is in the teacher's queue, with its six problems; once graded, the student has the grade
+        login(teacher, TEACHER_PASSWORD);
+        open("/admin/grading");
+        WebElement row = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
+                "//*[@data-testid='attempt-row'][contains(normalize-space(.), '" + studentName + "')]")));
+        row.findElement(By.cssSelector("[data-testid='attempt-open']")).click();
+        for (int i = 0; i < 6; i++) {
+            List<WebElement> zeros = wait.until(ExpectedConditions.numberOfElementsToBe(
+                    By.cssSelector("[data-testid='grade-zero']"), 6));
+            zeros.get(i).click();
+        }
+        new GradingPage(driver, wait).finalizeGrade();
+        logout();
+        login(studentEmail, STUDENT_PASSWORD);
+        driver.get(report);
+        wait.until(ExpectedConditions.textToBePresentInElement(byTestId("simulation-grade"), "Nota 1"));
+        assertThat(byTestId("simulation-grade").getText()).contains("0 din 90 puncte").doesNotContain("corectate de tine");
+    }
+
     // --- data ---
 
     /**

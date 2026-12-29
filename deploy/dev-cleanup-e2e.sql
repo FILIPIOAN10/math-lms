@@ -5,7 +5,8 @@
 --     (and their copies, "... (copie)"; a differentiated homework's own tests, which carry its title (before
 --     2026-12-18 with " · <student>" after it); the Simulare EN papers of the E2E classes, marked simulation (V120))
 --     + their items, options, hints, attempts, answers and homework
---   * classes named   "E2E clasa|invitatie|tema|profesor|clasa offline|clasa IDOR|clasa dublu submit|clasa reload <digits>" + their enrollments, homework, invite links
+--   * classes named   "E2E clasa|clasa 5A|clasa 6A|invitatie|tema|profesor|clasa offline|clasa IDOR|clasa dublu submit|clasa reload <digits>"
+--     (with the school year after it once archived: SchoolYearE2eTest) + their enrollments, homework, invite links
 --     and the books named "E2E carte <digits>" in them, with their chapters and exercises
 --   * the schools named "E2E scoala <digits>" (SchoolsE2eTest; its staff keep their accounts, school_id goes NULL)
 --   * the culegere exercises keyed "E2E<digits>-<n>" (RecapE2eTest), with their requirements
@@ -23,7 +24,7 @@
 BEGIN;
 
 CREATE TEMP TABLE e2e_class ON COMMIT DROP AS
-  SELECT id FROM school_classes WHERE name ~ '^E2E (clasa|invitatie|tema|profesor|clasa offline|clasa IDOR|clasa dublu submit|clasa reload|incarcare) [0-9]+$';
+  SELECT id FROM school_classes WHERE name ~ '^E2E (clasa|clasa [56]A|invitatie|tema|profesor|clasa offline|clasa IDOR|clasa dublu submit|clasa reload|incarcare) [0-9]+( \([0-9]{4}.[0-9]{4}\)( [0-9]+)?)?$';
 -- + the papers a Simulare EN makes for a student of an E2E class ("Simularea <n>", marked simulation since V120)
 CREATE TEMP TABLE e2e_quiz  ON COMMIT DROP AS
   SELECT id FROM quizzes WHERE title ~ '^E2E (flow|clasa|parinte|publica si tema|nota noua|pe subiect|pe .ntrebare|profesor|offline|IDOR|dublu submit|reload|editor|elev|teme|traseu|comunicare|urmarire|examen|exersez|la clasa|unelte|scoala|culegere|incarcare|incarcare live) [0-9]+( \(copie\))*( · .+)?$'

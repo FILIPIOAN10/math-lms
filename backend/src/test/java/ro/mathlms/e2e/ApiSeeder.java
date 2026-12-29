@@ -742,4 +742,71 @@ final class ApiSeeder {
     long getUserIdForTest(String role, String email) {
         return userId(role, email);
     }
+
+    /** Admin: one photographed page of an EN chapter. Returns the photo's id. */
+    long addChapterPhoto(long enChapterId, java.nio.file.Path png) {
+        HttpResponse<String> response = multipart("POST", "/api/admin/en-chapters/" + enChapterId + "/photos", png, "image/png");
+        if (response.statusCode() >= 300) {
+            throw new IllegalStateException("POST photos -> " + response.statusCode() + " " + response.body());
+        }
+        return JSON.readTree(response.body()).get("id").asLong();
+    }
+
+    /**
+     * Admin: an exercise of the „Culegere” on this EN chapter, loaded, given its chapter and approved. {@code key} is
+     * "E2E&lt;digits&gt;-&lt;n&gt;"; {@code steps} are the lines of its barem, the answer comes after them. Returns its id.
+     */
+    long approvedRecapExercise(String key, String statement, List<String> steps, String answer, long enChapterId) {
+        String solution = String.join("\n", steps);
+        Map<String, Object> exercise = new HashMap<>();
+        exercise.put("key", key);
+        exercise.put("tema", 3);
+        exercise.put("number", 1);
+        exercise.put("statement", statement);
+        exercise.put("solution", solution);
+        exercise.put("answer", answer);
+        exercise.put("aiStatus", "AGREE");
+        exercise.put("verified", true);
+        exercise.put("figureMissing", false);
+        exercise.put("parts", List.of());
+        try {
+            java.nio.file.Path zip = java.nio.file.Files.createTempFile("e2e-culegere", ".zip");
+            try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(zip))) {
+                out.putNextEntry(new java.util.zip.ZipEntry("culegere.json"));
+                out.write(JSON.writeValueAsBytes(Map.of("exercises", List.of(exercise))));
+                out.closeEntry();
+            }
+            HttpResponse<String> response = multipart("POST", "/api/admin/recap/import", zip, "application/zip");
+            java.nio.file.Files.delete(zip);
+            if (response.statusCode() >= 300) {
+                throw new IllegalStateException("POST recap/import -> " + response.statusCode() + " " + response.body());
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        long id = send("GET", "/api/admin/recap/exercises?q=" + key, null).get(0).get("id").asLong();
+        send("PUT", "/api/admin/recap/exercises/" + id, Map.of("statement", statement, "solution", solution,
+                "answer", answer, "parts", List.of(), "enChapterId", enChapterId));
+        send("POST", "/api/admin/recap/exercises/" + id + "/review", Map.of("review", "APPROVED"));
+        return id;
+    }
+
+    /** Admin: takes an exercise out of the „Culegere”. */
+    void deleteRecapExercise(long id) {
+        send("POST", "/api/admin/recap/exercises/delete", Map.of("ids", List.of(id)));
+    }
+
+    /** Teacher: the points of an open problem's requirements, in order, then the grade is final. */
+    void gradePartsAndFinalize(long attemptId, long quizId, long openItemId, int... points) {
+        List<Map<String, Object>> parts = new java.util.ArrayList<>();
+        for (JsonNode item : quiz(quizId).get("items")) {
+            if (item.get("id").asLong() == openItemId) {
+                for (JsonNode part : item.get("parts")) {
+                    parts.add(Map.of("partId", part.get("id").asLong(), "points", points[parts.size()]));
+                }
+            }
+        }
+        send("PUT", "/api/admin/quiz/attempts/" + attemptId + "/responses/" + openItemId + "/grade", Map.of("parts", parts));
+        send("POST", "/api/admin/quiz/attempts/" + attemptId + "/mark-graded", Map.of());
+    }
 }
