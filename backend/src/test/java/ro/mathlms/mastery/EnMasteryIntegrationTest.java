@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
@@ -57,6 +58,7 @@ class EnMasteryIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private SchoolClassRepository schoolClassRepository;
     @Autowired private EnrollmentRepository enrollmentRepository;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     private User student;
     private User parent;
@@ -209,6 +211,20 @@ class EnMasteryIntegrationTest {
         JsonNode row = grid.get("students").get(0);
         assertThat(row.get("fullName").asString()).isEqualTo("Ana");
         assertThat(row.get("cells").findValues("percent").stream().map(JsonNode::asInt)).containsExactly(100, 0, 100, 33);
+    }
+
+    /** A12-A15 come after G9 in the list, but the grid has one heading over all of algebra and one over geometry. */
+    @Test
+    void theGridKeepsAlgebraTogetherBeforeGeometry() throws Exception {
+        takeAndGrade();
+        jdbcTemplate.update("update quiz_items set en_chapter_id = ? where id = ?", chapters.get("A12"), grilaWrong);
+
+        JsonNode grid = json(mockMvc.perform(get("/api/admin/classes/" + classId + "/en-mastery").with(TEACHER))
+                .andExpect(status().isOk()));
+
+        assertThat(grid.get("chapters").findValuesAsString("code")).containsExactly("A1", "A9", "A12", "G9");
+        JsonNode cells = grid.get("students").get(0).get("cells");
+        assertThat(cells.findValues("percent").stream().map(JsonNode::asInt)).containsExactly(100, 100, 0, 33);
     }
 
     @Test

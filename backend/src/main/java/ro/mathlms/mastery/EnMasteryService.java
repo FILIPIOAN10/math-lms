@@ -75,7 +75,7 @@ public class EnMasteryService {
     public record EnChapterRefDto(Long id, String code, String title, EnArea area) {
     }
 
-    /** The class grid: students × the EN chapters the class has met, in list order. */
+    /** The class grid: students × the EN chapters the class has met: algebra, then geometry, each in list order. */
     public record EnClassMasteryDto(List<EnChapterRefDto> chapters, List<StudentRowDto> students) {
     }
 
@@ -265,7 +265,9 @@ public class EnMasteryService {
                 answersOf(students.stream().map(User::getId).toList()));
         Set<Long> met = tallies.values().stream().flatMap(m -> m.keySet().stream()).collect(Collectors.toSet());
         List<EnChapter> columns = chapterRepository.findAllByOrderByPositionAscIdAsc().stream()
-                .filter(c -> met.contains(c.getId())).toList();
+                .filter(c -> met.contains(c.getId()))
+                .sorted(Comparator.comparing(EnChapter::getArea)) // stable: the list order stays inside each area
+                .toList();
         List<StudentRowDto> rows = students.stream().map(s -> {
             Map<Long, Tally> mine = tallies.getOrDefault(s.getId(), Map.of());
             return new StudentRowDto(s.getId(), s.getFullName(), columns.stream().map(c -> {
