@@ -12,7 +12,8 @@ backend:   cd backend && ./mvnw -q test -Dtest=<Class>Test
 frontend:  cd frontend && npx vitest run src/<path>.test.tsx
 tutor:     cd tutor && uv run ruff check && uv run mypy && uv run pytest tests/<file>.py
 After changing a DTO or an endpoint: cd backend && ./mvnw -q test -Dtest=ApiContractTest -Dcontract.update=true,
-then cd frontend && npx vitest run src/test/apiContract.test.ts.
+then cd frontend && npx vitest run src/test/apiContract.test.ts. The first also rewrites docs/api/openapi.json
+(generated, big: don't read it whole).
 A new page: its test file calls axeAfterEach() (src/test/axe.ts); pagesA11y.test.ts asks for it.
 Run the whole suite only when asked.
 

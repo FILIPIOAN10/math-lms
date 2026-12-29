@@ -32,6 +32,7 @@ Frontend: **Vitest + Testing Library** (`npm test`, 356 de teste în 49 de fiși
 - `ApiContractTest` (backend) scrie ce primește și ce răspunde fiecare adresă în `frontend/src/test/api-contract.json`;
   `apiContract.test.ts` (frontend) compară cu el fiecare apel din `src/lib/api`: adresa, câmpurile, valorile de enum. Nu
   verifică dacă un câmp poate fi `null`.
+- Același test scrie și `docs/api/openapi.json`, descrierea API-ului în format standard ([ghid](../api/README.md)).
 - După ce schimbi un DTO sau o adresă, rescrie fișierul și urmează ce spune testul din frontend:
   `./mvnw test -Dtest=ApiContractTest -Dcontract.update=true`, apoi `npx vitest run src/test/apiContract.test.ts`.
 
