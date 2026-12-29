@@ -5,6 +5,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import ro.mathlms.audit.AuditAction;
 import ro.mathlms.audit.AuditEvent;
 import ro.mathlms.audit.AuditLog;
+import ro.mathlms.outbox.OutboxEventPublisher;
+import ro.mathlms.outbox.OutboxEventTypes;
 import ro.mathlms.user.AccountStatus;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
@@ -25,7 +27,8 @@ class AdminUserServiceTest {
 
     private final UserRepository userRepository = mock(UserRepository.class);
     private final AuditLog auditLog = mock(AuditLog.class);
-    private final AdminUserService service = new AdminUserService(userRepository, auditLog);
+    private final OutboxEventPublisher outbox = mock(OutboxEventPublisher.class);
+    private final AdminUserService service = new AdminUserService(userRepository, auditLog, outbox);
 
     @Test
     void listPendingReturnsAccountsAwaitingApproval() {
@@ -64,6 +67,7 @@ class AdminUserServiceTest {
         assertThat(result.getStatus()).isEqualTo(AccountStatus.ACTIVE);
         assertThat(result.getRole()).isEqualTo(Role.STUDENT);
         verify(userRepository).save(user);
+        verify(outbox).publish(OutboxEventTypes.ACCOUNT_APPROVED_EMAIL, new AccountApprovedPayload(7L));
     }
 
     @Test

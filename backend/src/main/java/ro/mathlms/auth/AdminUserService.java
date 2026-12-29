@@ -5,6 +5,8 @@ import org.springframework.transaction.annotation.Transactional;
 import ro.mathlms.audit.AuditAction;
 import ro.mathlms.audit.AuditEvent;
 import ro.mathlms.audit.AuditLog;
+import ro.mathlms.outbox.OutboxEventPublisher;
+import ro.mathlms.outbox.OutboxEventTypes;
 import ro.mathlms.user.AccountStatus;
 import ro.mathlms.user.ExtraTime;
 import ro.mathlms.user.Role;
@@ -19,10 +21,12 @@ public class AdminUserService {
 
     private final UserRepository userRepository;
     private final AuditLog auditLog;
+    private final OutboxEventPublisher outbox;
 
-    public AdminUserService(UserRepository userRepository, AuditLog auditLog) {
+    public AdminUserService(UserRepository userRepository, AuditLog auditLog, OutboxEventPublisher outbox) {
         this.userRepository = userRepository;
         this.auditLog = auditLog;
+        this.outbox = outbox;
     }
 
     /** Accounts that passed email verification and await an admin decision. */
@@ -45,7 +49,8 @@ public class AdminUserService {
 
     /**
      * Approves a pending account and assigns its real role. The admin may confirm or
-     * override the applicant's {@code requestedRole} — this is the anti-fraud gate.
+     * override the applicant's {@code requestedRole} — this is the anti-fraud gate. The newcomer is told by email
+     * (through the outbox, so a mail outage cannot undo the approval).
      */
     @Transactional
     public User approve(Long id, Role role) {
@@ -54,6 +59,7 @@ public class AdminUserService {
         User saved = userRepository.save(user);
         auditLog.record(AuditEvent.of(AuditAction.ACCOUNT_APPROVED, id, "Cont aprobat").about(saved)
                 .details("rol: " + roleName(role)));
+        outbox.publish(OutboxEventTypes.ACCOUNT_APPROVED_EMAIL, new AccountApprovedPayload(id));
         return saved;
     }
 

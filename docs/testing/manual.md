@@ -28,7 +28,7 @@ Conturile și setul de date: `setup.md` (§A, §B, §B2). Trimiterile „§N” 
 
 ### 3. Admin — aprobare / respingere (`/admin/students`, cardul „Conturi de aprobat”, ca admin)
 Cardul apare doar cât timp așteaptă cineva (rolul e scris în română: Elev / Părinte / Profesor).
-- schimbă rolul din select → **Aprobă** → rândul dispare; în DB `status=ACTIVE` + `role` = ce-ai ales
+- schimbă rolul din select → **Aprobă** → rândul dispare; în DB `status=ACTIVE` + `role` = ce-ai ales; omul primește emailul „Contul tău MathLMS a fost aprobat”
 - **Respinge** → `status=REJECTED`
 
 ### 4. Admin — legare părinte (`/admin/students`, ca admin)

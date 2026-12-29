@@ -9,10 +9,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Chapter 2, group 1: an account made with the general link confirms its email, then the login says it waits until
- * the teacher approves it on Elevi ("Conturi de aprobat"); a refused one is told so at login. A confirmation link works
- * once. Needs Mailpit.
+ * the teacher approves it on Elevi ("Conturi de aprobat"), which it is told by email; a refused one is told so at login. A
+ * confirmation link works once. Needs Mailpit.
  */
 class SignUpWithApprovalE2eTest extends E2eBase {
+
+    private static final String APPROVED = "Contul tău MathLMS a fost aprobat";
 
     @BeforeEach
     void needsMailpit() {
@@ -24,7 +26,10 @@ class SignUpWithApprovalE2eTest extends E2eBase {
         String email = freshEmail("aprobat");
         signUpWithTheGeneralLink("Elev Aprobat", email);
 
+        assertThat(Mailbox.emails(email)).extracting(Mailbox.Email::subject).doesNotContain(APPROVED); // not yet
         approveOrReject(email, "Aprobă");
+        String loginLink = Mailbox.email(email, APPROVED, "Contul tău a fost aprobat de profesor.").linkTo("/login");
+        assertThat(loginLink).isEqualTo("/login");
         signedIn(ADMIN, PASSWORD).agreeOnPaper(email); // what a new student is asked first: ConsentE2eTest
 
         login(email, "TestGeneral1!");
@@ -41,6 +46,7 @@ class SignUpWithApprovalE2eTest extends E2eBase {
         submitLogin(email, "TestGeneral1!");
         waitForText("Contul tău a fost respins. Contactează administratorul.");
         assertThat(driver.findElements(By.cssSelector("[data-testid='welcome']"))).isEmpty();
+        assertThat(Mailbox.emails(email)).extracting(Mailbox.Email::subject).doesNotContain(APPROVED);
     }
 
     /** Sign-up through the form, the confirmation link (twice: the second time it is refused), then a login that waits. */

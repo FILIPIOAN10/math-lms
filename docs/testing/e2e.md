@@ -34,7 +34,7 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
 - Capitolul 1 din ghidul de testare: `LoginPageE2eTest` (tabul ales, metoda ținută minte, același refuz pentru parolă greșită
   și email inexistent, Înapoi după logout, rolul greșit trimis Acasă, 404, meniul fiecărui rol și bara de jos pe telefon),
   `PasswordChangeE2eTest` (Contul meu → Parola).
-- Capitolul 2: `SignUpWithApprovalE2eTest` (linkul general → confirmare → „Cont în așteptare” → Aprobă / Respinge),
+- Capitolul 2: `SignUpWithApprovalE2eTest` (linkul general → confirmare → „Cont în așteptare” → Aprobă, cu emailul care o spune / Respinge),
   `ClassSignUpE2eTest` (formularul refuză ce e greșit; cu linkul clasei intri direct în clasă, iar la prima conectare elevul
   de 16 ani își dă singur acordul, confirmat de profesor), `ConsentE2eTest` (sub 16 ani: cererea către părinte, răspunsul lui din email,
   confirmarea profesorului, acordul retras de părinte sau de elev, fiecare pas cu emailul lui; acordul pe hârtie, notat de profesor), `TeacherInviteE2eTest`
