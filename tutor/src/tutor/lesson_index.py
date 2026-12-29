@@ -17,6 +17,7 @@ from langchain_core.embeddings import Embeddings
 
 from tutor.chunking import MAX_CHARS, MIN_CHARS, _split
 from tutor.config import get_settings
+from tutor.console import utf8
 from tutor.llm import embeddings as make_embeddings
 from tutor.similar_index import IndexReport
 from tutor.store import store_chunks
@@ -29,7 +30,8 @@ def lesson_chunks(markdown: str) -> list[tuple[str, str]]:
     """(section title, passage) in reading order: one section (or problem type) at a time, cut further only when too
     long. Each passage starts with its title, so a passage read alone still says what it is about."""
     out: list[tuple[str, str]] = []
-    section, subsection, lines = "", "", []
+    section, subsection = "", ""
+    lines: list[str] = []
 
     def flush() -> None:
         text = "\n".join(lines).strip()
@@ -82,7 +84,7 @@ def run_lesson_index() -> IndexReport:
 
 
 def main() -> int:
-    sys.stdout.reconfigure(encoding="utf-8")
+    utf8(sys.stdout)
     report = run_lesson_index()
     print(f"lecții aprobate: {report.inserted} pasaje noi, {report.unchanged} neschimbate, {report.removed} scoase")
     return 0

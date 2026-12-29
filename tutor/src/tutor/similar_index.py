@@ -18,6 +18,7 @@ from langchain_core.embeddings import Embeddings
 from pgvector.psycopg import Vector, register_vector
 
 from tutor.config import get_settings
+from tutor.console import utf8
 from tutor.llm import embeddings as make_embeddings
 from tutor.store import _without_figure_links
 
@@ -92,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Embedding-uri pentru „Dă-mi una asemănătoare”.")
     parser.add_argument("--dry-run", action="store_true", help="arată ce s-ar face, fără apeluri plătite")
     args = parser.parse_args(argv)
-    sys.stdout.reconfigure(encoding="utf-8")
+    utf8(sys.stdout)
     if args.dry_run:
         settings = get_settings()
         with psycopg.connect(settings.psycopg_dsn) as conn:

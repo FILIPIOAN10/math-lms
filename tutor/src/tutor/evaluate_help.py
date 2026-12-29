@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from tutor.config import get_settings
+from tutor.console import utf8
 from tutor.evaluate import Question, load_golden
 from tutor.help_chain import HelpService
 from tutor.transcribe import cost_usd
@@ -93,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--write-report", type=pathlib.Path)
     args = parser.parse_args(argv)
 
-    sys.stdout.reconfigure(encoding="utf-8")
+    utf8(sys.stdout)
     settings = get_settings()
     if args.max_distance is not None:
         settings = settings.model_copy(update={"max_distance": args.max_distance})

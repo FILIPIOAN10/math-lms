@@ -117,7 +117,8 @@ class Conversation:
         outcome = self.service.step(question, slot=slot, level=1)
         self.current = Exercise(question, slot, outcome.found, [outcome.step] if outcome.step else [],
                                 blocked=outcome.refusal is not None)
-        self._remember(text, f"Treapta 1: {outcome.step.text}" if outcome.step else outcome.refusal.message)
+        refused = outcome.refusal.message if outcome.refusal else ""
+        self._remember(text, f"Treapta 1: {outcome.step.text}" if outcome.step else refused)
         return Reply(question, question != text, outcome.step, outcome.refusal, outcome.found,
                      input_tokens=tokens_in + outcome.input_tokens, output_tokens=tokens_out + outcome.output_tokens)
 
@@ -132,7 +133,7 @@ class Conversation:
             return Reply(question=current.statement, notice="Ai ajuns deja la soluția completă (treapta 3).")
         outcome = self.service.step(current.statement, slot=current.slot, level=len(current.steps) + 1,
                                     previous=[step.text for step in current.steps], found=current.found)
-        if outcome.refusal:
+        if outcome.step is None:
             current.blocked = True
         else:
             current.steps.append(outcome.step)

@@ -4,10 +4,19 @@ figures are drawn and checked, the real SymPy comparison decides."""
 import base64
 
 import pytest
-
 from fakes import FakeAsk, solution
-from tutor.solver import (FIGURE_RULES, GENERATE_SYSTEM, SOLVE_SYSTEM, Answer, Asked, SimilarService, SolveError,
-                          SolveService, generation_schema)
+
+from tutor.solver import (
+    FIGURE_RULES,
+    GENERATE_SYSTEM,
+    SOLVE_SYSTEM,
+    Answer,
+    Asked,
+    SimilarService,
+    SolveError,
+    SolveService,
+    generation_schema,
+)
 
 MODEL, STAND_IN = "strong", "stand-in"
 

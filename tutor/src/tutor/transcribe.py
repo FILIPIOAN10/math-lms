@@ -14,6 +14,7 @@ import pathlib
 import re
 import sys
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 from google import genai
@@ -231,7 +232,7 @@ def transcribe_with_gemini(jpeg: bytes, settings: Settings, instructions: str = 
         # Reading a page is not reasoning: a low level keeps the budget for the page, not for thinking about it.
         thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW),
     )
-    contents = [types.Part.from_bytes(data=jpeg, mime_type="image/jpeg"), "Transcribe this page."]
+    contents: list[Any] = [types.Part.from_bytes(data=jpeg, mime_type="image/jpeg"), "Transcribe this page."]
     try:
         client = gemini_client(settings)
     except (RuntimeError, OSError, ValueError) as error:

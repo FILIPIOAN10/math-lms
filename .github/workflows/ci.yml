@@ -81,7 +81,7 @@ jobs:
         run: npm run build
 
   tutor:
-    name: Tutor (Python, pytest)
+    name: Tutor (Python, lint + pytest)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -116,6 +116,14 @@ jobs:
 
       - name: Install dependencies (locked)
         run: uv sync --locked
+
+      # Rules in pyproject.toml. Both even if the first fails: one push shows everything.
+      - name: Lint (ruff)
+        run: uv run ruff check --output-format github
+
+      - name: Types (mypy)
+        if: success() || failure()
+        run: uv run mypy
 
       # No model and no key: the chain and the service run with fake models; only the database is real.
       - name: Unit + database tests

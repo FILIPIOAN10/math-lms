@@ -3,8 +3,8 @@
 from tutor.config import Settings
 from tutor.solver import Asked
 from tutor.synthesize import (
-    ask_strong,
     Source,
+    ask_strong,
     chapter_sources,
     claims,
     lesson_markdown,

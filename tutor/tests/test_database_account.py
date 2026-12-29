@@ -10,13 +10,13 @@ import uuid
 
 import psycopg
 import pytest
+from conftest import MIGRATIONS
 from langchain_core.embeddings import DeterministicFakeEmbedding
 from psycopg.conninfo import make_conninfo
-
-from conftest import MIGRATIONS
 from test_lesson_pages import TRANSCRIPT, png
 from test_store import doc
 from test_store_lesson import DRAFT, review
+
 from tutor.api import record_failed_usage
 from tutor.config import Settings, get_settings
 from tutor.help_chain import DbRetriever

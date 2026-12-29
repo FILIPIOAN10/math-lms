@@ -22,7 +22,6 @@ from dataclasses import dataclass, replace
 
 import httpx
 import psycopg
-
 from langchain_core.embeddings import Embeddings
 
 from tutor import chunking, page_map
@@ -94,6 +93,7 @@ def numbered_pages(code: str, first_page: int | None, photos: list[Photo], done:
         if photo.id not in done:
             continue
         page = parse_transcript(done[photo.id], f"{code.upper()} (poze LMS)")
+        number: int | None
         if home is not None:
             number = (first_page or 1) + place - 1
         elif page.book_page is not None:
@@ -163,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
         if not photos:
             print(f"{args.code.upper()} ({title}): nicio poză încărcată pe pagina capitolului.")
             return 1
-        done = dict(conn.execute(
+        done: dict[int, str] = dict(conn.execute(
             "SELECT photo_id, content FROM tutor_photo_transcripts WHERE photo_id = ANY(%s)",
             ([p.id for p in photos],)).fetchall())
         todo = [p for p in photos if p.id not in done or (args.redo_figures and lacks_figures(done[p.id]))]

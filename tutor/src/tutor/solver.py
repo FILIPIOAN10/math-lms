@@ -379,7 +379,8 @@ class SimilarService:
         """The figure drawn and checked (no AI), then the new statement solved again from scratch, seeing only the
         statement and our drawing, never the writer's solution."""
         statement = str(item["statement"]).strip()
-        figure, png, check, images = None, None, None, ()
+        figure, png, check = None, None, None
+        images: tuple[bytes, ...] = ()
         if with_figure:
             figure = item.get("figure") if isinstance(item.get("figure"), dict) else None
             check = FigureCheck(ok=False, problems=["fără figură"], warnings=[])
@@ -395,7 +396,8 @@ class SimilarService:
                 except Exception as error:  # noqa: BLE001
                     result = {**result, "ok": False, "problems": [*result["problems"], f"nu s-a putut desena: {error}"]}
                 check = FigureCheck(**result)
-        writer = {"kind": str(item.get("kind") or "OTHER"), "answers": [a.model_dump() for a in _answers(item.get("answers"))],
+        kind = str(item.get("kind") or "OTHER")
+        writer = {"kind": kind, "answers": [a.model_dump() for a in _answers(item.get("answers"))],
                   "needs_figure": False}
         tokens_in = tokens_out = 0
         verifier: Asked | None = None
@@ -409,7 +411,7 @@ class SimilarService:
             status, verifier_answers = compare(writer, _comparable(run)), run.answers
         copied = plain(statement) == plain(original)
         exercise = GeneratedExercise(
-            statement=statement, steps=[str(s) for s in item.get("steps") or []], kind=writer["kind"],
+            statement=statement, steps=[str(s) for s in item.get("steps") or []], kind=kind,
             answers=_answers(item.get("answers")), difficulty=str(item.get("difficulty") or "same"), status=status,
             verified=status == "AGREE" and (check.ok if check else True) and not copied, copied=copied,
             verifier_answers=verifier_answers, figure=figure, figure_png=png, figure_check=check)

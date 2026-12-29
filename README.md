@@ -218,7 +218,7 @@ by default; `backend/.env.example` explains each one.
 | Backend unit + integration | JUnit 5, Mockito, AssertJ, Spring Boot Test, **Testcontainers** (real Postgres + Redis) | ~2,250 tests |
 | Frontend | Vitest, Testing Library, axe-core for accessibility | ~2,100 tests |
 | End to end | Selenium in Chrome against the production stack, Mailpit for emails (`@Tag("e2e")`) | ~100 tests in 48 classes |
-| Tutor | pytest, plus an answer-quality evaluation set | ~475 tests |
+| Tutor | pytest, plus an answer-quality evaluation set | ~530 tests |
 
 Coverage gates: JaCoCo on the backend, and Vitest thresholds on the frontend (currently about 81 % of statements and
 83 % of branches).
@@ -226,7 +226,7 @@ Coverage gates: JaCoCo on the backend, and Vitest thresholds on the frontend (cu
 ```bash
 cd backend  && ./mvnw verify              # unit + integration, needs Docker; JaCoCo report
 cd frontend && npm run lint && npm test
-cd tutor    && uv run pytest
+cd tutor    && uv run ruff check && uv run mypy && uv run pytest
 ```
 
 How to run the E2E suite: [`docs/testing/e2e.md`](docs/testing/e2e.md). Some E2E classes need extra server
@@ -245,7 +245,7 @@ GitHub Actions (`.github/workflows/`):
 
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | every push and PR | backend `mvn verify` with Testcontainers + JaCoCo; frontend lint, Vitest, build; tutor pytest; the tests of the alert rules (promtool); gitleaks; Trivy + dependency review; Docker builds |
+| `ci.yml` | every push and PR | backend `mvn verify` with Testcontainers + JaCoCo; frontend lint, Vitest, build; tutor ruff, mypy, pytest; the tests of the alert rules (promtool); gitleaks; Trivy + dependency review; Docker builds |
 | `codeql.yml` | push, PR, weekly | CodeQL static analysis |
 | `e2e-smoke.yml` | every push to `main` | the same stack as `e2e.yml`, running only sign-in, the core loop (take a test, grade it, see the grade) and the page crawl (every page, every role, computer and phone) |
 | `e2e.yml` | nightly, called by `deploy.yml`, manual | builds the images and runs the whole Selenium suite against `docker-compose.prod.yml` + Mailpit |

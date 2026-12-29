@@ -13,14 +13,13 @@ import argparse
 import json
 import pathlib
 import re
+import time
 from dataclasses import asdict, dataclass
 
 import psycopg
 
 from tutor.config import Settings, get_settings
-import time
-
-from tutor.solver import Ask, AskRequest, Asked, GeminiAsk, strong_cost_usd
+from tutor.solver import Ask, Asked, AskRequest, GeminiAsk, strong_cost_usd
 
 LESSONS = pathlib.Path(__file__).resolve().parents[2] / "data" / "lessons"
 MAX_OUTPUT_TOKENS = 60_000  # a whole chapter, plus the model's thinking (billed in the same budget)

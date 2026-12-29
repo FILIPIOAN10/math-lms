@@ -20,8 +20,8 @@ import re
 import psycopg
 
 from tutor import figures
-from tutor.lesson_text import drawing_trusted, readable  # the same LaTeX repairs and drawing rule as the app
 from tutor.config import get_settings
+from tutor.lesson_text import drawing_trusted, readable  # the same LaTeX repairs and drawing rule as the app
 from tutor.transcribe import prepare
 
 THEORY = pathlib.Path(__file__).resolve().parent.parent / "data" / "theory"
@@ -124,7 +124,7 @@ def main() -> None:
     index = []
     for code, pages in chapters.items():
         sections, counts = [], collections.Counter()
-        for _, title, _, photo, position, key, content in pages:
+        for _, _, _, photo, position, key, content in pages:
             text = readable(re.sub(r"^---\n.*?\n---\n", "", content, flags=re.S).strip())
             numbers = [int(n) for n in MARKER.findall(text)]
             hidden = []

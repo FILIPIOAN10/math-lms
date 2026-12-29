@@ -14,6 +14,7 @@ from collections.abc import Iterable, Iterator
 from typing import TextIO
 
 from tutor.config import get_settings
+from tutor.console import utf8
 from tutor.conversation import Conversation, Reply
 from tutor.help_chain import passage_lines, refusal_line, step_lines
 from tutor.transcribe import cost_usd
@@ -103,7 +104,7 @@ def run_session(lines: Iterable[str], conversation: Conversation, out: TextIO, *
                 say(f"Comandă necunoscută: {command}. Scrie /ajutor.")
             else:
                 show(conversation.ask(line, slot=slot))
-        except Exception as error:  # a network or provider problem must not end the session
+        except Exception as error:  # noqa: BLE001 - a network or provider problem must not end the session
             say(f"Eroare ({type(error).__name__}): {str(error).splitlines()[0][:200] if str(error) else ''}")
     return tokens[0], tokens[1]
 
@@ -122,8 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--show-passages", action="store_true", help="arată pasajele aduse (fără text)")
     args = parser.parse_args(argv)
 
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.stdin.reconfigure(encoding="utf-8")
+    utf8(sys.stdout, sys.stdin)
     settings = get_settings()
     conversation = Conversation.from_settings(settings)
     interactive = sys.stdin.isatty()

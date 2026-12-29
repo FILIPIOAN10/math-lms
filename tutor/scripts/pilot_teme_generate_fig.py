@@ -23,9 +23,9 @@ import html
 import json
 import time
 
+import pilot_teme_solve as solver
 from google.genai import errors, types
 
-import pilot_teme_solve as solver
 from tutor import figures as teme_figures
 from tutor.config import Settings
 from tutor.transcribe import gemini_client

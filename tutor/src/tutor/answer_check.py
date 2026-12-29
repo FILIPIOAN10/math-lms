@@ -150,7 +150,7 @@ def compare(first: dict, second: dict) -> str:
             and all(any(same(y, x) for x in values_a) for y in values_b):
         return "AGREE"
     by_label = {label_key(a["label"]): a for a in second["answers"]}  # "$a$", "a)": one label
-    verdicts = []
+    verdicts: list[bool | None] = []
     for answer in first["answers"]:
         other = by_label.get(label_key(answer["label"]))
         if other is None and len(first["answers"]) == 1 and len(second["answers"]) == 1:

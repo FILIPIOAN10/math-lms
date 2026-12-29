@@ -2,10 +2,10 @@
 No network and no database: the chain runs with the fake model and retriever from `fakes`."""
 
 import pytest
+from fakes import FakeModel, passage, service, usable, written
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from fakes import FakeModel, passage, service, usable, written
 from tutor.api import create_app, help_service
 from tutor.config import Settings
 from tutor.help_chain import Found, HelpError
@@ -107,6 +107,7 @@ def test_a_model_answer_in_the_wrong_shape_is_a_502_with_a_safe_message():
 
 def explain_client(model: FakeModel | None = None, found: Found | None = None) -> tuple[TestClient, list]:
     from fakes import FakeCondenser
+
     from tutor.api import explain_service
     from tutor.explain import ExplainService
 

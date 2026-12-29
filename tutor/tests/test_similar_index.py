@@ -4,11 +4,11 @@ V71); a second run embeds only what changed, and the HTTP service runs it for th
 import pathlib
 
 import pytest
+from conftest import MIGRATIONS
 from fastapi.testclient import TestClient
 from langchain_core.embeddings import DeterministicFakeEmbedding
 from pydantic import SecretStr
 
-from conftest import MIGRATIONS
 from tutor.api import create_app, similar_indexer
 from tutor.config import Settings
 from tutor.similar_index import IndexReport, index_similar
@@ -30,10 +30,10 @@ def bank(conn):
     conn.execute("CREATE TABLE quiz_items (id BIGINT PRIMARY KEY, statement TEXT NOT NULL)")
     conn.execute((MIGRATIONS / "V71__similar_index.sql").read_text(encoding="utf-8"))
     chapter = conn.execute("SELECT id FROM en_chapters WHERE code = 'AI'").fetchone()[0]
-    conn.execute("INSERT INTO quiz_items (id, statement) VALUES (1, 'Calculează $2 + 3 \cdot 4$.'), "
+    conn.execute(r"INSERT INTO quiz_items (id, statement) VALUES (1, 'Calculează $2 + 3 \cdot 4$.'), "
                  "(2, 'Aflați $x$ din $2x = 6$.'), (3, '   ')")
     conn.execute("INSERT INTO en_chapter_examples (id, chapter_id, position, statement, solution) VALUES "
-                 "(10, %s, 1, 'Ordinea operațiilor: $5 + 2 \cdot 3$.', '$5 + 6 = 11$')", (chapter,))
+                 r"(10, %s, 1, 'Ordinea operațiilor: $5 + 2 \cdot 3$.', '$5 + 6 = 11$')", (chapter,))
     return conn
 
 
@@ -56,7 +56,7 @@ def test_every_question_and_example_gets_one_embedding_of_its_statement(bank):
     assert report == IndexReport(inserted=3, unchanged=0, removed=0)
     assert stored(bank) == [(None, 10, "gemini-embedding-001"), (1, None, "gemini-embedding-001"),
                             (2, None, "gemini-embedding-001")]
-    assert "Ordinea operațiilor: $5 + 2 \cdot 3$." in model.embedded
+    assert r"Ordinea operațiilor: $5 + 2 \cdot 3$." in model.embedded
     assert not any("11" in text for text in model.embedded)  # the statement only, never the solution
     assert "   " not in model.embedded  # a blank statement has nothing to compare
 

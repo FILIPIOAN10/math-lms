@@ -11,9 +11,9 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable, RunnableLambda
 
 from tutor.config import Settings
-from tutor.llm import chat_client
 from tutor.explain import checked, passage_block
 from tutor.help_chain import DbRetriever, Drafted, Found, HelpError, Refusal, Retriever, Source, _neutralize, chat_model
+from tutor.llm import chat_client
 
 MISTAKE_SYSTEM = """\
 You draft, for a Romanian grade-8 maths teacher, why ONE wrong option of a multiple-choice question is wrong. A teacher \

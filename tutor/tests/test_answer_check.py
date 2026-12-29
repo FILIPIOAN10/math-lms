@@ -2,8 +2,7 @@
 
 import pytest
 
-from tutor.answer_check import (clean_statement, compare, figure_numbers, mentions_figure, repair_latex,
-                                 repair_page_latex, same, to_expr)
+from tutor.answer_check import clean_statement, compare, figure_numbers, mentions_figure, repair_latex, repair_page_latex, same, to_expr
 
 
 def run(*answers, kind="NUMERIC", needs_figure=False) -> dict:

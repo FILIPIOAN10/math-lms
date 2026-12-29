@@ -17,9 +17,9 @@ import json
 import pathlib
 import time
 
+import pilot_teme_solve as solver
 from google.genai import errors, types
 
-import pilot_teme_solve as solver
 from tutor.config import Settings
 from tutor.transcribe import gemini_client
 

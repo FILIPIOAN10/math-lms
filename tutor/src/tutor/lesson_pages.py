@@ -17,6 +17,7 @@ from PIL import Image
 
 from tutor import figures
 from tutor.lesson_text import MARKER, Placed, app_markdown, drawing_trusted, page_body, review_note
+from tutor.store import scalar
 
 
 @dataclass(frozen=True)
@@ -67,19 +68,19 @@ def _store_drawings(conn: psycopg.Connection, photo: int, pictures: dict[int, Pi
         before, png, decided_by, decided_at = old.get(number) or (None, None, None, None)
         checked = "APPROVED" if picture.trusted else "PENDING"
         if before is not None and same_picture(png, picture.png):
-            status = conn.execute(
+            status = scalar(conn.execute(
                 "UPDATE en_photo_drawings SET description = %s, status = CASE WHEN decided_at IS NULL THEN %s ELSE status END "
-                "WHERE id = %s RETURNING status", (picture.description, checked, before)).fetchone()[0]
+                "WHERE id = %s RETURNING status", (picture.description, checked, before)))
             ids[number] = before
             if decided_at is not None and status != "PENDING":
                 counts["hotărâri păstrate"] += 1
         else:
             status = checked if decided_at is None else "PENDING"
             conn.execute("DELETE FROM en_photo_drawings WHERE id = %s", (before,))
-            ids[number] = conn.execute(
+            ids[number] = scalar(conn.execute(
                 "INSERT INTO en_photo_drawings (photo_id, number, description, png, status, decided_by, decided_at) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                (photo, number, picture.description, picture.png, status, decided_by, decided_at)).fetchone()[0]
+                (photo, number, picture.description, picture.png, status, decided_by, decided_at)))
         counts[{"APPROVED": "desene aprobate", "REJECTED": "desene respinse"}.get(status, "desene în așteptare")] += 1
     conn.execute("DELETE FROM en_photo_drawings WHERE photo_id = %s AND id <> ALL(%s::bigint[])", (photo, list(ids.values())))
     return ids

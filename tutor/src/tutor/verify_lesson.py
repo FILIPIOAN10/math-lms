@@ -19,8 +19,10 @@ import argparse
 import html
 import json
 import multiprocessing
+import multiprocessing.pool
 import re
 from collections.abc import Callable
+from typing import Any
 
 from tutor import safe_math
 from tutor.config import Settings, get_settings
@@ -66,7 +68,7 @@ class Checker:
 
     def __init__(self, seconds: float = CHECK_SECONDS):
         self.seconds = seconds
-        self._pool = None
+        self._pool: multiprocessing.pool.Pool | None = None
 
     def __enter__(self):
         return self
@@ -113,7 +115,8 @@ def mechanical(draft: dict, check: Callable[[str, str], str]) -> dict[str, dict]
         if chapters and prerequisite.get("code") not in chapters:
             out[f"pre.{p}"] = {"colour": RED, "reasons": [f"capitol inexistent: {prerequisite.get('code')}"], "checks": []}
     for claim_id, _, claim in claims(lesson):
-        colour, reasons = GREEN, []
+        colour = GREEN
+        reasons: list[str] = []
         cited = [str(s) for s in claim.get("source_ids") or []]
         figures = _FIGURE.findall(str(claim.get("text") or ""))
         cited_text = " ".join(texts.get(s, "") for s in cited)
@@ -126,10 +129,10 @@ def mechanical(draft: dict, check: Callable[[str, str], str]) -> dict[str, dict]
         if unknown:
             colour, reasons = RED, reasons + [f"sursă inexistentă: {', '.join(unknown)}"]
         if not cited:
-            colour = max(colour, YELLOW, key=_RANK.get)
+            colour = max(colour, YELLOW, key=_RANK.__getitem__)
             reasons.append("fără sursă (scris de model)" if claim.get("own") else "fără sursă")
         if str(claim.get("conflict") or "").strip():
-            colour = max(colour, YELLOW, key=_RANK.get)
+            colour = max(colour, YELLOW, key=_RANK.__getitem__)
             reasons.append(f"sursele nu se potrivesc: {claim['conflict'].strip()}")
         results = []
         for item in claim.get("checks") or []:
@@ -140,7 +143,7 @@ def mechanical(draft: dict, check: Callable[[str, str], str]) -> dict[str, dict]
                 colour = RED
                 reasons.append(f"calcul greșit: {lhs} ≠ {rhs}")
             elif result != "ok":
-                colour = max(colour, YELLOW, key=_RANK.get)
+                colour = max(colour, YELLOW, key=_RANK.__getitem__)
                 reasons.append(f"calcul neverificat ({result}): {lhs} = {rhs}")
         out[claim_id] = {"colour": colour, "reasons": reasons, "checks": results}
     return out
@@ -241,18 +244,18 @@ def combine(found: dict[str, dict], reviews: list[dict] | None, missing: list[di
         if claim_id.startswith("pre."):
             pass
         elif reviews is None:
-            colour = max(colour, YELLOW, key=_RANK.get)
+            colour = max(colour, YELLOW, key=_RANK.__getitem__)
             reasons.append("necomparat cu sursele")
         elif review is None:
-            colour = max(colour, YELLOW, key=_RANK.get)
+            colour = max(colour, YELLOW, key=_RANK.__getitem__)
             reasons.append("recenzentul n-a citit-o")
         else:
-            verdict = review.get("verdict")
-            colour = max(colour, VERDICT_COLOUR.get(verdict, YELLOW), key=_RANK.get)
+            verdict: Any = review.get("verdict")
+            colour = max(colour, VERDICT_COLOUR.get(verdict, YELLOW), key=_RANK.__getitem__)
             if verdict != "supported":
                 reasons.append(f"{VERDICT_LABEL.get(verdict, verdict)}: {review.get('reason', '').strip()}".rstrip(": "))
             if str(review.get("language") or "").strip():
-                colour = max(colour, YELLOW, key=_RANK.get)
+                colour = max(colour, YELLOW, key=_RANK.__getitem__)
                 reasons.append(f"limba: {review['language'].strip()}")
             if review.get("check_matches_text") is False:
                 colour = RED
@@ -374,7 +377,7 @@ def report_html(draft: dict, review: dict) -> str:
                 "type": "Tipuri de probleme EN", "mistake": "Greșeli frecvente", "recap": "Fișă de recapitulare"}
     section, where_shown = None, None
     for claim_id, where, claim in claims(lesson):
-        key = re.match(r"[a-z]+", claim_id).group(0)
+        key = re.split(r"[^a-z]", claim_id, maxsplit=1)[0]  # "def2.ex" -> "def"
         if key != section:
             section = key
             out.append(f"<h2>{headings[key]}</h2>")

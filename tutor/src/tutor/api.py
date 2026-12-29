@@ -41,13 +41,12 @@ from pydantic import BaseModel, Field, field_validator
 from tutor.config import Settings, get_settings
 from tutor.conversation import Turn
 from tutor.explain import ExplainService
+from tutor.help_chain import LEVELS, HelpError, HelpService, HelpStep, Refusal, Source
+from tutor.lesson_index import run_lesson_index
 from tutor.mistake import MistakeService
 from tutor.recap import RecapService
-from tutor.lesson_index import run_lesson_index
 from tutor.similar_index import IndexReport, run_index
-from tutor.help_chain import LEVELS, HelpError, HelpService, HelpStep, Refusal, Source
-from tutor.solver import (Answer, GeneratedExercise, SimilarService, SolveError, SolveRun, SolveService,
-                          SolveUnavailable, strong_cost_usd)
+from tutor.solver import Answer, GeneratedExercise, SimilarService, SolveError, SolveRun, SolveService, SolveUnavailable, strong_cost_usd
 from tutor.transcribe import cost_usd, prepare
 
 SLOT = r"^[IVX]{1,4}\.[0-9]{1,2}$"

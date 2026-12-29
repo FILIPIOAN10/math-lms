@@ -5,11 +5,11 @@ import base64
 import io
 
 import pytest
+from fakes import FakeAsk, FakeModel, passage, solution, usable, written
 from fastapi.testclient import TestClient
 from PIL import Image
 from pydantic import SecretStr
 
-from fakes import FakeAsk, FakeModel, passage, solution, usable, written
 from tutor.api import create_app, recap_service, similar_service, solve_service
 from tutor.config import Settings
 from tutor.help_chain import Found

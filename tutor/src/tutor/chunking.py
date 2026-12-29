@@ -130,20 +130,20 @@ def chunk_pages(pages: list[Page], max_chars: int = MAX_CHARS, min_chars: int = 
     state_point: int | None = None
     previous_page: int | None = None
 
-    numbered = sorted((p for p in pages if p.book_page is not None), key=lambda p: p.book_page)
+    numbered = sorted(((p.book_page, p) for p in pages if p.book_page is not None), key=lambda pair: pair[0])
     for page in pages:
         if page.book_page is None:
             problems.append(f"{page.source_name}: pagină fără număr citit din imagine, sărită")
 
-    for page in numbered:
-        chapter = home or page_map.chapter_for_page(page.book_page)
-        continuing = previous_page is not None and page.book_page == previous_page + 1
+    for book_page, page in numbered:
+        chapter = home or page_map.chapter_for_page(book_page)
+        continuing = previous_page is not None and book_page == previous_page + 1
         if not continuing:
             state_chapter, state_section, state_point = None, None, None
         chapter = chapter or state_chapter  # a page outside the Cuprins continues the previous one, if any
         if state_chapter is not None and chapter != state_chapter and chapter is not None:
             state_section = state_point = None  # a new chapter by page number: restart the section
-        previous_page = page.book_page
+        previous_page = book_page
 
         blocks: list[_Block] = []
 
@@ -161,7 +161,7 @@ def chunk_pages(pages: list[Page], max_chars: int = MAX_CHARS, min_chars: int = 
             heading = _HEADING.match(line)
             if heading is not None:
                 title = heading.group(2)
-                from_heading = None if home else page_map.chapter_from_heading(title, page.book_page)
+                from_heading = None if home else page_map.chapter_from_heading(title, book_page)
                 if from_heading is not None:
                     chapter, state_section, state_point = from_heading, None, None
                     open_block()
@@ -187,14 +187,14 @@ def chunk_pages(pages: list[Page], max_chars: int = MAX_CHARS, min_chars: int = 
             if not text:
                 continue
             if block.code is None:
-                problems.append(f"{page.source_name} p.{page.book_page}: text fără capitol, sărit")
+                problems.append(f"{page.source_name} p.{book_page}: text fără capitol, sărit")
                 continue
             for piece in _split(text, max_chars, min_chars):
                 position += 1
                 documents.append(Document(page_content=piece, metadata={
                     "code": block.code,
                     "kind": "EXAMPLE" if is_example(piece) else "THEORY",
-                    "book_page": page.book_page,
+                    "book_page": book_page,
                     "source_name": page.source_name,
                     "position": position,
                 }))

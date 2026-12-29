@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
 import psycopg
 from langchain_core.documents import Document
@@ -10,6 +11,15 @@ from pgvector.psycopg import Vector, register_vector
 
 from tutor import page_map
 from tutor.chunking import content_hash
+
+
+def scalar(result: psycopg.Cursor) -> Any:
+    """The one value of a query that always gives a row (a count, a RETURNING)."""
+    row = result.fetchone()
+    if row is None:
+        raise LookupError("the query gave no row")
+    return row[0]
+
 
 @dataclass
 class StoreReport:

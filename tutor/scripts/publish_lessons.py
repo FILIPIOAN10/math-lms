@@ -25,7 +25,7 @@ from tutor.lesson_pages import page_figures, store_page
 from tutor.publish import hide_lessons
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from clean_lessons import THEORY, drawings  # noqa: E402 - the same merged drawings the clean pages show
+from clean_lessons import THEORY, drawings
 
 
 def main() -> None:

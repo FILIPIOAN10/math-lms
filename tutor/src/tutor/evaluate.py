@@ -22,6 +22,7 @@ from tutor import page_map
 from tutor.config import get_settings
 from tutor.llm import embeddings as make_embeddings
 from tutor.retrieval import STRATEGIES, Hit, search, slot_baseline
+from tutor.store import scalar
 
 KS = (1, 3, 5)
 
@@ -65,7 +66,7 @@ def metrics(ranks: list[int | None], returned: list[int]) -> Metrics:
     n = len(ranks)
     return Metrics(
         questions=n,
-        hit={k: sum(1 for r in ranks if r is not None and r <= k) / n for k in KS} if n else {k: 0.0 for k in KS},
+        hit={k: sum(1 for r in ranks if r is not None and r <= k) / n for k in KS} if n else dict.fromkeys(KS, 0.0),
         mrr=sum(1 / r for r in ranks if r is not None) / n if n else 0.0,
         returned=statistics.fmean(returned) if returned else 0.0,
     )
@@ -192,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     questions = load_golden(args.golden)
     with psycopg.connect(settings.psycopg_dsn) as conn:
-        chunks = conn.execute("SELECT count(*) FROM tutor_chunks").fetchone()[0]
+        chunks = scalar(conn.execute("SELECT count(*) FROM tutor_chunks"))
         results = evaluate(conn, questions, make_embeddings(settings), args.k)
     report = render(results, questions, settings.embedding_model, chunks)
     print(report)

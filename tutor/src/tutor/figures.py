@@ -17,13 +17,13 @@ from typing import NamedTuple
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import sympy  # noqa: E402
-from matplotlib.font_manager import FontProperties  # noqa: E402
-from matplotlib.mathtext import MathTextParser  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import sympy
+from matplotlib.font_manager import FontProperties
+from matplotlib.mathtext import MathTextParser
 
-from tutor import safe_math  # noqa: E402
+from tutor import safe_math
 
 _STR = {"type": "string"}
 _BOOL = {"type": "boolean"}

@@ -17,6 +17,7 @@ import sys
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
+from typing import Any
 
 import psycopg
 from langchain_core.embeddings import Embeddings
@@ -25,6 +26,7 @@ from langchain_core.runnables import Runnable, RunnableBranch, RunnableLambda, R
 from pydantic import BaseModel, Field
 
 from tutor.config import Settings, get_settings
+from tutor.console import utf8
 from tutor.llm import chat_client, using_openai
 from tutor.llm import embeddings as make_embeddings
 from tutor.retrieval import retrieve_for_exercise
@@ -156,7 +158,7 @@ class HelpResult(BaseModel):
     output_tokens: int
 
 
-Retriever = Callable[[str, str | None], Found]  # (exercise, exam position) -> passages
+Retriever = Callable[..., Found]  # (exercise, exam position[, the rules it needs]) -> passages
 
 _OUR_TAGS = re.compile(r"</?\s*(theory|already_given|exercises?|conversation|message|chosen|correct|steps|answers)\s*>",
                        re.IGNORECASE)
@@ -189,7 +191,7 @@ def _finish(inputs: dict) -> Outcome:
     found: Found = inputs["found"]
     drafted: Drafted = inputs["drafted"]
     draft = drafted.draft
-    tokens = {"input_tokens": drafted.input_tokens, "output_tokens": drafted.output_tokens}
+    tokens: dict[str, Any] = {"input_tokens": drafted.input_tokens, "output_tokens": drafted.output_tokens}
     if not draft.covered or not draft.text.strip():
         return Outcome(found, refusal=Refusal(reason="not_covered"), **tokens)
     by_number = {p.n: p for p in found.passages}
@@ -254,10 +256,11 @@ class HelpService:
             found = outcome.found
             tokens_in += outcome.input_tokens
             tokens_out += outcome.output_tokens
-            if outcome.refusal:
+            if outcome.step is None:
                 refusal = outcome.refusal
                 break
             steps.append(outcome.step)
+        assert found is not None  # at least one level ran
         return HelpResult(answered=bool(steps), steps=steps, refusal=refusal, strategy=found.strategy,
                           best_distance=found.best_distance, passages=found.passages,
                           input_tokens=tokens_in, output_tokens=tokens_out)
@@ -282,9 +285,9 @@ class DbRetriever:
             retrieval = retrieve_for_exercise(conn, statement, self.embeddings, slot, self.k, self.max_distance,
                                               rules=rules)
             codes = sorted({hit.code for hit in retrieval.hits})
-            titles = dict(conn.execute("SELECT code, title FROM en_chapters WHERE code = ANY(%s)", (codes,)).fetchall())
+            titles: dict[str, str] = dict(conn.execute("SELECT code, title FROM en_chapters WHERE code = ANY(%s)", (codes,)).fetchall())
             ids = [hit.chunk_id for hit in retrieval.hits]
-            manuals = dict(conn.execute("SELECT id, source_name FROM tutor_chunks WHERE id = ANY(%s) AND source = 'MANUAL'",
+            manuals: dict[int, str] = dict(conn.execute("SELECT id, source_name FROM tutor_chunks WHERE id = ANY(%s) AND source = 'MANUAL'",
                                         (ids,)).fetchall())
             lessons = {row[0] for row in conn.execute(
                 "SELECT id FROM tutor_chunks WHERE id = ANY(%s) AND source = 'LESSON'", (ids,)).fetchall()}
@@ -334,7 +337,7 @@ def _latex_restored(draft: Draft) -> Draft:
     return draft if text == draft.text else draft.model_copy(update={"text": text})
 
 
-def _drafted(result: dict) -> Drafted:
+def _drafted(result: Any) -> Drafted:
     parsed = result.get("parsed") or _repaired(result.get("raw"))
     if parsed is None:
         raise HelpError("Modelul nu a întors JSON-ul așteptat.")
@@ -384,7 +387,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--show-passages", action="store_true", help="arată ce pasaje au fost aduse (fără text)")
     args = parser.parse_args(argv)
 
-    sys.stdout.reconfigure(encoding="utf-8")
+    utf8(sys.stdout)
     settings = get_settings()
     result = HelpService.from_settings(settings).run(args.statement, slot=args.slot, levels=args.levels)
     print(render(result, args.show_passages))

@@ -1,5 +1,5 @@
 import pytest
-from fakes import FakeCondenser, FakeModel, passage, service, usable, written
+from fakes import FakeCondenser, FakeModel, passage, service, written
 
 from tutor.conversation import Condensed, Conversation
 from tutor.help_chain import Found

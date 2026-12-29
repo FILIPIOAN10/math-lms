@@ -80,7 +80,7 @@ def test_an_expression_without_powers_is_tame():
 
 
 def test_a_parse_error_propagates_to_the_caller():
-    with pytest.raises(Exception):
+    with pytest.raises(SyntaxError):
         read("2 +* 3")
 
 

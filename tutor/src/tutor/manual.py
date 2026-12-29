@@ -203,7 +203,7 @@ def documents_for(manual: ManualSpec, pages: list[Page]) -> list[Document]:
         own = [p for p in pages if p.book_page is not None and lesson.first <= p.book_page <= lesson.last]
         if not own:
             continue
-        cut, _ = chunk_pages(sorted(own, key=lambda p: p.book_page), home=lesson.code)
+        cut, _ = chunk_pages(sorted(own, key=lambda p: p.book_page or 0), home=lesson.code)
         # A numbered heading inside a lesson ("2. Adunarea") is the lesson's own numbering, not a section of the EN
         # chapter: the passage belongs to the chapter itself.
         documents += [d.model_copy(update={"metadata": {**d.metadata, "code": lesson.code,

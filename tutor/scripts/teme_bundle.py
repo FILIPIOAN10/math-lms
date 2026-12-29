@@ -14,16 +14,13 @@ The zip holds book content: it stays in tutor/data/teme/ (git-ignored) and is up
 
 import io
 import json
-import pathlib
 import re
 import zipfile
 
-import fitz
+import teme_figure_boxes as boxes_script
 from PIL import Image
 
 from tutor.answer_check import clean_statement, label_key, repair_latex, repair_page_latex, same, to_expr
-
-import teme_figure_boxes as boxes_script
 
 DATA = boxes_script.DATA
 OUT = DATA / "teme-culegere.zip"

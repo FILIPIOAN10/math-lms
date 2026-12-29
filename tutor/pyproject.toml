@@ -25,7 +25,9 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "mypy>=2.5.0",
     "pytest>=9.1.1",
+    "ruff>=0.17.8",
 ]
 
 [build-system]
@@ -37,3 +39,36 @@ packages = ["src/tutor"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+# Mistakes, not taste: no formatter is run over the code. `uv run ruff check` / `uv run mypy` (AGENTS.md).
+[tool.ruff]
+line-length = 140
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "BLE", "C4", "UP", "ASYNC", "RUF100"]
+ignore = [
+    "E501",  # prompts and SQL read better on their own long line
+    "E741",  # `l` for a line or a label, in one short comprehension
+    "B905",  # zip() of lists built together, one from the other
+]
+
+# These loops define a small function and call it in the same turn, so the loop variable is the one it was written for.
+[tool.ruff.lint.per-file-ignores]
+"src/tutor/chunking.py" = ["B023"]
+"scripts/clean_lessons.py" = ["B023"]
+"scripts/teme_bundle.py" = ["B023"]
+
+[tool.mypy]
+files = ["src"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["sympy.*", "snowballstemmer.*", "pgvector.*", "pypdfium2.*"]
+ignore_missing_imports = true
+
+# The drawing code: coordinates that numpy and matplotlib type more loosely than they accept.
+[[tool.mypy.overrides]]
+module = "tutor.figures"
+ignore_errors = true
