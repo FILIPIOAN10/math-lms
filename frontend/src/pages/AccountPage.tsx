@@ -75,7 +75,7 @@ export function AccountPage() {
           <PushSettingsSection />
           {(account.role === 'TEACHER' || account.role === 'ADMIN') && <MessagingSettingsSection />}
           <PasswordSection account={account} onChanged={() => void reloadSessions()} />
-          {(account.role === 'ADMIN' || account.role === 'TEACHER') && <TwoFactorSection />}
+          {(account.role === 'ADMIN' || account.role === 'TEACHER' || account.role === 'PRINCIPAL') && <TwoFactorSection />}
           <SessionsSection sessions={sessions} failed={sessionsFailed} signingOut={signingOut} reload={reloadSessions} onLogoutAll={() => void signOutEverywhere()} />
           <InstallAppSection />
           {account.role === 'STUDENT' && <ConsentSection confirm={confirm} />}

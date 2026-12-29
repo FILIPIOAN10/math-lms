@@ -294,11 +294,11 @@
 /api/live/{id}/answer POST | STUDENT
 /api/live/{id}/events GET | STUDENT
 /api/live/{id}/state GET | STUDENT
-/api/me/2fa GET | TEACHER ADMIN
-/api/me/2fa/disable POST | TEACHER ADMIN
-/api/me/2fa/enable POST | TEACHER ADMIN
-/api/me/2fa/recovery-codes POST | TEACHER ADMIN
-/api/me/2fa/setup POST | TEACHER ADMIN
+/api/me/2fa GET | TEACHER PRINCIPAL ADMIN
+/api/me/2fa/disable POST | TEACHER PRINCIPAL ADMIN
+/api/me/2fa/enable POST | TEACHER PRINCIPAL ADMIN
+/api/me/2fa/recovery-codes POST | TEACHER PRINCIPAL ADMIN
+/api/me/2fa/setup POST | TEACHER PRINCIPAL ADMIN
 /api/me/account GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/me/checklist/hide POST | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/me/classes GET | STUDENT

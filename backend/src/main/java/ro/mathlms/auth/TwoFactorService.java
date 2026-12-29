@@ -94,12 +94,12 @@ public class TwoFactorService {
 
     @Transactional(readOnly = true)
     public Status status(String email) {
-        User user = staff(email);
+        User user = mayHaveIt(email);
         return new Status(user.isTwoFactorEnabled(), requiredFor(user), recoveryCodes.countByUserIdAndUsedAtIsNull(user.getId()));
     }
 
     public Setup setup(String email) {
-        User user = staff(email);
+        User user = mayHaveIt(email);
         if (user.isTwoFactorEnabled()) {
             throw new TwoFactorException("Autentificarea în doi pași e deja activă.");
         }
@@ -111,7 +111,7 @@ public class TwoFactorService {
     /** Turns it on if {@code code} is the app's current code for the secret from {@link #setup}; the recovery codes. */
     @Transactional
     public List<String> enable(String email, String code) {
-        User user = staff(email);
+        User user = mayHaveIt(email);
         String pending = redis.opsForValue().get(SETUP_PREFIX + user.getId());
         if (pending == null) {
             throw new TwoFactorException("Codul QR a expirat. Începe din nou.");
@@ -129,7 +129,7 @@ public class TwoFactorService {
     /** New recovery codes (the old ones stop working), after a current code from the app. */
     @Transactional
     public List<String> regenerateRecoveryCodes(String email, String code) {
-        User user = staff(email);
+        User user = mayHaveIt(email);
         requireCurrentCode(user, code);
         List<String> codes = newRecoveryCodes(user);
         if (emailService != null) {
@@ -141,7 +141,7 @@ public class TwoFactorService {
     /** Optional staff MFA can be disabled with a current code; required roles cannot turn it off. */
     @Transactional
     public void disable(String email, String code) {
-        User user = staff(email);
+        User user = mayHaveIt(email);
         if (requiredFor(user)) {
             throw new TwoFactorException("Pentru acest rol, autentificarea în doi pași este obligatorie.");
         }
@@ -226,10 +226,10 @@ public class TwoFactorService {
         }
     }
 
-    private User staff(String email) {
+    private User mayHaveIt(String email) {
         User user = userRepository.findByEmail(email).orElseThrow(() -> new UserNotFoundException("No account"));
-        if (user.getRole() != Role.ADMIN && user.getRole() != Role.TEACHER) {
-            throw new TwoFactorException("Autentificarea în doi pași e pentru profesori și administratori.");
+        if (user.getRole() == Role.STUDENT || user.getRole() == Role.PARENT) {
+            throw new TwoFactorException("Autentificarea în doi pași e pentru profesori, directori și administratori.");
         }
         return user;
     }

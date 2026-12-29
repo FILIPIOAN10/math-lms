@@ -120,7 +120,7 @@ describe('accessibility (axe)', () => {
   })
 
   it('the principal\'s board', async () => {
-    const classes: PrincipalClass[] = [{ id: 3, name: '8B', students: 24, teachers: ['Popescu'], average: 72.5, activeLast7Days: 18, papersLast30Days: 40, simulations: 2 }]
+    const classes: PrincipalClass[] = [{ id: 3, name: '8B', students: 24, teachers: ['Popescu'], average: 72.5, averageHidden: false, activeLast7Days: 18, papersLast30Days: 40, simulations: 2 }]
     const { container } = renderWithQuery(<MemoryRouter><main><PrincipalHome load={() => Promise.resolve(classes)} /></main></MemoryRouter>)
     await screen.findByTestId('principal-home')
     expect(await axeViolations(container)).toEqual([])

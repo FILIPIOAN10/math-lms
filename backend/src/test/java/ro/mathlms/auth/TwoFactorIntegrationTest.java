@@ -164,6 +164,25 @@ class TwoFactorIntegrationTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    /** Theirs to choose: a principal reads numbers without names, so nothing waits for it. */
+    @Test
+    void aPrincipalMayTurnItOnThenSignsInWithTheCodeAndMayTurnItOff() throws Exception {
+        User principal = active("directoare", Role.PRINCIPAL);
+        mockMvc.perform(get("/api/me/2fa").with(as(principal, "PRINCIPAL")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(false)).andExpect(jsonPath("$.required").value(false));
+        mockMvc.perform(get("/api/principal/classes").with(as(principal, "PRINCIPAL"))).andExpect(status().isOk());
+
+        Enrolled enrolled = enrol(principal, "PRINCIPAL");
+
+        MvcResult signIn = login(principal);
+        assertThat(signIn.getResponse().getStatus()).isEqualTo(202);
+        assertThat(signIn.getResponse().getCookie(JwtCookieSuccessHandler.COOKIE_NAME)).isNull(); // no session yet
+        mockMvc.perform(post("/api/me/2fa/disable").with(as(principal, "PRINCIPAL")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + code(enrolled.secret(), 1) + "\"}"))
+                .andExpect(status().isNoContent());
+    }
+
     @Test
     void aTeacherMayTurnItOffWithACurrentCodeButAStudentCannotHaveIt() throws Exception {
         User teacher = active("profa", Role.TEACHER);

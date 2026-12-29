@@ -56,8 +56,8 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
 }
 
 /**
- * F8 on "Contul meu", for staff: turn on two-step sign-in (scan the QR code, type the app's first code, save the
- * recovery codes), get new recovery codes, or — for a teacher — turn it off. Required for an admin, who sees why.
+ * F8 on "Contul meu", for staff and principals: turn on two-step sign-in (scan the QR code, type the app's first code, save the
+ * recovery codes), get new recovery codes, or — where it is not required — turn it off. Required for an admin, who sees why.
  */
 export function TwoFactorSection() {
   const { refreshUser } = useAuth()

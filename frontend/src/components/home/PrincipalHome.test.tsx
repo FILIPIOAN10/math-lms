@@ -6,7 +6,7 @@ import type { PrincipalClass } from '@/lib/api'
 import { renderWithQuery } from '@/test/query'
 
 const klass = (over: Partial<PrincipalClass> = {}): PrincipalClass => ({
-  id: 3, name: '8B', students: 24, teachers: ['Popescu', 'Ionescu'], average: 72.5, activeLast7Days: 18,
+  id: 3, name: '8B', students: 24, teachers: ['Popescu', 'Ionescu'], average: 72.5, averageHidden: false, activeLast7Days: 18,
   papersLast30Days: 40, simulations: 2, ...over,
 })
 
@@ -24,6 +24,12 @@ describe('PrincipalHome', () => {
     const empty = screen.getByRole('link', { name: /5A/ })
     expect(empty).toHaveTextContent('Fără profesor')
     expect(empty).toHaveTextContent('—')
+  })
+
+  it('says there are too few papers in place of an average that would be somebody\'s grade', async () => {
+    renderHome(() => Promise.resolve([klass({ average: null, averageHidden: true })]))
+    expect(await screen.findByRole('link', { name: /8B/ })).toHaveTextContent('prea puține lucrări')
+    expect(screen.getByText(/de la 5 elevi cu lucrări notate/)).toBeInTheDocument()
   })
 
   it('a school with no class yet says so', async () => {

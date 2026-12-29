@@ -147,7 +147,8 @@ AGE_IDENTITY=~/math-lms-backup.txt ./deploy/restore.sh backups/db-AAAALLZZ-HHMMS
 ### Autentificarea în doi pași (F8)
 `TWO_FACTOR_REQUIRED_FOR_ADMIN` și `TWO_FACTOR_REQUIRED_FOR_TEACHER` sunt `true` implicit: la primul login după release, fiecare
 administrator și profesor își activează aplicația de autentificare din „Contul meu” (paginile de staff se deschid după aceea) și
-își păstrează cele 10 coduri de recuperare. Rolurile pentru care MFA este obligatoriu nu îl pot dezactiva. Secretele sunt criptate
+își păstrează cele 10 coduri de recuperare. Rolurile pentru care MFA este obligatoriu nu îl pot dezactiva.
+Un director o poate activa și opri singur, tot din „Contul meu”. Secretele sunt criptate
 cu `TOTP_ENC_KEY`, o cheie separată de `JWT_SECRET` (faza 2). Rotirea ei nu cere re-înrolare: pașii, inventarul tuturor
 secretelor și mutarea lor în AWS SSM sunt în [SECRETS.md](SECRETS.md). Admin blocat
 (telefon pierdut, fără coduri): pe server, `UPDATE users SET totp_secret = NULL, totp_last_step = NULL, totp_enabled_at = NULL WHERE email = '…';`

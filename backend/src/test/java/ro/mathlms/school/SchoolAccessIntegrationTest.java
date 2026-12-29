@@ -24,6 +24,8 @@ import ro.mathlms.content.Enrollment;
 import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.content.SchoolClass;
 import ro.mathlms.content.SchoolClassRepository;
+import ro.mathlms.quiz.ItemResponse;
+import ro.mathlms.quiz.ItemResponseRepository;
 import ro.mathlms.quiz.Quiz;
 import ro.mathlms.quiz.QuizAttempt;
 import ro.mathlms.quiz.QuizAttemptRepository;
@@ -40,6 +42,7 @@ import java.time.Instant;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -72,6 +75,7 @@ class SchoolAccessIntegrationTest {
     @Autowired private QuizItemRepository itemRepository;
     @Autowired private QuizAttemptRepository attemptRepository;
     @Autowired private AssignmentRepository assignmentRepository;
+    @Autowired private ItemResponseRepository responseRepository;
 
     private String stamp;
     private long schoolA;
@@ -380,6 +384,70 @@ class SchoolAccessIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Director " + stamp + "\"}"))
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/principal/classes").with(teacher(owner))).andExpect(status().isForbidden());
+    }
+
+    /** With one paper the average IS that student's grade, name or no name. */
+    @Test
+    void aPrincipalSeesAnAverageOnlyOnceFiveStudentsAreInIt() throws Exception {
+        gradedPapers(quiz, 4, 2);
+        principalClass().andExpect(jsonPath("$.average").value(nullValue()))
+                .andExpect(jsonPath("$.averageHidden").value(true))
+                .andExpect(jsonPath("$.tests[0].papers").value(4))
+                .andExpect(jsonPath("$.tests[0].average").value(nullValue()))
+                .andExpect(jsonPath("$.tests[0].averageHidden").value(true));
+
+        gradedPapers(quiz, 1, 1);
+
+        principalClass().andExpect(jsonPath("$.average").value(90.0))
+                .andExpect(jsonPath("$.averageHidden").value(false))
+                .andExpect(jsonPath("$.tests[0].average").value(90.0))
+                .andExpect(jsonPath("$.tests[0].averageHidden").value(false));
+        mockMvc.perform(get("/api/principal/classes").with(as(principalA, "PRINCIPAL")))
+                .andExpect(jsonPath("$[0].average").value(90.0)).andExpect(jsonPath("$[0].averageHidden").value(false));
+    }
+
+    /** Else the class average, beside the averages shown, would give away the hidden one. */
+    @Test
+    void aTestWithTooFewStudentsStaysOutOfTheClassAverageToo() throws Exception {
+        gradedPapers(quiz, 5, 2);
+        Quiz small = new Quiz("Recuperare " + stamp, null);
+        small.assignToClass(schoolClass);
+        small = quizRepository.save(small);
+        itemRepository.saveAndFlush(new QuizItem(small, 0, QuizItemType.OPEN, "Explică", 2, null));
+        gradedPapers(small, 1, 0);
+
+        principalClass().andExpect(jsonPath("$.average").value(100.0))
+                .andExpect(jsonPath("$.tests[?(@.quizId == " + small.getId() + ")].averageHidden", hasItem(true)))
+                .andExpect(jsonPath("$.tests[?(@.quizId == " + quiz.getId() + ")].average", hasItem(100.0)));
+    }
+
+    @Test
+    void aClassWithNothingGradedHasNoAverageAndHidesNone() throws Exception {
+        principalClass().andExpect(jsonPath("$.average").value(nullValue()))
+                .andExpect(jsonPath("$.averageHidden").value(false))
+                .andExpect(jsonPath("$.tests[0].averageHidden").value(false));
+    }
+
+    private ResultActions principalClass() throws Exception {
+        return mockMvc.perform(get("/api/principal/classes/" + schoolClass.getId()).with(as(principalA, "PRINCIPAL")))
+                .andExpect(status().isOk());
+    }
+
+    /** New students of the class, each with a graded paper at {@code of}, all with the same points (out of 2). */
+    private void gradedPapers(Quiz of, int students, int points) {
+        QuizItem item = itemRepository.findAll().stream()
+                .filter(i -> i.getQuiz().getId().equals(of.getId())).findFirst().orElseThrow();
+        for (int i = 0; i < students; i++) {
+            User one = active("nota" + System.nanoTime(), Role.STUDENT, schoolA);
+            enrollmentRepository.saveAndFlush(new Enrollment(one, schoolClass));
+            QuizAttempt paper = new QuizAttempt(of, one);
+            paper.submit();
+            paper = attemptRepository.saveAndFlush(paper);
+            ItemResponse response = new ItemResponse(paper, item);
+            response.gradeManual(points, null);
+            responseRepository.saveAndFlush(response);
+            jdbc.update("update quiz_attempts set status = 'GRADED', score = ? where id = ?", points, paper.getId());
+        }
     }
 
     @Test

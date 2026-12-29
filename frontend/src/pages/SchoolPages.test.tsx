@@ -12,7 +12,7 @@ import { formatPercent } from '@/lib/school'
 import { PrincipalClassPage } from '@/pages/PrincipalClassPage'
 
 const cls = (over: Partial<PrincipalClass> = {}): PrincipalClass => ({
-  id: 3, name: '8A', students: 24, teachers: ['Ana Pop', 'Dan Ion'], average: 72.5,
+  id: 3, name: '8A', students: 24, teachers: ['Ana Pop', 'Dan Ion'], average: 72.5, averageHidden: false,
   activeLast7Days: 18, papersLast30Days: 40, simulations: 6, ...over,
 })
 
@@ -43,8 +43,10 @@ describe('7.5 principal', () => {
 
   it('a class page lists its tests with their averages', async () => {
     const detail: PrincipalClassDetail = {
-      id: 3, name: '8A', students: 24, teachers: ['Ana Pop'], average: 64, activeLast7Days: 10, simulations: 2,
-      tests: [{ quizId: 9, title: 'Fracții', papers: 20, average: 58.3 }],
+      id: 3, name: '8A', students: 24, teachers: ['Ana Pop'], average: 64, averageHidden: false,
+      activeLast7Days: 10, simulations: 2,
+      tests: [{ quizId: 9, title: 'Fracții', papers: 20, average: 58.3, averageHidden: false },
+        { quizId: 10, title: 'Recuperare', papers: 1, average: null, averageHidden: true }],
     }
     const load = vi.fn().mockResolvedValue(detail)
     renderWithQuery(<MemoryRouter initialEntries={['/director/clase/3']}><Routes>
@@ -54,6 +56,7 @@ describe('7.5 principal', () => {
     expect(load).toHaveBeenCalledWith(3)
     expect(screen.getByTestId('principal-class-numbers')).toHaveTextContent('64%')
     expect(screen.getByRole('row', { name: /Fracții/ })).toHaveTextContent('58,3%')
+    expect(screen.getByRole('row', { name: /Recuperare/ })).toHaveTextContent('1prea puține lucrări')
   })
 })
 

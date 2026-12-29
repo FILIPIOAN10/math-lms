@@ -319,7 +319,7 @@ Din bara de sus: click pe numele tău („Contul meu” pe telefon).
 - cont doar-Google: fără formular, doar **Setează o parolă** → `/forgot-password`
 - **Dispozitive conectate**: fiecare sesiune (browser, IP, ultima folosire), „Acest dispozitiv” marcat; **Deconectează** pe altele;
   **Deconectează-te de peste tot** (cu confirmare) → te scoate și de aici
-- **Autentificare în doi pași** (doar profesor/administrator): **Activează** → cod QR + cheia de scris manual → codul de 6 cifre din
+- **Autentificare în doi pași** (profesor, administrator și director; pentru director e la alegere): **Activează** → cod QR + cheia de scris manual → codul de 6 cifre din
   aplicație → **10 coduri de recuperare** (arătate o singură dată). La conectare (parolă sau Google) urmează pasul „Codul din aplicație”;
   același cod a doua oară → „nu se potrivește”; un cod de recuperare merge o singură dată; 5 coduri greșite → conectarea se reia.
   **Administratorul e obligat**: până o activează, paginile de profesor arată „Activează autentificarea în doi pași” (serverul dă 403
@@ -1315,7 +1315,7 @@ grile). Nota = 1 + 9 × puncte ÷ punctajul lucrării (62 din 90 → 7,20).
 |---|---|---|
 | 1 | Admin → **Mai mult** → **Școli** → **Școală nouă** → nume + „Localitatea” → **Creează** | Școala în listă |
 | 2 | La școală, „Email (cont de profesor sau director)”: emailul unui profesor → **Pune în școală**; apoi al unui cont Director | Amândoi în școală; clasele profesorului intră odată cu el |
-| 3 | Ca director → **Clasele școlii** | Elevi, medie și simulări pe clase; o clasă deschisă arată doar cifre, fără butoane de modificare |
+| 3 | Ca director → **Clasele școlii** | Elevi, medie și simulări pe clase; o clasă deschisă arată doar cifre, fără butoane de modificare. La un test cu lucrări notate de la mai puțin de 5 elevi scrie „prea puține lucrări” în loc de medie, iar testul nu intră nici în media clasei |
 | 4 | Adresa unei clase din altă școală (`/director/clase/ID`) | Eroare |
 
 ### 73. Culegere (`/admin/quizzes`, fila „Culegere”) — ca administrator

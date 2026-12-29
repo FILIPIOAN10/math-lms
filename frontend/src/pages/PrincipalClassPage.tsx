@@ -3,11 +3,12 @@ import { Page } from '@/components/Page'
 import { Link, useParams } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
+import { PrincipalAverage } from '@/components/PrincipalAverage'
 import { Card, CardContent } from '@/components/ui/card'
 import { getPrincipalClass } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { usePrincipalClass } from '@/lib/queries'
-import { formatPercent } from '@/lib/school'
+import { AVERAGE_NOTE } from '@/lib/school'
 import { usePageTitle } from '@/lib/usePageTitle'
 
 /** 7.5 `/director/clase/:classId`: one class for the principal - its numbers and every test's average, no names. */
@@ -31,12 +32,12 @@ export function PrincipalClassPage({ load = getPrincipalClass }: { load?: typeof
           </div>
           <div className="grid gap-3 sm:grid-cols-4" data-testid="principal-class-numbers">
             {[
-              ['Media', formatPercent(detail.average)],
+              ['Media', <PrincipalAverage key="average" average={detail.average} hidden={detail.averageHidden} />],
               ['Elevi', String(detail.students)],
               ['Activi în 7 zile', String(detail.activeLast7Days)],
               ['Simulări EN', String(detail.simulations)],
             ].map(([label, value]) => (
-              <Card key={label}>
+              <Card key={label as string}>
                 <CardContent className="p-4">
                   <p className="text-sm text-muted-foreground">{label}</p>
                   <p className="text-2xl font-bold tabular-nums">{value}</p>
@@ -62,12 +63,13 @@ export function PrincipalClassPage({ load = getPrincipalClass }: { load?: typeof
                       <Tr key={t.quizId}>
                         <Td>{t.title}</Td>
                         <Td numeric>{t.papers}</Td>
-                        <Td numeric>{formatPercent(t.average)}</Td>
+                        <Td numeric><PrincipalAverage average={t.average} hidden={t.averageHidden} /></Td>
                       </Tr>
                     ))}
                   </tbody>
                 </DataTable>
             )}
+            <p className="text-xs text-muted-foreground">{AVERAGE_NOTE}</p>
           </section>
         </>
       )}

@@ -4,10 +4,11 @@ import { Link } from 'react-router-dom'
 import { EmptyState } from '@/components/EmptyState'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
+import { PrincipalAverage } from '@/components/PrincipalAverage'
 import { Card, CardContent } from '@/components/ui/card'
 import { listPrincipalClasses } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
-import { formatPercent } from '@/lib/school'
+import { AVERAGE_NOTE } from '@/lib/school'
 
 /**
  * 7.5: the principal's board - one card per class of the school, in numbers only (no student names): students, the
@@ -37,7 +38,7 @@ export function PrincipalHome({ load = listPrincipalClasses }: { load?: typeof l
               <CardContent className="space-y-2 p-4">
                 <div className="flex items-baseline justify-between gap-2">
                   <h3 className="font-semibold">{c.name}</h3>
-                  <span className="text-2xl font-bold tabular-nums">{formatPercent(c.average)}</span>
+                  <span className="text-2xl font-bold tabular-nums"><PrincipalAverage average={c.average} hidden={c.averageHidden} /></span>
                 </div>
                 <p className="text-sm text-muted-foreground">{c.teachers.join(', ') || 'Fără profesor'}</p>
                 <dl className="grid grid-cols-2 gap-1 text-sm">
@@ -51,7 +52,7 @@ export function PrincipalHome({ load = listPrincipalClasses }: { load?: typeof l
           </Link>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">Media = procentul de puncte obținut la testele notate în ultimele 120 de zile (fără exersare și simulări).</p>
+      <p className="text-xs text-muted-foreground">Media = procentul de puncte obținut la testele notate în ultimele 120 de zile (fără exersare și simulări). {AVERAGE_NOTE}</p>
     </section>
   )
 }

@@ -76,8 +76,9 @@ class SchoolsE2eTest extends E2eBase {
         byTestId("principal-home").findElement(By.xpath(".//a[.//h3[normalize-space()='" + className + "']]")).click();
         wait.until(ExpectedConditions.urlToBe(BASE_URL + "/director/clase/" + classId));
         wait.until(ExpectedConditions.textToBePresentInElementLocated(
-                By.cssSelector("[data-testid='principal-class-numbers']"), "100%"));
+                By.cssSelector("[data-testid='principal-class-numbers']"), "prea puține lucrări"));
         assertThat(byTestId("principal-class-numbers").getText()).contains("Elevi\n1");
+        assertThat(bodyText()).doesNotContain("100%"); // one paper: an average would be that student's grade
         waitForText("E2E scoala " + stamp);
         assertThat(bodyText()).doesNotContain("Elev Scolar Anonim");
         // read-only: no button on the page beyond the menu and the way back

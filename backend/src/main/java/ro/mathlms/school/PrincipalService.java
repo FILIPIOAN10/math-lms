@@ -12,6 +12,8 @@ import ro.mathlms.school.SchoolDtos.TestStatDto;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.List;
 
 /**
@@ -20,21 +22,34 @@ import java.util.List;
  *
  * <p>The average is the share of points won on graded test papers (practice and EN simulations aside) of the class's
  * students, over the last 120 days; "active" = started any paper in the last 7 days.
+ *
+ * <p>An average needs {@link #MIN_STUDENTS} students: of a single paper it is that student's grade, with or without a name.
+ * A test with fewer has no average, and stays out of the class's too, which would otherwise give the hidden one away.
  */
 @Service
 @Transactional(readOnly = true)
 public class PrincipalService {
 
+    /** The page tells the principal this number too (frontend/src/lib/school.ts). */
+    static final int MIN_STUDENTS = 5;
+
     private static final String CLASS_STATS = """
             select c.id, c.name,
                    (select count(*) from enrollments e where e.school_class_id = c.id) as students,
-                   (select cast(round(100.0 * sum(r.awarded_points) / nullif(sum(i.points), 0), 1) as float8)
-                      from quiz_attempts a
-                      join item_responses r on r.attempt_id = a.id
-                      join quiz_items i on i.id = r.item_id
+                   (select cast(round(100.0 * sum(t.awarded) / nullif(sum(t.points), 0), 1) as float8)
+                      from (select sum(r.awarded_points) as awarded, sum(i.points) as points
+                              from quiz_attempts a
+                              join item_responses r on r.attempt_id = a.id
+                              join quiz_items i on i.id = r.item_id
+                             where a.student_id in (select e.student_id from enrollments e where e.school_class_id = c.id)
+                               and a.status = 'GRADED' and a.mode = 'TEST' and not a.simulation
+                               and a.submitted_at > now() - interval '120 days'
+                             group by a.quiz_id
+                            having count(distinct a.student_id) >= :min) t) as average,
+                   exists (select 1 from quiz_attempts a
                      where a.student_id in (select e.student_id from enrollments e where e.school_class_id = c.id)
                        and a.status = 'GRADED' and a.mode = 'TEST' and not a.simulation
-                       and a.submitted_at > now() - interval '120 days') as average,
+                       and a.submitted_at > now() - interval '120 days') as graded,
                    (select count(distinct a.student_id) from quiz_attempts a
                      where a.student_id in (select e.student_id from enrollments e where e.school_class_id = c.id)
                        and a.started_at > now() - interval '7 days') as active7,
@@ -58,28 +73,22 @@ public class PrincipalService {
     public List<PrincipalClassDto> classes(String email) {
         Long school = schoolOf(email);
         return jdbc.query(CLASS_STATS + " where c.school_id = :school and c.archived_at is null order by c.name",
-                new MapSqlParameterSource("school", school),
-                (rs, n) -> {
-                    long id = rs.getLong("id");
-                    return new PrincipalClassDto(id, rs.getString("name"), rs.getLong("students"), teachers(id),
-                            (Double) rs.getObject("average", Double.class), rs.getLong("active7"),
-                            rs.getLong("papers30"), rs.getLong("simulations"));
-                });
+                new MapSqlParameterSource("school", school).addValue("min", MIN_STUDENTS),
+                (rs, n) -> classRow(rs, teachers(rs.getLong("id"))));
     }
 
     public PrincipalClassDetailDto classDetail(String email, Long classId) {
         Long school = schoolOf(email);
         PrincipalClassDto row = jdbc.query(CLASS_STATS + " where c.school_id = :school and c.archived_at is null"
                         + " and c.id = :id",
-                        new MapSqlParameterSource("school", school).addValue("id", classId),
-                        (rs, n) -> new PrincipalClassDto(rs.getLong("id"), rs.getString("name"), rs.getLong("students"),
-                                List.of(), (Double) rs.getObject("average", Double.class), rs.getLong("active7"),
-                                rs.getLong("papers30"), rs.getLong("simulations")))
+                        new MapSqlParameterSource("school", school).addValue("id", classId).addValue("min", MIN_STUDENTS),
+                        (rs, n) -> classRow(rs, teachers(classId)))
                 .stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Clasa nu există."));
         List<TestStatDto> tests = jdbc.query("""
                 select q.id, q.title,
                        count(distinct a.id) filter (where a.status = 'GRADED') as papers,
+                       count(distinct a.student_id) filter (where a.status = 'GRADED') as students,
                        cast(round(100.0 * sum(r.awarded_points) filter (where a.status = 'GRADED')
                              / nullif(sum(i.points) filter (where a.status = 'GRADED'), 0), 1) as float8) as average
                   from quizzes q
@@ -93,10 +102,20 @@ public class PrincipalService {
                  group by q.id, q.title
                  order by q.id desc
                 """, new MapSqlParameterSource("id", classId),
-                (rs, n) -> new TestStatDto(rs.getLong("id"), rs.getString("title"), rs.getLong("papers"),
-                        (Double) rs.getObject("average", Double.class)));
-        return new PrincipalClassDetailDto(row.id(), row.name(), row.students(), teachers(classId), row.average(),
-                row.activeLast7Days(), row.simulations(), tests);
+                (rs, n) -> {
+                    boolean tooFew = rs.getLong("students") < MIN_STUDENTS;
+                    return new TestStatDto(rs.getLong("id"), rs.getString("title"), rs.getLong("papers"),
+                            tooFew ? null : rs.getObject("average", Double.class), tooFew && rs.getLong("papers") > 0);
+                });
+        return new PrincipalClassDetailDto(row.id(), row.name(), row.students(), row.teachers(), row.average(),
+                row.averageHidden(), row.activeLast7Days(), row.simulations(), tests);
+    }
+
+    private static PrincipalClassDto classRow(ResultSet rs, List<String> teachers) throws SQLException {
+        Double average = rs.getObject("average", Double.class);
+        return new PrincipalClassDto(rs.getLong("id"), rs.getString("name"), rs.getLong("students"), teachers, average,
+                average == null && rs.getBoolean("graded"), rs.getLong("active7"), rs.getLong("papers30"),
+                rs.getLong("simulations"));
     }
 
     private List<String> teachers(long classId) {

@@ -329,6 +329,18 @@ describe('AccountPage', () => {
     })
   })
 
+  it('offers two-step sign-in to a principal, not to a student', async () => {
+    api.getAccount.mockResolvedValue(account({ role: 'PRINCIPAL', fullName: 'Dana Director' }))
+    const page = renderPage()
+    expect(await screen.findByRole('heading', { name: 'Autentificare în doi pași' })).toBeInTheDocument()
+    page.unmount()
+
+    api.getAccount.mockResolvedValue(account())
+    renderPage()
+    await section('Șterge contul')
+    expect(screen.queryByRole('heading', { name: 'Autentificare în doi pași' })).toBeNull()
+  })
+
   describe('deleting the account', () => {
     it('asks for the password, confirms, and says to check the email', async () => {
       api.requestAccountErasure.mockResolvedValue(undefined)

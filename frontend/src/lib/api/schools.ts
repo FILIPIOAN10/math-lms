@@ -14,6 +14,8 @@ export interface PrincipalClass {
   students: number
   teachers: string[]
   average: number | null
+  /** graded papers from too few students to show an average (it would be somebody's grade) */
+  averageHidden: boolean
   activeLast7Days: number
   papersLast30Days: number
   simulations: number
@@ -24,9 +26,10 @@ export interface PrincipalClassDetail {
   students: number
   teachers: string[]
   average: number | null
+  averageHidden: boolean
   activeLast7Days: number
   simulations: number
-  tests: { quizId: number; title: string; papers: number; average: number | null }[]
+  tests: { quizId: number; title: string; papers: number; average: number | null; averageHidden: boolean }[]
 }
 
 export async function listSchools(): Promise<School[]> {

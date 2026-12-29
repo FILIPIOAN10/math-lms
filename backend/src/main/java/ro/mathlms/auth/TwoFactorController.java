@@ -14,9 +14,9 @@ import ro.mathlms.audit.SecurityAuditLog;
 
 import java.util.List;
 
-/** F8 on "Contul meu": a staff member sets up, checks or turns off two-step sign-in for their own account. */
+/** F8 on "Contul meu": a staff member or a principal sets up, checks or turns off two-step sign-in for their own account. */
 @RestController
-@PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
+@PreAuthorize("hasAnyRole('ADMIN','TEACHER','PRINCIPAL')")
 public class TwoFactorController {
 
     public record CodeRequest(@NotBlank String code) {

@@ -8,6 +8,9 @@ export function formatPercent(value: number | null | undefined): string {
   return `${value.toLocaleString('ro-RO', { maximumFractionDigits: 1 })}%`
 }
 
+/** Why a principal finds "prea puține lucrări" in place of an average; the number is PrincipalService.MIN_STUDENTS. */
+export const AVERAGE_NOTE = 'Un test intră în medii de la 5 elevi cu lucrări notate, ca să nu se vadă nota unuia singur.'
+
 export const PERMISSION_LABELS: Record<ClassPermission, string> = {
   FULL: 'drepturi complete',
   GRADE: 'doar corectare',
