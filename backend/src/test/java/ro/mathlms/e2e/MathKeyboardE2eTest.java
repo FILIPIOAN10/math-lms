@@ -101,6 +101,16 @@ class MathKeyboardE2eTest extends E2eBase {
         script("arguments[0].scrollIntoView({block: 'center'})", box);
         tap(box);
         wait.until(d -> (Boolean) script("return window.mathVirtualKeyboard.visible"));
+        // "visible" comes first, then the keys slide up for about 200 ms: a tap at once, faster than any finger, misses.
+        // Two looks half a second apart (the wait's own pause) must find them in the same place.
+        Object[] last = {null};
+        wait.until(d -> {
+            Object top = script("return document.querySelector('.MLK__layer.is-visible .MLK__rows > * > *')"
+                    + "?.getBoundingClientRect().top ?? null");
+            boolean still = top != null && top.equals(last[0]);
+            last[0] = top;
+            return still;
+        });
         return box;
     }
 
