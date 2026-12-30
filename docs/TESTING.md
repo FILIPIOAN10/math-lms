@@ -13,6 +13,19 @@ Cum rulezi și testezi math-lms. Ghidul e împărțit pe zone, în `docs/testing
 
 Tutorul (Python): `cd tutor && uv run pytest` (un singur fișier: `uv run pytest tests/<fișier>.py`).
 
+**Totul dintr-o comandă (Windows):** `.\test.ps1` din `math-lms/` pornește Docker, o bază de date de test, serverul și pagina web, rulează
+toate testele și oprește ce a pornit. Datele de dev nu sunt atinse, AI-ul și emailurile sunt false.
+
+| Comandă | Ce face |
+|---|---|
+| `.\test.ps1` | backend, frontend, tutor, apoi testele din browser |
+| `.\test.ps1 -Fast` | fără testele din browser |
+| `.\test.ps1 -Browser` | doar testele din browser |
+| `.\test.ps1 LoginE2eTest,QuizFlowE2eTest` | doar aceste teste din browser |
+| `.\test.ps1 -Manual` | pornește aplicația ca s-o încerci tu, până apeși Enter |
+
+Ce scriu testele: `backend/target/test-logs/`. Pozele paginilor la care a picat un test: `backend/target/surefire-reports/screenshots/`.
+
 ## Capitolele testării manuale (`testing/manual.md`)
 
 - 1. Login email/parolă (`/login`, tab „Email și parolă")

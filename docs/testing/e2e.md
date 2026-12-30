@@ -1,6 +1,8 @@
 # Teste E2E (Selenium)
 
-Cer stack-ul pornit și datele de test din `setup.md`.
+Cel mai simplu: `.\test.ps1 -Browser` din `math-lms/` ([TESTING.md](../TESTING.md)) pornește singur tot ce urmează, pe o bază separată.
+
+Rulate de mână, cer stack-ul pornit și datele de test din `setup.md`.
 
 ### Teste E2E (Selenium, Chrome) — `@Tag("e2e")`
 
