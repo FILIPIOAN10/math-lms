@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
 import org.openqa.selenium.PrintsPage;
+import org.openqa.selenium.chromium.ChromiumDriver;
 import org.openqa.selenium.print.PrintOptions;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 
@@ -16,11 +17,13 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 /**
  * What a student takes out of the app: the mistake notebook and the formula sheet on paper (the PDF Chrome really
@@ -62,6 +65,50 @@ class PrintAndCalendarLinkE2eTest extends E2eBase {
         waitForText("Aria cercului");
         assertThat(printed()).contains("Fișa de formule", "Aria cercului", "cu raza, nu diametrul")
                 .doesNotContain("Repetă", "Acasă");
+    }
+
+    @Test
+    void theParentsMeetingReportsPrintOnePagePerStudent() throws IOException {
+        long stamp = System.nanoTime();
+        ApiSeeder admin = signedIn(ADMIN, PASSWORD);
+        long classId = admin.createClass("E2E invitatie " + stamp);
+        String first = "Elev Raport A " + stamp;
+        String second = "Elev Raport B " + stamp;
+        String firstEmail = freshEmail("raporta");
+        String secondEmail = freshEmail("raportb");
+        newClassmate(classId, first, firstEmail, STUDENT_PASSWORD);
+        newClassmate(classId, second, secondEmail, STUDENT_PASSWORD);
+        ApiSeeder student = signedIn(firstEmail, STUDENT_PASSWORD);
+        student.finishTour();
+        for (int i = 1; i <= 8; i++) { // a full semester of tests: still one page
+            long quizId = admin.createQuiz("E2E exersez " + stamp + " · " + i, classId, null, false, 1);
+            admin.addChoice(quizId, 0, "Cât face 2 + 2?", "4", "5", null);
+            admin.publish(quizId);
+            student.takeAndSubmit(quizId, "4");
+        }
+
+        login(ADMIN, PASSWORD);
+        ((ChromiumDriver) driver).executeCdpCommand("Page.addScriptToEvaluateOnNewDocument",
+                Map.of("source", "window.print = () => {};"));
+        LocalDate today = LocalDate.now();
+        open("/admin/classes/" + classId + "/rapoarte/tipar?from=" + today.minusDays(30) + "&to=" + today.plusDays(1));
+        wait.until(ExpectedConditions.numberOfElementsToBe(By.cssSelector("[data-testid='progress-report']"), 2));
+
+        // The page itself asks for A4; without that the PDF would be the American size
+        Map<String, Object> printed = ((ChromiumDriver) driver).executeCdpCommand("Page.printToPDF",
+                Map.of("preferCSSPageSize", true));
+        try (PDDocument pdf = Loader.loadPDF(Base64.getDecoder().decode((String) printed.get("data")))) {
+            assertThat(pdf.getNumberOfPages()).isEqualTo(2);
+            for (int page = 1; page <= 2; page++) {
+                assertThat(pdf.getPage(page - 1).getMediaBox().getWidth()).isCloseTo(595, within(2f));
+                assertThat(pdf.getPage(page - 1).getMediaBox().getHeight()).isCloseTo(842, within(2f));
+                PDFTextStripper text = new PDFTextStripper();
+                text.setStartPage(page);
+                text.setEndPage(page);
+                assertThat(text.getText(pdf).replaceAll("\\s+", " "))
+                        .contains(page == 1 ? first : second).doesNotContain(page == 1 ? second : first);
+            }
+        }
     }
 
     @Test

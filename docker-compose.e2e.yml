@@ -1,11 +1,18 @@
 # Only for the E2E workflow (.github/workflows/e2e.yml), on top of docker-compose.prod.yml: the fake inbox the email
 # tests read (Mailpit), on the stack's network, so the backend sends to SMTP_HOST=mailpit; the weekly digest's cron,
 # which its test needs every minute; and the database, on this machine only, for what no page can make (TestDatabase: a
-# paper from weeks ago, a lesson's drawings). Never on a real server.
+# paper from weeks ago, a lesson's drawings). "Continuă cu Google" goes to a make-believe Google that GoogleSignInE2eTest
+# runs on this machine (FakeGoogle, port 54330). Never on a real server.
 services:
   backend:
     environment:
       WEEKLY_DIGEST_CRON: ${WEEKLY_DIGEST_CRON:-0 0 8 * * MON}
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_AUTHORIZATIONURI: http://localhost:54330/authorize
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_TOKENURI: http://host.docker.internal:54330/token
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_JWKSETURI: http://host.docker.internal:54330/jwks
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_USERINFOURI: http://host.docker.internal:54330/userinfo
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
   postgres:
     ports:
       - "127.0.0.1:54329:5432"

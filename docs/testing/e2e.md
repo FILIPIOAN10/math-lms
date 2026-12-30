@@ -213,6 +213,24 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   - Rezultatul final: `FinalResultE2eTest`: `24,0` față de `24` → „✓ corect”, dar punctele sunt doar propuse.
   - „Ascultă enunțul”: `ReadAloudE2eTest`: ce text primește vocea (formulele în cuvinte), cu o voce prefăcută. Cum sună
     rămâne de ascultat de un om.
+- Partea C a ghidului de mână (telefon, Google, hârtie, server oprit), automatizată pe 2026-12-30, cât se poate fără
+  dispozitive reale:
+  - Google: `GoogleSignInE2eTest` (3 teste, **cere** `-De2e.google=true` și un backend pornit cu `docker-compose.e2e.yml`, care îl
+    trimite la un Google de probă făcut de test, `FakeGoogle`, port 54330): emailul cunoscut intră și contul arată „Email și
+    parolă, Google”; un necunoscut, cine apasă „Cancel” și un email neconfirmat de Google primesc motivul pe pagina de conectare;
+    cu 2FA pornit se cere și codul.
+  - Server oprit: `ServerDownE2eTest` (2 teste, tag `slow`, **cere** `-De2e.backendContainer=<containerul>`): oprește de-adevăratelea
+    backendul și îl repornește. Răspunsul dat între timp e „Încă netrimis” și pleacă singur; aplicația deschisă atunci spune „Nu ne
+    putem conecta la server”; „Reîncearcă” încarcă pagina. În CI rulează ultimul, singur. **Nu-l porni odată cu alte teste.**
+  - Poze: `PhotoCheckE2eTest`: o pagină scrisă, la mărimea unei camere: cea clară trece, cea mișcată și cea întunecată sunt semnalate,
+    „Refă poza” și „Las-o așa”.
+  - Tastatura de formule: `MathKeyboardE2eTest`: pe ecran de telefon, cu atingeri: o fracție și un radical scrise doar din taste.
+  - Rapoartele pentru ședință: `PrintAndCalendarLinkE2eTest`: câte o pagină A4 de elev, și cu 8 teste. Codul QR de pe foaie îl
+    citește `ClassroomE2eTest`.
+  - Aplicația instalată: `InstalledAppE2eTest` (2 teste, doar pe aplicația construită, nu cu `npm run dev`): Chrome o poate instala, fără
+    internet apare „Ești offline”, pe telefon nu rămân date, iar un mesaj push devine notificare.
+  - Rămân de mână: contul Google adevărat, camera și degetul pe un telefon real, imprimanta, calendarul abonat în Google sau Apple,
+    notificările prin serviciul Google/Apple (cer serverul public) și AI-ul real (costă).
 - Emailul cu nota: `ResultEmailE2eTest` (1 test, Mailpit și un backend cu `NOTIFY_RESULT_READY=true`). Abia după „Finalizează
   nota” elevul și părintele primesc „Rezultatul … este gata”, cu punctajul; linkul, deschis fără conectare, trece prin login și
   ajunge la lucrare.
@@ -228,7 +246,6 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
 - Fără E2E: „Dă-mi una asemănătoare”, care are nevoie de indexul făcut de serviciul tutor (nu e în stack-ul E2E). O
   acoperă `SimilarPracticeIntegrationTest`.
 - Un test picat lasă o poză a paginii în `backend/target/surefire-reports/screenshots/` (în CI, în `e2e-surefire-reports`).
-- Rămân de mână din capitolele 1–2: serverul oprit (1.5–1.6) și Google (2.20).
 
 - `QuizFlowE2eTest`: quiz creat prin REST (`ApiSeeder`) → elevul îl dă (grilă + poză) → profesorul
   corectează → elevul vede 13 / 15. Fiecare rulare creează un quiz nou „E2E flow <timp>" (nu se șterg;
