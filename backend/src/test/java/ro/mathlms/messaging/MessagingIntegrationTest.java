@@ -2,6 +2,8 @@ package ro.mathlms.messaging;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -279,6 +281,44 @@ class MessagingIntegrationTest {
                 .content("{\"messagesFromParents\":false,\"parentsOfficeHoursOnly\":false,\"officeHoursNote\":\"" + tooLong + "\"}"))
                 .andExpect(status().isBadRequest());
         assertThat(userRepository.findById(teacher.getId()).orElseThrow().isMessagesFromParents()).isTrue(); // unchanged
+    }
+
+    /** 7.5: a second teacher of the class (class_teachers) is a teacher like the first, whatever they may do in it. */
+    @ParameterizedTest
+    @ValueSource(strings = {"FULL", "GRADE"})
+    void theSecondTeacherOfTheClassIsOfferedInMesajNouAndCanBeWrittenTo(String permission) throws Exception {
+        User parent = anasParent();
+        assertThat(contactIds(ana)).containsExactly(teacher.getId());
+        assertThat(contactIds(parent)).containsExactly(teacher.getId());
+
+        jdbcTemplate.update("insert into class_teachers (school_class_id, teacher_id, permission) values (?, ?, ?)",
+                teachersClass.getId(), otherTeacher.getId(), permission);
+
+        assertThat(contactIds(ana)).containsExactlyInAnyOrder(teacher.getId(), otherTeacher.getId());
+        assertThat(contactIds(parent)).containsExactlyInAnyOrder(teacher.getId(), otherTeacher.getId());
+        assertThat(contactIds(otherTeacher)).contains(ana.getId(), parent.getId());
+
+        // What the list offers works: both write to the second teacher, who answers
+        for (User who : List.of(ana, parent)) {
+            String start = "{\"teacherId\":" + otherTeacher.getId() + ",\"studentId\":" + ana.getId() + "}";
+            long id = json(mockMvc.perform(post("/api/messages/conversations").with(as(who)).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(start))
+                    .andExpect(status().isCreated())).get("id").asLong();
+            send(id, who, "Bună ziua!").andExpect(status().isCreated());
+            send(id, otherTeacher, "Bună!").andExpect(status().isCreated());
+            mockMvc.perform(get("/api/messages/conversations/" + id).with(as(teacher))).andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
+    void aSecondTeacherWhoTakesNoParentMessagesIsOfferedOnlyToTheStudent() throws Exception {
+        User parent = anasParent();
+        jdbcTemplate.update("insert into class_teachers (school_class_id, teacher_id) values (?, ?)",
+                teachersClass.getId(), otherTeacher.getId());
+        setParentMessages(otherTeacher, false);
+
+        assertThat(contactIds(parent)).containsExactly(teacher.getId());
+        assertThat(contactIds(ana)).containsExactlyInAnyOrder(teacher.getId(), otherTeacher.getId());
     }
 
     /** A parent linked to Ana, the student of the teacher's class. */

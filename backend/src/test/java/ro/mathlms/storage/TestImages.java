@@ -31,8 +31,27 @@ public final class TestImages {
      * way a phone writes it: the sanitizer must apply the orientation and drop the whole block.
      */
     public static byte[] jpegWithExif(int width, int height, int orientation) {
-        byte[] plain = jpeg(width, height);
-        byte[] app1 = exifApp1(orientation);
+        return withExif(jpeg(width, height), orientation, ByteOrder.LITTLE_ENDIAN);
+    }
+
+    /**
+     * A JPEG of four grey quarters - top left {@code greys[0]}, then clockwise - stored with this orientation. The
+     * EXIF numbers are written in {@code order}: cameras use both (an iPhone writes BIG_ENDIAN, "MM").
+     */
+    public static byte[] jpegOfQuarters(int width, int height, int[] greys, int orientation, ByteOrder order) {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                boolean left = x < width / 2;
+                int grey = greys[y < height / 2 ? (left ? 0 : 1) : (left ? 3 : 2)];
+                image.setRGB(x, y, new Color(grey, grey, grey).getRGB());
+            }
+        }
+        return withExif(encode(image, "jpeg"), orientation, order);
+    }
+
+    private static byte[] withExif(byte[] plain, int orientation, ByteOrder order) {
+        byte[] app1 = exifApp1(orientation, order);
         ByteBuffer out = ByteBuffer.allocate(plain.length + app1.length);
         out.put(plain, 0, 2);            // SOI
         out.put(app1);                   // APP1 Exif right after SOI, like a camera
@@ -40,11 +59,12 @@ public final class TestImages {
         return out.array();
     }
 
-    private static byte[] exifApp1(int orientation) {
-        // TIFF (little endian): IFD0 with Orientation (0x0112) and a GPS IFD pointer (0x8825) -> GPS IFD with
+    private static byte[] exifApp1(int orientation, ByteOrder order) {
+        // TIFF: IFD0 with Orientation (0x0112) and a GPS IFD pointer (0x8825) -> GPS IFD with
         // GPSLatitudeRef (0x0001) = "N".
-        ByteBuffer tiff = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN);
-        tiff.put((byte) 'I').put((byte) 'I').putShort((short) 42).putInt(8);
+        ByteBuffer tiff = ByteBuffer.allocate(64).order(order);
+        byte mark = (byte) (order == ByteOrder.LITTLE_ENDIAN ? 'I' : 'M');
+        tiff.put(mark).put(mark).putShort((short) 42).putInt(8);
         tiff.putShort((short) 2);                                                    // IFD0: 2 entries
         tiff.putShort((short) 0x0112).putShort((short) 3).putInt(1).putShort((short) orientation).putShort((short) 0);
         tiff.putShort((short) 0x8825).putShort((short) 4).putInt(1).putInt(38);     // GPS IFD at offset 38

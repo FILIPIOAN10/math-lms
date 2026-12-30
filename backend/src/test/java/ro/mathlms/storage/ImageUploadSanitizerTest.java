@@ -1,13 +1,17 @@
 package ro.mathlms.storage;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -42,6 +46,58 @@ class ImageUploadSanitizerTest {
         BufferedImage image = decode(clean);
         assertThat(image.getWidth()).isEqualTo(40);  // rotated: width and height swapped
         assertThat(image.getHeight()).isEqualTo(80);
+    }
+
+    /**
+     * However the phone was held, the teacher sees the page upright. The stored corners are 1 2 3 4 (top left, then
+     * clockwise); each row says which of them must end up top left, top right, bottom right and bottom left. It comes
+     * from what EXIF says of the orientation: where the stored first row and first column belong.
+     */
+    @ParameterizedTest(name = "orientation {0}: first row {1}, first column {2}")
+    @CsvSource({
+            "1, top,    left,   1 2 3 4",
+            "2, top,    right,  2 1 4 3",
+            "3, bottom, right,  3 4 1 2",
+            "4, bottom, left,   4 3 2 1",
+            "5, left,   top,    1 4 3 2",
+            "6, right,  top,    4 1 2 3",
+            "7, right,  bottom, 3 2 1 4",
+            "8, left,   bottom, 2 3 4 1",
+    })
+    void everyWayOfHoldingThePhoneGivesAnUprightPhoto(int orientation, String row, String column, String corners)
+            throws Exception {
+        int[] greys = {20, 90, 160, 235};
+        for (ByteOrder order : List.of(ByteOrder.LITTLE_ENDIAN, ByteOrder.BIG_ENDIAN)) {
+            byte[] photo = TestImages.jpegOfQuarters(96, 64, greys, orientation, order);
+
+            BufferedImage image = decode(ImageUploadSanitizer.sanitize(upload("IMG_0001.jpg", "image/jpeg", photo), LIMIT));
+
+            boolean onItsSide = orientation >= 5;
+            assertThat(image.getWidth()).as("width, %s", order).isEqualTo(onItsSide ? 64 : 96);
+            assertThat(image.getHeight()).as("height, %s", order).isEqualTo(onItsSide ? 96 : 64);
+            int right = image.getWidth() * 3 / 4;
+            int bottom = image.getHeight() * 3 / 4;
+            String seen = String.join(" ", corner(image, right / 3, bottom / 3, greys), corner(image, right, bottom / 3, greys),
+                    corner(image, right, bottom, greys), corner(image, right / 3, bottom, greys));
+            assertThat(seen).as("corners, %s", order).isEqualTo(corners);
+        }
+    }
+
+    /** Which stored corner (1-4) this pixel comes from: the nearest grey, since a JPEG changes it a little. */
+    private static String corner(BufferedImage image, int x, int y, int[] greys) {
+        int grey = image.getRGB(x, y) & 0xff;
+        for (int i = 0; i < greys.length; i++) {
+            if (Math.abs(greys[i] - grey) < 20) return String.valueOf(i + 1);
+        }
+        return "grey " + grey;
+    }
+
+    @Test
+    void anOrientationThatDoesNotExistLeavesThePhotoAsItIs() throws Exception {
+        for (int orientation : new int[]{0, 9}) {
+            byte[] photo = TestImages.jpegWithExif(80, 40, orientation);
+            assertThat(decode(ImageUploadSanitizer.sanitize(upload("p.jpg", "image/jpeg", photo), LIMIT)).getWidth()).isEqualTo(80);
+        }
     }
 
     @Test

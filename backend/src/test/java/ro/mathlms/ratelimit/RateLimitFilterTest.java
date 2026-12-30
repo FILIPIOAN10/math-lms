@@ -77,6 +77,34 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void withRedisDownARouteThatNeedsTheCounterIsRefusedAndNeverReachesTheApp() throws Exception {
+        RateLimitRule strict = new RateLimitRule("login", "POST", "/api/auth/login", 5, Duration.ofMinutes(1),
+                RateLimitKeyType.IP, true);
+        when(service.checkLimit(any(), any())).thenThrow(new RateLimitUnavailableException("Redis is down", null));
+
+        new RateLimitFilter(service, List.of(strict), r -> null, new ClientIp(false), meters)
+                .doFilter(post("/api/auth/login"), response, chain);
+
+        verify(chain, never()).doFilter(any(), any());
+        assertThat(response.getStatus()).isEqualTo(503);
+        assertThat(response.getHeader("Retry-After")).isEqualTo("30");
+        assertThat(response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .contains("temporar indisponibilă").contains("Încearcă din nou");
+        assertThat(meters.counter("rate_limit_unavailable", "rule", "login").count()).isEqualTo(1.0);
+    }
+
+    @Test
+    void withRedisDownAnyOtherRouteStillWorks() throws Exception {
+        when(service.checkLimit(any(), any())).thenThrow(new RateLimitUnavailableException("Redis is down", null));
+
+        filter(false, r -> "ana@scoala.ro").doFilter(post("/api/quiz/attempts/5/responses/9/photo"), response, chain);
+
+        verify(chain).doFilter(any(), any());
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getHeader("X-RateLimit-Remaining")).isNull(); // nothing was counted
+    }
+
+    @Test
     void theWaitReadsInTheLargestUnitThatFits() {
         assertThat(RateLimitFilter.waitText(1)).isEqualTo("1 secundă");
         assertThat(RateLimitFilter.waitText(42)).isEqualTo("42 de secunde");

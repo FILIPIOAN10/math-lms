@@ -48,6 +48,22 @@ class RateLimitConfigTest {
         assertThat(rule.keyType()).isEqualTo(RateLimitKeyType.USER);
     }
 
+    /** With Redis down nobody may guess passwords or codes uncounted, but a student's photo must still go through. */
+    @Test
+    void withRedisDownSignInIsRefusedAndAStudentsPhotoIsNot() {
+        for (String path : List.of("/api/auth/login", "/api/auth/2fa/verify", "/api/auth/forgot-password",
+                "/api/auth/reset-password", "/api/auth/register", "/api/auth/refresh", "/api/me/2fa/disable")) {
+            assertThat(rule(path).failClosed()).as(path).isTrue();
+        }
+        assertThat(rule("/api/quiz/attempts/5/responses/9/photo").failClosed()).isFalse();
+    }
+
+    private RateLimitRule rule(String path) {
+        return rules.stream()
+                .filter(r -> r.method().equals("POST") && new AntPathMatcher().match(r.pathPattern(), path))
+                .findFirst().orElseThrow(() -> new AssertionError("no rule for " + path));
+    }
+
     @Test
     void noRulesWhenSwitchedOff() {
         assertThat(new RateLimitConfig().rateLimitRules(false)).isEmpty();
