@@ -66,9 +66,8 @@ class MathKeyboardE2eTest extends E2eBase {
                 .as("nothing wider than the phone").isTrue();
         waitForText("1 / 2");
 
-        // Done with it: a tap beside the box puts the keyboard away
-        tap(driver.findElement(By.xpath("//*[contains(text(), 'Cât face 1/4')]")));
-        wait.until(d -> !(Boolean) script("return window.mathVirtualKeyboard.visible"));
+        // Straight to the next question, with the keyboard still up: leaving the first box sends its answer, and that
+        // must not move the page under the finger (the tap was lost)
         WebElement second = openFormulaBox(1);
         press("root");
         press("9");

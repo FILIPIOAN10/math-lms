@@ -116,6 +116,12 @@ describe('QuestionCard', () => {
     expect(screen.queryByTestId('item-hints')).toBeNull()
   })
 
+  it('keeps the line of "Se salvează…" when there is nothing to say, so saving moves nothing below it', () => {
+    renderCard()
+    expect(screen.getByTestId('item-sync')).toBeEmptyDOMElement()
+    expect(screen.getByTestId('item-sync')).toHaveClass('min-h-4')
+  })
+
   it('says when an answer waits for the connection, and shows an error', () => {
     renderCard({ syncStatus: 'queued', error: 'Nu s-a salvat.' })
     expect(screen.getByTestId('item-queued')).toBeInTheDocument()

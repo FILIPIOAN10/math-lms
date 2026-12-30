@@ -260,15 +260,20 @@ export function QuestionCard({
   )
 }
 
-/** Where a grilă answer is: on its way, or waiting for the connection. Nothing when the server has it. */
+/**
+ * Where a grilă answer is: on its way, or waiting for the connection. Empty when the server has it, but its line stays:
+ * leaving a box saves the answer in the middle of a tap, and a line appearing then moved the next question away from
+ * under the finger (the tap on its "fx" was lost).
+ */
 function SyncLine({ status }: { status: 'saving' | 'queued' | undefined }) {
-  if (status === 'saving') return <p className="text-xs text-muted-foreground">Se salvează…</p>
-  if (status === 'queued') {
-    return (
-      <p className="text-xs font-medium text-warning-foreground" data-testid="item-queued">
-        ⏳ Încă netrimis — se trimite singur când revine internetul.
-      </p>
-    )
-  }
-  return null
+  return (
+    <div className="min-h-4 text-xs" data-testid="item-sync">
+      {status === 'saving' && <p className="text-muted-foreground">Se salvează…</p>}
+      {status === 'queued' && (
+        <p className="font-medium text-warning-foreground" data-testid="item-queued">
+          ⏳ Încă netrimis — se trimite singur când revine internetul.
+        </p>
+      )}
+    </div>
+  )
 }

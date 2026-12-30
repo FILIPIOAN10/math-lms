@@ -39,7 +39,7 @@ class ServerDownE2eTest extends E2eBase {
         Assumptions.assumeFalse(BACKEND.isBlank(), "Fără -De2e.backendContainer (docs/testing/e2e.md)");
     }
 
-    /** With nobody behind it, nginx takes about 4 s to say so, and a page asks twice before it gives up. */
+    /** With nobody behind it, nginx takes up to 5 s to say so, and a page asks twice before it gives up. */
     @BeforeEach
     void beMorePatient() {
         wait = new WebDriverWait(driver, Duration.ofSeconds(45));
@@ -121,13 +121,9 @@ class ServerDownE2eTest extends E2eBase {
         assertThat(driver.findElements(By.cssSelector("[data-testid='error-state']"))).isEmpty();
     }
 
-    /**
-     * Stops it and lets nginx forget its address (kept for 10 s, "resolver … valid=10s" in nginx.conf). Until then a
-     * request waits out nginx's 60 s for a container that is gone; after that it is refused in about 4 s, as tested here.
-     */
+    /** Used right away: nginx still has the address of the container that is gone, and must give up on it quickly. */
     private static void stopBackend() {
         docker("stop", BACKEND);
-        LockSupport.parkNanos(TimeUnit.SECONDS.toNanos(12));
     }
 
     private static void startBackend() {
