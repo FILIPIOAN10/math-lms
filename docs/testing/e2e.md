@@ -28,9 +28,9 @@ $env:SMTP_HOST='localhost'; $env:SMTP_PORT='1025'; $env:SMTP_USER='e2e@mathlms.t
 `PageCrawlE2eTest` cere și `$env:PRIVACY_OPERATOR='Test E2E'; $env:PRIVACY_CONTACT='e2e@mathlms.test'`: fără ele, formularul de
 acord avertizează că nu e completat numele celui care răspunde de date, iar testul vede avertismentul ca pe o eroare.
 
-**Testele cu baza de date.** O lucrare predată acum o lună și desenele unei lecții nu se pot face din aplicație, așa că trei
-teste (`EarlierQuestionsE2eTest`, `LessonDrawingsE2eTest` și „Am ghicit” din `DailyReviewE2eTest`) le scriu direct în bază
-(`TestDatabase`). Fără `-De2e.dbUrl` sunt sărite. Pe GitHub rulează mereu; `docker-compose.e2e.yml` deschide baza pe
+**Testele cu baza de date.** O lucrare predată acum o lună și desenele unei lecții nu se pot face din aplicație, iar
+întrebările asemănătoare le calculează tutorul noaptea, așa că patru teste (`EarlierQuestionsE2eTest`, `LessonDrawingsE2eTest`,
+`SimilarPracticeE2eTest` și „Am ghicit” din `DailyReviewE2eTest`) le scriu direct în bază (`TestDatabase`). Fără `-De2e.dbUrl` sunt sărite. Pe GitHub rulează mereu; `docker-compose.e2e.yml` deschide baza pe
 `localhost:54329`, doar pe calculatorul respectiv. Local, cu parola bazei de test în `E2E_DB_PASSWORD`:
 
 ```bash
@@ -215,6 +215,14 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   - Rezultatul final: `FinalResultE2eTest`: `24,0` față de `24` → „✓ corect”, dar punctele sunt doar propuse.
   - „Ascultă enunțul”: `ReadAloudE2eTest`: ce text primește vocea (formulele în cuvinte), cu o voce prefăcută. Cum sună
     rămâne de ascultat de un om.
+- „Redeschide lucrarea”: `ReopenGradeE2eTest`: nota dată din greșeală dispare la elev după redeschidere, lucrarea revine la „De
+  corectat” cu punctele ei, iar după noua finalizare elevul vede nota nouă.
+- „Dă-mi una asemănătoare”: `SimilarPracticeE2eTest` (cere `-De2e.dbUrl`): o grilă verificată pe loc, apoi un exemplu rezolvat cu
+  linkul lecției; o întrebare dintr-un test încă nedat nu apare, oricât de apropiată ar fi.
+- „Nu înțeleg…”: `StudentTutorE2eTest` (4 teste, **cere** `-De2e.tutor=true` și un backend cu `TUTOR_ENABLED=true`,
+  `TUTOR_STUDENT_ENABLED=true` și `TUTOR_BASE_URL` spre portul 54331; `test.ps1` și `docker-compose.e2e.yml` le pun singure). Răspunsul vine
+  de la un tutor de probă făcut de test, `FakeTutor`, deci fără AI și fără cost: linkul lecției, întrebarea fără răspuns ajunsă la
+  profesor fără nume, caseta închisă cât ai un test deschis, tutorul oprit, fără casetă dacă nu există acordul pentru AI.
 - Partea C a ghidului de mână (telefon, Google, hârtie, server oprit), automatizată pe 2026-12-30, cât se poate fără
   dispozitive reale:
   - Google: `GoogleSignInE2eTest` (3 teste, **cere** `-De2e.google=true` și un backend pornit cu `docker-compose.e2e.yml`, care îl

@@ -141,6 +141,46 @@ class AiGradingIntegrationTest {
     }
 
     @Test
+    void aProposalCutShortByARestartFailsWithAReasonAndCanBeAskedAgain() throws Exception {
+        long stuck = handIn();
+        startedAgo(stuck, AiGradingService.STUCK_AFTER.minusMinutes(1));
+        assertThat(service.recoverStuck()).as("a slow one is left alone").isZero();
+        assertThat(proposal(stuck).get("status").asString()).isEqualTo("RUNNING");
+
+        startedAgo(stuck, AiGradingService.STUCK_AFTER.plusMinutes(1));
+        assertThat(service.recoverStuck()).isEqualTo(1);
+
+        JsonNode failed = proposal(stuck);
+        assertThat(failed.get("status").asString()).isEqualTo("FAILED");
+        assertThat(failed.get("error").asString()).isEqualTo(AiGradingService.INTERRUPTED);
+        assertThat(failed.get("points").isNull()).isTrue();
+
+        mockMvc.perform(post("/api/admin/quiz/attempts/" + stuck + "/responses/" + withBarem.getId() + "/ai-proposal")
+                .with(asTeacher()).with(csrf())).andExpect(status().isOk());
+        assertThat(service.processNext()).isTrue();
+        JsonNode done = proposal(stuck);
+        assertThat(done.get("status").asString()).isEqualTo("DONE");
+        assertThat(done.get("points").asInt()).isEqualTo(4);
+        assertThat(done.get("error").isNull()).isTrue();
+    }
+
+    private JsonNode proposal(long attemptId) throws Exception {
+        return json(mockMvc.perform(get("/api/admin/quiz/attempts/" + attemptId + "/ai-proposals").with(asTeacher()))
+                .andExpect(status().isOk())).get(0);
+    }
+
+    /** The proposal as the app leaves it when it stops in the middle: taken by a worker {@code ago}, never finished. */
+    private void startedAgo(long attemptId, java.time.Duration ago) {
+        AiGradeProposal p = proposalRepository.findByAttemptIdOrderByItemId(attemptId).getFirst();
+        if (p.getStatus() == AiProposalStatus.QUEUED) {
+            p.start(java.time.Instant.now().minus(ago));
+        } else {
+            org.springframework.test.util.ReflectionTestUtils.setField(p, "startedAt", java.time.Instant.now().minus(ago));
+        }
+        proposalRepository.save(p);
+    }
+
+    @Test
     void theTeacherCanAskAgainButNotWhereThereIsNoBarem() throws Exception {
         long attemptId = handIn();
         service.processNext();

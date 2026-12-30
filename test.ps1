@@ -162,7 +162,13 @@ function Start-App {
         AI_PROVIDER                   = 'fake'
         AI_GRADING_ENABLED            = 'true'
         AI_GRADING_PROVIDER           = 'fake'
-        TUTOR_ENABLED                 = 'false'
+        # A tutor with no AI, which StudentTutorE2eTest runs on this port (FakeTutor); down the rest of the time.
+        TUTOR_ENABLED                 = 'true'
+        TUTOR_STUDENT_ENABLED         = 'true'
+        TUTOR_STUDENT_DAILY_LIMIT     = '20'
+        TUTOR_BASE_URL                = 'http://localhost:54331'
+        TUTOR_SERVICE_TOKEN           = 'e2e'
+        TUTOR_DB_PASSWORD             = ''
         NOTIFY_RESULT_READY           = 'true'
         RATE_LIMIT_ENABLED            = 'false'
         TWO_FACTOR_REQUIRED_FOR_ADMIN = 'false'
@@ -212,7 +218,7 @@ function Invoke-BrowserTests($names) {
     $started = Get-Date
     $log = Join-Path $Logs 'browser.log'
     $command = ".\mvnw.cmd test -Dgroups=e2e -DexcludedGroups= `"-Dtest=$what`" -Djacoco.skip=true -De2e.aiImport=true " +
-        "-De2e.aiGrading=true -De2e.dbUrl=jdbc:postgresql://localhost:5433/$Database"
+        "-De2e.aiGrading=true -De2e.tutor=true -De2e.dbUrl=jdbc:postgresql://localhost:5433/$Database"
     $env:E2E_DB_PASSWORD = 'mathlms_dev_password'
     Push-Location $Backend
     try {

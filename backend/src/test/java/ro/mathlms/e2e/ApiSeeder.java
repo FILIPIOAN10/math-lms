@@ -136,7 +136,12 @@ final class ApiSeeder {
 
     /** Admin: a parent's agreement held on paper for this student's account, the AI functions included. */
     void agreeOnPaper(String studentEmail) {
-        send("POST", "/api/admin/consents/paper", Map.of("studentIds", List.of(userId("STUDENT", studentEmail)), "ai", true));
+        agreeOnPaper(studentEmail, true);
+    }
+
+    /** The same, with or without the separate agreement for the AI functions. */
+    void agreeOnPaper(String studentEmail, boolean ai) {
+        send("POST", "/api/admin/consents/paper", Map.of("studentIds", List.of(userId("STUDENT", studentEmail)), "ai", ai));
     }
 
     /** Admin: confirms the answer that waits on this student's account ("Am 16 ani", or a parent's from the email). */

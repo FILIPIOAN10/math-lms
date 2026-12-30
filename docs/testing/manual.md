@@ -1012,7 +1012,7 @@ Textul scris de elev pleacă la furnizorul modelului (Gemini).
 **Teste automate:** `StudentTutorIntegrationTest` (Testcontainers: linkuri, lista profesorului, test deschis → 409,
 limita → 429, eroare tutor → nu se consumă, GDPR), `StudentTutorServiceTest` (oprit implicit), `TutorClientTest`
 (`/explain`), `tutor/tests/test_explain.py` + `test_api.py` (pytest: doar din pasaje, refuz, continuări, regulile din
-prompt), `StudentTutorBox.test.tsx` și `TutorQuestionsSection.test.tsx` (Vitest).
+prompt), `StudentTutorBox.test.tsx` și `TutorQuestionsSection.test.tsx` (Vitest), `StudentTutorE2eTest` (în browser, cu un tutor de probă).
 
 ### 58. „De ce am greșit?” pe pagina de rezultat (V70) — ca elev, apoi ca profesor, apoi din nou ca elev
 Sub o grilă greșită, elevul apasă **De ce am greșit?** dacă profesorul n-a scris încă explicația variantei alese. Cererea

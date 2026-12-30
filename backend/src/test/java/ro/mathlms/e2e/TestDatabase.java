@@ -45,6 +45,18 @@ final class TestDatabase {
         run("INSERT INTO en_photo_lessons (photo_id, markdown) VALUES (?, ?) RETURNING photo_id", photoId, markdown);
     }
 
+    /** What the tutor writes at night for „Dă-mi una asemănătoare”: where a question stands among the others. */
+    static void indexQuestion(long itemId, String vector) {
+        run("INSERT INTO similar_index (item_id, content_hash, embedded_with, embedding) VALUES (?, ?, 'e2e', ?::vector) "
+                + "RETURNING id", itemId, "e".repeat(64), vector);
+    }
+
+    /** The same for a worked example of a lesson. */
+    static void indexExample(long exampleId, String vector) {
+        run("INSERT INTO similar_index (example_id, content_hash, embedded_with, embedding) VALUES (?, ?, 'e2e', ?::vector) "
+                + "RETURNING id", exampleId, "e".repeat(64), vector);
+    }
+
     /** Runs a statement that returns one id. */
     private static long run(String sql, Object... values) {
         try (Connection connection = DriverManager.getConnection(URL, "mathlms", System.getenv("E2E_DB_PASSWORD"));

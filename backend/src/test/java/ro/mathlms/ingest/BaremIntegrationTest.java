@@ -150,6 +150,47 @@ class BaremIntegrationTest {
     }
 
     @Test
+    void aReadingCutShortByARestartFailsWithAReasonAndThePhotosCanBeSentAgain() throws Exception {
+        long stuckId = sendBarem(teacher, 1);
+        long stillReadingId = sendBarem(teacher, 1);
+        List<Path> photos = photosOf(stuckId);
+        startedAgo(stuckId, AiImportService.STUCK_AFTER.plusMinutes(1));
+        startedAgo(stillReadingId, AiImportService.STUCK_AFTER.minusMinutes(1));
+
+        assertThat(service.recoverStuck()).isEqualTo(1);
+
+        JsonNode failed = reading(teacher, stuckId);
+        assertThat(failed.get("status").asString()).isEqualTo("FAILED");
+        assertThat(failed.get("error").asString()).isEqualTo(AiImportService.INTERRUPTED);
+        assertThat(photos).noneMatch(Files::exists);
+        assertThat(reading(teacher, stillReadingId).get("status").asString()).as("a slow one is left alone").isEqualTo("RUNNING");
+        assertThat(photosOf(stillReadingId)).allMatch(Files::exists);
+        assertThat(service.recoverStuck()).as("nothing left to recover").isZero();
+
+        long again = sendBarem(teacher, 1);
+        assertThat(service.processNext()).isTrue();
+        assertThat(reading(teacher, again).get("status").asString()).isEqualTo("DONE");
+        startedAgo(stillReadingId, AiImportService.STUCK_AFTER.plusMinutes(1)); // leave nothing running behind
+        service.recoverStuck();
+    }
+
+    private List<Path> photosOf(long id) {
+        return objectMapper.readTree(readRepository.findById(id).orElseThrow().getPageKeys()).valueStream()
+                .map(p -> Path.of(importProperties.pagesDir(), p.get("key").asString())).toList();
+    }
+
+    /** The reading as the app leaves it when it stops in the middle: taken by a worker {@code ago}, never finished. */
+    private void startedAgo(long id, java.time.Duration ago) {
+        BaremRead read = readRepository.findById(id).orElseThrow();
+        if (read.getStatus() == AiImportStatus.QUEUED) {
+            read.start(java.time.Instant.now().minus(ago));
+        } else {
+            org.springframework.test.util.ReflectionTestUtils.setField(read, "startedAt", java.time.Instant.now().minus(ago));
+        }
+        readRepository.save(read);
+    }
+
+    @Test
     void theTeacherAppliesWhatTheyKept() throws Exception {
         long optionB = optionRepository.findByItemIdOrderByPosition(grila.getId()).get(1).getId();
         var parts = partRepository.findByItemIdOrderByPosition(problem.getId());

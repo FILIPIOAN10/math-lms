@@ -23,6 +23,25 @@ class GradingPage extends Page {
                         + "//*[@data-testid='attempt-open']"))).click();
     }
 
+    /** Opens a paper already graded, from the list "Notate". */
+    void openGradedAttempt(String studentName, String quizTitle) {
+        driver.get(E2eBase.BASE_URL + "/admin/grading");
+        new org.openqa.selenium.support.ui.Select(wait.until(ExpectedConditions.elementToBeClickable(
+                By.cssSelector("select[aria-label='Ce lucrări arăți']")))).selectByVisibleText("Notate");
+        wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//*[@data-testid='attempt-row']"
+                        + "[contains(normalize-space(.), '" + studentName + "') and contains(normalize-space(.), '" + quizTitle + "')]"
+                        + "//*[@data-testid='attempt-open'][normalize-space()='Vezi']"))).click();
+    }
+
+    /** "Redeschide lucrarea" on a graded paper, and yes: the grade can be given again. */
+    void reopenPaper() {
+        wait.until(ExpectedConditions.elementToBeClickable(testId("grade-reopen"))).click();
+        waitForBodyText("Nota dispare pentru elev până o finalizezi din nou");
+        acceptConfirm();
+        wait.until(ExpectedConditions.elementToBeClickable(testId("grade-finalize")));
+    }
+
     /**
      * Gives the points for the (single) open item: a tap on its points button (questions up to 10 p), or the number box
      * left with Tab (above 10 p). Either saves by itself; "Salvat ✓" says the server has it.

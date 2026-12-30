@@ -2,11 +2,13 @@
 # tests read (Mailpit), on the stack's network, so the backend sends to SMTP_HOST=mailpit; the weekly digest's cron,
 # which its test needs every minute; and the database, on this machine only, for what no page can make (TestDatabase: a
 # paper from weeks ago, a lesson's drawings). "Continuă cu Google" goes to a make-believe Google that GoogleSignInE2eTest
-# runs on this machine (FakeGoogle, port 54330). Never on a real server.
+# runs on this machine (FakeGoogle, port 54330), and the student's AI box to a make-believe tutor (FakeTutor, port 54331).
+# Never on a real server.
 services:
   backend:
     environment:
       WEEKLY_DIGEST_CRON: ${WEEKLY_DIGEST_CRON:-0 0 8 * * MON}
+      TUTOR_BASE_URL: http://host.docker.internal:54331
       SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_AUTHORIZATIONURI: http://localhost:54330/authorize
       SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_TOKENURI: http://host.docker.internal:54330/token
       SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_JWKSETURI: http://host.docker.internal:54330/jwks
