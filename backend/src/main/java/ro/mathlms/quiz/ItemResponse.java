@@ -333,6 +333,23 @@ public class ItemResponse {
         this.teacherComment = TeacherComment.normalize(comment);
     }
 
+    /**
+     * The points as the student and their parent may see them: the teacher's only once the paper has its final grade.
+     * Before that - the first grading, or a paper reopened - they may still change. Automatic points always show.
+     */
+    public Integer pointsForStudent() {
+        return teacherStillGrading() ? null : awardedPoints;
+    }
+
+    /** The same for the points per requirement; none while the teacher may still change them. */
+    Map<Long, Integer> partPointsForStudent() {
+        return teacherStillGrading() ? Map.of() : partPoints;
+    }
+
+    private boolean teacherStillGrading() {
+        return item.getType() == QuizItemType.OPEN && attempt.getStatus() != QuizAttemptStatus.GRADED;
+    }
+
     private void requireType(QuizItemType expected) {
         if (item.getType() != expected) {
             throw new IllegalStateException(

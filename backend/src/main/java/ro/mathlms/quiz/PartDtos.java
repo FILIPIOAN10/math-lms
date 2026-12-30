@@ -73,12 +73,19 @@ public final class PartDtos {
     public record GradedPartDto(Long id, String label, String statement, int points, String barem, Integer awardedPoints,
                                 EnChapterLinkDto enChapter, String typedResult, String expectedResult,
                                 ResultCheck resultCheck) {
+        /** For the teacher: the points given so far. */
         static List<GradedPartDto> of(List<QuizItemPart> parts, ItemResponse response) {
-            return of(parts, response, null);
+            return of(parts, response, response == null ? Map.of() : response.getPartPoints(), null);
         }
 
-        static List<GradedPartDto> of(List<QuizItemPart> parts, ItemResponse response, EnChapterLinks.Resolved links) {
-            Map<Long, Integer> given = response == null ? Map.of() : response.getPartPoints();
+        /** For the student: the points only once the grade is final, and the lesson of each requirement. */
+        static List<GradedPartDto> forStudent(List<QuizItemPart> parts, ItemResponse response,
+                                              EnChapterLinks.Resolved links) {
+            return of(parts, response, response == null ? Map.of() : response.partPointsForStudent(), links);
+        }
+
+        private static List<GradedPartDto> of(List<QuizItemPart> parts, ItemResponse response,
+                                              Map<Long, Integer> given, EnChapterLinks.Resolved links) {
             Map<Long, String> typed = response == null ? Map.of() : response.getPartAnswers();
             return parts.stream().map(p -> {
                 // A result typed before the teacher stopped asking for one is not shown: nothing to compare it with.

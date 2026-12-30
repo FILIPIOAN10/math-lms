@@ -283,6 +283,17 @@ class EnSimulationIntegrationTest {
                 .andExpect(status().isConflict());
         assertThat(grading.listForGrading(QuizAttemptStatus.SUBMITTED))
                 .anyMatch(a -> a.attemptId().equals(attemptId));
+
+        // The points given so far are not in the report before the grade is final
+        QuizItem open = itemRepository.findByQuizIdOrderByPosition(
+                        attemptRepository.findById(attemptId).orElseThrow().getQuiz().getId()).stream()
+                .filter(i -> i.getType() == QuizItemType.OPEN).findFirst().orElseThrow();
+        jdbc.update("INSERT INTO item_responses (attempt_id, item_id, awarded_points) VALUES (?, ?, 1) "
+                + "ON CONFLICT (attempt_id, item_id) DO UPDATE SET awarded_points = 1", attemptId, open.getId());
+        mockMvc.perform(get("/api/student/simulations/" + attemptId + "/report").with(as(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.itemId == " + open.getId() + ")].awarded")
+                        .value(org.hamcrest.Matchers.contains(org.hamcrest.Matchers.nullValue())));
     }
 
     @Test

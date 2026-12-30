@@ -7,7 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A grade given by mistake: the teacher opens the graded paper again („Redeschide lucrarea”), the student no longer sees
- * a grade, the teacher changes the points and finalizes, and the student sees the new grade.
+ * a grade nor the points given, the teacher changes the points and finalizes, and the student sees the new grade.
  */
 class ReopenGradeE2eTest extends E2eBase {
 
@@ -38,7 +38,9 @@ class ReopenGradeE2eTest extends E2eBase {
         // In between: waiting for the teacher again, no grade
         login(STUDENT, PASSWORD);
         open(resultPath);
-        waitForText("așteaptă corectura profesorului");
+        result.waitUntilAwaitingGrading(5); // the grilă's points only, not the teacher's 4
+        waitForText("În corectare");
+        assertThat(bodyText()).doesNotContain("4 / 10 p");
         assertThat(driver.findElements(By.cssSelector("[data-testid='result-score']"))).isEmpty();
         logout();
 

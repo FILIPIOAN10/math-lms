@@ -293,6 +293,9 @@ class MistakeNotebookIntegrationTest {
         assertThat(entries).extracting(MistakeDto::itemId).containsExactly(partial.getId());
         assertThat(entries.get(0).awardedPoints()).isEqualTo(3);
         assertThat(entries.get(0).teacherComment()).isEqualTo("Lipsește verificarea");
+
+        grading.reopenGrading(attempt.attemptId());
+        assertThat(entries(all()).get(0).awardedPoints()).as("hidden until the new grade").isNull();
     }
 
     @Test

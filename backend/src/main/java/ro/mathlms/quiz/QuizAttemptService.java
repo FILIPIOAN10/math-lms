@@ -563,10 +563,10 @@ public class QuizAttemptService {
      * The student's own graded attempt (Q8). Available once submitted: right or wrong per question, the points and the
      * teacher's comments. The answer key - right option, numeric answer, barem of the question and of its requirements,
      * the note on a wrong option - only once the student cannot hand the test in again ({@link AnswerKeys}); a practice
-     * shows it always (each of its answers gave it away). OPEN items show their teacher-awarded points (null while still
-     * pending). Questions and option letters follow this attempt's displayed order. Only the owner may view it: anyone
-     * else's attempt is the same 404 as one that does not exist (a guessed
-     * id must not confirm that the attempt is there).
+     * shows it always (each of its answers gave it away). OPEN items show their teacher-awarded points once the
+     * grade is final (null before, also on a reopened paper). Questions and option letters follow this attempt's
+     * displayed order. Only the owner may view it: anyone else's attempt is the same 404 as one that does not exist (a
+     * guessed id must not confirm that the attempt is there).
      */
     @Transactional(readOnly = true)
     public AttemptResultViewDto getResult(Long attemptId, String studentEmail) {

@@ -172,10 +172,10 @@ final class StudentQuizViews {
                 correctLetter = null;
             }
             List<PartDtos.GradedPartDto> parts =
-                    PartDtos.GradedPartDto.of(partsByItem.getOrDefault(item.getId(), List.of()), response, links);
+                    PartDtos.GradedPartDto.forStudent(partsByItem.getOrDefault(item.getId(), List.of()), response, links);
             itemResults.add(new ItemResultDto(
                     item.getId(), item.getPosition(), item.getType(), item.getStatement(), item.getPoints(),
-                    response == null ? null : response.getAwardedPoints(),
+                    response == null ? null : response.pointsForStudent(),
                     response == null ? null : response.getCorrect(),
                     selectedText, correctText, keyHidden ? null : item.getSolution(), photoUploaded,
                     response == null ? 0 : response.getHintsUsed(),

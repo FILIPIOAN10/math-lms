@@ -139,6 +139,37 @@ class QuizItemPartsIntegrationTest {
     }
 
     @Test
+    void theStudentSeesTheTeachersPointsOnlyWhileThePaperHasItsFinalGrade() throws Exception {
+        long attemptId = takeAndHandIn();
+        List<Long> parts = partIds(attemptId);
+        grade(attemptId, List.of(Map.of("partId", parts.get(0), "points", 2), Map.of("partId", parts.get(1), "points", 1)))
+                .andExpect(status().isNoContent());
+        assertPointsHidden(attemptId); // all given, not final yet
+
+        mockMvc.perform(post("/api/admin/quiz/attempts/" + attemptId + "/mark-graded").with(TEACHER).with(csrf()))
+                .andExpect(status().isNoContent());
+        assertThat(resultItem(attemptId).get("awardedPoints").asInt()).isEqualTo(3);
+
+        mockMvc.perform(post("/api/admin/quiz/attempts/" + attemptId + "/reopen").with(TEACHER).with(csrf()))
+                .andExpect(status().is2xxSuccessful());
+        assertPointsHidden(attemptId);
+        JsonNode paper = json(mockMvc.perform(get("/api/admin/quiz/attempts/" + attemptId).with(TEACHER))).get("items").get(0);
+        assertThat(paper.get("awardedPoints").asInt()).as("the teacher keeps them").isEqualTo(3);
+        assertThat(paper.get("parts").findValues("awardedPoints").stream().map(JsonNode::asInt)).containsExactly(2, 1);
+    }
+
+    private JsonNode resultItem(long attemptId) throws Exception {
+        return json(mockMvc.perform(get("/api/quiz/attempts/" + attemptId + "/result").with(asStudent()))
+                .andExpect(status().isOk())).get("items").get(0);
+    }
+
+    private void assertPointsHidden(long attemptId) throws Exception {
+        JsonNode item = resultItem(attemptId);
+        assertThat(item.get("awardedPoints").isNull()).isTrue();
+        assertThat(item.get("parts").findValues("awardedPoints")).hasSize(2).allMatch(JsonNode::isNull);
+    }
+
+    @Test
     void aSingleGradeIsRefusedOnAProblemWithRequirements() throws Exception {
         long attemptId = takeAndHandIn();
         send(put("/api/admin/quiz/attempts/" + attemptId + "/responses/" + itemId + "/grade"), Map.of("points", 4))

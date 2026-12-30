@@ -489,7 +489,7 @@ public class EnSimulationService {
             Section section = sectionOf(item.getSection());
             String key = section == null ? "Altele" : section.heading();
             ItemResponse r = responses.get(item.getId());
-            Integer awarded = r == null ? (graded ? Integer.valueOf(0) : null) : r.getAwardedPoints();
+            Integer awarded = r == null ? (graded ? Integer.valueOf(0) : null) : r.pointsForStudent();
             int s = seconds.getOrDefault(item.getId(), 0);
             int[] totals = bySection.computeIfAbsent(key, k -> new int[3]);
             totals[0] += s;

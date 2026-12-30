@@ -410,7 +410,7 @@ public class MistakeNotebookService {
                 response == null ? null : response.getNumericAnswer(),
                 response == null ? null : response.getAttempt().getId(),
                 response == null ? List.of() : response.photoIds(),
-                response == null ? null : response.getAwardedPoints(),
+                response == null ? null : response.pointsForStudent(),
                 keyHidden, keyHidden ? null : item.getSolution(),
                 keyHidden || item.getType() != QuizItemType.NUMERIC ? null : item.getNumericAnswer(),
                 parts.stream().map(p -> part(p, !keyHidden)).toList(),
