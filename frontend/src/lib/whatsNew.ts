@@ -15,6 +15,13 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2026-12-bilet-de-iesire',
+    date: '2026-12-31',
+    roles: ['TEACHER', 'ADMIN'],
+    title: 'Bilet de ieșire',
+    text: 'Din pagina clasei: trei întrebări scurte la sfârșitul orei, din capitolul ales. La final vezi cine a înțeles și cine mai are de lucru.',
+  },
+  {
     id: '2026-12-video',
     date: '2026-12-31',
     roles: ['TEACHER', 'ADMIN'],

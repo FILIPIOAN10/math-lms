@@ -384,7 +384,7 @@ public class ReviewService {
             return Set.of();
         }
         return quizRepository.findAllById(quizIds).stream()
-                .filter(q -> q.getStatus() != QuizStatus.PUBLISHED)
+                .filter(q -> q.getStatus() != QuizStatus.PUBLISHED && !q.isExitTicket()) // a ticket never is, by design
                 .map(q -> q.getId())
                 .collect(Collectors.toSet());
     }

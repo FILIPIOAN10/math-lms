@@ -83,20 +83,22 @@ public class QuizAdminService {
     // --- quiz-level ---
 
     public List<Quiz> listQuizzes() {
-        return quizRepository.findByTemplateFalseAndSimulationFalse();
+        return quizRepository.findByTemplateFalseAndSimulationFalseAndExitTicketFalse();
     }
 
-    /** 7.5: the given tests (a teacher's own and their classes'), templates and simulations (6.3) left out. */
+    /** 7.5: the given tests (a teacher's own and their classes'), templates, simulations (6.3) and exit tickets left out. */
     public List<Quiz> listQuizzesIn(java.util.Set<Long> ids) {
         return ids.isEmpty() ? List.of()
-                : quizRepository.findByIdInOrderByIdAsc(ids).stream().filter(q -> !q.isTemplate() && !q.isSimulation())
+                : quizRepository.findByIdInOrderByIdAsc(ids).stream().filter(q -> !q.isTemplate() && !q.isSimulation()
+                                && !q.isExitTicket())
                         .toList();
     }
 
     /** Only this teacher's tests, filtered by the database (audit 2026-11-05 L2: it was findAll, then kept in memory). */
     public List<Quiz> listQuizzesOwnedBy(Long teacherId) {
         return teacherId == null ? List.of()
-                : quizRepository.findByTeacherId(teacherId).stream().filter(q -> !q.isTemplate()).toList();
+                : quizRepository.findByTeacherId(teacherId).stream().filter(q -> !q.isTemplate() && !q.isExitTicket())
+                        .toList();
     }
 
     // --- 4.1 templates ---

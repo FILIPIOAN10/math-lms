@@ -379,6 +379,16 @@ final class ApiSeeder {
     }
 
     /** A grilă with two options on an EN chapter (its page, the EN maps, „Test asemănător”). Returns the item id. */
+    /** The id of a seeded EN chapter by its code ("A1"). */
+    long enChapterId(String code) {
+        for (JsonNode chapter : send("GET", "/api/en-chapters", null)) {
+            if (chapter.get("code").asString().equals(code)) {
+                return chapter.get("id").asLong();
+            }
+        }
+        throw new AssertionError("No EN chapter " + code);
+    }
+
     long addEnChoice(long quizId, int position, String statement, String right, String wrong, long enChapterId) {
         return addItem(quizId, Map.of("type", "SINGLE_CHOICE", "position", position, "statement", statement, "points", 5,
                 "enChapterId", enChapterId, "options", List.of(

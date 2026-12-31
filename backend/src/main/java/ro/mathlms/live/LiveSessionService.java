@@ -138,7 +138,8 @@ public class LiveSessionService {
 
     // --- the session row and its live state ---
 
-    private record Session(Long id, Long classId, String className, Long quizId, String quizTitle, String code,
+    private record Session(Long id, Long classId, String className, Long quizId, String quizTitle,
+                           boolean exitTicket, String code,
                            Integer timerSeconds, Instant startedAt, Instant endedAt) {
     }
 
@@ -165,13 +166,14 @@ public class LiveSessionService {
 
     private Optional<Session> session(Long id) {
         return jdbc.query("""
-                select s.id, s.school_class_id, c.name as class_name, s.quiz_id, q.title as quiz_title, s.code,
+                select s.id, s.school_class_id, c.name as class_name, s.quiz_id, q.title as quiz_title,
+                       q.exit_ticket, s.code,
                        s.timer_seconds, s.started_at, s.ended_at
                   from live_sessions s join school_classes c on c.id = s.school_class_id join quizzes q on q.id = s.quiz_id
                  where s.id = :id
                 """, new MapSqlParameterSource("id", id), (rs, n) -> new Session(rs.getLong("id"),
                 rs.getLong("school_class_id"), rs.getString("class_name"), rs.getLong("quiz_id"),
-                rs.getString("quiz_title"), rs.getString("code"), (Integer) rs.getObject("timer_seconds"),
+                rs.getString("quiz_title"), rs.getBoolean("exit_ticket"), rs.getString("code"), (Integer) rs.getObject("timer_seconds"),
                 rs.getTimestamp("started_at").toInstant(),
                 rs.getTimestamp("ended_at") == null ? null : rs.getTimestamp("ended_at").toInstant()))
                 .stream().findFirst();
@@ -624,7 +626,8 @@ public class LiveSessionService {
                  order by correct desc, u.full_name
                 """, new MapSqlParameterSource("id", id), (rs, n) -> new StudentReportDto(rs.getLong("student_id"),
                 rs.getString("full_name"), rs.getInt("answered"), rs.getInt("correct")));
-        return new ReportDto(id, session.quizTitle(), session.className(), questions.size(), perQuestion, students);
+        return new ReportDto(id, session.quizTitle(), session.classId(), session.className(), session.exitTicket(),
+                questions.size(), perQuestion, students);
     }
 
     // --- the student ---

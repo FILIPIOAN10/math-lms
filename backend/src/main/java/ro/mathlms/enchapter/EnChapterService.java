@@ -126,6 +126,15 @@ public class EnChapterService {
                 chapter.getRevisionTopic(), chapter.getVideoId());
     }
 
+    /** The page itself first, then everything under it: a question on a section is a question on its chapter. */
+    @Transactional(readOnly = true)
+    public List<EnChapter> withSections(Long id) {
+        EnChapter chapter = requireChapter(id);
+        List<EnChapter> pages = new java.util.ArrayList<>(List.of(chapter));
+        pages.addAll(new EnChapterTree(chapterRepository.findAllByOrderByPositionAscIdAsc()).descendantsOf(chapter));
+        return pages;
+    }
+
     @Transactional(readOnly = true)
     public Resource photo(Long chapterId, Long photoId) {
         EnChapterPhoto photo = photoRepository.findByIdAndChapterId(photoId, chapterId)

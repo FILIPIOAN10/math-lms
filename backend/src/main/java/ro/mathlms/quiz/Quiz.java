@@ -100,6 +100,10 @@ public class Quiz {
     @Column(name = "simulation", nullable = false)
     private boolean simulation;
 
+    /** The three questions of a live „Bilet de ieșire” (V138): never published, in no list of tests. */
+    @Column(name = "exit_ticket", nullable = false)
+    private boolean exitTicket;
+
     public static final int MAX_ATTEMPTS = 20;
 
     /** What a test made without the dialog starts with (from photos, from a chapter's exercises). */
@@ -210,5 +214,9 @@ public class Quiz {
 
     public void markSimulation() {
         this.simulation = true;
+    }
+
+    public void markExitTicket() {
+        this.exitTicket = true;
     }
 }

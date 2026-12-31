@@ -53,8 +53,11 @@ class QuizRepositoryBankQueriesTest {
         Quiz simulation = quiz("Simularea 1", prof.getId(), false); // 6.3: one student's paper, never on Teste
         simulation.markSimulation();
         quizzes.save(simulation);
+        Quiz ticket = quiz("Bilet de ieșire", prof.getId(), false); // V138: copies, in no list and no bank
+        ticket.markExitTicket();
+        quizzes.save(ticket);
 
-        assertThat(quizzes.findByTemplateFalseAndSimulationFalse()).extracting(Quiz::getId).containsExactly(test.getId());
+        assertThat(quizzes.findByTemplateFalseAndSimulationFalseAndExitTicketFalse()).extracting(Quiz::getId).containsExactly(test.getId());
         assertThat(quizzes.findByTemplateTrueOrderByIdDesc()).extracting(Quiz::getId)
                 .containsExactly(othersTemplate.getId(), newerTemplate.getId(), olderTemplate.getId());
         assertThat(quizzes.findByTeacherIdAndTemplateTrueOrderByIdDesc(prof.getId())).extracting(Quiz::getId)

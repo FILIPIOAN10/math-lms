@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import ro.mathlms.live.LiveDtos.AcceptedDto;
 import ro.mathlms.live.LiveDtos.AnswerRequest;
+import ro.mathlms.live.LiveDtos.ExitTicketRequest;
 import ro.mathlms.live.LiveDtos.JoinRequest;
 import ro.mathlms.live.LiveDtos.JoinedDto;
 import ro.mathlms.live.LiveDtos.ReportDto;
@@ -33,10 +34,12 @@ import java.util.List;
 public class LiveController {
 
     private final LiveSessionService service;
+    private final ExitTicketService exitTickets;
     private final LiveEvents events;
 
-    public LiveController(LiveSessionService service, LiveEvents events) {
+    public LiveController(LiveSessionService service, ExitTicketService exitTickets, LiveEvents events) {
         this.service = service;
+        this.exitTickets = exitTickets;
         this.events = events;
     }
 
@@ -47,6 +50,13 @@ public class LiveController {
     @ResponseStatus(HttpStatus.CREATED)
     public StartedDto start(@Valid @RequestBody StartRequest request) {
         return service.start(request);
+    }
+
+    @PostMapping("/api/admin/live/exit-ticket")
+    @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")
+    @ResponseStatus(HttpStatus.CREATED)
+    public StartedDto exitTicket(@Valid @RequestBody ExitTicketRequest request) {
+        return exitTickets.start(request);
     }
 
     @GetMapping("/api/admin/live")

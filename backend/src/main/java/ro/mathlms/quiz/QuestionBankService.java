@@ -71,6 +71,7 @@ public class QuestionBankService {
                   left join stats s on s.item_id = i.id
                  where i.deleted_at is null
                    and i.repeats_item_id is null -- asked again in a later homework: the older question is in the bank
+                   and not q.exit_ticket -- copies of questions already in the bank
                    and (:everyone or q.teacher_id = :teacher)
             ), judged as (
                 select b.*,

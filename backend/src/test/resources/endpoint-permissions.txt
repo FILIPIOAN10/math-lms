@@ -124,6 +124,7 @@
 /api/admin/invites/admin POST | ADMIN
 /api/admin/live GET | TEACHER ADMIN
 /api/admin/live POST | TEACHER ADMIN
+/api/admin/live/exit-ticket POST | TEACHER ADMIN
 /api/admin/live/{id}/end POST | TEACHER ADMIN
 /api/admin/live/{id}/events GET | TEACHER ADMIN
 /api/admin/live/{id}/next POST | TEACHER ADMIN

@@ -233,7 +233,7 @@ describe('7.1 teacher', () => {
     const user = userEvent.setup()
     api.getLiveTeacherState.mockResolvedValueOnce(teacher({ phase: 'REVEAL', index: 2, question })).mockResolvedValue(teacher({ phase: 'ENDED', code: null }))
     const report = {
-      sessionId: 9, quizTitle: 'Recapitulare', className: '8A', total: 3,
+      sessionId: 9, quizTitle: 'Recapitulare', classId: 8, className: '8A', exitTicket: false, total: 3,
       questions: [{ itemId: 5, statement: 'Cât face 2+2?', answered: 2, correct: 1 }],
       students: [{ studentId: 1, name: 'Ana Pop', answered: 3, correct: 2 }],
     }

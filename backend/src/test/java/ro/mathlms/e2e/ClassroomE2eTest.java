@@ -137,9 +137,67 @@ class ClassroomE2eTest extends E2eBase {
             assertThat(row(report, phone)).endsWith("2/2");
             assertThat(row(report, api)).endsWith("0/2");
             onPhone(phoneBrowser, () -> waitForText("Sesiunea s-a încheiat. Mulțumim!"));
+
+            // „Bilet de ieșire”: three questions of the chapter the class has not had, then who understood and who did not
+            exitTicket(author, stamp, classId, phoneBrowser, other, phone, api);
         } finally {
             phoneBrowser.quit();
         }
+    }
+
+    private void exitTicket(ApiSeeder author, long stamp, long classId, WebDriver phoneBrowser, ApiSeeder other,
+                            String phone, String api) {
+        long chapterId = author.enChapterId("A1");
+        long bank = author.createQuiz("E2E la clasa banca " + stamp, null, null, false, null);
+        for (int i = 0; i < 3; i++) {
+            Map<String, Object> question = numeric(i, "Bilet " + stamp + ": cât face 5 + " + i + "?", String.valueOf(5 + i));
+            question.put("enChapterId", chapterId);
+            author.addItem(bank, question);
+        }
+        open("/admin/classes/" + classId);
+        clickText("Bilet de ieșire");
+        By option = By.cssSelector("#ticket-chapter option[value='" + chapterId + "']");
+        wait.until(ExpectedConditions.presenceOfElementLocated(option));
+        new Select(driver.findElement(By.id("ticket-chapter"))).selectByValue(String.valueOf(chapterId));
+        clickText("Pornește");
+        wait.until(ExpectedConditions.urlMatches("/admin/live/\\d+$"));
+        String code = wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.cssSelector("[data-testid='live-code']"))).getText().replaceAll("[^0-9]", "");
+        onPhone(phoneBrowser, () -> {
+            open("/live");
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("live-code"))).sendKeys(code);
+            clickText("Intră");
+            waitForText("Ai intrat. Așteaptă prima întrebare…");
+        });
+        long sessionId = other.joinLive(code);
+        wait.until(ExpectedConditions.textToBe(By.cssSelector("[data-testid='live-joined']"), "Au intrat: 2"));
+        clickText("Prima întrebare (Space)");
+        for (int i = 1; i <= 3; i++) { // the next one comes by itself, five seconds after everyone answered
+            waitForText("Întrebarea " + i + " din 3");
+            String right = byTestId("live-statement").getAttribute("textContent").contains("5 + 0") ? "5"
+                    : byTestId("live-statement").getAttribute("textContent").contains("5 + 1") ? "6" : "7";
+            onPhone(phoneBrowser, () -> {
+                waitForText("cât face 5 + " + (Integer.parseInt(right) - 5) + "?");
+                wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("input[aria-label='Răspunsul tău']")))
+                        .sendKeys(right);
+                clickText("Trimite");
+                wait.until(ExpectedConditions.textToBe(By.cssSelector("[data-testid='live-feedback']"), "Răspuns trimis ✓"));
+            });
+            other.answerLive(sessionId, "99");
+            wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[data-testid='live-numeric-reveal']")));
+        }
+        clickText("Încheie (Esc)");
+        wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("[data-testid='confirm-yes']"))).click();
+        assertThat(wait.until(ExpectedConditions.visibilityOfElementLocated(
+                By.cssSelector("[data-testid='ticket-understood']"))).getText()).contains("Au înțeles (1)", phone).doesNotContain(api);
+        assertThat(byTestId("ticket-again").getText()).contains("De reluat (1)", api).doesNotContain(phone);
+        clickText("Dă o temă de recuperare (1 elev)");
+        waitForText("Temă de recuperare — A1");
+        assertThat(driver.findElement(By.cssSelector("input[aria-label^='" + api + "']")).isSelected()).isTrue();
+        assertThat(driver.findElement(By.cssSelector("input[aria-label^='" + phone + "']")).isSelected()).isFalse();
+        open("/admin/quizzes");
+        waitForText("E2E la clasa banca " + stamp);
+        assertThat(bodyText()).doesNotContain("Bilet de ieșire ·");
     }
 
     @Test

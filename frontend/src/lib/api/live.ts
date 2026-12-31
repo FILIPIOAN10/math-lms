@@ -60,7 +60,10 @@ export interface LiveStudentState {
 export interface LiveReport {
   sessionId: number
   quizTitle: string
+  classId: number
   className: string
+  /** „Bilet de ieșire”: the report groups the students into who understood and who needs it again. */
+  exitTicket: boolean
   total: number
   questions: { itemId: number; statement: string; answered: number; correct: number }[]
   students: { studentId: number; name: string; answered: number; correct: number }[]
@@ -82,6 +85,12 @@ export async function listRunningLive(): Promise<RunningLive[]> {
 
 export async function startLive(input: { quizId: number; classId: number; timerSeconds: number | null }): Promise<{ sessionId: number; code: string }> {
   const response = await postJson('/admin/live', input)
+  return response.json()
+}
+
+/** Three questions on the chapter the class has just had, picked by the server and started at once. */
+export async function startExitTicket(input: { classId: number; enChapterId: number; timerSeconds: number | null }): Promise<{ sessionId: number; code: string }> {
+  const response = await postJson('/admin/live/exit-ticket', input)
   return response.json()
 }
 

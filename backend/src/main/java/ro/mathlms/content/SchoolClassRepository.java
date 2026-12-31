@@ -123,7 +123,7 @@ public interface SchoolClassRepository extends JpaRepository<SchoolClass, Long> 
     @Query(nativeQuery = true, value = """
             select c.id as classId,
                    (select count(*) from enrollments e where e.school_class_id = c.id) as students,
-                   (select count(*) from quizzes q where q.school_class_id = c.id) as quizzes,
+                   (select count(*) from quizzes q where q.school_class_id = c.id and not q.exit_ticket) as quizzes,
                    (select avg(1 + 9.0 * best.score / m.total)
                       from (select a.quiz_id, max(a.score) as score
                               from quiz_attempts a

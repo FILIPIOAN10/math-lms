@@ -23,3 +23,13 @@ export const LIVE_COLORS = [
   { chip: 'bg-amber-500 text-black', bar: 'bg-amber-400', button: 'bg-amber-500 hover:bg-amber-600 text-black', shape: '●' },
   { chip: 'bg-emerald-600 text-white', bar: 'bg-emerald-500', button: 'bg-emerald-600 hover:bg-emerald-700', shape: '■' },
 ]
+
+/** The chapter of a „Bilet de ieșire”, out of its title: "Bilet de ieșire · A3 Procente · 31.12.2026". */
+export function exitTicketChapter(title: string): string {
+  return title.split(' · ').slice(1, -1).join(' · ') || title
+}
+
+/** On a „Bilet de ieșire” two right answers out of three are enough to go on. */
+export function understood(student: { correct: number }, total: number): boolean {
+  return student.correct * 2 > total
+}

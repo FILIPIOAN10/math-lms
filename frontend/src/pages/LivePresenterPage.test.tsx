@@ -11,6 +11,7 @@ axeAfterEach()
 
 const api = vi.hoisted(() => ({
   getLiveTeacherState: vi.fn(), getLiveReport: vi.fn(), liveAction: vi.fn(), endLive: vi.fn(),
+  listQuizzes: vi.fn(), listAssignments: vi.fn(), createCatchUpAssignment: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 vi.mock('@/lib/liveEvents', () => ({ followLive: () => () => undefined }))
@@ -25,7 +26,7 @@ const state = (over: Partial<LiveTeacherState> = {}): LiveTeacherState => ({
   question: null, deadline: null, timerSeconds: null, joined: ['Ana', 'Mihai'], answered: 0, reveal: null, ...over,
 })
 const report: LiveReport = {
-  sessionId: 9, quizTitle: 'Calcul rapid', className: '8B', total: 1,
+  sessionId: 9, quizTitle: 'Calcul rapid', classId: 8, className: '8B', exitTicket: false, total: 1,
   questions: [{ itemId: 5, statement: 'Cât face 2 + 2?', answered: 2, correct: 1 }],
   students: [{ studentId: 1, name: 'Ana', answered: 1, correct: 1 }],
 }
@@ -61,6 +62,33 @@ describe('LivePresenterPage', () => {
     expect(await screen.findByTestId('live-statement')).toHaveTextContent('Cât face 2 + 2?')
     await new Promise((resolve) => setTimeout(resolve, 600)) // a few ticks of the page's clock
     expect(api.liveAction).not.toHaveBeenCalled()
+  })
+
+  it('ends an exit ticket with who understood and who needs it again, and homework for the latter', async () => {
+    api.getLiveTeacherState.mockResolvedValue(state({ phase: 'ENDED', code: null }))
+    api.getLiveReport.mockResolvedValue({
+      ...report, quizTitle: 'Bilet de ieșire · A3 Procente · 31.12.2026', exitTicket: true, total: 3,
+      students: [
+        { studentId: 1, name: 'Ana', answered: 3, correct: 3 }, { studentId: 2, name: 'Mihai', answered: 3, correct: 2 },
+        { studentId: 3, name: 'Ion', answered: 3, correct: 1 }, { studentId: 4, name: 'Dan', answered: 1, correct: 0 },
+      ],
+    })
+    api.listQuizzes.mockResolvedValue([{ id: 40, title: 'Procente în plus', status: 'PUBLISHED', schoolClassId: null, chapterId: null }])
+    api.listAssignments.mockResolvedValue([])
+    api.createCatchUpAssignment.mockResolvedValue({ id: 1, quizTitle: 'Procente în plus', forStudents: 2 })
+    renderPage()
+
+    expect(await screen.findByTestId('ticket-understood')).toHaveTextContent('Au înțeles (2)Ana3/3Mihai2/3')
+    expect(screen.getByTestId('ticket-again')).toHaveTextContent('De reluat (2)Ion1/3Dan0/3')
+    expect(screen.queryByText('Pe elevi')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Înapoi la clasă' })).toHaveAttribute('href', '/admin/classes/8')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Dă o temă de recuperare (2 elevi)' }))
+    expect(await screen.findByRole('dialog', { name: 'Temă de recuperare — A3 Procente' })).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Test'), '40')
+    await userEvent.click(screen.getByRole('button', { name: 'Dă tema (2 elevi)' }))
+    expect(api.createCatchUpAssignment).toHaveBeenCalledWith(expect.objectContaining({ quizId: 40, schoolClassId: 8, studentIds: [3, 4] }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Tema „Procente în plus” a fost dată (2 elevi).')
   })
 
   it('after the reveal says when the next question comes by itself', async () => {

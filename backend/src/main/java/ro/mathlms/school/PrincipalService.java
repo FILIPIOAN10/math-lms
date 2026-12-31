@@ -96,7 +96,7 @@ public class PrincipalService {
                        and a.student_id in (select e.student_id from enrollments e where e.school_class_id = :id)
                   left join item_responses r on r.attempt_id = a.id
                   left join quiz_items i on i.id = r.item_id
-                 where not q.is_template
+                 where not q.is_template and not q.exit_ticket
                    and (q.school_class_id = :id
                         or q.id in (select s.quiz_id from assignments s where s.school_class_id = :id))
                  group by q.id, q.title

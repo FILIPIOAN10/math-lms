@@ -61,9 +61,9 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
     @EntityGraph(attributePaths = "schoolClass")
     Optional<Quiz> findById(Long id);
 
-    /** Every test that is not a template nor a student's simulation (the list an ADMIN sees), filtered in the database. */
+    /** Every test that is not a template, a student's simulation nor an exit ticket (the list an ADMIN sees), filtered in the database. */
     @EntityGraph(attributePaths = "schoolClass")
-    List<Quiz> findByTemplateFalseAndSimulationFalse();
+    List<Quiz> findByTemplateFalseAndSimulationFalseAndExitTicketFalse();
 
     /** Every template, newest first (an ADMIN's "Șabloane"). */
     @EntityGraph(attributePaths = "schoolClass")
@@ -73,12 +73,15 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
     @EntityGraph(attributePaths = "schoolClass")
     List<Quiz> findByTeacherIdAndTemplateTrueOrderByIdDesc(Long teacherId);
 
-    /** The ids of every test (templates too): the question bank of an ADMIN, without loading the tests. */
-    @Query("select q.id from Quiz q")
+    /**
+     * The ids of every test (templates too, exit tickets not: copies): the question bank of an ADMIN, without loading
+     * the tests.
+     */
+    @Query("select q.id from Quiz q where q.exitTicket = false")
     List<Long> findAllIds();
 
     /** The ids of one teacher's tests (templates too): their question bank, without loading the tests. */
-    @Query("select q.id from Quiz q where q.teacherId = :teacherId")
+    @Query("select q.id from Quiz q where q.teacherId = :teacherId and q.exitTicket = false")
     List<Long> findIdsByTeacherId(@Param("teacherId") Long teacherId);
 
     /**
@@ -86,7 +89,7 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
      * simulation's paper (V120): the simulation's question bank.
      */
     @Query("select q.id from Quiz q where (q.teacherId = :teacherId or (:teacherId is null and q.teacherId is null))"
-            + " and q.simulation = false")
+            + " and q.simulation = false and q.exitTicket = false")
     List<Long> findSimulationBankIds(@Param("teacherId") Long teacherId);
 
     /** A teacher's own tests (the list a TEACHER who is not an ADMIN sees), without loading everyone else's. */

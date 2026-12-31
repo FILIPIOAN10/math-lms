@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { LoadingRows } from '@/components/LoadingCards'
 import { Link, useParams } from 'react-router-dom'
 import QRCode from 'qrcode'
+import { ExitTicketGroups } from '@/components/live/ExitTicketGroups'
 import { MathContent } from '@/components/MathContent'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/useConfirm'
@@ -192,6 +193,7 @@ export function LivePresenterPage() {
           <h1 className="text-3xl font-bold">Sesiunea s-a încheiat</h1>
           {report && (
             <>
+              {report.exitTicket && <ExitTicketGroups report={report} />}
               <div>
                 <h2 className="mb-2 text-xl font-semibold">Pe întrebări</h2>
                 <ol className="space-y-1 text-lg">
@@ -204,19 +206,25 @@ export function LivePresenterPage() {
                 </ol>
               </div>
               <div>
-                <h2 className="mb-2 text-xl font-semibold">Pe elevi</h2>
-                <ul className="grid gap-1 text-lg sm:grid-cols-2">
-                  {report.students.map((s) => (
-                    <li key={s.studentId} className="flex justify-between gap-3 border-b border-white/10 py-1">
-                      <span>{s.name}</span><span className="font-mono">{s.correct}/{report.total}</span>
-                    </li>
-                  ))}
-                </ul>
+                {!report.exitTicket && (
+                  <>
+                    <h2 className="mb-2 text-xl font-semibold">Pe elevi</h2>
+                    <ul className="grid gap-1 text-lg sm:grid-cols-2">
+                      {report.students.map((s) => (
+                        <li key={s.studentId} className="flex justify-between gap-3 border-b border-white/10 py-1">
+                          <span>{s.name}</span><span className="font-mono">{s.correct}/{report.total}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
                 <p className="mt-3 text-sm text-neutral-400">Răspunsurile fiecărui elev au intrat în istoricul lui ca exersare (contează la „Pe capitole”, nu în catalog).</p>
               </div>
             </>
           )}
-          <Link to="/admin/quizzes" className="text-lg text-sky-300 underline">Înapoi la teste</Link>
+          {report?.exitTicket
+            ? <Link to={`/admin/classes/${report.classId}`} className="text-lg text-sky-300 underline">Înapoi la clasă</Link>
+            : <Link to="/admin/quizzes" className="text-lg text-sky-300 underline">Înapoi la teste</Link>}
         </section>
       )}
 

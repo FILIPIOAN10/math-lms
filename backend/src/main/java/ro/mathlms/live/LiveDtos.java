@@ -24,6 +24,11 @@ public final class LiveDtos {
                                @Min(10) @Max(600) Integer timerSeconds) {
     }
 
+    /** „Bilet de ieșire”: three questions on a chapter the class has just had, picked by the app. */
+    public record ExitTicketRequest(@NotNull Long classId, @NotNull Long enChapterId,
+                                    @Min(10) @Max(600) Integer timerSeconds) {
+    }
+
     public record StartedDto(Long sessionId, String code) {
     }
 
@@ -89,7 +94,8 @@ public final class LiveDtos {
     public record StudentReportDto(Long studentId, String name, int answered, int correct) {
     }
 
-    public record ReportDto(Long sessionId, String quizTitle, String className, int total,
+    /** {@code exitTicket}: the page then groups the students into who understood and who needs it again. */
+    public record ReportDto(Long sessionId, String quizTitle, Long classId, String className, boolean exitTicket, int total,
                             List<QuestionReportDto> questions, List<StudentReportDto> students) {
     }
 }

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { type AssignmentSummary } from '@/lib/api'
+import { ApiError, type AssignmentSummary } from '@/lib/api'
 import { AdminClassPage } from '@/pages/AdminClassPage'
 import { renderWithQuery } from '@/test/query'
 import { axeAfterEach } from '@/test/axe'
@@ -12,6 +12,7 @@ axeAfterEach()
 const api = vi.hoisted(() => ({
   listClasses: vi.fn(), getClassReview: vi.fn(), listStudentRows: vi.fn(), listAssignments: vi.fn(),
   listArchivedClasses: vi.fn(), getClassGradebook: vi.fn(), restoreClass: vi.fn(), listClassSummaries: vi.fn(),
+  listEnChapters: vi.fn(), startExitTicket: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 // The pieces have their own tests; here they only say they are there.
@@ -59,6 +60,23 @@ describe('AdminClassPage', () => {
     expect(within(ana).getByRole('link', { name: 'Ana Student' })).toHaveAttribute('href', '/admin/students/4')
     expect(radu).toHaveTextContent('Radu Nou———')
     expect(screen.getByText('2 elevi')).toBeInTheDocument()
+  })
+
+  it('starts an exit ticket on the chapter chosen, and says why when it cannot', async () => {
+    api.listEnChapters.mockResolvedValue([
+      { id: 3, code: 'A3', title: 'Procente', area: 'ALGEBRA', position: 1, parentId: null, bookPage: null, photoCount: 0, exampleCount: 0 },
+      { id: 31, code: 'A3S1', title: 'Scumpiri', area: 'ALGEBRA', position: 2, parentId: 3, bookPage: null, photoCount: 0, exampleCount: 0 },
+    ])
+    api.startExitTicket.mockRejectedValueOnce(new ApiError(409, 'În testele tale nu e niciuna.')).mockResolvedValue({ sessionId: 12, code: '123456' })
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Bilet de ieșire' }))
+    await screen.findByRole('option', { name: 'A3 Procente' })
+    expect(screen.queryByRole('option', { name: /Scumpiri/ })).toBeNull()
+    await userEvent.selectOptions(screen.getByLabelText('Ce ați lucrat azi'), '3')
+    await userEvent.click(screen.getByRole('button', { name: 'Pornește' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('nu e niciuna')
+    await userEvent.click(screen.getByRole('button', { name: 'Pornește' }))
+    await waitFor(() => expect(api.startExitTicket).toHaveBeenLastCalledWith({ classId: 8, enChapterId: 3, timerSeconds: 60 }))
   })
 
   it('leads to the other pages of the class', async () => {

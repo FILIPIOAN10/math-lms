@@ -14,6 +14,7 @@ import { Page } from '@/components/Page'
 import { PageHeader } from '@/components/PageHeader'
 import { ArchivedClass, ClassProblem } from '@/components/content/ArchivedClass'
 import { EnrollDialog } from '@/components/content/ContentDialogs'
+import { ExitTicketDialog } from '@/components/live/ExitTicketDialog'
 import { HomeRow, HomeSection } from '@/components/home/HomeBits'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -54,7 +55,7 @@ export function AdminClassPage() {
   const homework = upcomingDeadlines(
     (homeworkQuery.data ?? []).filter((a) => a.schoolClassId === id && a.forStudents === 0), loadedAt, HOMEWORK_SHOWN)
   const extrasFailed = rowsQuery.error !== null || homeworkQuery.error !== null
-  const [dialog, setDialog] = useState<'invite' | 'enroll' | null>(null)
+  const [dialog, setDialog] = useState<'invite' | 'enroll' | 'ticket' | null>(null)
 
   if (classesQuery.data !== undefined && schoolClass === null) return <ArchivedClass id={id} />
   if (classesQuery.error !== null && !classesQuery.data) return <ClassProblem message={errorMessage(classesQuery.error)} />
@@ -68,6 +69,9 @@ export function AdminClassPage() {
         actions={schoolClass && (
           <>
             <Button variant="outline" onClick={() => setDialog('enroll')}>Adaugă sau scoate elevi</Button>
+            {students && students.length > 0 && (
+              <Button variant="outline" onClick={() => setDialog('ticket')}>Bilet de ieșire</Button>
+            )}
             <Button onClick={() => setDialog('invite')}>Invită elevi</Button>
           </>
         )}
@@ -151,6 +155,7 @@ export function AdminClassPage() {
       </HomeSection>
 
       {dialog === 'invite' && schoolClass && <ClassInviteDialog open schoolClass={schoolClass} onClose={() => setDialog(null)} />}
+      {dialog === 'ticket' && <ExitTicketDialog classId={id} onClose={() => setDialog(null)} />}
       {dialog === 'enroll' && schoolClass && (
         <EnrollDialog open schoolClass={schoolClass} onClose={() => { setDialog(null); void refresh(queryKeys.classes.all) }} />
       )}
