@@ -245,6 +245,7 @@
 /api/admin/students/{studentId}/study-plan/pins/{chapterId} PUT | TEACHER ADMIN
 /api/admin/students/{studentId}/weak-spots GET | TEACHER ADMIN
 /api/admin/tutor/settings GET | TEACHER ADMIN
+/api/admin/usage GET | ADMIN
 /api/admin/users GET | TEACHER ADMIN
 /api/admin/users/pending GET | ADMIN
 /api/admin/users/{id} DELETE | ADMIN
@@ -430,5 +431,6 @@
 /api/student/simulations/{attemptId}/report GET | STUDENT
 /api/student/simulations/{attemptId}/self-grade GET | STUDENT
 /api/student/simulations/{attemptId}/self-grade POST | STUDENT
+/api/usage POST | WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/users/gdpr/erase POST | WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/users/gdpr/export POST | WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN

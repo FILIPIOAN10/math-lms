@@ -24,6 +24,7 @@ import {
 import { chooseTheme } from '@/lib/theme'
 import { isNewPage } from '@/lib/shell'
 import { tourAllowedOn, tourSteps } from '@/lib/tour'
+import { track } from '@/lib/usage'
 import { cn } from '@/lib/utils'
 import { LoadingCards } from '@/components/LoadingCards'
 import { PageRetryContext } from '@/lib/pageRetry'
@@ -358,6 +359,16 @@ function usePageEnter(pathname: string) {
   return ref
 }
 
+/** Counts each page opened, the first one too; a page and one inside it (Capitole, then a chapter) count apart. */
+function usePageViews(pathname: string, signedIn: boolean) {
+  const counted = useRef<string | null>(null)
+  useEffect(() => {
+    if (!signedIn || counted.current === pathname) return
+    counted.current = pathname
+    track('PAGE_VIEW', pathname)
+  }, [pathname, signedIn])
+}
+
 /**
  * The frame around every signed-in page: the app name, the role's main links (the current one marked) and the
  * account with the logout button. Who may see a page is still decided by the route guard inside, so with nobody
@@ -395,6 +406,7 @@ export function AppShell() {
   }, [pathname])
   // A student without the agreement only ever sees „not found” in this frame: no menu, whose pages would not open.
   const signedIn = user !== null && user.status === 'ACTIVE' && user.role !== null && !user.consentNeeded
+  usePageViews(pathname, signedIn)
   // F8: before two-step sign-in is set up every staff count would be a 403, so none are asked for.
   const counts = useNavCounts(signedIn && !user.twoFactorSetupRequired ? user.role : null, pathname)
 

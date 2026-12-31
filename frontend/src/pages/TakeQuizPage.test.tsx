@@ -33,6 +33,8 @@ vi.mock('@/lib/api', async (importOriginal) => ({ ...(await importOriginal<typeo
 // jsdom cannot decode or draw images; the real re-encoding is covered in image.test.ts and on the server.
 vi.mock('@/lib/image', () => ({ shrinkImage: (f: File) => Promise.resolve(f), cropImage: (f: File) => Promise.resolve(f) }))
 const look = vi.hoisted(() => ({ checkPhoto: vi.fn<(f: File) => Promise<'blurry' | 'dark' | null>>(() => Promise.resolve(null)) }))
+const usage = vi.hoisted(() => ({ track: vi.fn(), flush: vi.fn() }))
+vi.mock('@/lib/usage', () => usage)
 vi.mock('@/lib/photoCheck', async (original) => ({ ...(await original<typeof import('@/lib/photoCheck')>()), ...look }))
 
 function started(
@@ -173,6 +175,41 @@ describe('TakeQuizPage', () => {
     api.getQuizPreview.mockResolvedValue(preview())
     api.getMyAssignments.mockResolvedValue([])
     localStorage.clear() // the answer queue of attempt 50 must not leak from one test into the next
+  })
+
+  describe('counting tests (lib/usage)', () => {
+    const counted = () => usage.track.mock.calls.map(([name]) => name)
+    beforeEach(() => usage.track.mockClear())
+
+    it('counts a test started and handed in, once each', async () => {
+      api.startQuizAttempt.mockResolvedValue(started('TEST'))
+      api.submitQuizAttempt.mockResolvedValue({})
+      renderPage('')
+      await begin('Începe testul')
+      expect(counted()).toEqual(['TEST_STARTED'])
+
+      await userEvent.click(screen.getByTestId('quiz-submit'))
+      await userEvent.click(await screen.findByTestId('confirm-yes'))
+      expect(await screen.findByText('rezultatul')).toBeInTheDocument()
+      expect(counted()).toEqual(['TEST_STARTED', 'TEST_SUBMITTED'])
+    })
+
+    it('counts a test left open, and one opened again is not a new start', async () => {
+      api.startQuizAttempt.mockResolvedValue(started('TEST', [{ itemId: 100, optionId: 1000, photoIds: [] } as never]))
+      const { unmount } = renderPage('')
+      await begin('Începe testul')
+      expect(counted()).toEqual([])
+      unmount()
+      expect(usage.track.mock.calls).toEqual([['TEST_LEFT', '/quizzes/7/take']])
+    })
+
+    it('leaves practice out', async () => {
+      api.startQuizAttempt.mockResolvedValue(started('PRACTICE'))
+      const { unmount } = renderPage('?mode=practice')
+      await begin('Începe exersarea')
+      unmount()
+      expect(counted()).toEqual([])
+    })
   })
 
   describe('final result of a requirement (V72)', () => {

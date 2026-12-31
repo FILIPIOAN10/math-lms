@@ -31,6 +31,8 @@ import { QuestionCard } from '@/components/take/QuestionCard'
 import { TakeHeader, TopBanner } from '@/components/take/TakeHeader'
 import { HandInDialog, LeaveDialogs, SessionLostDialog, UnsentDialog } from '@/components/take/TakeDialogs'
 import { usePageTitle } from '@/lib/usePageTitle'
+import { track } from '@/lib/usage'
+import { useTestLeft } from '@/lib/useTestLeft'
 import { useQuizAnswers } from '@/lib/useQuizAnswers'
 import { useQuizPreview } from '@/lib/useQuizPreview'
 import { useAttemptTimer } from '@/lib/useAttemptTimer'
@@ -117,6 +119,7 @@ export function TakeQuizPage() {
   // 3.4 Focus mode: while a graded test runs, leaving the tab is counted and closing it asks first (lib/useFocusMode).
   const testRunning = attempt !== null && !practice && attempt.status === 'IN_PROGRESS'
   const timesLeft = useFocusMode(testRunning ? attempt.attemptId : null)
+  useTestLeft(testRunning ? attempt.attemptId : null, `/quizzes/${quizId}/take`, handInStarted)
 
   const { timeLeft, timeUp, tone, isTimeUpConflict, markReceived } = useAttemptTimer(attempt, () => void submitBecauseTimeIsUp())
 
@@ -133,6 +136,7 @@ export function TakeQuizPage() {
       await sync.flush(5000) // the server still takes answers for a few seconds after the clock (grace period)
       await flushItemTime()
       await submitQuizAttempt(attempt.attemptId)
+      if (!practice) track('TEST_SUBMITTED')
       sync.clear()
       clearFlags(attempt.attemptId)
       navigate(resultPath(attempt.attemptId), { replace: true })
@@ -197,6 +201,8 @@ export function TakeQuizPage() {
       setPhotos(Object.fromEntries(data.answers.filter((a) => a.photoIds.length > 0).map((a) => [a.itemId, a.photoIds])))
       markReceived()
       setAttempt(data)
+      // A test opened again to go on with it was counted when it was started.
+      if (data.mode === 'TEST' && data.answers.length === 0) track('TEST_STARTED')
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -267,6 +273,7 @@ export function TakeQuizPage() {
     try {
       await flushItemTime()
       await submitQuizAttempt(attempt.attemptId)
+      if (!practice) track('TEST_SUBMITTED')
       sync.clear()
       clearFlags(attempt.attemptId)
       navigate(resultPath(attempt.attemptId), { replace: true })

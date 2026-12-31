@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { GuidedTour } from '@/components/GuidedTour'
+const usage = vi.hoisted(() => ({ track: vi.fn() }))
+vi.mock('@/lib/usage', () => usage)
 import { tourAllowedOn, tourSteps, type TourStep } from '@/lib/tour'
 
 const STEPS: TourStep[] = [
@@ -40,6 +42,7 @@ describe('GuidedTour', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Gata' }))
     expect(onDone).toHaveBeenCalledTimes(1)
     expect(screen.queryByText('Al doilea')).not.toBeInTheDocument()
+    expect(usage.track).not.toHaveBeenCalled()
   })
 
   it('"Sari peste" ends it at once', async () => {
@@ -47,6 +50,7 @@ describe('GuidedTour', () => {
     render(<>{page()}<GuidedTour steps={STEPS} onDone={onDone} /></>)
     await userEvent.click(await screen.findByRole('button', { name: 'Sari peste' }))
     expect(onDone).toHaveBeenCalledTimes(1)
+    expect(usage.track).toHaveBeenCalledWith('TOUR_SKIPPED')
     expect(screen.queryByText('Primul')).not.toBeInTheDocument()
   })
 

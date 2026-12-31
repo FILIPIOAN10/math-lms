@@ -14,6 +14,7 @@ import { clearCached } from '@/lib/queryClient'
 import { forgetActivity } from '@/lib/idleSession'
 import { forgetReturnOnSignOut } from '@/lib/returnTo'
 import { unsubscribePush } from '@/lib/push'
+import { flush as flushUsage } from '@/lib/usage'
 
 interface AuthContextValue {
   user: User | null
@@ -112,6 +113,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   function forgetThisPerson() {
+    // Counted for this person's role, not for whoever signs in next.
+    flushUsage()
     // Answers waiting for a connection belong to this person: the next one on this computer must not send them.
     clearAllAnswerQueues()
     // Nor any page they loaded (lib/queryClient).

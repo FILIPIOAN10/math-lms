@@ -87,7 +87,7 @@ const MORE: Record<Role, NavItem[]> = {
     { to: '/admin/en-chapters', label: 'Capitole EN', icon: BookOpen },
     { to: '/admin/question-bank', label: 'Banca de întrebări', icon: Library },
     { to: '/admin/greseli-tipice', label: 'Greșeli tipice', icon: Tags },
-    { to: '/admin/journal', label: 'Jurnal', icon: History },
+    { to: '/admin/journal', label: 'Jurnal', icon: History, also: ['/admin/usage'] },
     { to: '/admin/scoli', label: 'Școli', icon: Building2 },
   ],
   // The chapter pages as the students see them (editing them is an admin's job). The photo import is under Teste → Test

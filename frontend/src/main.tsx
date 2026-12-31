@@ -10,9 +10,11 @@ import { captureInstallPrompt, registerServiceWorker } from '@/lib/pwa'
 import { reloadOnStaleChunks } from '@/lib/staleBuild'
 import { initTheme } from '@/lib/theme'
 import { initTextSize } from '@/lib/textSize'
+import { flushWhenHidden } from '@/lib/usage'
 
 // First of all, so an error of the start-up itself is told too.
 reportUncaughtErrors()
+flushWhenHidden()
 // E11: before React draws anything - the install prompt can fire that early.
 captureInstallPrompt()
 registerServiceWorker()

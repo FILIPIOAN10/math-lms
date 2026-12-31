@@ -7,6 +7,8 @@ const look = vi.hoisted(() => ({ checkPhoto: vi.fn<(f: File) => Promise<'blurry'
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 vi.mock('@/lib/image', () => image)
 vi.mock('@/lib/photoCheck', () => look)
+const usage = vi.hoisted(() => ({ track: vi.fn() }))
+vi.mock('@/lib/usage', () => usage)
 
 import { useQuizPhotos, type PhotoCallbacks } from '@/lib/useQuizPhotos'
 
@@ -50,6 +52,7 @@ describe('useQuizPhotos', () => {
     expect(look.checkPhoto).toHaveBeenCalledWith(file)
     expect(result.current.pagesOf(30)).toEqual([1, 2])
     expect(result.current.problems).toEqual({ 2: 'dark' })
+    expect(usage.track).toHaveBeenCalledWith('PHOTO_REJECTED')
 
     act(() => result.current.keepPhoto(2))
     expect(result.current.problems).toEqual({})

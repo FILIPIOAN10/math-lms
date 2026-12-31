@@ -247,6 +247,11 @@ final class ApiSeeder {
         return attemptId;
     }
 
+    /** Admin: what was opened and handed in over the last {@code days} days (/admin/usage). */
+    JsonNode usage(int days) {
+        return send("GET", "/api/admin/usage?days=" + days, null);
+    }
+
     /** Student side: hands in an attempt started earlier (with {@link #startAttempt}). */
     void submit(long attemptId) {
         send("POST", "/api/quiz/attempts/" + attemptId + "/submit", Map.of());

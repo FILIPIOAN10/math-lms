@@ -257,6 +257,11 @@ export const queryKeys = {
     all: ['audit'] as const,
     log: (query: AuditQuery) => ['audit', 'log', query] as const,
   },
+  /** How often each page is opened (admin). */
+  usage: {
+    all: ['usage'] as const,
+    days: (days: number) => ['usage', 'days', days] as const,
+  },
   reports: {
     all: ['reports'] as const,
     class: (classId: number, from: string, to: string) => ['reports', 'class', classId, from, to] as const,

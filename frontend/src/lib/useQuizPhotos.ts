@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { deleteQuizPhoto, uploadQuizPhoto, type AnswerFeedback } from '@/lib/api'
 import { shrinkImage } from '@/lib/image'
 import { checkPhoto, type PhotoProblem } from '@/lib/photoCheck'
+import { track } from '@/lib/usage'
 
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024 // matches spring.servlet.multipart.max-file-size
 
@@ -44,7 +45,9 @@ export function useQuizPhotos(attemptId: number | null, on: PhotoCallbacks) {
       if (!drawn) {
         const newest = Math.max(...result.photoIds)
         void checkPhoto(toSend).then((problem) => {
-          if (problem) setProblems((s) => ({ ...s, [newest]: problem }))
+          if (!problem) return
+          track('PHOTO_REJECTED')
+          setProblems((s) => ({ ...s, [newest]: problem }))
         })
       }
     } catch (e) {

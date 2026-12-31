@@ -93,6 +93,10 @@ export function PrivacyPage() {
                 notificările primite; telefoanele pe care ai pornit notificările; un jurnal cu acțiunile care țin de
                 siguranța conturilor.</>,
             ]} />
+            <p>
+              Numărăm și de câte ori se deschide fiecare pagină și câte teste se încep și se predau, pe zile și pe rol (elev,
+              părinte, profesor). Sunt doar numărători: nu notăm cine.
+            </p>
             <p>Nu cerem data nașterii, CNP-ul, adresa de acasă sau numărul de telefon.</p>
           </Section>
 

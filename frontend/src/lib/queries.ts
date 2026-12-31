@@ -17,6 +17,7 @@ import {
   getSentReport,
   getSimulationReport,
   getAuditLog,
+  getUsage,
   getCalendarEvents,
   getCalendarSubscription,
   getChapterPractice,
@@ -664,6 +665,9 @@ export const useAuditLog = (query: AuditQuery, limit: number) =>
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (last) => last.nextBefore ?? undefined,
   }, useAppQueryClient())
+
+export const useUsage = (days: number) =>
+  useQuery({ queryKey: queryKeys.usage.days(days), queryFn: () => getUsage(days) }, useAppQueryClient())
 
 // --- Rapoarte, școli, culegere, calendar ---
 export const useClassReports = (classId: number, from: string, to: string) =>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Popover } from '@base-ui/react/popover'
 import { Button } from '@/components/ui/button'
 import { type TourStep } from '@/lib/tour'
+import { track } from '@/lib/usage'
 
 interface Stop {
   step: TourStep
@@ -61,11 +62,16 @@ export function GuidedTour({ steps, onDone }: { steps: TourStep[]; onDone: () =>
     onDone()
   }
 
+  function skip() {
+    track('TOUR_SKIPPED')
+    finish()
+  }
+
   return (
     <Popover.Root
       open
       onOpenChange={(open, details) => {
-        if (!open && details.reason === 'escape-key') finish()
+        if (!open && details.reason === 'escape-key') skip()
       }}
     >
       <Popover.Portal>
@@ -78,7 +84,7 @@ export function GuidedTour({ steps, onDone }: { steps: TourStep[]; onDone: () =>
             <Popover.Title className="text-base font-semibold">{stop.step.title}</Popover.Title>
             <Popover.Description className="text-muted-foreground">{stop.step.body}</Popover.Description>
             <div className="flex items-center justify-between gap-2 pt-1">
-              <Button variant="ghost" size="sm" onClick={finish}>Sari peste</Button>
+              <Button variant="ghost" size="sm" onClick={skip}>Sari peste</Button>
               <div className="flex gap-1">
                 <Button variant="outline" size="sm" disabled={index === 0} onClick={() => setIndex((i) => i - 1)}>
                   Înapoi

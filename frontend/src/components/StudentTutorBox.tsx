@@ -17,6 +17,7 @@ import { useAppQueryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
 import { lessonHref, lessonLabel } from '@/lib/lessons'
 import { roCount } from '@/lib/format'
+import { track } from '@/lib/usage'
 import { cn } from '@/lib/utils'
 
 const NOT_IN_BOOK = 'Nu am asta în manual.'
@@ -57,6 +58,7 @@ export function StudentTutorBox() {
 
   // A test may have been started or handed in since the page loaded: ask again each time the box opens.
   function openBox() {
+    track('TUTOR_OPENED')
     setOpen(true)
     setError(null)
     void statusQuery.refetch()

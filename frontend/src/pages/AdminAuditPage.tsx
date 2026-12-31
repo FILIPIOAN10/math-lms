@@ -7,6 +7,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PageHeader } from '@/components/PageHeader'
+import { JournalTabs } from '@/components/JournalTabs'
 import { AiUsageCard } from '@/components/AiUsageCard'
 import { type AuditCategory, type AuditEntry, type AuditQuery } from '@/lib/api'
 import { AUDIT_CATEGORIES, auditActionLabel, auditActor, auditSubject, linksToStudent } from '@/lib/audit'
@@ -105,6 +106,8 @@ export function AdminAuditPage() {
         description="Cine a schimbat ce și când: note, teste, teme, conținut și conturi. Nimic de aici nu se poate modifica."
         breadcrumbs={[{ label: 'Acasă', to: '/' }, { label: 'Jurnal' }]}
       />
+
+      <JournalTabs current="journal" />
 
       <AiUsageCard />
 

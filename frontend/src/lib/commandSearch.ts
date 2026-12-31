@@ -42,6 +42,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   '/quizzes': 'note rezultate',
   '/account': 'parola tema intunecata email date export',
   '/admin/journal': 'audit istoric cine a schimbat',
+  '/admin/usage': 'statistici pagini deschise numaratori utilizare',
   '/admin/quizzes/ai-import': 'ai fotografii poze scanare',
   '/admin/question-bank': 'banca intrebari cautare reutilizare dificultate grila',
   '/admin/culegere': 'culegere teme recapitulative exercitii aprobare',
@@ -57,6 +58,7 @@ export function pageEntries(role: Role): CommandEntry[] {
     // Reached from a page's tabs or buttons rather than the side menu, but still a search away.
     ...(isStaff(role) ? [{ to: '/admin/quizzes/ai-import', label: 'Import din poze' }, { to: '/admin/assignments', label: 'Teme' },
       { to: '/admin/culegere', label: 'Culegere' }] : []),
+    ...(role === 'ADMIN' ? [{ to: '/admin/usage', label: 'Folosire' }] : []),
     ...(role === 'STUDENT' ? STUDENT_INNER_PAGES : []),
     { to: '/account', label: 'Contul meu' },
   ]

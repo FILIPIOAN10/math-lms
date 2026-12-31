@@ -10,6 +10,9 @@ import { ErrorState } from '@/components/ErrorState'
 import type { User } from '@/lib/api'
 import { NAV_COUNTS_CHANGED } from '@/lib/roles'
 
+const usage = vi.hoisted(() => ({ track: vi.fn() }))
+vi.mock('@/lib/usage', () => usage)
+
 const auth = vi.hoisted(() => ({ value: { user: null as User | null, loading: false, logout: vi.fn() } }))
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth.value }))
 
@@ -95,6 +98,17 @@ describe('AppShell', () => {
     await userEvent.click(within(nav()).getByRole('link', { name: 'Testele mele' }))
     expect(await screen.findByText('pagina teste')).toBeInTheDocument()
     expect(screen.getByRole('main')).toHaveFocus()
+  })
+
+  it('counts every page opened, and none while nobody is signed in', async () => {
+    usage.track.mockClear()
+    renderShell().unmount()
+    expect(usage.track).not.toHaveBeenCalled()
+
+    auth.value.user = user({})
+    renderShell('/')
+    await userEvent.click(within(nav()).getByRole('link', { name: 'Testele mele' }))
+    expect(usage.track.mock.calls).toEqual([['PAGE_VIEW', '/'], ['PAGE_VIEW', '/quizzes']])
   })
 
   it('renders only the page when nobody is signed in (the route guard decides where to go)', () => {
