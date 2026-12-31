@@ -15,6 +15,13 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2026-12-calcul-rapid',
+    date: '2026-12-31',
+    roles: ['STUDENT'],
+    title: 'Calcul rapid',
+    text: 'La Exersez: un minut de calcule, pe cinci niveluri. Recordul îl vezi doar tu.',
+  },
+  {
     id: '2026-12-dictionar',
     date: '2026-12-31',
     roles: ['STUDENT', 'PARENT', 'TEACHER'],

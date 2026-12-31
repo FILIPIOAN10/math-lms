@@ -21,7 +21,7 @@ describe('PracticeHubPage', () => {
   it('lists every way to practise, the daily one first', () => {
     show()
     expect(screen.getAllByRole('link').map((a) => a.getAttribute('href')))
-      .toEqual(['/review', '/caiet-greseli', '/capitole', '/fisa-formule', '/dictionar', '/content'])
+      .toEqual(['/review', '/caiet-greseli', '/capitole', '/fisa-formule', '/dictionar', '/calcul-rapid', '/content'])
   })
 
   it('says how much waits in the review and in the mistake notebook', async () => {
@@ -37,6 +37,6 @@ describe('PracticeHubPage', () => {
     await vi.waitFor(() => expect(api.getMistakeNotebook).toHaveBeenCalled())
     expect(screen.queryByText(/azi$/)).not.toBeInTheDocument()
     expect(screen.queryByText(/de lucrat/)).not.toBeInTheDocument()
-    expect(screen.getAllByRole('link')).toHaveLength(6)
+    expect(screen.getAllByRole('link')).toHaveLength(7)
   })
 })

@@ -19,6 +19,7 @@ import ro.mathlms.formulas.FormulaSheetService;
 import ro.mathlms.gamification.BadgeService;
 import ro.mathlms.gamification.DailyGoalService;
 import ro.mathlms.gamification.GamificationDtos;
+import ro.mathlms.gamification.MentalMathRecords;
 import ro.mathlms.messaging.Conversation;
 import ro.mathlms.messaging.ConversationRepository;
 import ro.mathlms.messaging.Message;
@@ -103,6 +104,7 @@ class GdprExportManifestTest {
     private final NotificationService notifications = mock(NotificationService.class);
     private final BadgeService badges = mock(BadgeService.class);
     private final DailyGoalService dailyGoals = mock(DailyGoalService.class);
+    private final MentalMathRecords mentalMath = mock(MentalMathRecords.class);
     private final WeeklyDigestService digests = mock(WeeklyDigestService.class);
     private final PushSubscriptionRepository devices = mock(PushSubscriptionRepository.class);
     private final NotificationPreferenceRepository preferences = mock(NotificationPreferenceRepository.class);
@@ -118,7 +120,7 @@ class GdprExportManifestTest {
     private final GdprExportService service = new GdprExportService(users, files,
             JsonMapper.builderWithJackson2Defaults().build(), // as the app: spring.jackson.use-jackson2-defaults
             ExportSections.over(users, consents, enrollments, attempts, responses, reviews, tutor, explanations, flags, parts, goals,
-                    notifications, badges, dailyGoals, digests, devices, preferences, conversations, messages, formulas,
+                    notifications, badges, dailyGoals, mentalMath, digests, devices, preferences, conversations, messages, formulas,
                     mistakes, practice, dailyProblems, reports, feedback,
                     new StorageProperties("uploads/quiz-photos", null, null, "uploads/messages", "uploads/teacher-audio")));
 
@@ -203,6 +205,7 @@ class GdprExportManifestTest {
         when(badges.badges(1L))
                 .thenReturn(List.of(new GamificationDtos.BadgeDto("FIRST_TEST", "Primul test", "Teză", WHEN, true)));
         when(dailyGoals.today(1L)).thenReturn(new GamificationDtos.DailyGoalDto("QUESTIONS", 10, 3, false));
+        when(mentalMath.of(1L)).thenReturn(List.of(new MentalMathRecords.RecordDto(MentalMathRecords.Level.FRACTIONS, 12, DAY)));
         when(digests.all(1L)).thenReturn(List.of(new WeeklyDigestDto(DAY, DAY.plusDays(6), "Elev Pop", 12, 30, 3, 2,
                 List.of(), List.of(), 1, 4, false)));
         when(devices.findAllByUserId(1L)).thenReturn(List.of(

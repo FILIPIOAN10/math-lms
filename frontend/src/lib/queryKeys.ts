@@ -215,6 +215,7 @@ export const queryKeys = {
     simulations: () => ['student', 'simulations'] as const,
     selfGrade: (attemptId: number) => ['student', 'selfGrade', attemptId] as const,
     gamification: () => ['student', 'gamification'] as const,
+    mentalMath: () => ['student', 'mentalMath'] as const,
     enGoal: () => ['student', 'enGoal'] as const,
     studyPlan: () => ['student', 'studyPlan'] as const,
     /** The mistake notebook, one entry per tab; the home's count reads the „open” one. */

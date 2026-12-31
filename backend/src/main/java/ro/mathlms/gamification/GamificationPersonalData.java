@@ -14,13 +14,16 @@ public class GamificationPersonalData {
 
     @Bean
     @Order(100)
-    public ExportSection gamificationExport(BadgeService badges, DailyGoalService dailyGoals) {
+    public ExportSection gamificationExport(BadgeService badges, DailyGoalService dailyGoals, MentalMathRecords mentalMath) {
         return (userId, archive) -> {
             archive.put("badges", badges.badges(userId).stream()
                     .map(b -> new EarnedBadge(b.code(), b.title(), b.detail(), b.earnedAt().toString()))
                     .toList());
             var goal = dailyGoals.today(userId);
             archive.put("dailyGoal", goal == null ? null : new PickedGoal(goal.kind(), goal.target()));
+            archive.put("mentalMath", mentalMath.of(userId).stream()
+                    .map(r -> new QuickMathsRecord(r.level().name(), r.best(), r.playedOn().toString()))
+                    .toList());
         };
     }
 
@@ -28,10 +31,11 @@ public class GamificationPersonalData {
     @Order(110)
     public ErasureStep gamificationErasure(NamedParameterJdbcTemplate jdbc) {
         return erasure -> {
-            // The person's own activity (V88-V89); a tombstone keeps the user row, so nothing cascades.
+            // The person's own activity (V88-V89, V145); a tombstone keeps the user row, so nothing cascades.
             var who = new MapSqlParameterSource("id", erasure.userId());
             jdbc.update("delete from student_badges where student_id = :id", who);
             jdbc.update("delete from daily_goals where student_id = :id", who);
+            jdbc.update("delete from mental_math_best where student_id = :id", who);
         };
     }
 
@@ -41,5 +45,9 @@ public class GamificationPersonalData {
 
     /** The daily goal picked (V89): QUESTIONS or MINUTES, and how many. */
     record PickedGoal(String kind, int target) {
+    }
+
+    /** The best minute of „Calcul rapid" at a level (V145), and when. */
+    record QuickMathsRecord(String level, int best, String playedOn) {
     }
 }

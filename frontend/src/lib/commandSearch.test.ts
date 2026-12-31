@@ -20,7 +20,7 @@ describe('commandSearch', () => {
 
   it("still lists every page of a student, those inside a menu link too", () => {
     expect(pageEntries('STUDENT').map((e) => e.to)).toEqual(['/', '/quizzes', '/exersez', '/progress', '/mesaje',
-      '/review', '/caiet-greseli', '/capitole', '/fisa-formule', '/dictionar', '/content', '/simulare', '/plan', '/calendar', '/account'])
+      '/review', '/caiet-greseli', '/capitole', '/fisa-formule', '/dictionar', '/calcul-rapid', '/content', '/simulare', '/plan', '/calendar', '/account'])
   })
 
   it('shows the pages while nothing is typed, never the long lists', () => {

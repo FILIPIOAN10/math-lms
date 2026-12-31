@@ -34,7 +34,7 @@ final class CrawledRoutes {
             Viewer.STUDENT, List.of(
                     "/", "/quizzes", "/quizzes/:id/take", "/quizzes/attempts/:attemptId/result", "/review",
                     "/exersez", "/caiet-greseli", "/caiet-greseli/tipar", "/fisa-formule", "/fisa-formule/repeta",
-                    "/fisa-formule/tipar", "/dictionar", "/simulare", "/simulare/:attemptId/raport",
+                    "/fisa-formule/tipar", "/dictionar", "/calcul-rapid", "/simulare", "/simulare/:attemptId/raport",
                     "/simulare/:attemptId/autoevaluare", "/progress", "/plan", "/saptamana", "/anunturi", "/content",
                     "/capitole", "/capitole/:id", "/capitole/:id/exersare", "/live", "/live/:sessionId",
                     "/p/:token/:letter", "/mesaje", "/mesaje/:id", "/calendar", "/account"),

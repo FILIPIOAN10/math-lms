@@ -70,6 +70,7 @@ import {
   getWrittenLesson,
   getLessonChecks,
   getGlossary,
+  getMentalMath,
   getGamification,
   getMistakeNotebook,
   getUnreadNotificationCount,
@@ -432,6 +433,8 @@ export const useReviewToday = () =>
   useQuery({ queryKey: queryKeys.student.review(), queryFn: () => getReviewToday() }, useAppQueryClient())
 export const useGamification = () =>
   useQuery({ queryKey: queryKeys.student.gamification(), queryFn: () => getGamification() }, useAppQueryClient())
+export const useMentalMath = () =>
+  useQuery({ queryKey: queryKeys.student.mentalMath(), queryFn: () => getMentalMath() }, useAppQueryClient())
 export const useMyEnGoal = () =>
   useQuery({ queryKey: queryKeys.student.enGoal(), queryFn: () => getMyEnGoal() }, useAppQueryClient())
 export const useMyStudyPlan = (enabled: boolean) =>

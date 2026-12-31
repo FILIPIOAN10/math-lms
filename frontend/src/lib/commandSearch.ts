@@ -37,6 +37,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   '/simulare': 'simulare examen evaluare nationala en subiect nota cronometru',
   '/fisa-formule': 'fisa formule formula teorema repeta tipareste',
   '/dictionar': 'glosar termeni definitii cuvinte notiuni',
+  '/calcul-rapid': 'calcul mintal minut inmultiri tabla joc record',
   '/exersez': 'exersare practica exercitii',
   '/content': 'carti lectii materie',
   '/capitole': 'lectii teorie modele rezolvate',

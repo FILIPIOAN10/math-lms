@@ -123,6 +123,11 @@
     "kind" : "QUESTIONS",
     "target" : 10
   },
+  "mentalMath" : [ {
+    "level" : "FRACTIONS",
+    "best" : 12,
+    "playedOn" : "2026-12-01"
+  } ],
   "weeklySummaries" : [ {
     "weekStart" : "2026-12-01",
     "questions" : 12,
