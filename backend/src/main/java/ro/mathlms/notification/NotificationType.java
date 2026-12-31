@@ -30,5 +30,7 @@ public enum NotificationType {
      * The agreement for a student's account (V127): the linked parent is asked for it; the teacher hears it was refused
      * or taken back; the admins, that a parent wants the data deleted.
      */
-    CONSENT
+    CONSENT,
+    /** The daily reminder to review, at the time the student chose (V133): that student. */
+    STUDY_REMINDER
 }

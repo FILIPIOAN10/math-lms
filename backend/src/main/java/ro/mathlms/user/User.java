@@ -118,6 +118,10 @@ public class User {
     @Column(name = "quiet_to", nullable = false)
     private LocalTime quietTo = LocalTime.of(7, 0);
 
+    /** V133: when a student wants to be reminded to review (Europe/Bucharest); null = never. */
+    @Column(name = "study_reminder_at")
+    private LocalTime studyReminderAt;
+
     /** V98: teachers may stop parent-initiated conversations. */
     @Column(name = "messages_from_parents", nullable = false)
     private boolean messagesFromParents = true;
@@ -234,6 +238,14 @@ public class User {
     public void setQuietHours(LocalTime from, LocalTime to) {
         this.quietFrom = Objects.requireNonNull(from, "from");
         this.quietTo = Objects.requireNonNull(to, "to");
+    }
+
+    /** The daily reminder's time, kept in steps of five minutes as its job runs; null switches it off. Only for a student. */
+    public void remindAt(LocalTime time) {
+        if (time != null && role != Role.STUDENT) {
+            throw new IllegalArgumentException("Only a student has a study reminder, was " + role);
+        }
+        this.studyReminderAt = time == null ? null : LocalTime.of(time.getHour(), time.getMinute() / 5 * 5);
     }
 
     public boolean isMessagesFromParents() { return messagesFromParents; }
@@ -391,6 +403,7 @@ public class User {
         this.parent = null;
         this.emailVerified = false;
         this.extraTimePercent = 0; // an accommodation is about the person: it goes with them
+        this.studyReminderAt = null;
         this.officeHoursNote = null; // free text a teacher wrote for parents: it may name them
         this.consentState = ConsentState.NOT_ASKED;
         this.aiConsent = false;

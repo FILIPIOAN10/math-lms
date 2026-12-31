@@ -15,6 +15,7 @@ export type NotificationType =
   | 'MESSAGE_RECEIVED'
   | 'REPORT_READY'
   | 'CONSENT'
+  | 'STUDY_REMINDER'
 
 export interface AppNotification {
   id: number
@@ -68,6 +69,8 @@ export interface PushPreferences {
   types: Record<string, boolean>
   quietFrom: string
   quietTo: string
+  /** „Amintește-mi să exersez la”: "18:30" (Bucharest), null = never. */
+  studyReminderAt: string | null
 }
 
 export async function getPushPublicKey(): Promise<string> {

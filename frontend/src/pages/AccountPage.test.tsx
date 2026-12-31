@@ -100,10 +100,10 @@ describe('AccountPage', () => {
     auth.refreshUser.mockReset().mockResolvedValue(undefined)
     api.resetTour.mockResolvedValue(undefined)
     api.setWeeklyDigest.mockResolvedValue(undefined)
-    api.getNotificationPreferences.mockResolvedValue({ types: {}, quietFrom: '22:00', quietTo: '07:00' })
+    api.getNotificationPreferences.mockResolvedValue({ types: {}, quietFrom: '22:00', quietTo: '07:00', studyReminderAt: null })
     api.listPushDevices.mockResolvedValue([])
     api.getPushPublicKey.mockRejectedValue(new ApiError(404, ''))
-    api.saveNotificationPreferences.mockResolvedValue({ types: {}, quietFrom: '22:00', quietTo: '07:00' })
+    api.saveNotificationPreferences.mockResolvedValue({ types: {}, quietFrom: '22:00', quietTo: '07:00', studyReminderAt: null })
     api.deletePushDevice.mockResolvedValue(undefined)
     api.getMessagingSettings.mockResolvedValue({ messagesFromParents: true, parentsOfficeHoursOnly: false, officeHoursNote: null })
     api.saveMessagingSettings.mockResolvedValue({ messagesFromParents: true, parentsOfficeHoursOnly: false, officeHoursNote: null })
@@ -115,6 +115,32 @@ describe('AccountPage', () => {
     await userEvent.click(within(guide).getByRole('button', { name: 'Arată din nou turul' }))
     expect(api.resetTour).toHaveBeenCalledTimes(1)
     expect(auth.refreshUser).toHaveBeenCalledTimes(1)
+  })
+
+  it('a student picks the hour of the daily reminder, and switches it off with "Fără"', async () => {
+    const kept = { types: { ANNOUNCEMENT: false }, quietFrom: '22:00', quietTo: '07:00' }
+    api.getNotificationPreferences.mockResolvedValue({ ...kept, studyReminderAt: null })
+    api.saveNotificationPreferences.mockImplementation(async (sent) => sent)
+    renderPage()
+    const push = await section('Notificări')
+    const hour = await within(push).findByRole('combobox', { name: 'Amintește-mi să exersez la' })
+    expect(hour).toHaveDisplayValue('Fără')
+
+    await userEvent.selectOptions(hour, '18:30')
+    expect(api.saveNotificationPreferences).toHaveBeenCalledWith({ ...kept, studyReminderAt: '18:30' })
+    expect(await within(push).findByRole('status')).toHaveTextContent('Îți amintim zilnic la 18:30')
+
+    await userEvent.selectOptions(hour, 'Fără')
+    expect(api.saveNotificationPreferences).toHaveBeenLastCalledWith({ ...kept, studyReminderAt: null })
+    expect(await within(push).findByText('Nu îți mai amintim să exersezi.')).toBeInTheDocument()
+  })
+
+  it('a parent has no hour to practise at', async () => {
+    api.getAccount.mockResolvedValue(account({ role: 'PARENT' }))
+    renderPage()
+    const push = await section('Notificări')
+    expect(await within(push).findByText(/Ore de liniște/)).toBeInTheDocument()
+    expect(within(push).queryByRole('combobox')).toBeNull()
   })
 
   it('the weekly summary email is on by default and switches off', async () => {

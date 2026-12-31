@@ -73,7 +73,7 @@ export function AccountPage() {
           <AppearanceSection />
           <SpeechSettingsSection />
           <GuideSection account={account} />
-          <PushSettingsSection />
+          <PushSettingsSection student={account.role === 'STUDENT'} />
           {(account.role === 'TEACHER' || account.role === 'ADMIN') && <MessagingSettingsSection />}
           <PasswordSection account={account} onChanged={() => void reloadSessions()} />
           {(account.role === 'ADMIN' || account.role === 'TEACHER' || account.role === 'PRINCIPAL') && <TwoFactorSection />}

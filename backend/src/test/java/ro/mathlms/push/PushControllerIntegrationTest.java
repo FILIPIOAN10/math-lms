@@ -145,6 +145,28 @@ class PushControllerIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    private org.springframework.test.web.servlet.ResultActions saveReminder(User who, String time) throws Exception {
+        return mockMvc.perform(put("/api/me/notification-push").with(as(who)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"types": {}, "quietFrom": "22:00", "quietTo": "07:00", "studyReminderAt": %s}""".formatted(time)));
+    }
+
+    @Test
+    void aStudentChoosesTheHourOfTheDailyReminderAndNobodyElseHasOne() throws Exception {
+        saveReminder(ana, "\"18:33\"").andExpect(status().isOk())
+                .andExpect(jsonPath("$.studyReminderAt").value("18:30")); // in steps of five minutes, as the job runs
+        mockMvc.perform(get("/api/me/notification-push").with(as(ana)))
+                .andExpect(jsonPath("$.studyReminderAt").value("18:30"))
+                .andExpect(jsonPath("$.types.STUDY_REMINDER").value(true));
+        saveReminder(ana, "\"seara\"").andExpect(status().isBadRequest());
+        saveReminder(ana, "null").andExpect(status().isOk());
+        assertThat(userRepository.findById(ana.getId()).orElseThrow().getStudyReminderAt()).isNull();
+
+        User parent = userRepository.save(new User("push-parinte-" + stamp + "@scoala.ro", "Un Părinte", Role.PARENT));
+        saveReminder(parent, "\"18:30\"").andExpect(status().isBadRequest());
+        saveReminder(parent, "null").andExpect(status().isOk());
+    }
+
     @Test
     void unauthenticatedRequestsAre401() throws Exception {
         mockMvc.perform(get("/api/push/subscriptions"))

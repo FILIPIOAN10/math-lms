@@ -7,6 +7,8 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -64,6 +66,21 @@ public interface UserRepository extends JpaRepository<User,Long> {
 
     /** Găsește utilizatorii după rol și status care NU au contul șters (erased = false). */
     List<User> findByRoleAndStatusAndErasedFalse(Role role, AccountStatus status);
+
+    /** The active students whose reminder time is between the two (both included) and who had none on {@code today}. */
+    @Query(nativeQuery = true, value = """
+            select id from users where role = 'STUDENT' and status = 'ACTIVE' and not erased
+              and study_reminder_at between :from and :to
+              and (study_reminder_sent_on is null or study_reminder_sent_on < :today)
+            order by id""")
+    List<Long> findStudyRemindersDue(@Param("from") LocalTime from, @Param("to") LocalTime to, @Param("today") LocalDate today);
+
+    /** Takes a student's reminder of {@code today}: 1 = it is ours to send, 0 = already sent (perhaps by another server). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(nativeQuery = true, value = """
+            update users set study_reminder_sent_on = :today
+            where id = :id and (study_reminder_sent_on is null or study_reminder_sent_on < :today)""")
+    int claimStudyReminder(@Param("id") Long id, @Param("today") LocalDate today);
 
     /**
      * Unlinks every student of this parent (GDPR erasure of the parent): the children must not stay tied to a tombstone,

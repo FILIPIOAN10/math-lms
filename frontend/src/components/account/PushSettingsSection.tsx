@@ -4,12 +4,14 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { HomeSection } from '@/components/home/HomeBits'
 import { deletePushDevice, saveNotificationPreferences, type PushPreferences } from '@/lib/api'
+import { selectClass } from '@/lib/formClasses'
 import { formatDate } from '@/lib/format'
 import { currentPermission, pushSupported, subscribePush } from '@/lib/push'
 import { isAppleMobile, isStandalone } from '@/lib/pwa'
 import { usePushAvailable, usePushSettings, type PushSettingsData } from '@/lib/queries'
 import { useAppQueryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
+import { cn } from '@/lib/utils'
 import { okText } from './Field'
 
 const PUSH_LABELS: Record<string, string> = {
@@ -25,9 +27,14 @@ const PUSH_LABELS: Record<string, string> = {
   MESSAGE_RECEIVED: 'Mesaje noi',
   REPORT_READY: 'Rapoarte pentru ședință',
   CONSENT: 'Acordul părintelui',
+  STUDY_REMINDER: 'Ora mea de exersat',
 }
 
-export function PushSettingsSection() {
+/** Every half hour a student may pick for the daily reminder, 06:00 to 23:30. */
+const REMINDER_TIMES = Array.from({ length: 36 }, (_, i) =>
+  `${String(6 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 === 0 ? '00' : '30'}`)
+
+export function PushSettingsSection({ student = false }: { student?: boolean }) {
   const settings = usePushSettings()
   const client = useAppQueryClient()
   // the quiet hours being typed, until saved; otherwise what the server has
@@ -79,6 +86,26 @@ export function PushSettingsSection() {
     }
   }
 
+  async function changeReminder(time: string) {
+    const kept = settings.data?.preferences
+    if (!kept) return
+    setBusy(true)
+    setError(null)
+    setMessage(null)
+    try {
+      const updated = await saveNotificationPreferences({ ...kept, studyReminderAt: time || null })
+      saved({ preferences: updated })
+      setPreferences((typed) => (typed ? { ...typed, studyReminderAt: updated.studyReminderAt } : typed))
+      setMessage(updated.studyReminderAt
+        ? `Îți amintim zilnic la ${updated.studyReminderAt}, dacă n-ai recapitulat încă.`
+        : 'Nu îți mai amintim să exersezi.')
+    } catch {
+      setError('Nu am putut salva ora de exersat.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function saveQuietHours(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!preferences) return
@@ -122,6 +149,22 @@ export function PushSettingsSection() {
             <p>Pe iPhone/iPad, instalează mai întâi Math LMS: în Safari apasă <strong>Partajează → Adaugă pe ecranul principal</strong>, apoi activează notificările din aplicația instalată.</p>
           )}
           {available && permission === 'denied' && <p className="text-muted-foreground">Permisiunea a fost refuzată în browser. O poți schimba din setările site-ului.</p>}
+          {preferences && student && (
+            <label className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">Amintește-mi să exersez la</span>
+              <select
+                className={cn(selectClass, 'w-auto')}
+                value={preferences.studyReminderAt ?? ''}
+                disabled={busy}
+                onChange={(event) => void changeReminder(event.target.value)}
+              >
+                <option value="">Fără</option>
+                {[...new Set([...REMINDER_TIMES, ...(preferences.studyReminderAt ? [preferences.studyReminderAt] : [])])].sort().map((time) => (
+                  <option key={time} value={time}>{time}</option>
+                ))}
+              </select>
+            </label>
+          )}
           {preferences && (
             <>
               <fieldset disabled={busy} className="grid gap-2 sm:grid-cols-2">

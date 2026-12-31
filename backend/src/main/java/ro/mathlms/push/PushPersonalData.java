@@ -29,6 +29,7 @@ public class PushPersonalData {
             User user = users.findById(userId).orElseThrow();
             archive.put("pushQuietFrom", user.getQuietFrom().toString());
             archive.put("pushQuietTo", user.getQuietTo().toString());
+            archive.put("studyReminderAt", Objects.toString(user.getStudyReminderAt(), null));
         };
     }
 
