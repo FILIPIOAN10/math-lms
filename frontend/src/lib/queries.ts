@@ -68,6 +68,7 @@ import {
   getStudentTutor,
   getTwoFactorStatus,
   getWrittenLesson,
+  getLessonChecks,
   getGamification,
   getMistakeNotebook,
   getUnreadNotificationCount,
@@ -219,6 +220,8 @@ export const useEnChapters = (enabled = true, load = listEnChapters) =>
   useQuery({ ...keptOffline(queryKeys.chapters.en(), () => load()), enabled }, useAppQueryClient())
 export const useWrittenLesson = (chapterId: number) =>
   useQuery(keptOffline(queryKeys.chapters.writtenLesson(chapterId), () => getWrittenLesson(chapterId)), useAppQueryClient())
+export const useLessonChecks = (chapterId: number) =>
+  useQuery(keptOffline(queryKeys.chapters.checks(chapterId), () => getLessonChecks(chapterId)), useAppQueryClient())
 export const useClassLeaderboard = (classId: number) =>
   useQuery({ queryKey: queryKeys.classes.leaderboard(classId), queryFn: () => getClassLeaderboard(classId) }, useAppQueryClient())
 export const useClassTutorQuestions = (classId: number) =>

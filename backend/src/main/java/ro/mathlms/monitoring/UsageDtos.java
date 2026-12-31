@@ -24,6 +24,7 @@ public final class UsageDtos {
 
     /** {@code pages}: the most opened first. The rest: how many times each thing happened, whoever did it. */
     public record UsageSummaryDto(int days, List<PageUsageDto> pages, long testsStarted, long testsSubmitted,
-                                  long testsLeft, long photosRejected, long toursSkipped, long tutorOpened) {
+                                  long testsLeft, long photosRejected, long toursSkipped, long tutorOpened,
+                                  long lessonChecks) {
     }
 }

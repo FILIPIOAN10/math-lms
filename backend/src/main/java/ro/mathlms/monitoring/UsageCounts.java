@@ -72,7 +72,7 @@ public class UsageCounts {
         return new UsageSummaryDto(days, pages, totals.getOrDefault(Name.TEST_STARTED, 0L),
                 totals.getOrDefault(Name.TEST_SUBMITTED, 0L), totals.getOrDefault(Name.TEST_LEFT, 0L),
                 totals.getOrDefault(Name.PHOTO_REJECTED, 0L), totals.getOrDefault(Name.TOUR_SKIPPED, 0L),
-                totals.getOrDefault(Name.TUTOR_OPENED, 0L));
+                totals.getOrDefault(Name.TUTOR_OPENED, 0L), totals.getOrDefault(Name.LESSON_CHECK, 0L));
     }
 
     /** The address without its query and with {@code :id} for every id, so all chapters count as one page. */

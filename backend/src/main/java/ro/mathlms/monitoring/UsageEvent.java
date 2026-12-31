@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Size;
 public record UsageEvent(@NotNull Name name, @Size(max = 300) String page) {
 
     public enum Name {
-        PAGE_VIEW, TEST_STARTED, TEST_SUBMITTED, TEST_LEFT, PHOTO_REJECTED, TOUR_SKIPPED, TUTOR_OPENED
+        PAGE_VIEW, TEST_STARTED, TEST_SUBMITTED, TEST_LEFT, PHOTO_REJECTED, TOUR_SKIPPED, TUTOR_OPENED,
+        LESSON_CHECK
     }
 }

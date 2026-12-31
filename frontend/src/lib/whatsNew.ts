@@ -15,6 +15,20 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2026-12-ai-inteles',
+    date: '2026-12-31',
+    roles: ['STUDENT', 'PARENT'],
+    title: 'Ai înțeles?',
+    text: 'Sub lecția unui capitol pot apărea câteva întrebări scurte: alegi și vezi pe loc de ce. Fără punctaj, nu se salvează.',
+  },
+  {
+    id: '2026-12-ai-inteles-editor',
+    date: '2026-12-31',
+    roles: ['ADMIN'],
+    title: 'Întrebări de verificare în lecție',
+    text: 'La Capitole EN, pe pagina unui capitol, poți scrie până la zece întrebări scurte care apar sub lecție.',
+  },
+  {
     id: '2026-12-corecturi-elev',
     date: '2026-12-31',
     roles: ['STUDENT'],

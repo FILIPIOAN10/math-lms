@@ -89,6 +89,8 @@ export const queryKeys = {
     enPage: (id: number) => ['chapters', 'enPage', id] as const,
     enLesson: (id: number) => ['chapters', 'enLesson', id] as const,
     /** The written lesson of a chapter (the AI draft the teacher reviews, or the approved text). */
+    /** „Ai înțeles?”: the questions under a chapter's lesson. */
+    checks: (id: number) => ['chapters', 'checks', id] as const,
     writtenLesson: (id: number) => ['chapters', 'writtenLesson', id] as const,
     enSlots: () => ['chapters', 'enSlots'] as const,
     /** Every lesson drawing by chapter (the teacher approves them); the pictures are plain image addresses. */

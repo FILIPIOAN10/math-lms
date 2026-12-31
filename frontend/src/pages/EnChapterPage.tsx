@@ -6,6 +6,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
 import { useAuth } from '@/context/AuthContext'
 import { Card, CardContent } from '@/components/ui/card'
+import { LessonChecks } from '@/components/LessonChecks'
 import { LessonPages } from '@/components/LessonPages'
 import { MarkdownText } from '@/components/MarkdownText'
 import { MathContent } from '@/components/MathContent'
@@ -409,6 +410,8 @@ export function EnChapterPage() {
       )}
 
       {page && <WrittenLessonSection chapterId={page.id} teacher={teacher} photoUrl={photoUrl} />}
+
+      {page && <LessonChecks key={`verificare-${page.id}`} chapterId={page.id} />}
 
       {page && lesson && lesson.pages.length > 0 && (
         <HomeSection title="Lecția completă">

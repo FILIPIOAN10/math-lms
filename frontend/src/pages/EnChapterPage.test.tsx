@@ -19,7 +19,7 @@ vi.mock('@/components/WrittenLessonSection', () => ({ WrittenLessonSection: () =
 
 const api = vi.hoisted(() => ({
   getEnChapter: vi.fn(), getEnChapterLesson: vi.fn(), listEnChapters: vi.fn(), showEnChapterLesson: vi.fn(),
-  markEnLessonPageReviewed: vi.fn(),
+  markEnLessonPageReviewed: vi.fn(), getLessonChecks: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -51,6 +51,7 @@ describe('EnChapterPage', () => {
   beforeEach(() => {
     Object.values(api).forEach((fn) => fn.mockReset())
     api.getEnChapterLesson.mockRejectedValue(new ApiError(404, 'no lesson'))
+    api.getLessonChecks.mockResolvedValue([])
     api.listEnChapters.mockResolvedValue([summary(2, 'A2', 'Fracții'), summary(3, 'A3', 'Procente'), summary(4, 'A4', 'Ecuații')])
   })
 

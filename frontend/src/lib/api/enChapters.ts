@@ -404,3 +404,30 @@ export async function getEnChapterSlots(): Promise<EnChapterSlot[]> {
 export async function saveEnChapterSlots(slots: EnChapterSlot[]): Promise<void> {
   await putJson('/admin/en-chapter-slots', { slots })
 }
+
+// --- „Ai înțeles?”: a few questions under a chapter's lesson, without points ---
+
+export interface LessonCheckInput {
+  question: string
+  /** Two to four. */
+  options: string[]
+  /** From 0. */
+  correctIndex: number
+  /** Shown after the answer; null = none. */
+  explanation: string | null
+}
+
+export interface LessonCheck extends LessonCheckInput {
+  id: number
+}
+
+export async function getLessonChecks(chapterId: number): Promise<LessonCheck[]> {
+  const response = await apiFetch(`/en-chapters/${chapterId}/checks`)
+  return response.json()
+}
+
+/** The whole list, in place of what was there (at most 10). */
+export async function saveLessonChecks(chapterId: number, checks: LessonCheckInput[]): Promise<LessonCheck[]> {
+  const response = await putJson(`/admin/en-chapters/${chapterId}/checks`, { checks })
+  return response.json()
+}

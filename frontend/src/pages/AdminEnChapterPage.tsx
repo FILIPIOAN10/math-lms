@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { EnChapterDialog, EnExampleDialog } from '@/components/EnChapterDialogs'
+import { LessonChecksEditor } from '@/components/LessonChecksEditor'
 import { MarkdownText } from '@/components/MarkdownText'
 import { MathContent } from '@/components/MathContent'
 import { PageHeader } from '@/components/PageHeader'
@@ -297,6 +298,8 @@ export function AdminEnChapterPage() {
                 )}
               </HomeSection>
             )}
+
+            {page.rootId === page.id && <LessonChecksEditor chapterId={page.id} />}
 
             <HomeSection
               title={`Modele rezolvate (${page.examples.length})`}

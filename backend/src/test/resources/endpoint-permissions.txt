@@ -97,6 +97,7 @@
 /api/admin/en-chapters/drawings GET | ADMIN
 /api/admin/en-chapters/{id} DELETE | ADMIN
 /api/admin/en-chapters/{id} PUT | ADMIN
+/api/admin/en-chapters/{id}/checks PUT | ADMIN
 /api/admin/en-chapters/{id}/drawings/{drawingId} PUT | ADMIN
 /api/admin/en-chapters/{id}/examples POST | ADMIN
 /api/admin/en-chapters/{id}/examples/{exampleId} DELETE | ADMIN
@@ -301,6 +302,7 @@
 /api/consent/parent-request POST | NO_CONSENT STUDENT
 /api/en-chapters GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/en-chapters/{id} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/en-chapters/{id}/checks GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/en-chapters/{id}/drawings/{drawingId} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/en-chapters/{id}/examples/{exampleId}/image GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/en-chapters/{id}/lesson GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN

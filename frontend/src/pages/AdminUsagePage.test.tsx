@@ -14,7 +14,7 @@ vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/
 
 const usage = (over: Partial<UsageSummary> = {}): UsageSummary => ({
   days: 30, pages: [{ page: '/capitole/:id', role: 'STUDENT', count: 41 }, { page: '/', role: 'NONE', count: 2 }],
-  testsStarted: 12, testsSubmitted: 9, testsLeft: 3, photosRejected: 1, toursSkipped: 0, tutorOpened: 5, ...over,
+  testsStarted: 12, testsSubmitted: 9, testsLeft: 3, photosRejected: 1, toursSkipped: 0, tutorOpened: 5, lessonChecks: 0, ...over,
 })
 const renderPage = () => renderWithQuery(<MemoryRouter><AdminUsagePage /></MemoryRouter>)
 

@@ -59,6 +59,7 @@ export function AdminUsagePage() {
                   ['Poze greu de citit', usage.photosRejected],
                   ['Tur sărit', usage.toursSkipped],
                   ['Deschideri „Nu înțeleg…”', usage.tutorOpened],
+                  ['Răspunsuri la „Ai înțeles?”', usage.lessonChecks],
                 ].map(([label, value]) => (
                   <div key={label} className="flex justify-between gap-4 py-2">
                     <dt>{label}</dt>

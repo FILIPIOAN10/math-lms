@@ -23,6 +23,7 @@ const api = vi.hoisted(() => ({
   deleteEnExample: vi.fn(),
   uploadEnExampleImage: vi.fn(),
   removeEnExampleImage: vi.fn(),
+  getLessonChecks: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -234,6 +235,7 @@ describe('AdminEnChaptersPage', () => {
 describe('AdminEnChapterPage', () => {
   beforeEach(() => {
     Object.values(api).forEach((fn) => fn.mockReset())
+    api.getLessonChecks.mockResolvedValue([])
   })
 
   it('uploads every chosen photo of the theory, in order', async () => {

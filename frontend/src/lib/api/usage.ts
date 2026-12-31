@@ -8,6 +8,7 @@ export type UsageEventName =
   | 'PHOTO_REJECTED'
   | 'TOUR_SKIPPED'
   | 'TUTOR_OPENED'
+  | 'LESSON_CHECK'
 
 export interface UsageEvent {
   name: UsageEventName
@@ -45,6 +46,7 @@ export interface UsageSummary {
   photosRejected: number
   toursSkipped: number
   tutorOpened: number
+  lessonChecks: number
 }
 
 /** The last `days` days, today included (admin only). */
