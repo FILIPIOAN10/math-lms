@@ -90,6 +90,7 @@
 /api/admin/demo-class POST | TEACHER ADMIN
 /api/admin/differentiated GET | TEACHER ADMIN
 /api/admin/differentiated/{id}/levels GET | TEACHER ADMIN
+/api/admin/digest/latest GET | TEACHER ADMIN
 /api/admin/en-chapter-slots GET | ADMIN
 /api/admin/en-chapter-slots PUT | ADMIN
 /api/admin/en-chapters POST | ADMIN
@@ -116,7 +117,6 @@
 /api/admin/exercises/{id} DELETE | TEACHER ADMIN
 /api/admin/exercises/{id} PUT | TEACHER ADMIN
 /api/admin/explanation-requests GET | TEACHER ADMIN
-/api/admin/digest/latest GET | TEACHER ADMIN
 /api/admin/feedback GET | ADMIN
 /api/admin/feedback/{id} PATCH | ADMIN
 /api/admin/feedback/{id}/reply POST | ADMIN
@@ -199,6 +199,8 @@
 /api/admin/quizzes/{id} PUT | TEACHER ADMIN
 /api/admin/quizzes/{id}/activity GET | TEACHER ADMIN
 /api/admin/quizzes/{id}/copy POST | TEACHER ADMIN
+/api/admin/quizzes/{id}/corrections GET | TEACHER ADMIN
+/api/admin/quizzes/{id}/corrections PUT | TEACHER ADMIN
 /api/admin/quizzes/{id}/en-chapters PUT | TEACHER ADMIN
 /api/admin/quizzes/{id}/focus-tracking GET | TEACHER ADMIN
 /api/admin/quizzes/{id}/focus-tracking PUT | TEACHER ADMIN
@@ -386,6 +388,8 @@
 /api/push/subscriptions/{id} DELETE | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/quiz/assignments GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/quiz/attempts GET | STUDENT
+/api/quiz/attempts/{attemptId}/corrections GET | STUDENT
+/api/quiz/attempts/{attemptId}/corrections/{itemId} POST | STUDENT
 /api/quiz/attempts/{attemptId}/focus-lost POST | STUDENT
 /api/quiz/attempts/{attemptId}/items/{itemId}/hints/{number} PUT | STUDENT
 /api/quiz/attempts/{attemptId}/items/{itemId}/why-wrong POST | STUDENT

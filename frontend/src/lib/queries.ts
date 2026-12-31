@@ -29,6 +29,8 @@ import {
   getChildMistakeSummary,
   getClassAnnouncements,
   getClassGradebook,
+  getCorrections,
+  getCorrectionsSwitch,
   getClassTutorQuestions,
   getEarlierQuestions,
   getEnExamDate,
@@ -178,6 +180,9 @@ export const useQuizSummaries = () => useQuery(quizSummariesQuery(), useAppQuery
 export const useQuiz = (id: number | null) =>
   useQuery({ ...quizQuery(id ?? 0), enabled: id !== null }, useAppQueryClient())
 export const useSharedQuizIds = () => useQuery(sharedQuizIdsQuery(), useAppQueryClient())
+export const useCorrectionsSwitch = (quizId: number, load = getCorrectionsSwitch) =>
+  useQuery({ queryKey: queryKeys.quizzes.corrections(quizId), queryFn: () => load(quizId) }, useAppQueryClient())
+
 /** The test's shuffle switches; `load` lets a test hand in its own answer. */
 export const useShuffle = (quizId: number, load = getShuffle) =>
   useQuery({ queryKey: queryKeys.quizzes.shuffle(quizId), queryFn: () => load(quizId) }, useAppQueryClient())
@@ -485,6 +490,12 @@ export const useStudentQuizList = () =>
 /** The student's own result; `load` lets the page add what follows from opening it (see AttemptResultPage). */
 export const useAttemptResult = (attemptId: number, load = getAttemptResult) =>
   useQuery({ queryKey: queryKeys.student.result(attemptId), queryFn: () => load(attemptId) }, useAppQueryClient())
+/** The questions still to correct, read once: one answered since stays in the list, with its verdict on the page. */
+export const useCorrections = (attemptId: number, load = getCorrections) =>
+  useQuery({
+    queryKey: queryKeys.student.corrections(attemptId), queryFn: () => load(attemptId), staleTime: Infinity, gcTime: 0,
+    refetchOnWindowFocus: false, refetchOnReconnect: false,
+  }, useAppQueryClient())
 export const useSimulationReport = (attemptId: number) =>
   useQuery({ queryKey: queryKeys.student.simulationReport(attemptId), queryFn: () => getSimulationReport(attemptId) },
     useAppQueryClient())

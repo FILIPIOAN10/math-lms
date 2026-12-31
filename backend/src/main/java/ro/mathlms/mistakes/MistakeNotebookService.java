@@ -499,7 +499,9 @@ public class MistakeNotebookService {
         List<QuizAttempt> attempts = attemptRepository.findByStudentIdAndQuizIdIn(student.getId(),
                 List.of(item.getQuiz().getId()));
         if (answerKeys.hidden(item.getQuiz(), attempts)) {
-            throw new MistakeNotebookException("Rezolvarea apare după ultima încercare a testului.");
+            throw new MistakeNotebookException(item.getQuiz().offersCorrections()
+                    ? "Rezolvarea apare după ultima încercare a testului și după ce îți corectezi greșelile."
+                    : "Rezolvarea apare după ultima încercare a testului.");
         }
         return item;
     }

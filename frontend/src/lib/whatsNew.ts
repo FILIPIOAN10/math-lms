@@ -15,6 +15,20 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2026-12-corecturi-elev',
+    date: '2026-12-31',
+    roles: ['STUDENT'],
+    title: 'Corectează-ți greșelile',
+    text: 'La testele unde profesorul permite, mai ai o încercare la fiecare întrebare greșită, pentru jumătate din punctele pierdute.',
+  },
+  {
+    id: '2026-12-corecturi-profesor',
+    date: '2026-12-31',
+    roles: ['TEACHER', 'ADMIN'],
+    title: 'Corecturi pentru puncte',
+    text: 'Pe pagina unui test poți lăsa elevii să-și corecteze greșelile după notă. Vezi ambele valori: nota și cât ar fi cu corecturi.',
+  },
+  {
     id: '2026-12-intrebare-gresita',
     date: '2026-12-31',
     roles: ['STUDENT'],

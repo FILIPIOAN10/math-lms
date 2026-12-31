@@ -98,6 +98,28 @@ public class QuizAdminController {
         return new FocusTrackingDto(service.setFocusTracking(id, request.enabled()).isTrackFocusLoss());
     }
 
+    /** „Corectează-ți greșelile" (V142): the switch of one test; it does nothing while the test is open for practice. */
+    public record CorrectionsSwitchDto(boolean enabled, boolean practiceAllowed) {
+        static CorrectionsSwitchDto of(Quiz quiz) {
+            return new CorrectionsSwitchDto(quiz.isCorrections(), quiz.isPracticeAllowed());
+        }
+    }
+
+    public record CorrectionsSwitchRequest(boolean enabled) {
+    }
+
+    @GetMapping("/api/admin/quizzes/{id}/corrections")
+    public CorrectionsSwitchDto corrections(@PathVariable Long id) {
+        scope.requireQuiz(id);
+        return CorrectionsSwitchDto.of(service.getQuiz(id));
+    }
+
+    @PutMapping("/api/admin/quizzes/{id}/corrections")
+    public CorrectionsSwitchDto setCorrections(@PathVariable Long id, @RequestBody CorrectionsSwitchRequest request) {
+        scope.requireQuiz(id);
+        return CorrectionsSwitchDto.of(service.setCorrections(id, request.enabled()));
+    }
+
     @PostMapping("/api/admin/quizzes")
     public ResponseEntity<QuizSummaryDto> create(@Valid @RequestBody QuizRequest request) {
         Quiz created = service.createQuiz(request.settings());

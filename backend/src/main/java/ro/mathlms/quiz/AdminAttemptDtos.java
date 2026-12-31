@@ -72,7 +72,8 @@ public final class AdminAttemptDtos {
             ro.mathlms.enchapter.LessonLinks.LessonLinkDto mistakeLesson,
             int explanationRequests,
             Long misconceptionId,
-            boolean teacherAudio // the spoken comment is recorded (V139)
+            boolean teacherAudio, // the spoken comment is recorded (V139)
+            Integer correctedPoints // what the student's correction of it earned (V142); null = not tried
     ) {
     }
 
@@ -90,14 +91,15 @@ public final class AdminAttemptDtos {
             Integer attemptsAllowed, // this student's limit at the test, their extra attempts included; null = no limit
             int attemptsUsed,        // the handed-in tests that count against it
             Integer focusLostCount,  // 3.4: how often the student left the running test; null = the test does not count it
-            String paperVariant      // 7.3: "A".."D" for a paper sheet (its barem's letters follow it); null = in the app
+            String paperVariant,     // 7.3: "A".."D" for a paper sheet (its barem's letters follow it); null = in the app
+            Integer correctedScore   // the score with what the corrections earned (V142); null = nothing earned
     ) {
         public AdminAttemptDetailDto(Long attemptId, String quizTitle, String studentName, QuizAttemptStatus status,
                                      Instant submittedAt, Integer score, int maxScore, List<AdminItemReviewDto> items,
                                      String teacherComment, Integer attemptsAllowed, int attemptsUsed,
                                      Integer focusLostCount) {
             this(attemptId, quizTitle, studentName, status, submittedAt, score, maxScore, items, teacherComment,
-                    attemptsAllowed, attemptsUsed, focusLostCount, null);
+                    attemptsAllowed, attemptsUsed, focusLostCount, null, null);
         }
 
         public AdminAttemptDetailDto(Long attemptId, String quizTitle, String studentName, QuizAttemptStatus status,

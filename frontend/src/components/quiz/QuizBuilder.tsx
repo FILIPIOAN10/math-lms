@@ -8,6 +8,7 @@ import { QuizStatusBadge } from '@/components/quiz/QuizStatusBadge'
 import { useQuestionActions } from '@/components/quiz/useQuestionActions'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
 import { SectionHeadingView } from '@/components/SectionHeadingView'
+import { CorrectionsSwitch } from '@/components/CorrectionsSwitch'
 import { ShuffleSwitches } from '@/components/ShuffleSwitches'
 import { Button } from '@/components/ui/button'
 import type { ChapterOption, EnChapterSummary, QuizDetail, QuizItemDto, QuizSummary } from '@/lib/api'
@@ -124,6 +125,9 @@ export function QuizBuilder({
 
       {notice}
       {quiz.items.length > 1 && <ShuffleSwitches key={quiz.id} quizId={quiz.id} />}
+      {quiz.items.some((i) => i.type !== 'OPEN') && (
+        <CorrectionsSwitch key={`corecturi-${quiz.id}`} quizId={quiz.id} />
+      )}
       <BuilderNotices
         quiz={quiz}
         ofArchive={ofArchive}

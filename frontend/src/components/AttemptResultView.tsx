@@ -23,10 +23,12 @@ import { GradeFigure } from '@/components/GradeFigure'
 import { celebrateFirstTen } from '@/lib/celebrate'
 import { chapterExercisesHref, itemVerdict, missed, mistakesOf, practiceMistakesHref, VERDICT_LABELS, type ItemVerdict } from '@/lib/mistakes'
 import { MistakeNote } from '@/components/MistakeNote'
+import { CorrectionsPanel } from '@/components/CorrectionsPanel'
 import { FlagItemButton } from '@/components/FlagItemButton'
 import { WhyWrongButton } from '@/components/WhyWrongButton'
 import { SimilarPractice } from '@/components/SimilarPractice'
 import { RevisionNote } from '@/components/RevisionNote'
+import { scoreLine } from '@/lib/grades'
 import { missedChaptersByLoss, revisionLinks, withReturn } from '@/lib/enChapters'
 
 /** The teacher's words, set apart from the app's own text so they read as a note from a person. */
@@ -138,7 +140,8 @@ function PracticeMistakes({ result }: { result: AttemptResultViewDto }) {
   const shown = allChapters ? chapters : chapters.slice(0, CHAPTERS_SHOWN)
   // While a retake is left nothing here may show an answer: a practice would, so the chapters lead to their lessons
   // and the mistake notebook waits for the last attempt.
-  const keyHidden = result.answerKeyHidden ?? false
+  const correcting = result.items.some((i) => i.correctionOpen)
+  const keyHidden = (result.answerKeyHidden ?? false) || correcting
   const practice = result.practiceAllowed
     ? practiceMistakesHref(result.quizId, mistakes.itemIds)
     : keyHidden ? null : '/caiet-greseli'
@@ -154,7 +157,7 @@ function PracticeMistakes({ result }: { result: AttemptResultViewDto }) {
               <p className="text-muted-foreground">
                 {roCount(mistakes.wrongChoices, 'grilă greșită revine', 'grile greșite revin')} în{' '}
                 <Link to="/review" className="text-primary hover:underline">recapitularea zilnică</Link>
-                {keyHidden ? ' după ultima ta încercare.' : ', începând de mâine.'}
+                {correcting ? ' după ce îți corectezi greșelile.' : keyHidden ? ' după ultima ta încercare.' : ', începând de mâine.'}
               </p>
             )}
           </div>
@@ -287,6 +290,18 @@ function ItemResult({
                 </>
               )}
             </p>
+            {item.correctionOpen && (
+              <p data-testid="correction-open" className="text-muted-foreground">
+                {own ? 'Răspunsul corect apare după ce încerci să-ți corectezi greșeala.'
+                  : 'Răspunsul corect apare după ce elevul încearcă să-și corecteze greșeala.'}
+              </p>
+            )}
+            {item.correctedPoints != null && (
+              <p data-testid="item-corrected">
+                {item.correctedPoints > 0 ? `${own ? 'Ai corectat' : 'A corectat'}: +${item.correctedPoints} p, lângă notă.`
+                  : own ? 'Ai încercat s-o corectezi, dar nu a fost bine.' : 'A încercat s-o corecteze, dar nu a fost bine.'}
+              </p>
+            )}
             {!item.correct && item.correctOptionText !== null && (
               <p>
                 Răspuns corect: {item.correctOptionLetter && `${item.correctOptionLetter}) `}
@@ -427,7 +442,14 @@ export function AttemptResultView({ result, audience = 'student' }: { result: At
               {hintsAvailable > 0 && ` Indicii folosite: ${hintsUsed} din ${hintsAvailable}.`}
             </p>
           ) : result.status === 'GRADED' && result.finalScore !== null ? (
-            <GradeFigure score={result.finalScore} maxScore={result.maxScore} testId="result-score" />
+            <>
+              <GradeFigure score={result.finalScore} maxScore={result.maxScore} testId="result-score" />
+              {result.correctedScore != null && (
+                <p data-testid="result-corrected" className="text-sm font-medium text-success-foreground">
+                  Cu corecturi: {scoreLine(result.correctedScore, result.maxScore)}
+                </p>
+              )}
+            </>
           ) : (
             <p className="text-sm text-muted-foreground">
               Grilele sunt corectate ({pointsSoFar} puncte până acum). Întrebările cu rezolvare
@@ -448,6 +470,7 @@ export function AttemptResultView({ result, audience = 'student' }: { result: At
         </CardContent>
       </Card>
 
+      {audience === 'student' && !practice && result.status === 'GRADED' && <CorrectionsPanel key={result.attemptId} result={result} />}
       {audience === 'student' && !practice && result.status === 'GRADED' && <PracticeMistakes result={result} />}
 
       {offerFilter && (
@@ -473,7 +496,7 @@ export function AttemptResultView({ result, audience = 'student' }: { result: At
             audience={audience}
             attemptId={result.attemptId}
             canAsk={audience === 'student' && !practice}
-            keyHidden={result.answerKeyHidden ?? false}
+            keyHidden={(result.answerKeyHidden ?? false) || (item.correctionOpen ?? false)}
           />
         </Fragment>
       ))}

@@ -299,7 +299,9 @@ public final class StudentQuizDtos {
             boolean explanationRequested, // „De ce am greșit?" asked and waiting for the teacher
             String videoId, // the explanation on video, hidden with the barem; null = none
             boolean teacherAudio, // the teacher's spoken comment is there to listen to (V139), once the grade is final
-            boolean flagged // „Întrebarea asta e greșită" said by this student and not closed yet (V141)
+            boolean flagged, // „Întrebarea asta e greșită" said by this student and not closed yet (V141)
+            Integer correctedPoints, // what correcting it earned, beside the grade (V142); null = not tried
+            boolean correctionOpen // wrong and not tried again yet: its right answer and barem are held back here
     ) {}
 
     /** The student's graded attempt: the score plus a per-item breakdown. */
@@ -317,18 +319,20 @@ public final class StudentQuizDtos {
             // A retake is still left: right or wrong only - no right option, numeric answer, barem nor note on a wrong
             // option until the last attempt (see AnswerKeys)
             boolean answerKeyHidden,
-            Instant parentSeenAt // „Am văzut”, only in the parent's view; null = not pressed yet
+            Instant parentSeenAt, // „Am văzut”, only in the parent's view; null = not pressed yet
+            Integer correctedScore, // the score with what the corrections earned (V142); null = nothing earned
+            int correctionsLeft // the questions of this paper the student may correct now
     ) {
         AttemptResultViewDto(Long attemptId, String quizTitle, QuizAttemptStatus status, Integer finalScore, int maxScore,
                              List<ItemResultDto> items, AttemptMode mode, String teacherComment, Long quizId,
                              boolean practiceAllowed, boolean answerKeyHidden) {
             this(attemptId, quizTitle, status, finalScore, maxScore, items, mode, teacherComment, quizId, practiceAllowed,
-                    answerKeyHidden, null);
+                    answerKeyHidden, null, null, 0);
         }
 
         AttemptResultViewDto withParentSeenAt(Instant seenAt) {
             return new AttemptResultViewDto(attemptId, quizTitle, status, finalScore, maxScore, items, mode, teacherComment,
-                    quizId, practiceAllowed, answerKeyHidden, seenAt);
+                    quizId, practiceAllowed, answerKeyHidden, seenAt, correctedScore, correctionsLeft);
         }
     }
 }

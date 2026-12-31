@@ -189,6 +189,10 @@ export interface ItemResultDto {
   mistakeLesson?: TutorLessonLink | null
   /** „De ce am greșit?" asked about this question and waiting for the teacher. */
   explanationRequested?: boolean
+  /** What correcting it earned, beside the grade; null/absent = not tried. */
+  correctedPoints?: number | null
+  /** Wrong and not tried again yet: its right answer and barem wait for that. Absent = false. */
+  correctionOpen?: boolean
   /** „Întrebarea asta e greșită” said by this student and not closed by the teacher yet. */
   flagged?: boolean
   /** The class chapter with exercises to practise; null/absent = none. */
@@ -217,4 +221,8 @@ export interface AttemptResultViewDto {
   answerKeyHidden?: boolean
   /** „Am văzut”, only when a parent reads it; null = not pressed yet. */
   parentSeenAt?: string | null
+  /** The score with what the corrections earned; null/absent = nothing earned. */
+  correctedScore?: number | null
+  /** The questions of this paper the student may correct now; absent = 0. */
+  correctionsLeft?: number
 }

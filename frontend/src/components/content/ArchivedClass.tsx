@@ -129,7 +129,14 @@ function GradeTable({ book }: { book: ClassGradebook }) {
                 <Tr key={s.studentId}>
                   <Th scope="row">{s.fullName}</Th>
                   <Td numeric><Grade value={s.average} /></Td>
-                  {book.tests.map((t, i) => <Td key={t.quizId} numeric><Grade value={s.grades[i] ?? null} /></Td>)}
+                  {book.tests.map((t, i) => (
+                    <Td key={t.quizId} numeric>
+                      <Grade value={s.grades[i] ?? null} />
+                      {s.corrected?.[i] != null && (
+                        <span className="block text-xs text-muted-foreground">cu corecturi {formatGrade(s.corrected[i])}</span>
+                      )}
+                    </Td>
+                  ))}
                 </Tr>
               ))}
             </tbody>

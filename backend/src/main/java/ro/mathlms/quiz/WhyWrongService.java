@@ -61,9 +61,15 @@ public class WhyWrongService {
         if (attempt.getStatus() == QuizAttemptStatus.IN_PROGRESS) {
             throw new RefusedException("Predă întâi testul.");
         }
-        if (attempt.getMode() == AttemptMode.TEST && answerKeys.hidden(attempt.getQuiz(),
-                attemptRepository.findByStudentIdAndQuizIdIn(attempt.getStudent().getId(), List.of(attempt.getQuiz().getId())))) {
-            throw new RefusedException("Explicațiile apar după ultima încercare la acest test.");
+        if (attempt.getMode() == AttemptMode.TEST) {
+            List<QuizAttempt> atQuiz = attemptRepository.findByStudentIdAndQuizIdIn(attempt.getStudent().getId(),
+                    List.of(attempt.getQuiz().getId()));
+            if (answerKeys.retakeLeft(attempt.getQuiz(), atQuiz)) {
+                throw new RefusedException("Explicațiile apar după ultima încercare la acest test.");
+            }
+            if (answerKeys.openItems(attempt.getQuiz(), atQuiz).contains(itemId)) {
+                throw new RefusedException("Încearcă întâi să-ți corectezi răspunsul.");
+            }
         }
         ItemResponse response = responseRepository.findByAttemptIdAndItemId(attemptId, itemId)
                 .orElseThrow(() -> new RefusedException("Nu ai ales nicio variantă la această întrebare."));

@@ -124,6 +124,7 @@ public class AnswerKeyCorrection {
         int before = response.getAwardedPoints() == null ? 0 : response.getAwardedPoints();
         int after = correct ? item.getPoints() : 0;
         response.gradeAuto(correct, after);
+        response.reviewCorrection();
         QuizAttempt attempt = response.getAttempt();
         if (before == after || attempt.getMode() != AttemptMode.TEST || attempt.getStatus() != QuizAttemptStatus.GRADED) {
             return false;

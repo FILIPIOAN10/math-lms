@@ -372,7 +372,8 @@ public class AttemptGradingService {
                     wrongChoice == null ? null : attemptService.mistakeLesson(response),
                     wrongChoice == null ? 0 : waiting.getOrDefault(wrongChoice.getId(), 0),
                     wrongChoice == null ? null : wrongChoice.getMisconceptionId(),
-                    response != null && response.getTeacherAudioKey() != null));
+                    response != null && response.getTeacherAudioKey() != null,
+                    response == null ? null : response.getCorrectedPoints()));
         }
         // Where the student stands against the limit: the grading page offers "+1 încercare" from here.
         AttemptAllowance allowance = attemptService.allowanceFor(attempt.getQuiz(), attempt.getStudent());
@@ -380,6 +381,7 @@ public class AttemptGradingService {
                 attempt.getStudent().getFullName(), attempt.getStatus(), attempt.getSubmittedAt(),
                 attempt.getScore(), maxScore, reviews, attempt.getTeacherComment(),
                 allowance.maxAttempts(), allowance.used(),
-                QuizAttemptService.focusTracked(attempt) ? attempt.getFocusLostCount() : null, attempt.getPaperVariant());
+                QuizAttemptService.focusTracked(attempt) ? attempt.getFocusLostCount() : null, attempt.getPaperVariant(),
+                ItemResponse.correctedScore(attempt.getScore(), byItem.values()));
     }
 }

@@ -93,6 +93,13 @@ public class ItemResponse {
     @Column
     private Boolean correct;
 
+    /** V142: what correcting this wrong answer earned, beside the grade; null = not tried. */
+    @Column(name = "corrected_points")
+    private Integer correctedPoints;
+
+    @Column(name = "corrected_at")
+    private Instant correctedAt;
+
     /** The teacher's written comment on a graded OPEN answer; null = none. */
     @Column(name = "teacher_comment", length = TeacherComment.MAX_LENGTH)
     private String teacherComment;
@@ -326,6 +333,33 @@ public class ItemResponse {
         }
         this.correct = correct;
         this.awardedPoints = requireNonNegative(awardedPoints);
+    }
+
+    /** V142: the one try at a wrong answer is spent; {@code points} earned (0 = still wrong). The grade stays as it is. */
+    public void recordCorrection(int points, Instant at) {
+        if (item.getType() == QuizItemType.OPEN || !Boolean.FALSE.equals(correct) || correctedAt != null) {
+            throw new IllegalStateException("only a wrong automatic answer is corrected, once");
+        }
+        this.correctedPoints = requireNonNegative(points);
+        this.correctedAt = Objects.requireNonNull(at, "at");
+    }
+
+    /**
+     * After the answer key changed: an answer that is right now needs no correction, and a try lost against the old key
+     * is given back. Points already earned stay.
+     */
+    void reviewCorrection() {
+        if (Boolean.TRUE.equals(correct) || Integer.valueOf(0).equals(correctedPoints)) {
+            this.correctedPoints = null;
+            this.correctedAt = null;
+        }
+    }
+
+    /** The paper's score with what its corrections earned; null = nothing earned (or no score yet). */
+    static Integer correctedScore(Integer score, java.util.Collection<ItemResponse> responses) {
+        int earned = responses.stream().map(ItemResponse::getCorrectedPoints).filter(Objects::nonNull)
+                .mapToInt(Integer::intValue).sum();
+        return score == null || earned == 0 ? null : (Integer) (score + earned);
     }
 
     /** Records the teacher's score for an OPEN response, without a comment. */

@@ -44,7 +44,8 @@
       "teacherComment" : null,
       "typedResults" : [ ],
       "confidence" : "SURE",
-      "teacherAudioFile" : null
+      "teacherAudioFile" : null,
+      "correctedPoints" : null
     }, {
       "itemPosition" : 2,
       "itemType" : "OPEN",
@@ -57,7 +58,8 @@
       "teacherComment" : "Raționament corect.",
       "typedResults" : [ "b) 0,5" ],
       "confidence" : null,
-      "teacherAudioFile" : null
+      "teacherAudioFile" : null,
+      "correctedPoints" : null
     } ],
     "teacherComment" : "Lucrare bună."
   } ],

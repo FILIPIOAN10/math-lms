@@ -32,6 +32,13 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
     @Query("select g from AttemptGrant g where g.student.id = :studentId")
     List<AttemptGrant> findAttemptGrants(@Param("studentId") Long studentId);
 
+    /** The grile and numbers these papers got wrong or left blank, not tried again yet (V142, see {@link AnswerKeys}). */
+    @Query("select new ro.mathlms.quiz.OpenCorrection(a.id, i.id) from QuizAttempt a, QuizItem i"
+            + " where i.quiz = a.quiz and a.id in :attemptIds and i.type <> ro.mathlms.quiz.QuizItemType.OPEN"
+            + " and not exists (select r.id from ItemResponse r where r.attempt = a and r.item = i"
+            + " and (r.correct = true or r.correctedAt is not null))")
+    List<OpenCorrection> findOpenCorrections(@Param("attemptIds") Collection<Long> attemptIds);
+
     /** Every extra-attempt grant of these students, in one query (whose answer key they may see, see {@link AnswerKeys}). */
     @Query("select g from AttemptGrant g where g.student.id in :studentIds")
     List<AttemptGrant> findAttemptGrantsOf(@Param("studentIds") Collection<Long> studentIds);

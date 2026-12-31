@@ -96,7 +96,8 @@ public class QuizPersonalData {
                 response.getTeacherComment(),
                 typedResults(response, parts),
                 response.getConfidence() == null ? null : response.getConfidence().name(),
-                response.teacherAudioForStudent());
+                response.teacherAudioForStudent(),
+                response.getCorrectedPoints());
     }
 
     /** What the teacher wrote on the photos, by the photo's file, once the student may see it. */
@@ -137,7 +138,8 @@ public class QuizPersonalData {
             String teacherComment,
             List<String> typedResults, // V72: the final result typed per requirement, "a) 25"; empty = none
             String confidence, // V117: GUESS / THINK / SURE; null = not said
-            String teacherAudioFile // V139: the spoken comment, in the ZIP under audio/, once the grade is final; null = none
+            String teacherAudioFile, // V139: the spoken comment, in the ZIP under audio/, once the grade is final; null = none
+            Integer correctedPoints // V142: what the student's correction earned; null = not tried
     ) {
     }
 

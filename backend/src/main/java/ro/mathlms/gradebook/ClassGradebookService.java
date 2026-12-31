@@ -84,8 +84,15 @@ public class ClassGradebookService {
     /** What the file says when no period was chosen. */
     public static final String ALL_TIME = "Toate notele";
 
-    /** One student: a row. {@code grades.get(i)} belongs to {@code tests.get(i)}; null = no graded paper. */
-    public record StudentRow(Long studentId, String fullName, List<BigDecimal> grades) {
+    /**
+     * One student: a row. {@code grades.get(i)} belongs to {@code tests.get(i)}; null = no graded paper. {@code corrected}
+     * the same way: the grade with what the student's corrections earned (V142), null = nothing earned. The averages and
+     * the files use only {@code grades}.
+     */
+    public record StudentRow(Long studentId, String fullName, List<BigDecimal> grades, List<BigDecimal> corrected) {
+        public StudentRow(Long studentId, String fullName, List<BigDecimal> grades) {
+            this(studentId, fullName, grades, java.util.Collections.nCopies(grades.size(), null));
+        }
     }
 
     public record Gradebook(String className, List<TestColumn> tests, List<StudentRow> students) {
@@ -132,7 +139,7 @@ public class ClassGradebookService {
                 .toList();
         List<Quiz> quizzes = quizRepository.findOfClass(classId);
         if (students.isEmpty() || quizzes.isEmpty()) {
-            return new Gradebook(schoolClass.getName(), List.of(), rows(students, List.of(), Map.of()));
+            return new Gradebook(schoolClass.getName(), List.of(), rows(students, List.of(), Map.of(), Map.of()));
         }
 
         List<Long> quizIds = quizzes.stream().map(Quiz::getId).toList();
@@ -140,17 +147,20 @@ public class ClassGradebookService {
                 .collect(Collectors.toMap(QuizMaxScore::quizId, QuizMaxScore::maxScore));
         // quiz id -> student id -> the score that counts
         Map<Long, Map<Long, Integer>> scores = new HashMap<>();
+        Map<Long, Map<Long, Integer>> earned = new HashMap<>(); // ...and what its corrections earned, where they did
         Map<Long, LocalDate> newest = new HashMap<>();
         List<Long> studentIds = students.stream().map(User::getId).toList();
         if (period == null) {
             for (CountedGradeRow row : attemptRepository.findCountedGrades(quizIds, studentIds)) {
                 scores.computeIfAbsent(row.getQuizId(), id -> new HashMap<>()).put(row.getStudentId(), row.getScore());
+                note(earned, row.getQuizId(), row.getStudentId(), row.getCorrected());
             }
         } else {
             for (DatedGradeRow row : attemptRepository.findCountedGradesBetween(quizIds, studentIds,
                     period.from().atStartOfDay(SCHOOL_ZONE).toInstant(),
                     period.to().plusDays(1).atStartOfDay(SCHOOL_ZONE).toInstant())) {
                 scores.computeIfAbsent(row.getQuizId(), id -> new HashMap<>()).put(row.getStudentId(), row.getScore());
+                note(earned, row.getQuizId(), row.getStudentId(), row.getCorrected());
                 LocalDate day = row.getSubmittedAt().atZone(SCHOOL_ZONE).toLocalDate();
                 newest.merge(row.getQuizId(), day, (a, b) -> a.isAfter(b) ? a : b);
             }
@@ -162,18 +172,28 @@ public class ClassGradebookService {
                 .map(quiz -> new TestColumn(quiz.getId(), quiz.getTitle(), maxScores.get(quiz.getId()),
                         newest.get(quiz.getId())))
                 .toList();
-        return new Gradebook(schoolClass.getName(), tests, rows(students, tests, scores));
+        return new Gradebook(schoolClass.getName(), tests, rows(students, tests, scores, earned));
+    }
+
+    private static void note(Map<Long, Map<Long, Integer>> earned, Long quizId, Long studentId, Integer points) {
+        if (points != null && points > 0) {
+            earned.computeIfAbsent(quizId, id -> new HashMap<>()).put(studentId, points);
+        }
     }
 
     private static List<StudentRow> rows(List<User> students, List<TestColumn> tests,
-                                         Map<Long, Map<Long, Integer>> scores) {
+                                         Map<Long, Map<Long, Integer>> scores,
+                                         Map<Long, Map<Long, Integer>> earned) {
         return students.stream().map(student -> {
             List<BigDecimal> grades = new ArrayList<>();
+            List<BigDecimal> corrected = new ArrayList<>();
             for (TestColumn test : tests) {
                 Integer score = scores.get(test.quizId()).get(student.getId());
                 grades.add(score == null ? null : grade(score, test.maxScore()));
+                Integer more = earned.getOrDefault(test.quizId(), Map.of()).get(student.getId());
+                corrected.add(score == null || more == null ? null : grade(score + more, test.maxScore()));
             }
-            return new StudentRow(student.getId(), student.getFullName(), grades);
+            return new StudentRow(student.getId(), student.getFullName(), grades, corrected);
         }).toList();
     }
 

@@ -2,11 +2,14 @@ import { apiFetch } from './client'
 
 export type GradebookFormat = 'xlsx' | 'pdf' | 'csv'
 
-/** The class gradebook on the screen: `students[i].grades[j]` is the grade at `tests[j]`, null = none. */
+/**
+ * The class gradebook on the screen: `students[i].grades[j]` is the grade at `tests[j]`, null = none; `corrected[j]` the
+ * same with what the student's corrections earned (null = nothing earned), never part of the average.
+ */
 export interface ClassGradebook {
   className: string
   tests: { quizId: number; title: string }[]
-  students: { studentId: number; fullName: string; grades: (number | null)[]; average: number | null }[]
+  students: { studentId: number; fullName: string; grades: (number | null)[]; average: number | null; corrected?: (number | null)[] }[]
 }
 
 export async function getClassGradebook(classId: number): Promise<ClassGradebook> {

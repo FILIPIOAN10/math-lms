@@ -390,6 +390,8 @@ export interface AdminAttemptDetail {
   focusLostCount?: number | null
   /** 7.3: "A".."D" for a paper sheet (its barem letters follow it); null = taken in the app. */
   paperVariant?: string | null
+  /** The score with what the student's corrections earned; null/absent = nothing earned. */
+  correctedScore?: number | null
 }
 
 /** "+1 încercare": one more graded attempt for the student of this paper; answers with their new limit. */

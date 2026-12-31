@@ -55,3 +55,10 @@ export function scoreLine(score: number, maxScore: number): string {
   const grade = romanianGrade(score, maxScore)
   return grade === null ? `${score} / ${maxScore} p` : `${score} / ${maxScore} p · nota ${formatGrade(grade)}`
 }
+
+/** „ · cu corecturi 8”: the grade with what the student's corrections earned, after the grade; '' = nothing earned. */
+export function correctedLine(correctedScore: number | null | undefined, maxScore: number): string {
+  if (correctedScore == null) return ''
+  const grade = romanianGrade(correctedScore, maxScore)
+  return ` · cu corecturi ${grade === null ? `${correctedScore} p` : formatGrade(grade)}`
+}

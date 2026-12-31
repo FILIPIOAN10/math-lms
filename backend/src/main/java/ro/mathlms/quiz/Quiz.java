@@ -82,6 +82,9 @@ public class Quiz {
     private boolean shuffleItems;
 
     /** 3.4 (V91): count how often a student leaves the running test (the teacher sees it at grading). */
+    @Column(nullable = false)
+    private boolean corrections;
+
     @Column(name = "track_focus_loss", nullable = false)
     private boolean trackFocusLoss;
 
@@ -168,6 +171,16 @@ public class Quiz {
     }
 
     /** Decides only attempts started from now on: an open one keeps the order it began with. */
+    /** „Corectează-ți greșelile" (V142): half of the points lost for each grilă or number put right after the grade. */
+    public void allowCorrections(boolean on) {
+        this.corrections = on;
+    }
+
+    /** Whether it counts now: a test open for practice shows every answer there, so nothing is left to correct. */
+    public boolean offersCorrections() {
+        return corrections && !practiceAllowed;
+    }
+
     public void shuffle(boolean items, boolean options) {
         this.shuffleItems = items;
         this.shuffleOptions = options;

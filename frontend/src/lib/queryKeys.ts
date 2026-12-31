@@ -15,6 +15,8 @@ export const queryKeys = {
     explanationRequests: () => ['quizzes', 'explanationRequests'] as const,
     /** The questions students flagged as wrong, waiting for the teacher. */
     itemFlags: () => ['quizzes', 'itemFlags'] as const,
+    /** „Corecturi pentru puncte”: the test's switch. */
+    corrections: (quizId: number) => ['quizzes', 'corrections', quizId] as const,
     /** „Ordine diferită la fiecare elev”: the test's two shuffle switches. */
     shuffle: (quizId: number) => ['quizzes', 'shuffle', quizId] as const,
     /** „Pe elevi” on a test's statistics. */
@@ -224,6 +226,7 @@ export const queryKeys = {
     enPrediction: () => ['student', 'enPrediction'] as const,
     /** The student's own result of one paper. */
     result: (attemptId: number) => ['student', 'result', attemptId] as const,
+    corrections: (attemptId: number) => ['student', 'corrections', attemptId] as const,
     simulationReport: (attemptId: number) => ['student', 'simulationReport', attemptId] as const,
   },
   /** „Săptămâna trecută” on the teacher's home page. */

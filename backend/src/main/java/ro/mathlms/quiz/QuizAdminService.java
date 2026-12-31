@@ -260,6 +260,14 @@ public class QuizAdminService {
         return quizRepository.save(quiz);
     }
 
+    /** V142: whether students may correct their wrong answers for half of the points, after the final grade. */
+    @Transactional
+    public Quiz setCorrections(Long id, boolean on) {
+        Quiz quiz = getQuiz(id);
+        quiz.allowCorrections(on);
+        return quizRepository.save(quiz);
+    }
+
     @Transactional
     public Quiz createQuiz(QuizSettings settings) {
         Quiz quiz = new Quiz(settings.title(), settings.description());
@@ -491,6 +499,7 @@ public class QuizAdminService {
         copy.limitAttempts(source.getMaxAttempts());
         copy.shuffle(source.isShuffleItems(), source.isShuffleOptions());
         copy.trackFocusLoss(source.isTrackFocusLoss());
+        copy.allowCorrections(source.isCorrections());
         copy.tagChapter(ownChapter(myClasses, source.getChapter()));
         copy.ownedBy(scope.currentUserId()); // the copy belongs to whoever made it
         copy.markTemplate(template);

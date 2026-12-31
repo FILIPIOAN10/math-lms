@@ -75,7 +75,8 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
      */
     @Query(nativeQuery = true, value = """
             select distinct on (a.quiz_id, a.student_id)
-                   a.quiz_id as quizId, a.student_id as studentId, a.score as score
+                   a.quiz_id as quizId, a.student_id as studentId, a.score as score,
+                   (select sum(r.corrected_points) from item_responses r where r.attempt_id = a.id) as corrected
               from quiz_attempts a
              where a.quiz_id in (:quizIds) and a.student_id in (:studentIds)
                and a.status = 'GRADED' and a.mode = 'TEST' and a.score is not null
@@ -91,7 +92,8 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
      */
     @Query(nativeQuery = true, value = """
             select distinct on (a.quiz_id, a.student_id)
-                   a.quiz_id as quizId, a.student_id as studentId, a.score as score, a.submitted_at as submittedAt
+                   a.quiz_id as quizId, a.student_id as studentId, a.score as score, a.submitted_at as submittedAt,
+                   (select sum(r.corrected_points) from item_responses r where r.attempt_id = a.id) as corrected
               from quiz_attempts a
              where a.quiz_id in (:quizIds) and a.student_id in (:studentIds)
                and a.status = 'GRADED' and a.mode = 'TEST' and a.score is not null
@@ -110,6 +112,9 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
 
         Integer getScore();
 
+        /** What the paper's corrections earned (V142); null = none tried. */
+        Integer getCorrected();
+
         java.time.Instant getSubmittedAt();
     }
 
@@ -119,6 +124,9 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
         Long getStudentId();
 
         Integer getScore();
+
+        /** What the paper's corrections earned (V142); null = none tried. */
+        Integer getCorrected();
     }
 
     /** The open attempt in the app; a printed sheet's attempt (7.3) is reopened only through its QR code. */

@@ -53,15 +53,19 @@ public class ClassGradebookController {
         public record TestDto(Long quizId, String title) {
         }
 
-        /** {@code average}: over the tests the student has a grade at, null = none. */
-        public record StudentGradesDto(Long studentId, String fullName, List<BigDecimal> grades, BigDecimal average) {
+        /**
+         * {@code average}: over the tests the student has a grade at, null = none. {@code corrected.get(i)}: the grade at
+         * {@code tests.get(i)} with what the corrections earned, null = nothing earned; never part of the average.
+         */
+        public record StudentGradesDto(Long studentId, String fullName, List<BigDecimal> grades, BigDecimal average,
+                                       List<BigDecimal> corrected) {
         }
 
         static GradebookDto from(Gradebook book) {
             return new GradebookDto(book.className(),
                     book.tests().stream().map(t -> new TestDto(t.quizId(), t.title())).toList(),
                     book.students().stream().map(s -> new StudentGradesDto(s.studentId(), s.fullName(), s.grades(),
-                            ClassGradebookService.studentAverage(s))).toList());
+                            ClassGradebookService.studentAverage(s), s.corrected())).toList());
         }
     }
 

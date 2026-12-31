@@ -224,6 +224,7 @@ class OwnershipTest {
         put("invite-links", invite);
         put("enrollments", enrollment);
         put("comment-snippets", snippet);
+        put("corrections", choice);
         put("item-flags", choice);
         put("templates", template);
         put("from-template", template);

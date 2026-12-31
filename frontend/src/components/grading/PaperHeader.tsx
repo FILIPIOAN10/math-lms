@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import type { AdminAttemptDetail } from '@/lib/api'
 import { formatDate } from '@/lib/format'
-import { scoreLine } from '@/lib/grades'
+import { correctedLine, scoreLine } from '@/lib/grades'
 
 /** Whose paper is open, how it was written and how many points it has so far. */
 export function PaperHeader({ paper, aiOn, granting, granted, onGrant, followUp, onFollowUp }: {
@@ -75,7 +75,7 @@ export function PaperHeader({ paper, aiOn, granting, granted, onGrant, followUp,
           <AttemptStatusBadge status={paper.status} />
           <span className="text-sm">
             {paper.status === 'GRADED' && paper.score !== null
-              ? scoreLine(paper.score, paper.maxScore)
+              ? scoreLine(paper.score, paper.maxScore) + correctedLine(paper.correctedScore, paper.maxScore)
               : `${pointsSoFar} / ${paper.maxScore} p`}
           </span>
         </div>

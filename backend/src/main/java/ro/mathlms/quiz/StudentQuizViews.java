@@ -126,9 +126,10 @@ final class StudentQuizViews {
         if (attempt.getStatus() == QuizAttemptStatus.IN_PROGRESS) {
             throw new InvalidQuizException("Predă testul ca să vezi rezultatul.");
         }
-        boolean keyHidden = attempt.getMode() == AttemptMode.TEST && answerKeys.hidden(attempt.getQuiz(),
-                attemptRepository.findByStudentIdAndQuizIdIn(attempt.getStudent().getId(),
-                        List.of(attempt.getQuiz().getId())));
+        List<QuizAttempt> atQuiz = attempt.getMode() == AttemptMode.PRACTICE ? List.of()
+                : attemptRepository.findByStudentIdAndQuizIdIn(attempt.getStudent().getId(), List.of(attempt.getQuiz().getId()));
+        boolean retakeLeft = answerKeys.retakeLeft(attempt.getQuiz(), atQuiz);
+        Set<Long> toCorrect = answerKeys.openItems(attempt.getQuiz(), atQuiz);
 
         List<QuizItem> items = itemRepository.findByQuizIdOrderByPosition(attempt.getQuiz().getId());
         List<QuizItem> resultItems = AttemptOrder.items(attempt, items);
@@ -151,6 +152,7 @@ final class StudentQuizViews {
         for (QuizItem item : resultItems) {
             maxScore += item.getPoints();
             ItemResponse response = byItem.get(item.getId());
+            boolean keyHidden = retakeLeft || toCorrect.contains(item.getId());
             String selectedText = null;
             String correctText = null;
             String selectedLetter = null;
@@ -174,7 +176,7 @@ final class StudentQuizViews {
             } else {
                 photoUploaded = response != null && response.hasPhotos();
             }
-            if (keyHidden) { // right or wrong only: the student may still hand the test in again
+            if (keyHidden) { // right or wrong only: the student may still hand it in again, or correct it
                 correctText = null;
                 correctLetter = null;
             }
@@ -201,13 +203,16 @@ final class StudentQuizViews {
                             && asked.contains(response.getSelectedOption().getId()),
                     keyHidden ? null : item.getVideoId(),
                     response != null && response.teacherAudioForStudent() != null,
-                    flagged.contains(item.getId())));
+                    flagged.contains(item.getId()),
+                    response == null ? null : response.getCorrectedPoints(),
+                    !retakeLeft && toCorrect.contains(item.getId())));
         }
         return new AttemptResultViewDto(attempt.getId(), attempt.getQuiz().getTitle(),
                 attempt.getStatus(), attempt.getScore(), maxScore, itemResults, attempt.getMode(),
                 attempt.getTeacherComment(), attempt.getQuiz().getId(),
                 attempt.getQuiz().isPracticeAllowed() && attempt.getQuiz().getStatus() == QuizStatus.PUBLISHED,
-                keyHidden);
+                retakeLeft, null, ItemResponse.correctedScore(attempt.getScore(), byItem.values()),
+                toCorrect.isEmpty() ? 0 : answerKeys.correctable(attempt, atQuiz).size());
     }
 
     /** The lesson under the teacher's explanation of the wrong option chosen; null = none. */

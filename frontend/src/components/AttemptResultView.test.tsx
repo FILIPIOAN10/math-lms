@@ -58,6 +58,27 @@ describe('AttemptResultView', () => {
     expect(screen.queryByTestId('item-flagged')).not.toBeInTheDocument()
   })
 
+  it('says what the corrections earned beside the grade, and what still waits for a try', () => {
+    const wrong = { ...graded.items[0], correct: false, awardedPoints: 0, correctOptionText: null, selectedOptionText: 'Varianta A' }
+    const result: AttemptResultViewDto = {
+      ...graded, finalScore: 8, correctedScore: 10, correctionsLeft: 1,
+      items: [{ ...wrong, correctionOpen: true }, graded.items[1], { ...wrong, itemId: 102, position: 3, correctedPoints: 2 }],
+    }
+    const { unmount } = render(<AttemptResultView result={result} />, { wrapper: MemoryRouter })
+    expect(screen.getByTestId('result-score-grade')).toHaveTextContent('5,80')
+    expect(screen.getByTestId('result-corrected')).toHaveTextContent('Cu corecturi: 10 / 15 p · nota 7')
+    expect(screen.getByTestId('correction-open')).toHaveTextContent('după ce încerci')
+    expect(screen.getByTestId('item-corrected')).toHaveTextContent('Ai corectat: +2 p')
+    expect(screen.getByTestId('corrections')).toHaveTextContent('Mai ai 1 întrebare')
+    // no way to see the answer elsewhere first
+    expect(screen.queryByTestId('practice-mistakes-link')).not.toBeInTheDocument()
+    unmount()
+
+    render(<AttemptResultView result={result} audience="parent" />, { wrapper: MemoryRouter })
+    expect(screen.queryByTestId('corrections')).not.toBeInTheDocument()
+    expect(screen.getByTestId('result-corrected')).toBeInTheDocument()
+  })
+
   it('shows the grade as the big number once the attempt is graded, the points under it', () => {
     render(<AttemptResultView result={graded} />, { wrapper: MemoryRouter })
 
