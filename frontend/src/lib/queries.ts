@@ -1,4 +1,4 @@
-import { queryOptions, useInfiniteQuery, useMutation, useQueries, useQuery, type QueryKey } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, useInfiniteQuery, useMutation, useQueries, useQuery, type QueryKey } from '@tanstack/react-query'
 import { useCallback, useEffect } from 'react'
 import {
   getAccount,
@@ -48,6 +48,8 @@ import {
   listSentReports,
   getClassEnGoals,
   getClassEnMastery,
+  getClassGroups,
+  type GroupChoice,
   getClassMastery,
   getClassMisconceptions,
   getClassReview,
@@ -239,6 +241,13 @@ export const useClassInvites = (classId: number, load = listClassInvites) =>
 // „Pe capitole”: each part on its own, so a failure says so in its place and is retried alone.
 export const useClassMastery = (classId: number) =>
   useQuery({ queryKey: queryKeys.classes.mastery(classId), queryFn: () => getClassMastery(classId) }, useAppQueryClient())
+/** Never read again by itself: a second draw would change the groups while the class is moving into them. */
+export const useClassGroups = (classId: number, choice: GroupChoice, draw: number) =>
+  useQuery({
+    queryKey: queryKeys.classes.groups(classId, choice, draw),
+    queryFn: () => getClassGroups(classId, choice, draw > 0),
+    staleTime: Infinity, gcTime: 0, placeholderData: keepPreviousData,
+  }, useAppQueryClient())
 export const useClassEnMastery = (classId: number) =>
   useQuery({ queryKey: queryKeys.classes.enMastery(classId), queryFn: () => getClassEnMastery(classId) }, useAppQueryClient())
 export const useClassReview = (classId: number) =>

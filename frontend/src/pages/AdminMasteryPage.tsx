@@ -21,6 +21,7 @@ import { RecapCatchUpDialog } from '@/components/RecapCatchUpDialog'
 import { weakStudentIds } from '@/lib/catchUp'
 import { formatDate, roCount } from '@/lib/format'
 import { errorMessage } from '@/lib/errors'
+import { GroupsDialog } from '@/components/GroupsDialog'
 import { GradebookExportDialog } from '@/components/GradebookExportDialog'
 import { classAverage, MASTERY_LABELS, MASTERY_TONES, masteryLevel } from '@/lib/mastery'
 import { LoadingCards } from '@/components/LoadingCards'
@@ -78,6 +79,7 @@ export function AdminMasteryPage() {
   const [given, setGiven] = useState<AssignmentSummary | null>(null)
   // "Descarcă notele": the dialog picks the period and the file.
   const [exportOpen, setExportOpen] = useState(false)
+  const [groupsOpen, setGroupsOpen] = useState(false)
 
   function openCatchUp(column: number) {
     setGiven(null)
@@ -108,12 +110,21 @@ export function AdminMasteryPage() {
         description="Nivelul fiecărui elev pe fiecare capitol, după ultimul lui răspuns la fiecare întrebare."
         breadcrumbs={[{ label: 'Clase', to: '/admin/content' }, { label: className ?? 'Clasă' }]}
         actions={
-          <Button type="button" variant="outline" size="sm" onClick={() => setExportOpen(true)}>
-            Descarcă notele
-          </Button>
+          <>
+            {grid && grid.students.length > 0 && (
+              <Button type="button" variant="outline" size="sm" onClick={() => setGroupsOpen(true)}>Fă grupe</Button>
+            )}
+            <Button type="button" variant="outline" size="sm" onClick={() => setExportOpen(true)}>
+              Descarcă notele
+            </Button>
+          </>
         }
       />
       <ClassTabs classId={id} current="results" />
+      {groupsOpen && grid && (
+        <GroupsDialog classId={id} className={className ?? 'Clasă'} chapters={grid.chapters}
+                      enChapters={enGrid?.chapters ?? []} onClose={() => setGroupsOpen(false)} />
+      )}
       {exportOpen && (
         <GradebookExportDialog open onClose={() => setExportOpen(false)} classId={id} className={className} />
       )}

@@ -47,6 +47,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class MasteryServiceIntegrationTest {
 
     @Autowired private MasteryService service;
+    @Autowired private ro.mathlms.groups.GroupsController groups;
     @Autowired private UserRepository userRepository;
     @Autowired private SchoolClassRepository classRepository;
     @Autowired private BookRepository bookRepository;
@@ -222,6 +223,35 @@ class MasteryServiceIntegrationTest {
 
         assertThat(service.forClass(w.cls().getId()).chapters()).extracting(MasteryDtos.ChapterRefDto::title)
                 .containsExactly("Geometrie", "Fracții", "Ecuații");
+    }
+
+    /** The groups read the same grid: by one chapter, or over all of them. */
+    @Test
+    @org.springframework.security.test.context.support.WithMockUser(username = "admin@scoala.ro", authorities = {"STATUS_ACTIVE", "ROLE_ADMIN"})
+    void theWorkGroupsGoByTheChapterAskedFor() {
+        World w = seed("grupe");
+        answered(w.ana(), w.fractii(), false, "gr1");
+        answered(w.bob(), w.fractii(), true, "gr2");
+        answered(w.ana(), w.ecuatii(), true, "gr3");
+        Long cls = w.cls().getId();
+        java.util.function.Function<Long, List<String>> best = chapterId -> groups
+                .groups(cls, chapterId, null, 2, ro.mathlms.groups.GroupMaker.Mode.LEVEL, false).getFirst().members()
+                .stream().map(ro.mathlms.groups.GroupsController.GroupMemberDto::fullName).toList();
+
+        assertThat(best.apply(w.fractii().getId())).containsExactly("Bob Grupe", "Ana Grupe");
+        assertThat(best.apply(w.ecuatii().getId())).containsExactly("Ana Grupe", "Bob Grupe"); // Bob has no answers there
+        assertThat(best.apply(null)).containsExactly("Bob Grupe", "Ana Grupe"); // 100 against the mean of 0 and 100
+    }
+
+    private void answered(User student, Chapter chapter, boolean right, String tag) {
+        Quiz quiz = new Quiz("Grupe " + tag, null);
+        quiz.tagChapter(chapter);
+        quiz = quizRepository.save(quiz);
+        QuizItem item = grila(quiz, 0, 2, null);
+        Instant t0 = Instant.parse("2026-10-04T10:00:00Z");
+        QuizAttempt test = attempt(quiz, student, AttemptMode.TEST, t0);
+        answer(test, item, right);
+        handIn(test, t0.plusSeconds(600), right ? 2 : 0);
     }
 
     @Test

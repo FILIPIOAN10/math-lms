@@ -45,6 +45,29 @@ export async function getChildMastery(childId: number): Promise<ChapterMastery[]
   return response.json()
 }
 
+export type GroupMode = 'MIXED' | 'LEVEL'
+
+export interface WorkGroup {
+  members: { studentId: number; fullName: string }[]
+}
+
+/** What the groups are made by: one of the class's chapters, an EN chapter, or (neither) the mean of all of them. */
+export interface GroupChoice {
+  chapterId?: number
+  enChapterId?: number
+  size: number
+  mode: GroupMode
+}
+
+/** The class in work groups, made on the spot and saved nowhere; `shuffle` = other groups than the usual ones. */
+export async function getClassGroups(classId: number, choice: GroupChoice, shuffle: boolean): Promise<WorkGroup[]> {
+  const params = new URLSearchParams({ size: String(choice.size), mode: choice.mode, shuffle: String(shuffle) })
+  if (choice.chapterId !== undefined) params.set('chapterId', String(choice.chapterId))
+  if (choice.enChapterId !== undefined) params.set('enChapterId', String(choice.enChapterId))
+  const response = await apiFetch(`/admin/classes/${classId}/groups?${params}`)
+  return response.json()
+}
+
 export async function getClassMastery(classId: number): Promise<ClassMastery> {
   const response = await apiFetch(`/admin/classes/${classId}/mastery`)
   return response.json()

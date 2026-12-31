@@ -15,6 +15,13 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2026-12-grupe',
+    date: '2026-12-31',
+    roles: ['ADMIN', 'TEACHER'],
+    title: 'Grupe de lucru',
+    text: 'La „Rezultate”, butonul „Fă grupe” împarte clasa în grupe amestecate sau pe niveluri, gata de tipărit.',
+  },
+  {
     id: '2026-12-sfaturi-acasa',
     date: '2026-12-31',
     roles: ['PARENT'],

@@ -48,6 +48,7 @@ export const queryKeys = {
     /** „Pe capitole”: the class's maps (chapters, EN chapters), the daily review and the EN targets. */
     mastery: (classId: number) => ['classes', 'mastery', classId] as const,
     enMastery: (classId: number) => ['classes', 'enMastery', classId] as const,
+    groups: (classId: number, choice: object, draw: number) => ['classes', 'groups', classId, choice, draw] as const,
     review: (classId: number) => ['classes', 'review', classId] as const,
     enGoals: (classId: number) => ['classes', 'enGoals', classId] as const,
     /** „Greșeli tipice” on the class page. */

@@ -387,3 +387,10 @@
   .stagger-in > :nth-child(7) { animation-delay: 240ms; }
   .stagger-in > :nth-child(n + 8) { animation-delay: 280ms; }
 }
+
+/* A dialog that prints something: only its sheet goes on paper, not the page and the dialog behind it. */
+@media print {
+  body:has(> .print-only) > :not(.print-only) {
+    display: none !important;
+  }
+}

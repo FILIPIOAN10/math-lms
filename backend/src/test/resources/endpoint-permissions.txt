@@ -56,6 +56,7 @@
 /api/admin/classes/{classId}/grades.csv GET | TEACHER ADMIN
 /api/admin/classes/{classId}/grades.pdf GET | TEACHER ADMIN
 /api/admin/classes/{classId}/grades.xlsx GET | TEACHER ADMIN
+/api/admin/classes/{classId}/groups GET | TEACHER ADMIN
 /api/admin/classes/{classId}/invites GET | TEACHER ADMIN
 /api/admin/classes/{classId}/invites POST | TEACHER ADMIN
 /api/admin/classes/{classId}/leaderboard GET | TEACHER ADMIN
