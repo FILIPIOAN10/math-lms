@@ -143,6 +143,8 @@ class PageCrawlE2eTest extends E2eBase {
                 Map.entry("/mesaje/:id", "/mesaje/" + conversation),
                 Map.entry("/parent/children/:childId", child),
                 Map.entry("/parent/children/:childId/saptamana", child + "/saptamana"),
+                Map.entry("/parent/children/:childId/an", child + "/an"),
+                Map.entry("/parent/children/:childId/diploma", child + "/diploma"),
                 Map.entry("/parent/children/:childId/plan", child + "/plan"),
                 Map.entry("/parent/children/:childId/attempts/:attemptId", child + "/attempts/" + attemptId),
                 Map.entry("/parent/children/:childId/rapoarte/:reportId",
