@@ -5,13 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.WebElement;
-import org.openqa.selenium.chrome.ChromeDriver;
-import org.openqa.selenium.interactions.PointerInput;
-import org.openqa.selenium.interactions.Sequence;
-import org.openqa.selenium.remote.RemoteWebDriver;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 
-import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,8 +46,7 @@ class MathKeyboardE2eTest extends E2eBase {
         admin.publish(quizId);
 
         login(email, PASS);
-        ((ChromeDriver) driver).executeCdpCommand("Emulation.setTouchEmulationEnabled", Map.of("enabled", true));
-        usePhoneScreen();
+        useTouchPhone();
         open("/quizzes/" + quizId + "/take");
         TakeQuizPage take = new TakeQuizPage(driver, wait);
         take.start();
@@ -119,15 +113,6 @@ class MathKeyboardE2eTest extends E2eBase {
         List<WebElement> keys = driver.findElements(By.cssSelector(".MLK__layer.is-visible .MLK__rows > * > *"));
         assertThat(keys).as("the app's own keys, and no others").hasSameSizeAs(KEYS);
         tap(keys.get(KEYS.indexOf(key)));
-    }
-
-    /** A finger, not the mouse: MathLive opens its keyboard for one. */
-    private void tap(WebElement element) {
-        PointerInput finger = new PointerInput(PointerInput.Kind.TOUCH, "finger");
-        ((RemoteWebDriver) driver).perform(List.of(new Sequence(finger, 0)
-                .addAction(finger.createPointerMove(Duration.ZERO, PointerInput.Origin.fromElement(element), 0, 0))
-                .addAction(finger.createPointerDown(PointerInput.MouseButton.LEFT.asArg()))
-                .addAction(finger.createPointerUp(PointerInput.MouseButton.LEFT.asArg()))));
     }
 
     private String value(WebElement box) {

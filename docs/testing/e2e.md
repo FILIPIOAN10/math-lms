@@ -236,6 +236,8 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
     „Refă poza” și „Las-o așa”.
   - Tastatura de formule: `MathKeyboardE2eTest`: pe ecran de telefon, cu atingeri: o fracție și un radical scrise doar din taste; „fx” la
     a doua întrebare răspunde din prima atingere, cu tastatura încă deschisă.
+  - Un test întreg pe telefon: `PhoneJourneyE2eTest`: cu degetul, din lista de teste până la notă (grilă, poză, predare), fără nimic
+    mai lat decât ecranul și fără nimic peste butoanele apăsate.
   - Rapoartele pentru ședință: `PrintAndCalendarLinkE2eTest`: câte o pagină A4 de elev, și cu 8 teste. Codul QR de pe foaie îl
     citește `ClassroomE2eTest`.
   - Aplicația instalată: `InstalledAppE2eTest` (2 teste, doar pe aplicația construită, nu cu `npm run dev`): Chrome o poate instala, fără

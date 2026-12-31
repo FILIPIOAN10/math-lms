@@ -3,6 +3,7 @@ package ro.mathlms.e2e;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.google.zxing.BinaryBitmap;
+import com.google.zxing.DecodeHintType;
 import com.google.zxing.MultiFormatReader;
 import com.google.zxing.NotFoundException;
 import com.google.zxing.client.j2se.BufferedImageLuminanceSource;
@@ -494,8 +495,9 @@ class ClassroomE2eTest extends E2eBase {
         assertThat(src).startsWith("data:image/png;base64,");
         try {
             var picture = ImageIO.read(new ByteArrayInputStream(Base64.getDecoder().decode(src.substring(src.indexOf(',') + 1))));
-            return new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(new BufferedImageLuminanceSource(picture))))
-                    .getText();
+            // A drawn picture, not a photo: looked for as in a photo, about one good code in twenty is not found
+            return new MultiFormatReader().decode(new BinaryBitmap(new HybridBinarizer(new BufferedImageLuminanceSource(picture))),
+                    Map.of(DecodeHintType.PURE_BARCODE, true)).getText();
         } catch (IOException | NotFoundException e) {
             throw new AssertionError("not a readable QR code", e);
         }
