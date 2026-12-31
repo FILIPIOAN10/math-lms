@@ -20,11 +20,14 @@ class ParentE2eTest extends E2eBase {
         ApiSeeder admin = new ApiSeeder(API_URL);
         admin.login(ADMIN, PASSWORD);
         admin.linkParent(STUDENT, PARENT);
-        long quizId = admin.createPublishedQuiz(quizTitle);
+        long quizId = admin.createDraftQuiz(quizTitle, null, false);
+        admin.addChoice(quizId, 0, "Alege varianta B.", "Varianta B", "Varianta A", null);
+        long openItem = admin.addOpen(quizId, 1, "Explică alegerea.", 10);
+        admin.publish(quizId);
 
         ApiSeeder student = new ApiSeeder(API_URL);
         student.login(STUDENT, PASSWORD);
-        student.takeAndSubmit(quizId, "Varianta B");
+        long attemptId = student.takeAndSubmit(quizId, "Varianta B");
 
         login(PARENT, PASSWORD);
         // Acasă is the parent's only page: one card per child, "Vezi detalii" opens the child
@@ -39,7 +42,12 @@ class ParentE2eTest extends E2eBase {
         wait.until(ExpectedConditions.textToBePresentInElementLocated(By.tagName("body"), "Răspunsul elevului"));
         assertThat(driver.findElement(By.tagName("body")).getText()).contains(quizTitle);
 
-        // „Am văzut”: confirmed here, then the teacher reads it in the test's list of students
+        // „Am văzut” is for the final grade: not there while the teacher still has a question to grade
+        assertThat(bodyText()).doesNotContain("Am văzut");
+        admin.gradeAndFinalize(attemptId, openItem, 8);
+        driver.navigate().refresh();
+
+        // Confirmed here, then the teacher reads it in the test's list of students
         clickText("Am văzut");
         assertThat(byTestId("parent-seen").getText()).startsWith("Ai confirmat că ai văzut");
         logout();

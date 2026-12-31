@@ -35,15 +35,28 @@ class FeedbackE2eTest extends E2eBase {
         open("/admin/feedback");
         assertThat(row(fromMenu).getText()).contains(STUDENT_NAME).contains("pagina /progress");
         assertThat(row(fromPhone).getText()).contains("pagina /quizzes");
-        row(fromMenu).findElement(By.tagName("button")).click();
+        press(fromMenu, "Rezolvat");
         wait.until(ExpectedConditions.invisibilityOfElementLocated(rowWith(fromMenu)));
-        assertThat(row(fromPhone).isDisplayed()).isTrue();
+
+        // „Răspunde”: the message is done with, and the student finds the answer in the bell
+        press(fromPhone, "Răspunde");
+        field("Răspunsul tău").sendKeys("Am reparat butonul.");
+        press(fromPhone, "Trimite răspunsul");
+        wait.until(ExpectedConditions.invisibilityOfElementLocated(rowWith(fromPhone)));
+        logout();
+        login(STUDENT, PASSWORD);
+        openBell();
+        waitForText("Am reparat butonul.");
     }
 
     private void write(String message) {
         field("Ce s-a întâmplat?").sendKeys(message);
         clickText("Trimite");
         waitForText("Mulțumim! Mesajul a ajuns la administrator.");
+    }
+
+    private void press(String message, String button) {
+        row(message).findElement(By.xpath(".//button[normalize-space()='" + button + "']")).click();
     }
 
     private static By rowWith(String message) {

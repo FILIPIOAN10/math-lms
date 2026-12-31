@@ -148,7 +148,7 @@ class ClassroomE2eTest extends E2eBase {
     private void exitTicket(ApiSeeder author, long stamp, long classId, WebDriver phoneBrowser, ApiSeeder other,
                             String phone, String api) {
         long chapterId = author.enChapterId("A1");
-        long bank = author.createQuiz("E2E la clasa banca " + stamp, null, null, false, null);
+        long bank = author.createQuiz("E2E la clasa banca " + stamp, classId, null, false, null); // a draft: nobody had it
         for (int i = 0; i < 3; i++) {
             Map<String, Object> question = numeric(i, "Bilet " + stamp + ": cât face 5 + " + i + "?", String.valueOf(5 + i));
             question.put("enChapterId", chapterId);
