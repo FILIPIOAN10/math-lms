@@ -85,8 +85,8 @@ export function PrivacyPage() {
                 rezolvărilor, punctajele, notele și comentariile profesorului; recapitularea, „Problema zilei”, exercițiile,
                 caietul de greșeli și fișa de formule, cu notițele tale; nota pe care ți-o dorești la Evaluarea Națională,
                 planul, estimările, obiectivul zilei și insignele.</>,
-              <><strong>Mesajele</strong> cu profesorul și pozele din ele, întrebările puse la un test și rapoartele pentru
-                ședința cu părinții.</>,
+              <><strong>Mesajele</strong> cu profesorul și pozele din ele, întrebările puse la un test, rapoartele pentru
+                ședința cu părinții și ce ne scrii cu „Spune-ne ce nu merge” (cu pagina și tipul browserului).</>,
               <><strong>Acordul pentru cont:</strong> cine l-a dat, când și cum; pentru un părinte, numele și adresa la care
                 am trimis cererea.</>,
               <><strong>Date tehnice:</strong> tipul dispozitivului, adresa IP și ora ultimei folosiri, cât ești conectat;

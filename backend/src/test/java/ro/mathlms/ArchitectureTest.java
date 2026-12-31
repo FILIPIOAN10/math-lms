@@ -42,6 +42,9 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule notificationsDoNotKnowTests = mustNotDependOn("notification", "quiz");
 
+    @ArchTest
+    static final ArchRule feedbackDoesNotKnowTests = mustNotDependOn("feedback", "quiz");
+
     /**
      * The dependencies that still close a cycle between packages, each one or two classes (named at the right). Without
      * them the packages form no cycle; delete a line once its classes no longer need the other package.

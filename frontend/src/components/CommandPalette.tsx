@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { type Role } from '@/lib/api'
 import {
   chapterEntries,
+  FEEDBACK_ENTRY,
   pageEntries,
   quizEntries,
   searchCommands,
@@ -43,7 +44,13 @@ function useEntries(role: Role, open: boolean): CommandEntry[] | null {
  * Ctrl+K (⌘K): type where to go - a page, a test, a student, a chapter - and Enter. The input is a combobox over a
  * listbox: ↑ ↓ move, Enter opens, Escape closes; the mouse works too. Opened from the shell's search button as well.
  */
-export function CommandPalette({ role, open, onClose }: { role: Role; open: boolean; onClose: () => void }) {
+export function CommandPalette({ role, open, onClose, onFeedback }: {
+  role: Role
+  open: boolean
+  onClose: () => void
+  /** Opens „Spune-ne ce nu merge”; without it the entry is not listed. */
+  onFeedback?: () => void
+}) {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -51,9 +58,10 @@ export function CommandPalette({ role, open, onClose }: { role: Role; open: bool
   const listId = useId()
   const optionId = (i: number) => `${listId}-o${i}`
 
+  const canTell = onFeedback !== undefined
   const sections = useMemo(
-    () => searchCommands([...pageEntries(role), ...(loaded ?? [])], query),
-    [role, loaded, query],
+    () => searchCommands([...pageEntries(role), ...(canTell ? [FEEDBACK_ENTRY] : []), ...(loaded ?? [])], query),
+    [role, canTell, loaded, query],
   )
   const flat = sections.flatMap((s) => s.entries)
   const indexOf = new Map(flat.map((entry, i) => [entry.id, i]))
@@ -68,7 +76,8 @@ export function CommandPalette({ role, open, onClose }: { role: Role; open: bool
   function go(entry: CommandEntry | undefined) {
     if (!entry) return
     close()
-    navigate(entry.to)
+    if (entry.opens === 'feedback') onFeedback?.()
+    else navigate(entry.to)
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {

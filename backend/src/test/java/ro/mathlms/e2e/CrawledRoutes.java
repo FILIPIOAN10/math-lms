@@ -20,7 +20,7 @@ final class CrawledRoutes {
                     "/dezabonare", "/pending", "/acord", "/acord-parinte", "/confidentialitate"),
             Viewer.ADMIN, List.of(
                     "/", "/admin/students", "/admin/pending", "/admin/links", "/admin/content", "/admin/quizzes",
-                    "/admin/culegere", "/admin/journal", "/admin/usage", "/admin/scoli", "/admin/en-chapters",
+                    "/admin/culegere", "/admin/journal", "/admin/usage", "/admin/feedback", "/admin/scoli", "/admin/en-chapters",
                     "/admin/en-chapters/legaturi", "/admin/en-chapters/desene", "/admin/en-chapters/:id", "/account"),
             Viewer.TEACHER, List.of(
                     "/", "/admin/students", "/admin/students/:studentId", "/admin/content", "/admin/quizzes",

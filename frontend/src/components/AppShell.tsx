@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
-import { ChevronsUpDown, Ellipsis, LogOut, Moon, Search, Sun, UserRound } from 'lucide-react'
+import { ChevronsUpDown, Ellipsis, LogOut, MessageSquareWarning, Moon, Search, Sun, UserRound } from 'lucide-react'
 import { Menu } from '@base-ui/react/menu'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -32,6 +32,7 @@ import { PageRetryContext } from '@/lib/pageRetry'
 // Not needed for the first paint: each loads when it is first shown (Ctrl+K, the first visit's tour, a student's page).
 const CommandPalette = lazy(() => import('@/components/CommandPalette').then((m) => ({ default: m.CommandPalette })))
 const GuidedTour = lazy(() => import('@/components/GuidedTour').then((m) => ({ default: m.GuidedTour })))
+const FeedbackDialog = lazy(() => import('@/components/FeedbackDialog').then((m) => ({ default: m.FeedbackDialog })))
 const StudentTutorBox = lazy(() => import('@/components/StudentTutorBox').then((m) => ({ default: m.StudentTutorBox })))
 
 type Counts = Record<NavCount, number | null>
@@ -285,9 +286,14 @@ const MENU_ITEM =
 
 /**
  * The account corner of the side menu on a computer: the initials, name and role open a menu with "Contul meu", the
- * theme and "Ieșire" - one tidy row pinned at the bottom instead of a link and two loose buttons.
+ * theme, „Spune-ne ce nu merge” and "Ieșire" - one tidy row pinned at the bottom instead of a link and two loose buttons.
  */
-function AccountMenu({ fullName, role, onLogout }: { fullName: string; role: Role; onLogout: () => void }) {
+function AccountMenu({ fullName, role, onFeedback, onLogout }: {
+  fullName: string
+  role: Role
+  onFeedback?: () => void
+  onLogout: () => void
+}) {
   const navigate = useNavigate()
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
   return (
@@ -325,6 +331,12 @@ function AccountMenu({ fullName, role, onLogout }: { fullName: string; role: Rol
               {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
               Temă {dark ? 'luminoasă' : 'întunecată'}
             </Menu.Item>
+            {onFeedback && (
+              <Menu.Item className={MENU_ITEM} onClick={onFeedback}>
+                <MessageSquareWarning aria-hidden="true" />
+                Spune-ne ce nu merge
+              </Menu.Item>
+            )}
             <Menu.Separator className="my-1 h-px bg-border" />
             <Menu.Item className={MENU_ITEM} data-testid="logout" onClick={onLogout}>
               <LogOut aria-hidden="true" />
@@ -393,6 +405,13 @@ export function AppShell() {
   // The palette's chunk loads at the first Ctrl+K; from then on it stays mounted (adjusting state during render).
   const [paletteMounted, setPaletteMounted] = useState(false)
   if (searching && !paletteMounted) setPaletteMounted(true)
+  // „Spune-ne ce nu merge”: mounted at its first opening and kept, like the palette, so what was typed is not lost.
+  const [tellingUs, setTellingUs] = useState(false)
+  const [feedbackMounted, setFeedbackMounted] = useState(false)
+  const openFeedback = pathname.endsWith('/take') ? undefined : () => {
+    setFeedbackMounted(true)
+    setTellingUs(true)
+  }
   const pageRef = usePageEnter(pathname)
   // A new page: focus goes to its content, so a screen reader starts there and Tab does not begin again in the menu.
   // A page that already put the focus somewhere of its own (a search box, the first answer) keeps it.
@@ -504,7 +523,7 @@ export function AppShell() {
           </div>
           <div className="flex items-center gap-2 md:shrink-0 md:flex-col md:items-stretch md:border-t md:pt-3">
             <div className="hidden lg:block">
-              <AccountMenu fullName={user.fullName} role={user.role} onLogout={logout} />
+              <AccountMenu fullName={user.fullName} role={user.role} onFeedback={openFeedback} onLogout={logout} />
             </div>
             {/* Tablet and phone: the account link, the theme and "Ieșire" - in the top bar, or one under another on the rail. */}
             <Link
@@ -550,7 +569,12 @@ export function AppShell() {
       {/* Mounted at the first Ctrl+K and kept: closing still animates and the loaded search list stays. */}
       {paletteMounted && (
         <Suspense fallback={null}>
-          <CommandPalette role={user.role} open={searching} onClose={() => setSearching(false)} />
+          <CommandPalette role={user.role} open={searching} onClose={() => setSearching(false)} onFeedback={openFeedback} />
+        </Suspense>
+      )}
+      {feedbackMounted && (
+        <Suspense fallback={null}>
+          <FeedbackDialog open={tellingUs} onClose={() => setTellingUs(false)} page={pathname} />
         </Suspense>
       )}
       {withNav && <TabBar role={user.role} counts={counts} pathname={pathname} />}

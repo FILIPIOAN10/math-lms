@@ -12,6 +12,8 @@ import ro.mathlms.content.SchoolClass;
 import ro.mathlms.dailyproblem.DailyProblemLog;
 import ro.mathlms.digest.WeeklyDigestDto;
 import ro.mathlms.digest.WeeklyDigestService;
+import ro.mathlms.feedback.Feedback;
+import ro.mathlms.feedback.FeedbackRepository;
 import ro.mathlms.formulas.FormulaDtos;
 import ro.mathlms.formulas.FormulaSheetService;
 import ro.mathlms.gamification.BadgeService;
@@ -109,12 +111,13 @@ class GdprExportManifestTest {
     private final ChapterPracticeLog practice = mock(ChapterPracticeLog.class);
     private final DailyProblemLog dailyProblems = mock(DailyProblemLog.class);
     private final ProgressReportService reports = mock(ProgressReportService.class);
+    private final FeedbackRepository feedback = mock(FeedbackRepository.class);
 
     private final GdprExportService service = new GdprExportService(users, files,
             JsonMapper.builderWithJackson2Defaults().build(), // as the app: spring.jackson.use-jackson2-defaults
             ExportSections.over(users, consents, enrollments, attempts, responses, reviews, tutor, explanations, parts, goals,
                     notifications, badges, dailyGoals, digests, devices, preferences, conversations, messages, formulas,
-                    mistakes, practice, dailyProblems, reports,
+                    mistakes, practice, dailyProblems, reports, feedback,
                     new StorageProperties("uploads/quiz-photos", null, null, "uploads/messages")));
 
     @Test
@@ -224,6 +227,12 @@ class GdprExportManifestTest {
                 new DailyProblemLog.Given(6L, 1L, 101L, null, 3L, true, WHEN, null, null, "Rezolvă.")));
         when(reports.storedFor(1L)).thenReturn(List.of(new ProgressReportService.StoredReport("IX A", DAY, DAY.plusDays(30),
                 "Progres bun.", WHEN, JsonMapper.builder().build().readTree("{\"average\":8.5}"))));
+        Feedback wrote = mock(Feedback.class);
+        when(wrote.getMessage()).thenReturn("Nu merge poza.");
+        when(wrote.getPage()).thenReturn("/quizzes");
+        when(wrote.getUserAgent()).thenReturn("Firefox");
+        when(wrote.getCreatedAt()).thenReturn(WHEN);
+        when(feedback.findByUserIdOrderById(1L)).thenReturn(List.of(wrote));
     }
 
     private static <T> T withId(T entity, long id) {

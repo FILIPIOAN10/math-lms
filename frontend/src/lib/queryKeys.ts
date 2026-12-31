@@ -1,4 +1,4 @@
-import type { AuditQuery, EarlierQuestionsTarget, MistakeStatus, QuizAttemptStatus, Role } from '@/lib/api'
+import type { AuditQuery, EarlierQuestionsTarget, FeedbackStatus, MistakeStatus, QuizAttemptStatus, Role } from '@/lib/api'
 
 /**
  * The keys of the query cache (lib/queryClient), one group per domain. A key holds everything its answer depends on;
@@ -256,6 +256,11 @@ export const queryKeys = {
   audit: {
     all: ['audit'] as const,
     log: (query: AuditQuery) => ['audit', 'log', query] as const,
+  },
+  /** „Spune-ne ce nu merge”, as the admin reads it. */
+  feedback: {
+    all: ['feedback'] as const,
+    list: (status: FeedbackStatus | undefined) => ['feedback', 'list', status ?? null] as const,
   },
   /** How often each page is opened (admin). */
   usage: {

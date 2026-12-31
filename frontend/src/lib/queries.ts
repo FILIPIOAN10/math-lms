@@ -18,6 +18,8 @@ import {
   getSimulationReport,
   getAuditLog,
   getUsage,
+  listFeedback,
+  type FeedbackStatus,
   getCalendarEvents,
   getCalendarSubscription,
   getChapterPractice,
@@ -666,6 +668,8 @@ export const useAuditLog = (query: AuditQuery, limit: number) =>
     getNextPageParam: (last) => last.nextBefore ?? undefined,
   }, useAppQueryClient())
 
+export const useFeedback = (status: FeedbackStatus | undefined) =>
+  useQuery({ queryKey: queryKeys.feedback.list(status), queryFn: () => listFeedback(status) }, useAppQueryClient())
 export const useUsage = (days: number) =>
   useQuery({ queryKey: queryKeys.usage.days(days), queryFn: () => getUsage(days) }, useAppQueryClient())
 

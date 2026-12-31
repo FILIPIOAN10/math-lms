@@ -54,6 +54,19 @@ describe('CommandPalette', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it('opens „Spune-ne ce nu merge” over the page, and lists it only where it can', async () => {
+    const onFeedback = vi.fn()
+    const palette = (tell?: () => void) => (
+      <MemoryRouter><CommandPalette role="PARENT" open onClose={vi.fn()} onFeedback={tell} /></MemoryRouter>
+    )
+    const { rerender } = renderWithQuery(palette())
+    expect(screen.queryByRole('option', { name: 'Spune-ne ce nu merge' })).not.toBeInTheDocument()
+
+    rerender(palette(onFeedback))
+    await userEvent.type(screen.getByRole('combobox'), 'problema{Enter}')
+    expect(onFeedback).toHaveBeenCalledTimes(1)
+  })
+
   it("finds a teacher's student and moves to them with the arrows", async () => {
     renderPalette('TEACHER')
     await waitFor(() => expect(api.listActiveUsers).toHaveBeenCalledWith('STUDENT'))

@@ -62,6 +62,8 @@ public class RateLimitConfig {
                 // Numbers about use: a page sends them every 10 seconds at most (lib/usage.ts), so 60 in 10 minutes and room
                 // for a second tab. Fails open: counting is not worth refusing anything for.
                 new RateLimitRule("usage", "POST", "/api/usage", 120, Duration.ofMinutes(10), RateLimitKeyType.USER),
+                // „Spune-ne ce nu merge”: enough for a bad day, not to bury the admin.
+                new RateLimitRule("feedback", "POST", "/api/feedback", 10, Duration.ofHours(1), RateLimitKeyType.USER),
                 new RateLimitRule("gdpr-erase", "POST", "/api/users/gdpr/erase", 3, Duration.ofHours(1), RateLimitKeyType.USER),
                 // Each one builds a whole account into a ZIP (or emails a link): bounded per person.
                 new RateLimitRule("gdpr-export", "POST", "/api/users/gdpr/export", 5, Duration.ofHours(1), RateLimitKeyType.USER),

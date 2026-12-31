@@ -199,5 +199,11 @@
     "report" : {
       "average" : 8.5
     }
+  } ],
+  "feedback" : [ {
+    "message" : "Nu merge poza.",
+    "page" : "/quizzes",
+    "browser" : "Firefox",
+    "sentAt" : "2026-12-01T10:00:00Z"
   } ]
 }

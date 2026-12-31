@@ -114,6 +114,8 @@
 /api/admin/exercises/{id} DELETE | TEACHER ADMIN
 /api/admin/exercises/{id} PUT | TEACHER ADMIN
 /api/admin/explanation-requests GET | TEACHER ADMIN
+/api/admin/feedback GET | ADMIN
+/api/admin/feedback/{id} PATCH | ADMIN
 /api/admin/invite-links/{linkId} DELETE | TEACHER ADMIN
 /api/admin/invites POST | ADMIN
 /api/admin/invites/admin GET | ADMIN
@@ -292,6 +294,7 @@
 /api/en-chapters/{id}/photos/{photoId} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/en-chapters/{id}/written-lesson GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/exercises/{id} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/feedback POST | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/live/join POST | STUDENT
 /api/live/{id}/answer POST | STUDENT
 /api/live/{id}/events GET | STUDENT

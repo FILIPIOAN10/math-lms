@@ -7,6 +7,7 @@ import ro.mathlms.consent.ConsentPersonalData;
 import ro.mathlms.content.ContentPersonalData;
 import ro.mathlms.dailyproblem.DailyProblemPersonalData;
 import ro.mathlms.digest.DigestPersonalData;
+import ro.mathlms.feedback.FeedbackPersonalData;
 import ro.mathlms.formulas.FormulaPersonalData;
 import ro.mathlms.gamification.GamificationPersonalData;
 import ro.mathlms.messaging.MessagingPersonalData;
@@ -36,7 +37,7 @@ final class ExportSections {
                 context.getBeanFactory().registerSingleton("collaborator" + i, collaborators[i]);
             }
             context.register(ConsentPersonalData.class, ContentPersonalData.class, DailyProblemPersonalData.class, DigestPersonalData.class,
-                    FormulaPersonalData.class,
+                    FeedbackPersonalData.class, FormulaPersonalData.class,
                     GamificationPersonalData.class, MessagingPersonalData.class, MistakePersonalData.class,
                     NotificationPersonalData.class, PushPersonalData.class, QuizPersonalData.class,
                     ReportPersonalData.class, ReviewPersonalData.class, StudyPlanPersonalData.class,

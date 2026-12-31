@@ -7,6 +7,7 @@ import { EraseSection } from '@/components/account/EraseSection'
 import { GuideSection } from '@/components/account/GuideSection'
 import { MessagingSettingsSection } from '@/components/account/MessagingSettingsSection'
 import { PasswordSection } from '@/components/account/PasswordSection'
+import { FeedbackSection } from '@/components/account/FeedbackSection'
 import { ProfileSection } from '@/components/account/ProfileSection'
 import { PushSettingsSection } from '@/components/account/PushSettingsSection'
 import { SessionsSection } from '@/components/account/SessionsSection'
@@ -78,6 +79,7 @@ export function AccountPage() {
           {(account.role === 'ADMIN' || account.role === 'TEACHER' || account.role === 'PRINCIPAL') && <TwoFactorSection />}
           <SessionsSection sessions={sessions} failed={sessionsFailed} signingOut={signingOut} reload={reloadSessions} onLogoutAll={() => void signOutEverywhere()} />
           <InstallAppSection />
+          <FeedbackSection />
           {account.role === 'STUDENT' && <ConsentSection confirm={confirm} />}
           {account.role === 'PARENT' && <ChildConsentsSection />}
           <DataSection email={account.email} />

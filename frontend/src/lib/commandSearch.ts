@@ -17,7 +17,9 @@ export interface CommandEntry {
   hint?: string
   /** Other words that find it ("note" finds Corectură). Searched, never shown. */
   keywords?: string
+  /** Where it leads; empty for an entry that opens something over the page instead. */
   to: string
+  opens?: 'feedback'
 }
 
 const GROUP_ORDER: CommandGroup[] = ['Pagini', 'Teste', 'Elevi', 'Capitole']
@@ -42,6 +44,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   '/quizzes': 'note rezultate',
   '/account': 'parola tema intunecata email date export',
   '/admin/journal': 'audit istoric cine a schimbat',
+  '/admin/feedback': 'mesaje probleme erori sesizari feedback',
   '/admin/usage': 'statistici pagini deschise numaratori utilizare',
   '/admin/quizzes/ai-import': 'ai fotografii poze scanare',
   '/admin/question-bank': 'banca intrebari cautare reutilizare dificultate grila',
@@ -58,7 +61,7 @@ export function pageEntries(role: Role): CommandEntry[] {
     // Reached from a page's tabs or buttons rather than the side menu, but still a search away.
     ...(isStaff(role) ? [{ to: '/admin/quizzes/ai-import', label: 'Import din poze' }, { to: '/admin/assignments', label: 'Teme' },
       { to: '/admin/culegere', label: 'Culegere' }] : []),
-    ...(role === 'ADMIN' ? [{ to: '/admin/usage', label: 'Folosire' }] : []),
+    ...(role === 'ADMIN' ? [{ to: '/admin/usage', label: 'Folosire' }, { to: '/admin/feedback', label: 'Ce nu merge' }] : []),
     ...(role === 'STUDENT' ? STUDENT_INNER_PAGES : []),
     { to: '/account', label: 'Contul meu' },
   ]
@@ -68,6 +71,12 @@ export function pageEntries(role: Role): CommandEntry[] {
     seen.add(to)
     return [{ id: `page:${to}`, group: 'Pagini' as const, label, keywords: PAGE_KEYWORDS[to], to }]
   })
+}
+
+/** „Spune-ne ce nu merge”, for everyone: the last of the pages, opened over the one they are on. */
+export const FEEDBACK_ENTRY: CommandEntry = {
+  id: 'open:feedback', group: 'Pagini', label: 'Spune-ne ce nu merge', keywords: 'ajutor problema eroare feedback sesizare',
+  to: '', opens: 'feedback',
 }
 
 export function quizEntries(quizzes: QuizSummary[]): CommandEntry[] {
