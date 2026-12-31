@@ -144,6 +144,12 @@ public class MasteryService {
                 rows);
     }
 
+    /** One student's scored answers, each with the chapter it counts toward („Anul tău în cifre” reads them by date). */
+    @Transactional(readOnly = true)
+    public List<Answer> answers(Long studentId) {
+        return answersOf(List.of(studentId));
+    }
+
     /** The scored answers of these students, one per (attempt, question), with the chapter each one counts toward. */
     private List<Answer> answersOf(List<Long> studentIds) {
         if (studentIds.isEmpty()) {

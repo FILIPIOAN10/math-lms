@@ -43,6 +43,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   '/capitole': 'lectii teorie modele rezolvate',
   '/progress': 'note grafic evolutie',
   '/plan': 'tinta nota evaluare nationala saptamani program',
+  '/anul-meu': 'an scolar cifre diploma statistici',
   '/quizzes': 'note rezultate',
   '/account': 'parola tema intunecata email date export',
   '/admin/journal': 'audit istoric cine a schimbat',

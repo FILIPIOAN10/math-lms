@@ -108,6 +108,7 @@ export const queryKeys = {
     reports: (classId: number, from: string, to: string) => ['print', 'reports', classId, from, to] as const,
     formulas: () => ['print', 'formulas'] as const,
     mistakes: () => ['print', 'mistakes'] as const,
+    diploma: (childId: string | null) => ['print', 'diploma', childId] as const,
   },
   papers: {
     all: ['papers'] as const,
@@ -223,6 +224,7 @@ export const queryKeys = {
     mistakes: (status: MistakeStatus) => ['student', 'mistakes', status] as const,
     openMistakes: () => ['student', 'mistakes', 'open'] as const,
     digest: () => ['student', 'digest'] as const,
+    year: () => ['student', 'year'] as const,
     /** „Progresul meu”: the graded tests over time, the leaderboard and the levels per chapter. */
     progress: () => ['student', 'progress'] as const,
     leaderboard: () => ['student', 'leaderboard'] as const,
@@ -246,6 +248,7 @@ export const queryKeys = {
     report: (childId: number, reportId: number) => ['parent', 'report', childId, reportId] as const,
     studyPlan: (childId: number) => ['parent', 'studyPlan', childId] as const,
     digest: (childId: number) => ['parent', 'digest', childId] as const,
+    year: (childId: number) => ['parent', 'year', childId] as const,
     enPrediction: (childId: number) => ['parent', 'enPrediction', childId] as const,
     enGoal: (childId: number) => ['parent', 'enGoal', childId] as const,
     /** The parent's home: one card per child, read together. */

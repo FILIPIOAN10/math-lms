@@ -130,6 +130,35 @@ class GamificationIntegrationTest {
                 who.getId());
     }
 
+    /** „Anul tău în cifre": zeros and no chapter without activity, then what was handed in since September. */
+    @Test
+    void theYearCountsWhatWasDoneSinceSeptember() throws Exception {
+        JsonNode empty = getJson("/api/student/year", ana);
+        assertThat(empty.get("questions").asInt() + empty.get("minutes").asInt() + empty.get("tests").asInt()
+                + empty.get("badges").asInt() + empty.get("mistakesLearned").asInt()).isZero();
+        assertThat(empty.get("best").isNull()).isTrue();
+        assertThat(empty.get("grown").isNull()).isTrue();
+
+        Quiz quiz = quiz("Anul");
+        List<QuizItem> items = List.of(grila(quiz, 0, null), grila(quiz, 1, null));
+        QuizAttempt old = tx.execute(s -> gradedNow(quiz, ana, items, 4));
+        jdbc.update("update quiz_attempts set submitted_at = submitted_at - interval '400 days' where id = ?", old.getId());
+        Quiz second = quiz("Anul doi");
+        List<QuizItem> three = List.of(grila(second, 0, null), grila(second, 1, null), grila(second, 2, null));
+        tx.executeWithoutResult(s -> gradedNow(second, ana, three, 6));
+
+        JsonNode year = getJson("/api/student/year", ana);
+        assertThat(year.get("questions").asInt()).isEqualTo(3);
+        assertThat(year.get("tests").asInt()).isEqualTo(1);
+        assertThat(year.get("minutes").asInt()).isBetween(10, 11);
+
+        User parent = userRepository.save(new User("parinte-" + stamp + "@scoala.ro", "Parinte Pop", Role.PARENT));
+        mockMvc.perform(get("/api/parent/children/" + ana.getId() + "/year").with(as(parent))).andExpect(status().isForbidden());
+        ana.linkParent(parent);
+        userRepository.save(ana);
+        assertThat(getJson("/api/parent/children/" + ana.getId() + "/year", parent)).isEqualTo(year);
+    }
+
     @Test
     void theDailyGoalHasLimitsAndCountsTodaysAnswers() throws Exception {
         assertThat(getJson("/api/student/gamification", ana).get("dailyGoal").isNull()).isTrue();

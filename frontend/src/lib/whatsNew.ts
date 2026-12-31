@@ -15,6 +15,13 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2027-01-anul-in-cifre',
+    date: '2027-01-01',
+    roles: ['STUDENT', 'PARENT'],
+    title: 'Anul în cifre',
+    text: 'Tot ce s-a lucrat din septembrie, cu o diplomă de tipărit. E pe pagina de progres sau pe pagina copilului.',
+  },
+  {
     id: '2026-12-grupe',
     date: '2026-12-31',
     roles: ['ADMIN', 'TEACHER'],

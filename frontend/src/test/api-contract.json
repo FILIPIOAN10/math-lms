@@ -203,6 +203,7 @@
 "GET /api/parent/children/{studentId}/study-plan": {"returns":{"ref":"StudyPlanService.StudyPlanDto"}},
 "GET /api/parent/children/{studentId}/tips": {"returns":[{"ref":"ParentTips.TipDto"}]},
 "GET /api/parent/children/{studentId}/weak-spots": {"returns":[{"ref":"EnMasteryService.WeakSpotDto"}]},
+"GET /api/parent/children/{studentId}/year": {"returns":{"ref":"YearSummaryService.YearSummaryDto"}},
 "GET /api/parent/consents": {"returns":[{"ref":"ConsentDtos.ChildConsentDto"}]},
 "GET /api/principal/classes": {"returns":[{"ref":"SchoolDtos.PrincipalClassDto"}]},
 "GET /api/principal/classes/{id}": {"returns":{"ref":"SchoolDtos.PrincipalClassDetailDto"}},
@@ -246,6 +247,7 @@
 "GET /api/student/simulations": {"returns":{"ref":"SimulationDtos.SimulationHistoryDto"}},
 "GET /api/student/simulations/{attemptId}/report": {"returns":{"ref":"SimulationDtos.SimulationReportDto"}},
 "GET /api/student/simulations/{attemptId}/self-grade": {"returns":{"ref":"SimulationDtos.SelfGradeSheetDto"}},
+"GET /api/student/year": {"returns":{"ref":"YearSummaryService.YearSummaryDto"}},
 "PATCH /api/admin/feedback/{id}": {"returns":{"ref":"FeedbackDtos.FeedbackDto"},"body":{"ref":"FeedbackDtos.FeedbackStatusRequest"}},
 "PATCH /api/student/formula-sheet/{id}": {"returns":{"ref":"FormulaDtos.EntryDto"},"body":{"ref":"FormulaDtos.NoteRequest"}},
 "POST /api/admin/ai-imports": {"returns":{"ref":"AiImportDtos.AiImportDto"},"query":["files","schoolClassId","chapterId","sourcePdf"]},
@@ -915,6 +917,9 @@
 "UserDto": {"fields":{"checklistHidden":"boolean","consentNeeded":"boolean","email":"string","fullName":"string","role":{"enum":["ADMIN","PARENT","PRINCIPAL","STUDENT","TEACHER"]},"status":{"enum":["ACTIVE","PENDING_APPROVAL","PENDING_VERIFICATION","REJECTED"]},"tourCompleted":"boolean","twoFactorEnabled":"boolean","twoFactorSetupRequired":"boolean"}},
 "VerifyEmailResponse": {"fields":{"status":{"enum":["ACTIVE","PENDING_APPROVAL","PENDING_VERIFICATION","REJECTED"]}}},
 "WeeklyDigestDto": {"fields":{"activeDays":"number","badges":["string"],"grades":[{"ref":"WeeklyDigestDto.Grade"}],"homeworkMissed":"number","minutes":"number","questions":"number","quiet":"boolean","streak":"number","studentName":"string","testsHandedIn":"number","weekEnd":"string","weekStart":"string"}},
-"WeeklyDigestDto.Grade": {"fields":{"maxScore":"number","quizTitle":"string","score":"number"}}
+"WeeklyDigestDto.Grade": {"fields":{"maxScore":"number","quizTitle":"string","score":"number"}},
+"YearSummaryService.BestChapterDto": {"fields":{"percent":"number","title":"string"}},
+"YearSummaryService.GrownChapterDto": {"fields":{"from":"number","title":"string","to":"number"}},
+"YearSummaryService.YearSummaryDto": {"fields":{"badges":"number","best":{"ref":"YearSummaryService.BestChapterDto"},"grown":{"ref":"YearSummaryService.GrownChapterDto"},"minutes":"number","mistakesLearned":"number","questions":"number","startYear":"number","studentName":"string","tests":"number"}}
 }
 }

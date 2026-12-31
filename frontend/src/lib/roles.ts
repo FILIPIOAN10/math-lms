@@ -38,7 +38,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/quizzes', label: 'Testele mele', short: 'Teste', icon: ClipboardList, count: 'newResults', also: ['/simulare'] },
     { to: '/exersez', label: 'Exersez', icon: Dumbbell, testId: 'my-practice',
       also: ['/review', '/caiet-greseli', '/capitole', '/fisa-formule', '/dictionar', '/calcul-rapid', '/content'] },
-    { to: '/progress', label: 'Progresul meu', short: 'Progres', icon: TrendingUp, testId: 'my-progress', also: ['/plan', '/saptamana'] },
+    { to: '/progress', label: 'Progresul meu', short: 'Progres', icon: TrendingUp, testId: 'my-progress', also: ['/plan', '/saptamana', '/anul-meu'] },
     { to: '/mesaje', label: 'Mesaje', short: 'Mesaje', icon: MessageCircle, count: 'messages' },
   ],
   // Parents have their own start page plus private messages and a calendar for their children.
@@ -128,6 +128,7 @@ export const STUDENT_INNER_PAGES: { to: string; label: string }[] = [
   ...PRACTICE_PAGES.map(({ to, label }) => ({ to, label })),
   { to: '/simulare', label: 'Simulare EN' },
   { to: '/plan', label: 'Planul EN' },
+  { to: '/anul-meu', label: 'Anul tău în cifre' },
   { to: '/calendar', label: 'Calendar' },
 ]
 

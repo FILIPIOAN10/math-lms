@@ -143,6 +143,12 @@ public class EnMasteryService {
         return levels(students, answersOf(students.stream().map(User::getId).toList()));
     }
 
+    /** One student's scored answers, each with the EN chapter it counts toward. */
+    @Transactional(readOnly = true)
+    public List<Answer> answers(Long studentId) {
+        return answersOf(List.of(studentId));
+    }
+
     private Map<Long, List<EnChapterMasteryDto>> levels(List<User> students, List<Answer> answers) {
         Map<Long, Map<Long, Tally>> tallies = MasteryCalculator.latestPerQuestion(answers);
         Set<Long> ready = chapterService.readyIds();

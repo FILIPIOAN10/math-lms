@@ -154,9 +154,14 @@ export function ParentChildPage() {
         title={childName ?? 'Copilul meu'}
         description="Temele, progresul și testele date."
         actions={
-          <Link to={`/parent/children/${childId}/saptamana`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-            Rezumatul săptămânii
-          </Link>
+          <>
+            <Link to={`/parent/children/${childId}/saptamana`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              Rezumatul săptămânii
+            </Link>
+            <Link to={`/parent/children/${childId}/an`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              Anul în cifre
+            </Link>
+          </>
         }
         breadcrumbs={[{ label: 'Acasă', to: '/' }, { label: childName ?? 'Copilul meu' }]}
       />

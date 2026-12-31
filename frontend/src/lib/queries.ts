@@ -75,6 +75,8 @@ import {
   getGlossary,
   getMentalMath,
   getGamification,
+  getMyYear,
+  getChildYear,
   getMistakeNotebook,
   getUnreadNotificationCount,
   getMessageUnreadCount,
@@ -468,6 +470,13 @@ export const useLatestDigest = (childId?: number) =>
   useQuery({
     queryKey: childId === undefined ? queryKeys.student.digest() : queryKeys.parent.digest(childId),
     queryFn: () => (childId === undefined ? getMyLatestDigest() : getChildLatestDigest(childId)),
+  }, useAppQueryClient())
+
+/** „Anul tău în cifre": the student's own (no childId) or a parent's child. */
+export const useYearSummary = (childId?: number) =>
+  useQuery({
+    queryKey: childId === undefined ? queryKeys.student.year() : queryKeys.parent.year(childId),
+    queryFn: () => (childId === undefined ? getMyYear() : getChildYear(childId)),
   }, useAppQueryClient())
 
 export const useTeacherDigest = () =>

@@ -346,6 +346,30 @@ export async function getMyLatestDigest(): Promise<WeeklyDigest | null> {
   return response.status === 204 ? null : response.json()
 }
 
+/** „Anul tău în cifre": the school year so far; `best` / `grown` null = no chapter to name yet. */
+export interface YearSummary {
+  studentName: string
+  /** 2026 = the school year 2026–2027. */
+  startYear: number
+  questions: number
+  minutes: number
+  tests: number
+  badges: number
+  mistakesLearned: number
+  best: { title: string; percent: number } | null
+  grown: { title: string; from: number; to: number } | null
+}
+
+export async function getMyYear(): Promise<YearSummary> {
+  const response = await apiFetch('/student/year')
+  return response.json()
+}
+
+export async function getChildYear(childId: number): Promise<YearSummary> {
+  const response = await apiFetch(`/parent/children/${childId}/year`)
+  return response.json()
+}
+
 /** „Săptămâna trecută” of a teacher's classes; the students of `noHomework` had homework due and handed in none. */
 export interface TeacherDigest {
   weekStart: string

@@ -39,15 +39,18 @@ public class GamificationController {
     private final UserRepository userRepository;
     private final ParentService parentService;
     private final TeacherScope scope;
+    private final YearSummaryService years;
 
     public GamificationController(BadgeService badges, DailyGoalService dailyGoals, LeaderboardService leaderboards,
-                                  UserRepository userRepository, ParentService parentService, TeacherScope scope) {
+                                  UserRepository userRepository, ParentService parentService, TeacherScope scope,
+                                  YearSummaryService years) {
         this.badges = badges;
         this.dailyGoals = dailyGoals;
         this.leaderboards = leaderboards;
         this.userRepository = userRepository;
         this.parentService = parentService;
         this.scope = scope;
+        this.years = years;
     }
 
     // --- the student ---
@@ -82,7 +85,20 @@ public class GamificationController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Clasamentul nu e pornit."));
     }
 
+    /** „Anul tău în cifre”: since 1 September. */
+    @GetMapping("/api/student/year")
+    @PreAuthorize("hasRole('STUDENT')")
+    public YearSummaryService.YearSummaryDto year(Authentication auth) {
+        return years.of(student(auth));
+    }
+
     // --- the parent ---
+
+    @GetMapping("/api/parent/children/{studentId}/year")
+    @PreAuthorize("hasRole('PARENT')")
+    public YearSummaryService.YearSummaryDto childYear(@PathVariable Long studentId, Authentication auth) {
+        return years.of(parentService.ownChild(auth.getName(), studentId));
+    }
 
     @GetMapping("/api/parent/children/{studentId}/badges")
     @PreAuthorize("hasRole('PARENT')")

@@ -46,7 +46,12 @@ export function StudentProgressPage() {
   return (
     <Page width="work">
       <PageHeader title="Progresul meu" description="Cât de bine stăpânești fiecare capitol și cum au mers testele notate."
-        actions={<Link to="/saptamana" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Săptămâna trecută</Link>} />
+        actions={
+          <>
+            <Link to="/saptamana" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Săptămâna trecută</Link>
+            <Link to="/anul-meu" className={buttonVariants({ variant: 'outline', size: 'sm' })}>Anul tău în cifre</Link>
+          </>
+        } />
       <StudentProgressTabs current="/progress" />
 
       {/* What to do next, then how it went; the whole map and the prizes wait behind a click. */}

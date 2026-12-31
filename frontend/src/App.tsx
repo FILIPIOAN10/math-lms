@@ -78,6 +78,8 @@ const SimulationSelfGradePage = lazy(() => import('@/pages/SimulationSelfGradePa
 const MentalMathPage = lazy(() => import('@/pages/MentalMathPage').then((m) => ({ default: m.MentalMathPage })))
 const GlossaryPage = lazy(() => import('@/pages/GlossaryPage').then((m) => ({ default: m.GlossaryPage })))
 const FormulaSheetPage = lazy(() => import('@/pages/FormulaSheetPage').then((m) => ({ default: m.FormulaSheetPage })))
+const PrintDiplomaPage = lazy(() => import('@/pages/PrintDiplomaPage').then((m) => ({ default: m.PrintDiplomaPage })))
+const YearPage = lazy(() => import('@/pages/YearPage').then((m) => ({ default: m.YearPage })))
 const FormulaSheetPrintPage = lazy(() => import('@/pages/FormulaSheetPrintPage').then((m) => ({ default: m.FormulaSheetPrintPage })))
 const FormulaDrillPage = lazy(() => import('@/pages/FormulaDrillPage').then((m) => ({ default: m.FormulaDrillPage })))
 const MistakeNotebookPrintPage = lazy(() => import('@/pages/MistakeNotebookPrintPage').then((m) => ({ default: m.MistakeNotebookPrintPage })))
@@ -153,6 +155,9 @@ function App() {
               </RoleRoute>
             }
           />
+          {/* The diploma of „Anul tău în cifre”, on paper too. */}
+          <Route path="/anul-meu/diploma" element={<RoleRoute role="STUDENT"><PrintDiplomaPage /></RoleRoute>} />
+          <Route path="/parent/children/:childId/diploma" element={<RoleRoute role="PARENT"><PrintDiplomaPage /></RoleRoute>} />
           {/* 7.3: a test (or its barem) to print, no app menu on the paper. */}
           <Route
             path="/admin/tipar/:printId"
@@ -434,6 +439,22 @@ function App() {
               element={
                 <RoleRoute role="PARENT">
                   <WeeklyDigestPage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/anul-meu"
+              element={
+                <RoleRoute role="STUDENT">
+                  <YearPage />
+                </RoleRoute>
+              }
+            />
+            <Route
+              path="/parent/children/:childId/an"
+              element={
+                <RoleRoute role="PARENT">
+                  <YearPage />
                 </RoleRoute>
               }
             />

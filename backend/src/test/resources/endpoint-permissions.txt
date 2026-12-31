@@ -379,6 +379,7 @@
 /api/parent/children/{studentId}/study-plan GET | PARENT
 /api/parent/children/{studentId}/tips GET | PARENT
 /api/parent/children/{studentId}/weak-spots GET | PARENT
+/api/parent/children/{studentId}/year GET | PARENT
 /api/parent/consents GET | PARENT
 /api/principal/classes GET | PRINCIPAL
 /api/principal/classes/{id} GET | PRINCIPAL
@@ -465,6 +466,7 @@
 /api/student/simulations/{attemptId}/report GET | STUDENT
 /api/student/simulations/{attemptId}/self-grade GET | STUDENT
 /api/student/simulations/{attemptId}/self-grade POST | STUDENT
+/api/student/year GET | STUDENT
 /api/usage POST | WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/users/gdpr/erase POST | WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/users/gdpr/export POST | WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN

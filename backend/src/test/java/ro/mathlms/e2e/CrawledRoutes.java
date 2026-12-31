@@ -35,11 +35,13 @@ final class CrawledRoutes {
                     "/", "/quizzes", "/quizzes/:id/take", "/quizzes/attempts/:attemptId/result", "/review",
                     "/exersez", "/caiet-greseli", "/caiet-greseli/tipar", "/fisa-formule", "/fisa-formule/repeta",
                     "/fisa-formule/tipar", "/dictionar", "/calcul-rapid", "/simulare", "/simulare/:attemptId/raport",
-                    "/simulare/:attemptId/autoevaluare", "/progress", "/plan", "/saptamana", "/anunturi", "/content",
+                    "/simulare/:attemptId/autoevaluare", "/progress", "/plan", "/saptamana", "/anul-meu",
+                    "/anul-meu/diploma", "/anunturi", "/content",
                     "/capitole", "/capitole/:id", "/capitole/:id/exersare", "/live", "/live/:sessionId",
                     "/p/:token/:letter", "/mesaje", "/mesaje/:id", "/calendar", "/account"),
             Viewer.PARENT, List.of(
                     "/", "/parent", "/parent/children/:childId", "/parent/children/:childId/saptamana",
+                    "/parent/children/:childId/an", "/parent/children/:childId/diploma",
                     "/parent/children/:childId/plan", "/parent/children/:childId/attempts/:attemptId",
                     "/parent/children/:childId/rapoarte/:reportId", "/anunturi", "/mesaje", "/calendar", "/account"),
             Viewer.PRINCIPAL, List.of("/", "/director/clase/:classId", "/account"));
@@ -54,7 +56,8 @@ final class CrawledRoutes {
 
     /** Paper pages are laid out for A4: a phone may scroll them sideways. */
     static final Set<String> PAPER = Set.of("/admin/tipar/:printId", "/admin/classes/:classId/rapoarte/tipar",
-            "/caiet-greseli/tipar", "/fisa-formule/tipar", "/admin/acord/tipar");
+            "/caiet-greseli/tipar", "/fisa-formule/tipar", "/admin/acord/tipar",
+            "/anul-meu/diploma", "/parent/children/:childId/diploma");
 
     static Set<String> all() {
         return BY_VIEWER.values().stream().flatMap(List::stream).collect(Collectors.toSet());
