@@ -56,7 +56,7 @@ class QuizAttemptServiceTest {
             quizRepository, itemRepository, optionRepository,
             mock(QuizItemHintRepository.class), attemptRepository, responseRepository, userRepository,
             enrollmentRepository, cacheEvictor, resultNotifier, fileService, auditLog, java.time.Clock.systemUTC(),
-            new StorageProperties("uploads/quiz-photos", null, null, null), mock(QuizItemPartRepository.class), NoEnChapterLinks.create());
+            new StorageProperties("uploads/quiz-photos", null, null, null, null), mock(QuizItemPartRepository.class), NoEnChapterLinks.create());
     private final AttemptGradingService grading = new AttemptGradingService(attemptRepository, itemRepository,
             mock(QuizItemPartRepository.class), responseRepository, auditLog, service);
 

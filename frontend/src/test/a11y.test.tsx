@@ -81,7 +81,8 @@ describe('accessibility (axe)', () => {
       <main>
         <OpenItemGrader attempt={{ attemptId: 1, status: 'SUBMITTED' } as AdminAttemptDetail} item={item}
           bank={{ snippets: [], add: vi.fn(), remove: vi.fn() } as never} autoFocus={false} onGraded={vi.fn()}
-          registerFlush={vi.fn()} onStatus={vi.fn()} aiOn aiProposal={proposal} onRequestAiProposal={vi.fn()} onWritten={vi.fn()} registerInkFlush={vi.fn()} onInkStatus={vi.fn()} />
+          registerFlush={vi.fn()} onStatus={vi.fn()} aiOn aiProposal={proposal} onRequestAiProposal={vi.fn()} onWritten={vi.fn()} registerInkFlush={vi.fn()} onInkStatus={vi.fn()} onSpoken={vi.fn()}
+                    registerVoiceFlush={vi.fn()} onVoiceStatus={vi.fn()} />
         <AiProposalPanel proposal={proposal} max={3} canRequest readOnly={false} onRequest={vi.fn()} onAccept={vi.fn()} />
       </main>,
     )

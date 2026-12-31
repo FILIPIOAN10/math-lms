@@ -14,6 +14,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import ro.mathlms.storage.InvalidAudioUploadException;
 import ro.mathlms.storage.InvalidImageUploadException;
 
 /** Maps auth-flow exceptions to HTTP responses without leaking internals. */
@@ -61,6 +62,11 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .header("Retry-After", "30")
                 .body("Autentificarea este temporar indisponibilă. Încearcă din nou.");
+    }
+
+    @ExceptionHandler(InvalidAudioUploadException.class)
+    public ResponseEntity<String> handleInvalidAudioUpload(InvalidAudioUploadException ex) {
+        return ResponseEntity.badRequest().body(ex.getMessage());
     }
 
     @ExceptionHandler(InvalidImageUploadException.class)

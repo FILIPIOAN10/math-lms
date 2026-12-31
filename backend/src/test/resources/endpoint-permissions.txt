@@ -175,6 +175,9 @@
 /api/admin/quiz/attempts/{attemptId}/mark-graded POST | TEACHER ADMIN
 /api/admin/quiz/attempts/{attemptId}/reopen POST | TEACHER ADMIN
 /api/admin/quiz/attempts/{attemptId}/responses/{itemId}/ai-proposal POST | TEACHER ADMIN
+/api/admin/quiz/attempts/{attemptId}/responses/{itemId}/audio DELETE | TEACHER ADMIN
+/api/admin/quiz/attempts/{attemptId}/responses/{itemId}/audio GET | TEACHER ADMIN
+/api/admin/quiz/attempts/{attemptId}/responses/{itemId}/audio PUT | TEACHER ADMIN
 /api/admin/quiz/attempts/{attemptId}/responses/{itemId}/grade PUT | TEACHER ADMIN
 /api/admin/quiz/attempts/{attemptId}/responses/{itemId}/photos/{photoId} GET | TEACHER ADMIN
 /api/admin/quiz/attempts/{attemptId}/responses/{itemId}/photos/{photoId}/ink PUT | TEACHER ADMIN
@@ -383,6 +386,7 @@
 /api/quiz/attempts/{attemptId}/items/{itemId}/hints/{number} PUT | STUDENT
 /api/quiz/attempts/{attemptId}/items/{itemId}/why-wrong POST | STUDENT
 /api/quiz/attempts/{attemptId}/responses/{itemId} PUT | STUDENT
+/api/quiz/attempts/{attemptId}/responses/{itemId}/audio GET | STUDENT
 /api/quiz/attempts/{attemptId}/responses/{itemId}/photo POST | STUDENT
 /api/quiz/attempts/{attemptId}/responses/{itemId}/photos/{photoId} DELETE | STUDENT
 /api/quiz/attempts/{attemptId}/responses/{itemId}/photos/{photoId} GET | STUDENT

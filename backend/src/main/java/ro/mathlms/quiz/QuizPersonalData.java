@@ -27,6 +27,8 @@ public class QuizPersonalData {
             archive.put("attempts", own);
             own.forEach(attempt -> attempt.responses().forEach(response -> response.photoFiles()
                     .forEach(key -> archive.attach("photos/" + key, storage.quizPhotosDir(), key))));
+            own.forEach(attempt -> attempt.responses().stream().map(ExportedResponse::teacherAudioFile).filter(Objects::nonNull)
+                    .forEach(key -> archive.attach("audio/" + key, storage.teacherAudioDir(), key)));
         };
     }
 
@@ -48,6 +50,7 @@ public class QuizPersonalData {
             // rollback never leaves rows pointing at deleted files.
             erasure.deleteFilesAfterCommit(storage.quizPhotosDir(), photos.findImageKeysByStudentId(userId));
             photos.deleteByStudentId(userId);
+            erasure.deleteFilesAfterCommit(storage.teacherAudioDir(), responses.findTeacherAudioKeysByStudentId(userId));
             // The teacher's comments are free text about the person and may name them; points and grades stay.
             responses.clearTeacherCommentsByStudentId(userId);
             attempts.clearTeacherCommentsByStudentId(userId);
@@ -78,7 +81,8 @@ public class QuizPersonalData {
                 response.getCorrect(),
                 response.getTeacherComment(),
                 typedResults(response, parts),
-                response.getConfidence() == null ? null : response.getConfidence().name());
+                response.getConfidence() == null ? null : response.getConfidence().name(),
+                response.teacherAudioForStudent());
     }
 
     /** What the teacher wrote on the photos, by the photo's file, once the student may see it. */
@@ -118,7 +122,8 @@ public class QuizPersonalData {
             Boolean correct,
             String teacherComment,
             List<String> typedResults, // V72: the final result typed per requirement, "a) 25"; empty = none
-            String confidence // V117: GUESS / THINK / SURE; null = not said
+            String confidence, // V117: GUESS / THINK / SURE; null = not said
+            String teacherAudioFile // V139: the spoken comment, in the ZIP under audio/, once the grade is final; null = none
     ) {
     }
 

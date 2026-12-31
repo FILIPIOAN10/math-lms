@@ -59,6 +59,20 @@ public class S3FileService implements FileService {
     }
 
     @Override
+    public String uploadFile(String path, byte[] content, String extension, String contentType) throws IOException {
+        String name = UUID.randomUUID() + extension;
+        try (InputStream in = new ByteArrayInputStream(content)) {
+            s3.putObject(PutObjectArgs.builder().bucket(bucket).object(key(path, name))
+                    .stream(in, (long) content.length, -1L).contentType(contentType).build());
+        } catch (IOException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IOException("Upload to S3 failed: " + e.getMessage(), e);
+        }
+        return name;
+    }
+
+    @Override
     public void deleteImage(String path, String imageName) throws IOException {
         if (imageName == null || imageName.isBlank()
                 || imageName.startsWith("http://") || imageName.startsWith("https://")) {

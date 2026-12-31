@@ -22,7 +22,8 @@ function renderGrader(it: AdminItemReview, status: AdminAttemptDetail['status'] 
     <OpenItemGrader attempt={attempt(status)} item={it} bank={{ snippets: [], add: vi.fn(), remove: vi.fn() } as never}
                     autoFocus={false} onGraded={onGraded} registerFlush={vi.fn()} onStatus={vi.fn()}
                     aiOn={false} aiProposal={null} onRequestAiProposal={vi.fn()}
-                    onWritten={onWritten} registerInkFlush={vi.fn()} onInkStatus={vi.fn()} />,
+                    onWritten={onWritten} registerInkFlush={vi.fn()} onInkStatus={vi.fn()} onSpoken={vi.fn()}
+                    registerVoiceFlush={vi.fn()} onVoiceStatus={vi.fn()} />,
   )
   return { onGraded, onWritten }
 }

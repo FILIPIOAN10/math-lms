@@ -367,6 +367,8 @@ export interface AdminItemReview {
   explanationRequests?: number
   /** The typical mistake of the catalogue that option is tagged with (V118); null/absent = none. */
   misconceptionId?: number | null
+  /** The teacher's spoken comment is recorded (V139); absent = no. */
+  teacherAudio?: boolean
 }
 
 export interface AdminAttemptDetail {
@@ -423,6 +425,22 @@ export async function gradeOpenItem(attemptId: number, itemId: number, points: n
 /** What the teacher wrote on one photo of the answer: all its lines each time (none = wiped). */
 export async function savePhotoInk(attemptId: number, itemId: number, photoId: number, lines: Stroke[]): Promise<void> {
   await putJson(`/admin/quiz/attempts/${attemptId}/responses/${itemId}/photos/${photoId}/ink`, { lines })
+}
+
+/** The teacher's spoken comment on an answer, for the grading page. */
+export function voiceNoteUrl(attemptId: number, itemId: number): string {
+  return `/api/admin/quiz/attempts/${attemptId}/responses/${itemId}/audio`
+}
+
+/** Keeps a recording as the spoken comment on an answer, in place of the one before. */
+export async function saveVoiceNote(attemptId: number, itemId: number, recording: Blob): Promise<void> {
+  const formData = new FormData()
+  formData.append('file', recording, 'comentariu')
+  await apiFetch(`/admin/quiz/attempts/${attemptId}/responses/${itemId}/audio`, { method: 'PUT', body: formData })
+}
+
+export async function deleteVoiceNote(attemptId: number, itemId: number): Promise<void> {
+  await del(`/admin/quiz/attempts/${attemptId}/responses/${itemId}/audio`)
 }
 
 /** A problem with requirements a), b)...: points per requirement (null = not yet), one comment for the whole answer. */

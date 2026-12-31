@@ -20,13 +20,15 @@ class QuizPersonalDataTest {
     @Test
     void erasingListsThePhotoFilesAndDetachesThePhotosAndTheTeachersComments() {
         when(photos.findImageKeysByStudentId(4L)).thenReturn(List.of("a.jpg", "b.jpg"));
+        when(responses.findTeacherAudioKeysByStudentId(4L)).thenReturn(List.of("voce.webm"));
         RecordingErasure erasure = new RecordingErasure(4L);
 
         new QuizPersonalData()
-                .quizErasure(photos, responses, attempts, new StorageProperties("quiz-photos", null, null, null))
+                .quizErasure(photos, responses, attempts, new StorageProperties("quiz-photos", null, null, null, "teacher-audio"))
                 .erase(erasure);
 
         assertThat(erasure.listedForDeletion("quiz-photos")).containsExactly("a.jpg", "b.jpg");
+        assertThat(erasure.listedForDeletion("teacher-audio")).containsExactly("voce.webm");
         verify(photos).deleteByStudentId(4L);
         verify(responses).clearTeacherCommentsByStudentId(4L);
         verify(attempts).clearTeacherCommentsByStudentId(4L);

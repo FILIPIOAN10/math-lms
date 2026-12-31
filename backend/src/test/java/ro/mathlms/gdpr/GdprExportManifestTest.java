@@ -118,7 +118,7 @@ class GdprExportManifestTest {
             ExportSections.over(users, consents, enrollments, attempts, responses, reviews, tutor, explanations, parts, goals,
                     notifications, badges, dailyGoals, digests, devices, preferences, conversations, messages, formulas,
                     mistakes, practice, dailyProblems, reports, feedback,
-                    new StorageProperties("uploads/quiz-photos", null, null, "uploads/messages")));
+                    new StorageProperties("uploads/quiz-photos", null, null, "uploads/messages", "uploads/teacher-audio")));
 
     @Test
     void theManifestKeepsItsShape() throws Exception {

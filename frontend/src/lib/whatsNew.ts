@@ -15,6 +15,20 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2026-12-comentariu-vocal',
+    date: '2026-12-31',
+    roles: ['TEACHER', 'ADMIN'],
+    title: 'Comentariu vocal la corectare',
+    text: 'Sub comentariul scris, „Înregistrează un comentariu” îți ia vocea, cel mult un minut. Elevul îl ascultă pe pagina cu nota, după ce finalizezi lucrarea.',
+  },
+  {
+    id: '2026-12-asculta-profesorul',
+    date: '2026-12-31',
+    roles: ['STUDENT'],
+    title: 'Asculți ce îți spune profesorul',
+    text: 'La o lucrare corectată poate apărea și un comentariu înregistrat de profesor, chiar sub răspunsul tău.',
+  },
+  {
     id: '2026-12-bilet-de-iesire',
     date: '2026-12-31',
     roles: ['TEACHER', 'ADMIN'],

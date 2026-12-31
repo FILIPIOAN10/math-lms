@@ -91,6 +91,17 @@ describe('AttemptResultView', () => {
     expect(screen.getByTestId('item-teacher-comment')).toHaveTextContent('Ai uitat unitatea de măsură.')
   })
 
+  it("the student can listen to the teacher's recording; a parent has no player", () => {
+    const spoken = { ...graded, items: graded.items.map((i, n) => (n === 0 ? { ...i, teacherAudio: true } : i)) }
+    const { unmount } = render(<AttemptResultView result={spoken} />, { wrapper: MemoryRouter })
+    expect(screen.getAllByTestId('item-voice-note')).toHaveLength(1)
+    expect(screen.getByLabelText(/Comentariul vocal la întrebarea/)).toHaveAttribute('src', expect.stringMatching(/\/audio$/))
+    unmount()
+
+    render(<AttemptResultView result={spoken} audience="parent" />, { wrapper: MemoryRouter })
+    expect(screen.queryByTestId('item-voice-note')).not.toBeInTheDocument()
+  })
+
   it("renders the maths in the teacher's comments, like everywhere else, and keeps the line breaks", () => {
     const withMath = {
       ...graded,

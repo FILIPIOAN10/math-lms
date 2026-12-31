@@ -6,9 +6,11 @@ import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -28,8 +30,17 @@ public class FileServiceImpl implements FileService {
 
     @Override
     public String uploadImage(String path, MultipartFile file) throws IOException {
-        String fileName = UUID.randomUUID() + extensionOf(file.getOriginalFilename());
+        try (InputStream in = file.getInputStream()) {
+            return store(path, UUID.randomUUID() + extensionOf(file.getOriginalFilename()), in);
+        }
+    }
 
+    @Override
+    public String uploadFile(String path, byte[] content, String extension, String contentType) throws IOException {
+        return store(path, UUID.randomUUID() + extension, new ByteArrayInputStream(content));
+    }
+
+    private static String store(String path, String fileName, InputStream content) throws IOException {
         Path base = Paths.get(path).toAbsolutePath().normalize();
         // Not File.mkdirs: it answers "no" to whoever comes second when a class sends its first photos at once.
         Files.createDirectories(base);
@@ -38,7 +49,7 @@ public class FileServiceImpl implements FileService {
         if (!target.startsWith(base) || !base.equals(target.getParent())) {
             throw new IOException("Invalid file name: " + fileName);
         }
-        Files.copy(file.getInputStream(), target);
+        Files.copy(content, target);
         return fileName;
     }
 

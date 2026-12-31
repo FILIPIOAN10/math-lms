@@ -55,7 +55,7 @@ class GdprExportServiceTest {
     private final GdprExportService service = new GdprExportService(userRepository, fileService, new ObjectMapper(),
             ExportSections.over(userRepository, mock(StudentConsentRepository.class), enrollmentRepository, attemptRepository, responseRepository,
                     partRepository, goalService, notifications, conversations, messages, mistakeNotebook, practiceLog,
-                    new StorageProperties("uploads/quiz-photos", null, null, "uploads/messages"),
+                    new StorageProperties("uploads/quiz-photos", null, null, "uploads/messages", null),
                     mock(ro.mathlms.review.ReviewAnswerRepository.class), mock(ro.mathlms.tutor.StudentTutorService.class),
                     mock(ro.mathlms.quiz.ExplanationRequests.class), mock(ro.mathlms.gamification.BadgeService.class),
                     mock(ro.mathlms.gamification.DailyGoalService.class), mock(ro.mathlms.digest.WeeklyDigestService.class),

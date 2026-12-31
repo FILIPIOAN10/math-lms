@@ -210,6 +210,8 @@ app:
     # Pictures attached to messages. Must be inside the uploads volume: the prod container's filesystem is read-only
     # everywhere else, and files outside the volume would vanish with the next image.
     message-images-dir: ${MESSAGE_IMAGES_DIR:uploads/messages}
+    # The teacher's spoken comments (V139), in the same uploads volume.
+    teacher-audio-dir: ${TEACHER_AUDIO_DIR:uploads/teacher-audio}
     # F11: FILE_STORAGE_PROVIDER=s3 keeps every file above in a PRIVATE S3 bucket (key = <dir>/<name>, same names as on
     # disk). On EC2 the instance role gives the credentials; keys only for another S3 (a local mock). See docs/DEPLOY.md.
     s3:

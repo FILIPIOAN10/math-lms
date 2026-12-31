@@ -31,7 +31,7 @@ class MessagingPersonalDataTest {
         RecordingErasure erasure = new RecordingErasure(6L);
 
         new MessagingPersonalData()
-                .messagingErasure(conversations, messages, bell, new StorageProperties("quiz-photos", null, null, "messages"))
+                .messagingErasure(conversations, messages, bell, new StorageProperties("quiz-photos", null, null, "messages", null))
                 .erase(erasure);
 
         assertThat(erasure.listedForDeletion("messages")).containsExactly("poza.jpg");

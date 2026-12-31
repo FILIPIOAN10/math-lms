@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { CommentBank } from '@/components/grading/CommentBank'
@@ -46,6 +46,7 @@ export function ItemGradeForm({
   aiOn = false,
   aiProposal = null,
   onRequestAiProposal,
+  voiceNote,
 }: {
   item: AdminItemReview
   save: (grade: GradeValue) => Promise<void>
@@ -57,6 +58,8 @@ export function ItemGradeForm({
   aiOn?: boolean
   aiProposal?: AiProposal | null
   onRequestAiProposal?: () => void
+  /** The spoken comment (VoiceNote), under the written one. */
+  voiceNote?: ReactNode
 }) {
   const commentId = useId()
   const autosave = useAutosave<GradeValue>(initialGrade(item), save, {
@@ -268,6 +271,7 @@ export function ItemGradeForm({
           }}
         />
       )}
+      {voiceNote}
     </div>
   )
 }

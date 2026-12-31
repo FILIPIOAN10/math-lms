@@ -60,7 +60,7 @@ class QuizAttemptTimerServiceTest {
     private final QuizAttemptService service = new QuizAttemptService(
             quizRepository, itemRepository, optionRepository, mock(QuizItemHintRepository.class), attemptRepository, responseRepository,
             userRepository, mock(EnrollmentRepository.class), mock(AfterCommitCacheEvictor.class),
-            resultNotifier, fileService, mock(AuditLog.class), clock, new StorageProperties("uploads/quiz-photos", null, null, null), mock(QuizItemPartRepository.class), NoEnChapterLinks.create());
+            resultNotifier, fileService, mock(AuditLog.class), clock, new StorageProperties("uploads/quiz-photos", null, null, null, null), mock(QuizItemPartRepository.class), NoEnChapterLinks.create());
 
     private final User student = withId(new User(EMAIL, "Elev Pop", Role.STUDENT), 1L);
     private final Quiz timedQuiz = timed(withId(new Quiz("Simulare EN", null), 10L), 30);

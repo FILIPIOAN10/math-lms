@@ -192,7 +192,8 @@ final class StudentQuizViews {
                     keyHidden ? null : mistakeLesson(response),
                     response != null && response.getSelectedOption() != null
                             && asked.contains(response.getSelectedOption().getId()),
-                    keyHidden ? null : item.getVideoId()));
+                    keyHidden ? null : item.getVideoId(),
+                    response != null && response.teacherAudioForStudent() != null));
         }
         return new AttemptResultViewDto(attempt.getId(), attempt.getQuiz().getTitle(),
                 attempt.getStatus(), attempt.getScore(), maxScore, itemResults, attempt.getMode(),

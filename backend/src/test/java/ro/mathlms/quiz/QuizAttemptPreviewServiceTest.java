@@ -45,7 +45,7 @@ class QuizAttemptPreviewServiceTest {
             quizRepository, itemRepository, optionRepository,
             mock(QuizItemHintRepository.class), attemptRepository, responseRepository, userRepository,
             enrollmentRepository, mock(AfterCommitCacheEvictor.class), mock(ResultNotifier.class), fileService,
-            mock(AuditLog.class), Clock.systemUTC(), new StorageProperties("uploads/quiz-photos", null, null, null), mock(QuizItemPartRepository.class), NoEnChapterLinks.create());
+            mock(AuditLog.class), Clock.systemUTC(), new StorageProperties("uploads/quiz-photos", null, null, null, null), mock(QuizItemPartRepository.class), NoEnChapterLinks.create());
 
     private static final String EMAIL = "elev@scoala.ro";
 

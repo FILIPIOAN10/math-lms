@@ -31,7 +31,8 @@ class SecurityHeadersTest {
                 .andExpect(header().string("Referrer-Policy", "strict-origin-when-cross-origin"))
                 .andExpect(header().string("Content-Security-Policy", containsString("default-src 'self'")))
                 .andExpect(header().string("Content-Security-Policy", containsString("frame-ancestors 'none'")))
-                .andExpect(header().string("Permissions-Policy", containsString("geolocation=()")));
+                .andExpect(header().string("Permissions-Policy", containsString("geolocation=()")))
+                .andExpect(header().string("Permissions-Policy", containsString("microphone=(self)")));
     }
 
     @Test

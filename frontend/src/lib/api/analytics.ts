@@ -300,6 +300,11 @@ export function ownPhotoUrl(attemptId: number, itemId: number, photoId: number):
   return `/api/quiz/attempts/${attemptId}/responses/${itemId}/photos/${photoId}`
 }
 
+/** The teacher's spoken comment on one of the student's own answers, once the grade is final. */
+export function ownVoiceNoteUrl(attemptId: number, itemId: number): string {
+  return `/api/quiz/attempts/${attemptId}/responses/${itemId}/audio`
+}
+
 export async function getStudentQuizzes(): Promise<OfferedQuiz[]> {
   const response = await apiFetch('/quiz/quizzes')
   return response.json()

@@ -13,7 +13,7 @@ import { PartsView } from '@/components/PartsView'
 import { SectionHeadingView } from '@/components/SectionHeadingView'
 import { inkOf } from '@/lib/photoInk'
 import { numberItems } from '@/lib/sections'
-import { ownPhotoUrl, startConversation, type AttemptResultViewDto, type ItemResultDto } from '@/lib/api'
+import { ownPhotoUrl, ownVoiceNoteUrl, startConversation, type AttemptResultViewDto, type ItemResultDto } from '@/lib/api'
 import { roCount } from '@/lib/format'
 import { ResultMark } from '@/components/VerdictPanel'
 import { readingTextClass } from '@/lib/formClasses'
@@ -318,6 +318,14 @@ function ItemResult({
 
         {item.teacherComment && (
           <TeacherNote text={item.teacherComment} testId="item-teacher-comment" title="Comentariul profesorului" />
+        )}
+        {/* Like the photos: only the student's own API has the recording. */}
+        {own && item.teacherAudio && (
+          <div className="space-y-1" data-testid="item-voice-note">
+            <p className="font-medium">Comentariul vocal al profesorului</p>
+            <audio controls preload="none" src={ownVoiceNoteUrl(attemptId, item.itemId)} className="w-full max-w-md"
+                   aria-label={`Comentariul vocal la întrebarea ${label}`} />
+          </div>
         )}
 
         {item.mistake && <MistakeNote text={item.mistake} lesson={item.mistakeLesson ?? null} />}

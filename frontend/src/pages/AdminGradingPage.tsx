@@ -126,10 +126,13 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
 
   /** A grade the server accepted: shown on the page without fetching the paper again. */
   const graded = useCallback((updated: AdminItemReview) => {
-    // The lines on the photos are saved on their own (below): these points may have left before the newest ones.
+    // The lines on the photos and the recording are saved on their own (below): these points may have left before the newest ones.
     setDetail((d) => d && {
-      ...d, items: d.items.map((i) => (i.itemId === updated.itemId ? { ...updated, photoInk: i.photoInk } : i)),
+      ...d, items: d.items.map((i) => (i.itemId === updated.itemId ? { ...updated, photoInk: i.photoInk, teacherAudio: i.teacherAudio } : i)),
     })
+  }, [])
+  const spoken = useCallback((itemId: number, teacherAudio: boolean) => {
+    setDetail((d) => d && { ...d, items: d.items.map((i) => (i.itemId === itemId ? { ...i, teacherAudio } : i)) })
   }, [])
   const written = useCallback((itemId: number, photoId: number, strokes: Stroke[]) => {
     setDetail((d) => d && { ...d, items: d.items.map((i) => (i.itemId === itemId ? withInk(i, photoId, strokes) : i)) })
@@ -525,6 +528,9 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
                       onWritten={(photoId, strokes) => written(item.itemId, photoId, strokes)}
                       registerInkFlush={(photoId, f) => registerFlush(`ink-${photoId}`, f)}
                       onInkStatus={(photoId, st) => reportStatus(`ink-${photoId}`, st)}
+                      onSpoken={(recorded) => spoken(item.itemId, recorded)}
+                      registerVoiceFlush={(f) => registerFlush(`voice-${item.itemId}`, f)}
+                      onVoiceStatus={(st) => reportStatus(`voice-${item.itemId}`, st)}
                     />
                   )}
                 </CardContent>

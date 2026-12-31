@@ -57,7 +57,7 @@ public class AttemptGradingService {
     }
 
     /** Points are given and a grade is final only between handing the paper in and its grade. */
-    private static void requireWaitingForGrade(QuizAttempt attempt) {
+    static void requireWaitingForGrade(QuizAttempt attempt) {
         if (attempt.getStatus() == QuizAttemptStatus.IN_PROGRESS) {
             throw new InvalidQuizException(NOT_HANDED_IN);
         }
@@ -371,7 +371,8 @@ public class AttemptGradingService {
                     wrongChoice == null ? null : wrongChoice.getMistake(),
                     wrongChoice == null ? null : attemptService.mistakeLesson(response),
                     wrongChoice == null ? 0 : waiting.getOrDefault(wrongChoice.getId(), 0),
-                    wrongChoice == null ? null : wrongChoice.getMisconceptionId()));
+                    wrongChoice == null ? null : wrongChoice.getMisconceptionId(),
+                    response != null && response.getTeacherAudioKey() != null));
         }
         // Where the student stands against the limit: the grading page offers "+1 încercare" from here.
         AttemptAllowance allowance = attemptService.allowanceFor(attempt.getQuiz(), attempt.getStudent());

@@ -175,6 +175,8 @@ export interface ItemResultDto {
   hintsAvailable: number
   /** The teacher's comment on this answer (graded open items), or null. */
   teacherComment: string | null
+  /** The teacher also recorded a spoken comment on it (see ownVoiceNoteUrl); absent = no. */
+  teacherAudio?: boolean
   /** The heading it sits under (EN style: "SUBIECTUL I" + optional instruction lines); null/absent = none. */
   section?: string | null
   /** The picture under the statement: a version token for questionImageUrl(), or null/absent = none. */

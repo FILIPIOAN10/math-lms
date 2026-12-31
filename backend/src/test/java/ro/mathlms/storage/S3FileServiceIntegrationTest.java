@@ -59,6 +59,16 @@ class S3FileServiceIntegrationTest {
     }
 
     @Test
+    void aRecordingKeepsTheExtensionItWasGiven() throws Exception {
+        String name = service.uploadFile("uploads/teacher-audio", "voce".getBytes(), ".webm", "audio/webm");
+
+        assertThat(name).endsWith(".webm");
+        assertThat(service.loadFile("uploads/teacher-audio", name).getContentAsByteArray()).isEqualTo("voce".getBytes());
+        service.deleteFile("uploads/teacher-audio", name);
+        assertThatThrownBy(() -> service.loadFile("uploads/teacher-audio", name)).isInstanceOf(FileNotFoundException.class);
+    }
+
+    @Test
     void copiesAndDeletes() throws Exception {
         String name = service.uploadImage("uploads/question-images", photo("figura"));
 

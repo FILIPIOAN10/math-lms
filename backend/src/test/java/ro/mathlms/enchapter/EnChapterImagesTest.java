@@ -29,7 +29,7 @@ class EnChapterImagesTest {
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
 
     private final FileService files = mock(FileService.class);
-    private final EnChapterImages images = new EnChapterImages(files, new StorageProperties(null, null, "en-chapters", null));
+    private final EnChapterImages images = new EnChapterImages(files, new StorageProperties(null, null, "en-chapters", null, null));
 
     @AfterEach
     void endTransaction() {

@@ -82,7 +82,7 @@ export function PrivacyPage() {
                 elev și părinte. Din parolă păstrăm doar o amprentă, din care parola nu se poate afla. Dacă intri cu Google,
                 și numărul contului tău Google.</>,
               <><strong>Despre lucrul tău:</strong> testele și temele, răspunsurile, cât de sigur ai fost pe ele, pozele
-                rezolvărilor, punctajele, notele și comentariile profesorului; recapitularea, „Problema zilei”, exercițiile,
+                rezolvărilor, punctajele, notele și comentariile profesorului, scrise sau înregistrate cu vocea lui; recapitularea, „Problema zilei”, exercițiile,
                 caietul de greșeli și fișa de formule, cu notițele tale; nota pe care ți-o dorești la Evaluarea Națională,
                 planul, estimările, obiectivul zilei și insignele.</>,
               <><strong>Mesajele</strong> cu profesorul și pozele din ele, întrebările puse la un test, rapoartele pentru

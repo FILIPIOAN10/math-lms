@@ -47,9 +47,13 @@ public interface ItemResponseRepository extends JpaRepository<ItemResponse, Long
     @Query("select r from ItemResponse r join fetch r.attempt left join fetch r.selectedOption where r.item.id = :itemId")
     List<ItemResponse> findByItemIdFetchAttempt(@Param("itemId") Long itemId);
 
-    /** GDPR erasure: the teacher's comments are free text about the student - they go, the points stay. */
+    /** GDPR: the files of the teacher's spoken comments on this student's answers. */
+    @Query("select r.teacherAudioKey from ItemResponse r where r.attempt.student.id = :userId and r.teacherAudioKey is not null")
+    List<String> findTeacherAudioKeysByStudentId(@Param("userId") Long userId);
+
+    /** GDPR erasure: the teacher's comments, written and spoken, are about the student - they go, the points stay. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("update ItemResponse r set r.teacherComment = null where r.attempt.student.id = :userId")
+    @Query("update ItemResponse r set r.teacherComment = null, r.teacherAudioKey = null where r.attempt.student.id = :userId")
     void clearTeacherCommentsByStudentId(@Param("userId") Long userId);
 
     /** All answers of these attempts, in one query (the mastery map, E6). */

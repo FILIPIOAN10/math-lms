@@ -71,7 +71,8 @@ public final class AdminAttemptDtos {
             String mistake,
             ro.mathlms.enchapter.LessonLinks.LessonLinkDto mistakeLesson,
             int explanationRequests,
-            Long misconceptionId
+            Long misconceptionId,
+            boolean teacherAudio // the spoken comment is recorded (V139)
     ) {
     }
 

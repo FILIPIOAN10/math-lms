@@ -8,6 +8,7 @@ import ro.mathlms.storage.FileService;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * The attempts a student started and never handed in, on a test that is going away. They hold no grade, and a student
@@ -22,6 +23,7 @@ class UnfinishedAttempts {
     private final FileService fileService;
     private final AttemptConversations conversations;
     private final String quizPhotosDir;
+    private final String teacherAudioDir;
 
     UnfinishedAttempts(QuizAttemptRepository attemptRepository, ItemResponseRepository responseRepository,
                        FileService fileService, AttemptConversations conversations,
@@ -31,6 +33,7 @@ class UnfinishedAttempts {
         this.responseRepository = responseRepository;
         this.fileService = fileService;
         this.quizPhotosDir = storage.quizPhotosDir();
+        this.teacherAudioDir = storage.teacherAudioDir();
     }
 
     /** Deletes this quiz's in-progress attempts; returns how many there were. Call inside the deleting transaction. */
@@ -54,8 +57,10 @@ class UnfinishedAttempts {
                     .flatMap(r -> r.getPhotos().stream())
                     .map(ResponsePhoto::getImageKey)
                     .toList();
+            List<String> recordings = responses.stream().map(ItemResponse::getTeacherAudioKey).filter(Objects::nonNull).toList();
             responseRepository.deleteAll(responses); // photos and requirement points go with each response
-            files.forEach(this::deleteFileAfterCommit);
+            files.forEach(key -> deleteFileAfterCommit(quizPhotosDir, key));
+            recordings.forEach(key -> deleteFileAfterCommit(teacherAudioDir, key));
         }
         // A question asked on one of these papers stays with the teacher, in their general conversation.
         conversations.keepWithoutAttempts(attempts.stream().map(QuizAttempt::getId).toList());
@@ -64,13 +69,13 @@ class UnfinishedAttempts {
     }
 
     /** A rollback keeps the rows - and so their files. */
-    private void deleteFileAfterCommit(String key) {
-        AfterTransaction.afterCommit(() -> deleteQuietly(key));
+    private void deleteFileAfterCommit(String dir, String key) {
+        AfterTransaction.afterCommit(() -> deleteQuietly(dir, key));
     }
 
-    private void deleteQuietly(String key) {
+    private void deleteQuietly(String dir, String key) {
         try {
-            fileService.deleteImage(quizPhotosDir, key);
+            fileService.deleteFile(dir, key);
         } catch (IOException ignored) {
             // A leftover file is not worth failing the deletion for.
         }

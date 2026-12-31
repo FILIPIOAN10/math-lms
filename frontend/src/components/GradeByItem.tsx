@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type RefObject } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
 import { Card, CardContent } from '@/components/ui/card'
@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { MathContent } from '@/components/MathContent'
 import { PhotoPages, type PhotoWriting } from '@/components/PhotoPages'
 import { QuestionImage } from '@/components/QuestionImage'
+import { VoiceNote } from '@/components/grading/VoiceNote'
 import { ItemGradeForm } from '@/components/grading/ItemGradeForm'
 import { LoadingCards } from '@/components/LoadingCards'
 import {
@@ -202,13 +203,19 @@ export function GradeByItem({
     setPapers((prev) => prev!.map((p) => (p.attemptId !== attemptId ? p : {
       ...p,
       // The lines on the photos are saved on their own: these points may have left before the newest ones.
-      items: p.items.map((i) => (i.itemId === updated.itemId ? { ...updated, photoInk: i.photoInk } : i)),
+      items: p.items.map((i) => (i.itemId === updated.itemId ? { ...updated, photoInk: i.photoInk, teacherAudio: i.teacherAudio } : i)),
     })))
   }
 
   function written(attemptId: number, itemId: number, photoId: number, strokes: Stroke[]) {
     setPapers((prev) => prev!.map((p) => (p.attemptId !== attemptId ? p : {
       ...p, items: p.items.map((i) => (i.itemId === itemId ? withInk(i, photoId, strokes) : i)),
+    })))
+  }
+
+  function spoken(attemptId: number, itemId: number, teacherAudio: boolean) {
+    setPapers((prev) => prev!.map((p) => (p.attemptId !== attemptId ? p : {
+      ...p, items: p.items.map((i) => (i.itemId === itemId ? { ...i, teacherAudio } : i)),
     })))
   }
 
@@ -311,6 +318,16 @@ export function GradeByItem({
               registerFlush: (i, flush) => registerFlush(`ink-${photoIds[i]}`, flush),
               onStatus: (i, status) => reportStatus(`ink-${photoIds[i]}`, status),
             })}
+            voiceNote={(
+              <VoiceNote
+                attemptId={paper.attemptId}
+                itemId={current.item.itemId}
+                recorded={answerOf(paper, current.item.itemId).teacherAudio ?? false}
+                onChange={(recorded) => spoken(paper.attemptId, current.item.itemId, recorded)}
+                registerFlush={(flush) => registerFlush('voice', flush)}
+                onStatus={(status) => reportStatus('voice', status)}
+              />
+            )}
             save={async (grade) => {
               const answer = answerOf(paper, current.item.itemId)
               const comment = grade.comment.trim() === '' ? null : grade.comment.trim()
@@ -378,6 +395,7 @@ function AnswerGrader({
   aiOn,
   aiProposal,
   onRequestAiProposal,
+  voiceNote,
 }: {
   paper: AdminAttemptDetail
   answer: AdminItemReview
@@ -395,6 +413,7 @@ function AnswerGrader({
   aiOn: boolean
   aiProposal: AiProposal | null
   onRequestAiProposal: () => void
+  voiceNote: ReactNode
 }) {
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -428,7 +447,7 @@ function AnswerGrader({
           </div>
           <form onSubmit={submit} noValidate className="min-w-0 space-y-2">
             <ItemGradeForm item={answer} save={save} bank={bank} autoFocus registerFlush={registerFlush}
-                           aiOn={aiOn} aiProposal={aiProposal} onRequestAiProposal={onRequestAiProposal} />
+                           aiOn={aiOn} aiProposal={aiProposal} onRequestAiProposal={onRequestAiProposal} voiceNote={voiceNote} />
             <p className="text-xs text-muted-foreground">
               Din tastatură: <kbd className="rounded border px-1 font-mono">0–9</kbd> dă punctajul și îl salvează.
             </p>

@@ -70,7 +70,7 @@ class OwnershipTest {
             "/api/auth/sessions/", "SessionLifecycleIntegrationTest"));
 
     private static final Pattern UPLOADS = Pattern.compile(
-            "POST .*/(photo|messages|barem-reads)|PUT .*/quiz-items/\\d+/image");
+            "POST .*/(photo|messages|barem-reads)|PUT .*/(quiz-items/\\d+/image|audio)");
 
     private static final Pattern PRACTICE = Pattern.compile("/api/quiz/(practice|review|review/extra)/items/\\{itemId}/answer");
 
@@ -134,6 +134,7 @@ class OwnershipTest {
         elev.send("PUT", "/api/quiz/attempts/" + attemptId + "/responses/" + choice, Map.of("optionId", wrong));
         assertThat(elev.uploadAnswerPhoto(attemptId, open, png, "image/png").statusCode()).isLessThan(300);
         elev.submit(attemptId);
+        assertThat(record(prof, "/api/admin/quiz/attempts/" + attemptId + "/responses/" + open + "/audio")).isEqualTo(204);
         prof.gradeAndFinalize(attemptId, open, 3);
 
         // The bank of a Simulare EN, and one handed in
@@ -528,6 +529,13 @@ class OwnershipTest {
         javax.imageio.ImageIO.write(image, "png", file.toFile());
         file.toFile().deleteOnExit();
         return file;
+    }
+
+    /** The smallest thing the app takes for a teacher's recording: the header of a WebM. */
+    private static int record(ApiSeeder who, String path) {
+        byte[] body = ("--parte\r\nContent-Disposition: form-data; name=\"file\"; filename=\"voce\"\r\n\r\n"
+                + "\u001A\u0045\u00DF\u00A3webm\r\n--parte--\r\n").getBytes(StandardCharsets.ISO_8859_1);
+        return who.raw("PUT", path, "multipart/form-data; boundary=parte", body).statusCode();
     }
 
     /** One picture under every name the app's uploads use, and the text parts "body" (a message) and "question" (a barem). */

@@ -95,7 +95,8 @@ public class SecurityConfig {
                         .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
                         .httpStrictTransportSecurity(hsts -> hsts.includeSubDomains(true).maxAgeInSeconds(31_536_000))
                         .frameOptions(frame -> frame.deny())
-                        .permissionsPolicyHeader(permissions -> permissions.policy("geolocation=(), microphone=(), payment=()")))
+                        // microphone: the teacher's spoken comment, recorded by the app's own page (V139)
+                        .permissionsPolicyHeader(permissions -> permissions.policy("geolocation=(), microphone=(self), payment=()")))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         // Prometheus scrapes with a bearer token; no token configured = nobody can read it.

@@ -97,6 +97,10 @@ public class ItemResponse {
     @Column(name = "teacher_comment", length = TeacherComment.MAX_LENGTH)
     private String teacherComment;
 
+    /** V139: the teacher's spoken comment, as the name of its file; null = none. */
+    @Column(name = "teacher_audio_key")
+    private String teacherAudioKey;
+
     /** The browser that sent the stored choice, and its counter then (V31); null for answers from older clients. */
     @Column(name = "client_id")
     private UUID clientId;
@@ -295,6 +299,16 @@ public class ItemResponse {
     /** The same for the student and their parent: like the points, only once the paper has its final grade. */
     Map<Long, List<PhotoInk.Line>> photoInkForStudent() {
         return teacherStillGrading() ? Map.of() : photoInk();
+    }
+
+    /** The teacher's recording for this answer (the stored file's name), in place of any other; null = none any more. */
+    void commentAloud(String audioKey) {
+        this.teacherAudioKey = audioKey;
+    }
+
+    /** The recording as the student may have it: like the points, only once the paper has its final grade. */
+    String teacherAudioForStudent() {
+        return teacherStillGrading() ? null : teacherAudioKey;
     }
 
     /** Records that hint number {@code number} (1-based) was revealed; asking for an earlier one never lowers the count. */

@@ -1,5 +1,6 @@
 import { MathContent } from '@/components/MathContent'
 import { PhotoPages } from '@/components/PhotoPages'
+import { VoiceNote } from '@/components/grading/VoiceNote'
 import { ItemGradeForm } from '@/components/grading/ItemGradeForm'
 import {
   attemptPhotoUrl,
@@ -36,6 +37,9 @@ export function OpenItemGrader({
   onWritten,
   registerInkFlush,
   onInkStatus,
+  onSpoken,
+  registerVoiceFlush,
+  onVoiceStatus,
 }: {
   attempt: AdminAttemptDetail
   item: AdminItemReview
@@ -53,6 +57,10 @@ export function OpenItemGrader({
   onWritten: (photoId: number, strokes: Stroke[]) => void
   registerInkFlush: (photoId: number, flush: (() => Promise<boolean>) | null) => void
   onInkStatus: (photoId: number, status: SaveStatus) => void
+  /** „Comentariu vocal”: whether the answer has one now, and how its saving stands. */
+  onSpoken: (recorded: boolean) => void
+  registerVoiceFlush: (flush: (() => Promise<boolean>) | null) => void
+  onVoiceStatus: (status: SaveStatus) => void
 }) {
   const hasPhotos = item.photoIds.length > 0
   return (
@@ -96,6 +104,17 @@ export function OpenItemGrader({
           aiOn={aiOn}
           aiProposal={aiProposal}
           onRequestAiProposal={onRequestAiProposal}
+          voiceNote={(
+            <VoiceNote
+              attemptId={attempt.attemptId}
+              itemId={item.itemId}
+              recorded={item.teacherAudio ?? false}
+              readOnly={attempt.status !== 'SUBMITTED'}
+              onChange={onSpoken}
+              registerFlush={registerVoiceFlush}
+              onStatus={onVoiceStatus}
+            />
+          )}
           save={async (grade) => {
             const comment = grade.comment.trim() === '' ? null : grade.comment.trim()
             if (hasParts(item)) {

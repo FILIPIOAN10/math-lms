@@ -297,7 +297,8 @@ public final class StudentQuizDtos {
             ChapterLinkDto chapter, // the class chapter with exercises to practise; null = none
             LessonLinks.LessonLinkDto mistakeLesson, // the lesson that explanation comes from (V70); null = none
             boolean explanationRequested, // „De ce am greșit?" asked and waiting for the teacher
-            String videoId // the explanation on video, hidden with the barem; null = none
+            String videoId, // the explanation on video, hidden with the barem; null = none
+            boolean teacherAudio // the teacher's spoken comment is there to listen to (V139), once the grade is final
     ) {}
 
     /** The student's graded attempt: the score plus a per-item breakdown. */

@@ -29,4 +29,20 @@ public interface FileService {
     /** Stores a copy of a stored file under a new name (same extension) and returns that name. */
     String copyImage(String path, String imageName) throws IOException;
 
+    /**
+     * Stores something that is not a picture (a recording) and returns its name. The caller has checked the content and
+     * names the extension itself; nothing the uploader typed reaches the stored name.
+     */
+    String uploadFile(String path, byte[] content, String extension, String contentType) throws IOException;
+
+    /** The file stored by {@link #uploadFile}; missing = {@link java.io.FileNotFoundException}. */
+    default Resource loadFile(String path, String name) throws IOException {
+        return loadImage(path, name);
+    }
+
+    /** Removes the file stored by {@link #uploadFile}; one already gone is no error. */
+    default void deleteFile(String path, String name) throws IOException {
+        deleteImage(path, name);
+    }
+
 }
