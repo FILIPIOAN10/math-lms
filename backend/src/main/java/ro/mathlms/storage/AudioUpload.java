@@ -61,7 +61,27 @@ public record AudioUpload(byte[] content, Kind kind) {
         if (kind == null) {
             throw new InvalidAudioUploadException("Fișierul nu e o înregistrare audio (WebM sau MP4).");
         }
+        if (hasVideoTrack(bytes, kind)) {
+            throw new InvalidAudioUploadException("Fișierul conține imagine, nu doar sunet.");
+        }
         return new AudioUpload(bytes, kind);
+    }
+
+    /**
+     * Both containers hold films too. MP4: a track's handler box ({@code hdlr}, version and flags, a zero field, then
+     * the kind) says {@code vide}. WebM: the codec of a picture track starts with one of these names.
+     */
+    static boolean hasVideoTrack(byte[] bytes, Kind kind) {
+        String raw = new String(bytes, StandardCharsets.ISO_8859_1);
+        if (kind == Kind.WEBM) {
+            return raw.contains("V_VP") || raw.contains("V_AV1") || raw.contains("V_MPEG");
+        }
+        for (int at = raw.indexOf("hdlr"); at >= 0; at = raw.indexOf("hdlr", at + 1)) {
+            if (raw.startsWith("vide", at + 4 + 8)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Kind kindOf(byte[] bytes) {

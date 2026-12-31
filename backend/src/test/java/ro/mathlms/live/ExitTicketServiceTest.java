@@ -200,6 +200,20 @@ class ExitTicketServiceTest {
         assertThat(statementsOf(ticket())).containsExactlyInAnyOrder("Liberă 1", "Liberă 2", "Liberă 3");
     }
 
+    /** Nobody linked these and there is no „SUBIECTUL I" above them: their words alone put them on the chapter. */
+    @Test
+    void aQuestionLinkedOnlyByItsWordsCounts() {
+        EnChapter primes = chapters.findByCode("A5").orElseThrow();
+        for (String statement : List.of("Care număr nu este prim?", "Care dintre numere este prim?", "Un număr prim este:")) {
+            QuizItem item = items.save(new QuizItem(bank, (int) items.countByQuizId(bank.getId()),
+                    QuizItemType.SINGLE_CHOICE, statement, 5, null));
+            options.save(new QuizOption(item, 0, "10", true));
+            options.save(new QuizOption(item, 1, "20", false));
+        }
+        assertThat(statementsOf(service.start(new ExitTicketRequest(schoolClass.getId(), primes.getId(), 60)))).hasSize(3)
+                .contains("Care număr nu este prim?");
+    }
+
     @Test
     void anotherTeachersClassOrQuestionsAreOutOfReach() {
         for (int i = 1; i <= 3; i++) {

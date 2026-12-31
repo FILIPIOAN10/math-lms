@@ -35,6 +35,21 @@ class AudioUploadTest {
     }
 
     @Test
+    void aFilmIsRefusedEvenWithTheRightContainer() {
+        byte[] sound = bytes("\u0000\u0000\u0000\u001Cftypiso5....hdlr\0\0\0\0\0\0\0\0soun video in a name");
+        assertThat(AudioUpload.read(file("v.mp4", "audio/mp4", sound)).kind()).isEqualTo(AudioUpload.Kind.MP4);
+
+        byte[] film = bytes("\u0000\u0000\u0000\u001Cftypiso5....hdlr\0\0\0\0\0\0\0\0soun....hdlr\0\0\0\0\0\0\0\0vide");
+        assertThatThrownBy(() -> AudioUpload.read(file("v.mp4", "audio/mp4", film)))
+                .isInstanceOf(InvalidAudioUploadException.class).hasMessage("Fișierul conține imagine, nu doar sunet.");
+        for (String codec : new String[] {"V_VP9", "V_AV1", "V_MPEG4/ISO/AVC"}) {
+            byte[] webm = bytes(new String(WEBM, StandardCharsets.ISO_8859_1) + "A_OPUS" + codec);
+            assertThatThrownBy(() -> AudioUpload.read(file("v.webm", "audio/webm", webm)))
+                    .isInstanceOf(InvalidAudioUploadException.class).hasMessageContaining("conține imagine");
+        }
+    }
+
+    @Test
     void nothingOrMoreThanAMegabyteIsRefused() {
         assertThatThrownBy(() -> AudioUpload.read(file("voce.webm", "audio/webm", new byte[0])))
                 .isInstanceOf(InvalidAudioUploadException.class);

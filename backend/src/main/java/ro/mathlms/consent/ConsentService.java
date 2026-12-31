@@ -284,8 +284,7 @@ public class ConsentService {
             return List.of();
         }
         List<User> students = onlyThese == null
-                ? users.findByRoleAndStatusAndErasedFalse(Role.STUDENT, AccountStatus.ACTIVE).stream()
-                        .filter(ConsentService::isActiveStudent).toList()
+                ? users.findByRoleAndStatusAndErasedFalseAndDemoFalse(Role.STUDENT, AccountStatus.ACTIVE)
                 : users.findAllById(onlyThese).stream().filter(ConsentService::isActiveStudent).toList();
         Map<Long, StudentConsent> rows = rows(students);
         return students.stream().map(student -> {

@@ -36,7 +36,7 @@ class EnPredictionSnapshotJobTest {
         User ana = new User("ana@scoala.ro", "Ana", Role.STUDENT);
         User bogdan = new User("bogdan@scoala.ro", "Bogdan", Role.STUDENT);
         User carmen = new User("carmen@scoala.ro", "Carmen", Role.STUDENT);
-        when(users.findByRoleAndStatusAndErasedFalse(Role.STUDENT, AccountStatus.ACTIVE)).thenReturn(List.of(ana, bogdan, carmen));
+        when(users.findByRoleAndStatusAndErasedFalseAndDemoFalse(Role.STUDENT, AccountStatus.ACTIVE)).thenReturn(List.of(ana, bogdan, carmen));
         when(plans.snapshot(ana)).thenReturn(true);
         doThrow(new IllegalStateException("boom")).when(plans).snapshot(bogdan);
         when(plans.snapshot(carmen)).thenReturn(false); // too few answers for an estimate yet
@@ -54,7 +54,7 @@ class EnPredictionSnapshotJobTest {
         User ana = new User("ana@scoala.ro", "Ana", Role.STUDENT);
         User bogdan = new User("bogdan@scoala.ro", "Bogdan", Role.STUDENT);
         bogdan.changeConsent(ConsentState.GIVEN, false);
-        when(users.findByRoleAndStatusAndErasedFalse(Role.STUDENT, AccountStatus.ACTIVE)).thenReturn(List.of(ana, bogdan));
+        when(users.findByRoleAndStatusAndErasedFalseAndDemoFalse(Role.STUDENT, AccountStatus.ACTIVE)).thenReturn(List.of(ana, bogdan));
 
         new EnPredictionSnapshotJob(users, plans, true, null, new ConsentPolicy(true)).run();
 
@@ -64,7 +64,7 @@ class EnPredictionSnapshotJobTest {
 
     @Test
     void aFailedListOfStudentsNeverKillsTheSchedulerThread() {
-        when(users.findByRoleAndStatusAndErasedFalse(Role.STUDENT, AccountStatus.ACTIVE)).thenThrow(new IllegalStateException("db down"));
+        when(users.findByRoleAndStatusAndErasedFalseAndDemoFalse(Role.STUDENT, AccountStatus.ACTIVE)).thenThrow(new IllegalStateException("db down"));
 
         new EnPredictionSnapshotJob(users, plans, true).run(); // no exception
 

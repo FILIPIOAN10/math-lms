@@ -47,7 +47,7 @@ class WeeklyDigestJobTest {
     @Test
     void everyActiveStudentGetsTheirSummaryAndOnlyNewOnesAreCounted() {
         when(service.lastWeekStart()).thenReturn(WEEK);
-        when(users.findByRoleAndStatusAndErasedFalse(Role.STUDENT, AccountStatus.ACTIVE)).thenReturn(List.of(ana, ion));
+        when(users.findByRoleAndStatusAndErasedFalseAndDemoFalse(Role.STUDENT, AccountStatus.ACTIVE)).thenReturn(List.of(ana, ion));
         when(service.publish(ana, WEEK)).thenReturn(true);
         when(service.publish(ion, WEEK)).thenReturn(false); // already had this week's
 
@@ -59,7 +59,7 @@ class WeeklyDigestJobTest {
     @Test
     void aSecondRunTheSameWeekMakesNothingNew() {
         when(service.lastWeekStart()).thenReturn(WEEK);
-        when(users.findByRoleAndStatusAndErasedFalse(Role.STUDENT, AccountStatus.ACTIVE)).thenReturn(List.of(ana));
+        when(users.findByRoleAndStatusAndErasedFalseAndDemoFalse(Role.STUDENT, AccountStatus.ACTIVE)).thenReturn(List.of(ana));
         when(service.publish(ana, WEEK)).thenReturn(true, false);
 
         WeeklyDigestJob job = job(true);
@@ -70,7 +70,7 @@ class WeeklyDigestJobTest {
     @Test
     void oneFailingStudentDoesNotStopTheOthers() {
         when(service.lastWeekStart()).thenReturn(WEEK);
-        when(users.findByRoleAndStatusAndErasedFalse(Role.STUDENT, AccountStatus.ACTIVE))
+        when(users.findByRoleAndStatusAndErasedFalseAndDemoFalse(Role.STUDENT, AccountStatus.ACTIVE))
                 .thenReturn(List.of(ana, ion, dan));
         when(service.publish(ana, WEEK)).thenReturn(true);
         when(service.publish(ion, WEEK)).thenThrow(new IllegalStateException("boom"));
@@ -85,7 +85,7 @@ class WeeklyDigestJobTest {
         User coleg = student(8L, "coleg");
         User admin = student(9L, "admin");
         when(service.lastWeekStart()).thenReturn(WEEK);
-        when(users.findByRoleAndStatusAndErasedFalse(Role.STUDENT, AccountStatus.ACTIVE)).thenReturn(List.of(ana));
+        when(users.findByRoleAndStatusAndErasedFalseAndDemoFalse(Role.STUDENT, AccountStatus.ACTIVE)).thenReturn(List.of(ana));
         when(users.findByRoleAndStatusAndErasedFalse(Role.TEACHER, AccountStatus.ACTIVE)).thenReturn(List.of(prof, coleg));
         when(users.findByRoleAndStatusAndErasedFalse(Role.ADMIN, AccountStatus.ACTIVE)).thenReturn(List.of(admin));
         when(service.publish(ana, WEEK)).thenReturn(true);
@@ -114,7 +114,7 @@ class WeeklyDigestJobTest {
     @Test
     void theScheduledTickRunsOnce() {
         when(service.lastWeekStart()).thenReturn(WEEK);
-        when(users.findByRoleAndStatusAndErasedFalse(Role.STUDENT, AccountStatus.ACTIVE)).thenReturn(List.of(ana));
+        when(users.findByRoleAndStatusAndErasedFalseAndDemoFalse(Role.STUDENT, AccountStatus.ACTIVE)).thenReturn(List.of(ana));
         when(service.publish(any(), any())).thenReturn(true);
 
         job(true).tick();

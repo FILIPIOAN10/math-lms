@@ -145,14 +145,12 @@ public class ExitTicketService {
         if (own.isEmpty()) {
             return new ArrayList<>();
         }
+        // All of them: a question nobody linked is on the chapter its words are about, which only the resolver can say.
         List<QuizItem> items = itemRepository.findByQuizIdIn(own);
-        Map<Long, List<QuizOption>> options = items.isEmpty() ? Map.of()
-                : optionRepository.findByItemIdInOrderByItemIdAscPositionAsc(items.stream().map(QuizItem::getId).toList())
-                        .stream().collect(Collectors.groupingBy(o -> o.getItem().getId()));
         Set<Long> reserved = new HashSet<>(jdbc.queryForList("select id from quizzes where school_class_id = :c",
                 new MapSqlParameterSource("c", classId), Long.class));
         EnChapterLinks.Snapshot links = chapterLinks.snapshot();
-        List<Candidate> found = new ArrayList<>();
+        List<Candidate> onChapter = new ArrayList<>();
         Map<Long, List<QuizItem>> byQuiz = items.stream().collect(Collectors.groupingBy(i -> i.getQuiz().getId(),
                 TreeMap::new, Collectors.toList()));
         // The class's own drafts last, so of two copies of a question the one kept is not theirs.
@@ -163,14 +161,20 @@ public class ExitTicketService {
             EnChapterLinks.Resolved resolved = links.resolve(paper);
             for (QuizItem item : paper) {
                 EnChapter chapter = resolved.itemChapter(item);
-                if (chapter != null && pages.contains(chapter.getId())
-                        && askable(item, options.getOrDefault(item.getId(), List.of()))
-                        && statements.add(normalized(item.getStatement()))) {
-                    found.add(new Candidate(item, chapter, reserved.contains(quizId)));
+                if (chapter != null && pages.contains(chapter.getId())) {
+                    onChapter.add(new Candidate(item, chapter, reserved.contains(quizId)));
                 }
             }
         }
-        return found;
+        List<Long> choices = onChapter.stream().map(Candidate::item)
+                .filter(i -> i.getType() == QuizItemType.SINGLE_CHOICE).map(QuizItem::getId).toList();
+        Map<Long, List<QuizOption>> options = choices.isEmpty() ? Map.of()
+                : optionRepository.findByItemIdInOrderByItemIdAscPositionAsc(choices)
+                        .stream().collect(Collectors.groupingBy(o -> o.getItem().getId()));
+        return onChapter.stream()
+                .filter(c -> askable(c.item(), options.getOrDefault(c.item().getId(), List.of()))
+                        && statements.add(normalized(c.item().getStatement())))
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     /** What a live session can ask ({@link LiveSessionService}), with its figure when it needs one. */

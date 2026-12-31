@@ -60,7 +60,7 @@ public class EnPredictionSnapshotJob {
         }
         int kept = 0;
         try {
-            List<User> students = userRepository.findByRoleAndStatusAndErasedFalse(Role.STUDENT, AccountStatus.ACTIVE)
+            List<User> students = userRepository.findByRoleAndStatusAndErasedFalseAndDemoFalse(Role.STUDENT, AccountStatus.ACTIVE)
                     .stream().filter(student -> !consentPolicy.stops(student)).toList();
             for (User student : students) {
                 try {

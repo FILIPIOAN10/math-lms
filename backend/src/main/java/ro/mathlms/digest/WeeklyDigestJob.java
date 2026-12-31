@@ -49,7 +49,7 @@ public class WeeklyDigestJob {
         int made = 0;
         try {
             LocalDate week = service.lastWeekStart();
-            List<User> students = userRepository.findByRoleAndStatusAndErasedFalse(Role.STUDENT, AccountStatus.ACTIVE);
+            List<User> students = userRepository.findByRoleAndStatusAndErasedFalseAndDemoFalse(Role.STUDENT, AccountStatus.ACTIVE);
             for (User student : students) {
                 try {
                     if (service.publish(student, week)) {

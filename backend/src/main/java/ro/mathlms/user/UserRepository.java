@@ -67,6 +67,9 @@ public interface UserRepository extends JpaRepository<User,Long> {
     /** Găsește utilizatorii după rol și status care NU au contul șters (erased = false). */
     List<User> findByRoleAndStatusAndErasedFalse(Role role, AccountStatus status);
 
+    /** The same without the made-up students of a demo class (V140): for what goes through every real student. */
+    List<User> findByRoleAndStatusAndErasedFalseAndDemoFalse(Role role, AccountStatus status);
+
     /** The active students whose reminder time is between the two (both included) and who had none on {@code today}. */
     @Query(nativeQuery = true, value = """
             select id from users where role = 'STUDENT' and status = 'ACTIVE' and not erased
