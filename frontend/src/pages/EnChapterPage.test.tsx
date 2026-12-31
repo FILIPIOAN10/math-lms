@@ -107,6 +107,24 @@ describe('EnChapterPage', () => {
     expect(screen.queryByRole('region', { name: 'Mișcă figura' })).not.toBeInTheDocument()
   })
 
+  it('has the chapter’s clip and its sections’, each loaded only when asked for', async () => {
+    api.getEnChapter.mockResolvedValue(chapter({
+      videoId: 'aaaaaaaaaaa',
+      sections: [{ id: 32, code: 'AIS2', title: 'Aflarea unui număr', parentId: 3, bookPage: 41, notes: null, videoId: 'bbbbbbbbbbb' }],
+    }))
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Vezi lecția video' }))
+    expect(screen.getByTestId('video-frame')).toHaveAttribute('src', 'https://www.youtube-nocookie.com/embed/aaaaaaaaaaa')
+    expect(screen.getByRole('button', { name: 'Vezi explicația video' })).toBeInTheDocument()
+  })
+
+  it('a chapter with only a clip is not an empty one', async () => {
+    api.getEnChapter.mockResolvedValue(chapter({ sections: [], photos: [], examples: [], videoId: 'aaaaaaaaaaa' }))
+    renderPage()
+    expect(await screen.findByRole('button', { name: 'Vezi lecția video' })).toBeInTheDocument()
+    expect(screen.queryByText(/n-a pus încă materia/)).toBeNull()
+  })
+
   it('says so when the teacher has not put anything in yet', async () => {
     api.getEnChapter.mockResolvedValue(chapter({ sections: [], photos: [], examples: [] }))
     renderPage()

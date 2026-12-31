@@ -151,7 +151,7 @@ public class SimilarPracticeService {
             mistakes.recordWrong(student.getId(), item.getId(), ro.mathlms.mistakes.MistakeSource.PRACTICE, null);
         }
         return new ChapterPracticeResultDto(chosen.isCorrect(), correctOptionId, item.getSolution(),
-                chosen.isCorrect() ? null : chosen.getMistake());
+                chosen.isCorrect() ? null : chosen.getMistake(), item.getVideoId());
     }
 
     /** The nearest rows to the source's embedding, same model only: grile of {@code pool} and every example. */

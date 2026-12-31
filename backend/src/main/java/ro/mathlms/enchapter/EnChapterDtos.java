@@ -27,7 +27,8 @@ public final class EnChapterDtos {
             String notes,
             Long parentId,
             @Min(1) @Max(EnChapter.MAX_BOOK_PAGE) Integer bookPage,
-            String revisionTopic
+            String revisionTopic,
+            @Size(max = 300) String videoUrl // the YouTube link of the chapter's clip; null or blank = none
     ) {
     }
 
@@ -51,9 +52,10 @@ public final class EnChapterDtos {
      * A section or a point under a chapter: the page of the book it starts on, and its written theory ({@code notes},
      * null when none yet) - so the chapter page can show the whole chapter as text, section by section.
      */
-    public record SectionDto(Long id, String code, String title, Long parentId, Integer bookPage, String notes) {
+    public record SectionDto(Long id, String code, String title, Long parentId, Integer bookPage, String notes,
+                             String videoId) {
         static SectionDto of(EnChapter c, String notes) {
-            return new SectionDto(c.getId(), c.getCode(), c.getTitle(), c.getParentId(), c.getBookPage(), notes);
+            return new SectionDto(c.getId(), c.getCode(), c.getTitle(), c.getParentId(), c.getBookPage(), notes, c.getVideoId());
         }
     }
 
@@ -74,7 +76,7 @@ public final class EnChapterDtos {
      */
     public record EnChapterPageDto(Long id, String code, String title, EnArea area, String notes, Long parentId,
                                    Long rootId, Integer bookPage, List<SectionDto> sections, List<PhotoDto> photos,
-                                   List<ExampleDto> examples, String revisionTopic) {
+                                   List<ExampleDto> examples, String revisionTopic, String videoId) {
     }
 
     /** Which way a chapter moves in the list. */

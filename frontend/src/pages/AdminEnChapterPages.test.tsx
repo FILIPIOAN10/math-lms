@@ -88,7 +88,7 @@ describe('AdminEnChaptersPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salvează' }))
 
     await waitFor(() => expect(api.createEnChapter).toHaveBeenCalledWith({
-      code: 'a12', title: 'Puteri', area: 'GEOMETRY', notes: null, parentId: null, bookPage: null, revisionTopic: null,
+      code: 'a12', title: 'Puteri', area: 'GEOMETRY', notes: null, parentId: null, bookPage: null, revisionTopic: null, videoUrl: null,
     }))
     await waitFor(() => expect(api.listEnChapters).toHaveBeenCalledTimes(2))
   })
@@ -144,7 +144,7 @@ describe('AdminEnChaptersPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Salvează' }))
 
       await waitFor(() => expect(api.createEnChapter).toHaveBeenCalledWith({
-        code: 'AIS6', title: 'Scrierea în baza 10', area: 'ALGEBRA', notes: null, parentId: 1, bookPage: 15, revisionTopic: null,
+        code: 'AIS6', title: 'Scrierea în baza 10', area: 'ALGEBRA', notes: null, parentId: 1, bookPage: 15, revisionTopic: null, videoUrl: null,
       }))
     })
 
@@ -177,7 +177,7 @@ describe('AdminEnChaptersPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Salvează' }))
 
       await waitFor(() => expect(api.updateEnChapter).toHaveBeenCalledWith(2, {
-        code: 'AIS5', title: 'Puteri', area: 'ALGEBRA', notes: null, parentId: 1, bookPage: 12, revisionTopic: 'puteri',
+        code: 'AIS5', title: 'Puteri', area: 'ALGEBRA', notes: null, parentId: 1, bookPage: 12, revisionTopic: 'puteri', videoUrl: null,
       }))
     })
   })
@@ -193,6 +193,18 @@ describe('AdminEnChaptersPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salvează' }))
 
     await waitFor(() => expect(api.updateEnChapter).toHaveBeenCalledWith(16, expect.objectContaining({ revisionTopic: 'simetrie și segmente' })))
+  })
+
+  it('keeps the chapter’s clip as a link and takes another', async () => {
+    api.getEnChapter.mockResolvedValue(page({ id: 16, code: 'G1', title: 'Segmente', area: 'GEOMETRY', rootId: 16, videoId: 'aaaaaaaaaaa' }))
+    api.updateEnChapter.mockResolvedValue(chapter(16))
+    renderAt('/admin/en-chapters/16')
+    fireEvent.click(await screen.findByRole('button', { name: 'Editează capitolul' }))
+    const link = await screen.findByLabelText('Clip video (opțional)')
+    expect(link).toHaveValue('https://youtu.be/aaaaaaaaaaa')
+    fireEvent.change(link, { target: { value: 'https://youtu.be/bbbbbbbbbbb ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvează' }))
+    await waitFor(() => expect(api.updateEnChapter).toHaveBeenCalledWith(16, expect.objectContaining({ videoUrl: 'https://youtu.be/bbbbbbbbbbb' })))
   })
 
   it('moves a chapter up and refreshes the list', async () => {

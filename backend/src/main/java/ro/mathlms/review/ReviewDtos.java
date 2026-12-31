@@ -42,7 +42,8 @@ public final class ReviewDtos {
     public record ReviewResultDto(boolean correct, Long correctOptionId, String solution, int boxBefore, int boxAfter,
                                   LocalDate nextDueOn,
                                   String mistake, // the teacher's words about the wrong option chosen; null = none
-                                  EnChapterLinkDto enChapter // the lesson to revise; only after a wrong answer
+                                  EnChapterLinkDto enChapter, // the lesson to revise; only after a wrong answer
+                                  String videoId // the explanation on video; null = none
     ) {
     }
 
@@ -56,7 +57,8 @@ public final class ReviewDtos {
 
     /** One checked answer of a chapter practice: nothing is stored, so there is no box to move. */
     public record ChapterPracticeResultDto(boolean correct, Long correctOptionId, String solution,
-                                           String mistake // the teacher's words about the wrong option chosen; null = none
+                                           String mistake, // the teacher's words about the wrong option chosen; null = none
+                                           String videoId // the explanation on video; null = none
     ) {
     }
 

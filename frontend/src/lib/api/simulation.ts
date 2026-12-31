@@ -83,6 +83,8 @@ export interface SelfGradeItem {
   statement: string
   points: number
   solution: string | null
+  /** The YouTube id of the explanation on video; null/absent = none. */
+  videoId?: string | null
   parts: SelfGradePart[]
   photoIds: number[]
 }

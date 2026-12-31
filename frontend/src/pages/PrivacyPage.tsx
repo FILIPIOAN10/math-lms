@@ -126,7 +126,8 @@ export function PrivacyPage() {
               'firma care ține serverul și copiile de siguranță (copiile sunt criptate);',
               'serviciul care trimite emailurile aplicației;',
               'Google, doar dacă alegi să intri cu contul Google;',
-              'serviciul de notificări al browserului tău (Google, Apple, Mozilla sau Microsoft), doar dacă pornești notificările.',
+              'serviciul de notificări al browserului tău (Google, Apple, Mozilla sau Microsoft), doar dacă pornești notificările;',
+              'YouTube (Google), doar dacă apeși „Vezi explicația video”: până atunci, pagina nu încarcă nimic de la YouTube.',
             ]} />
           </Section>
 

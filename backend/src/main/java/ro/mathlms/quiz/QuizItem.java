@@ -105,6 +105,10 @@ public class QuizItem {
     @Column(name = "figure_source_box", length = 40)
     private String figureSourceBox;
 
+    /** The YouTube id of the explanation on video ({@link ro.mathlms.common.VideoLink}); part of the barem. Null = none. */
+    @Column(name = "video_id", length = 20)
+    private String videoId;
+
     /** Imported with "[imagine]" and still waiting for its picture; cleared when one is attached. */
     @Column(name = "image_required", nullable = false)
     private boolean imageRequired;
@@ -143,6 +147,11 @@ public class QuizItem {
         this.statement = requireNonBlank(statement, "statement");
         this.points = requireNonNegative(points);
         this.solution = solution;
+    }
+
+    /** The clip that explains the solution, by its id; {@code null} takes it away. */
+    public void explainOnVideo(String videoId) {
+        this.videoId = videoId;
     }
 
     /**

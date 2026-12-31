@@ -86,6 +86,18 @@ describe('ItemDialog: a failed save', () => {
     expect(screen.getByRole('button', { name: 'Salvează' })).toBeEnabled()
   })
 
+  it('the clip is kept as a link, and emptied when the teacher deletes it', async () => {
+    const { onSubmit } = renderDialog({ ...grila, videoId: 'dQw4w9WgXcQ' })
+    expect(screen.getByTestId('item-more-summary')).toHaveTextContent('clip video')
+    await userEvent.click(screen.getByText('Mai multe opțiuni'))
+    const link = screen.getByLabelText('Explicație video (opțional)')
+    expect(link).toHaveValue('https://youtu.be/dQw4w9WgXcQ')
+    await userEvent.clear(link)
+    await save()
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    expect(onSubmit.mock.calls[0][0].videoUrl).toBeNull()
+  })
+
   it('a saved edit closes the dialog', async () => {
     const { onSubmit, onClose } = renderDialog(grila)
     await save()

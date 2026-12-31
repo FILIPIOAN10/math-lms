@@ -84,6 +84,7 @@ export function ItemDialog({
   const [points, setPoints] = useState(String(initial?.points ?? 5))
   const [solution, setSolution] = useState(initial?.solution ?? '')
   const [numericAnswer, setNumericAnswer] = useState(initial?.numericAnswer ?? '')
+  const [video, setVideo] = useState(initial?.videoId ? `https://youtu.be/${initial.videoId}` : '')
   const [hints, setHints] = useState<string[]>(initial?.hints ?? [])
   const [chapterId, setChapterId] = useState(initial?.chapterId == null ? '' : String(initial.chapterId))
   const [enChapterId, setEnChapterId] = useState(initial?.enChapterId == null ? '' : String(initial.enChapterId))
@@ -123,6 +124,7 @@ export function ItemDialog({
     chapterId ? 'capitol' : null,
     enChapterId ? 'capitol EN' : null,
     solution.trim() ? (type === 'OPEN' ? 'barem' : 'rezolvare') : null,
+    video.trim() ? 'clip video' : null,
     hints.some((h) => h.trim()) ? roCount(hints.filter((h) => h.trim()).length, 'indiciu', 'indicii') : null,
     type === 'SINGLE_CHOICE' && options.some((o) => !o.correct && o.mistake.trim()) ? 'explicații greșeli' : null,
   ].filter((x): x is string => x !== null)
@@ -218,6 +220,7 @@ export function ItemDialog({
       statement: statement.trim(),
       points: withParts ? partsTotal : Number(points) || 0,
       solution: solution.trim() || null,
+      videoUrl: video.trim() || null,
       options:
         type === 'SINGLE_CHOICE'
           ? options.map((o, i) => ({
@@ -244,6 +247,7 @@ export function ItemDialog({
         // Same type and points as the item just saved: a test is usually a run of similar items.
         setStatement('')
         setSolution('')
+        setVideo('')
         setNumericAnswer('')
         setHints([])
         setParts([])
@@ -568,6 +572,14 @@ export function ItemDialog({
               <Textarea id="isolution" value={solution} onChange={(e) => setSolution(e.target.value)} />
               <p className="text-xs text-muted-foreground">
                 Elevul o vede după trimitere (în rezultat) și, la exersare, imediat după ce răspunde.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="ivideo">Explicație video (opțional)</Label>
+              <Input id="ivideo" type="url" value={video} maxLength={300} onChange={(e) => setVideo(e.target.value)}
+                placeholder="https://youtu.be/…" />
+              <p className="text-xs text-muted-foreground">
+                Un link de YouTube. Elevul îl vede odată cu rezolvarea, niciodată înainte să răspundă.
               </p>
             </div>
 

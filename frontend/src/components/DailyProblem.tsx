@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Hints } from '@/components/Hints'
+import { VideoLink } from '@/components/VideoLink'
 import { MathContent } from '@/components/MathContent'
 import { QuestionImage, ZoomableImage } from '@/components/QuestionImage'
 import { RevisionNote } from '@/components/RevisionNote'
@@ -138,6 +139,7 @@ export function DailyProblem({ problem, onDone }: { problem: Problem; onDone: ()
                 })}
               </div>
             ))}
+            <VideoLink videoId={problem.videoId} />
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             {!result && (
               <Button onClick={() => void finish()} disabled={busy} variant={ticked.size === 0 ? 'outline' : 'default'}>

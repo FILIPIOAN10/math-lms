@@ -29,7 +29,8 @@ public final class MistakeDtos {
                              String numericAnswer, Long attemptId, List<Long> photoIds, Integer awardedPoints,
                              boolean keyHidden, String solution, String correctNumeric, List<MistakePartDto> parts,
                              String teacherComment, String mistakeNote, String studentNote, EnChapterLinkDto chapter,
-                             boolean learned, int correctStreak, Instant firstWrongAt, Instant lastWrongAt) {
+                             boolean learned, int correctStreak, Instant firstWrongAt, Instant lastWrongAt,
+                             String videoId) { // the explanation on video, hidden with the key; null = none
     }
 
     /** One EN chapter's section of the notebook ({@code code} null = questions linked to no chapter). */
@@ -63,7 +64,7 @@ public final class MistakeDtos {
 
     /** The verdict of one retry, with the key, and whether the mistake is now learned. */
     public record RetryResultDto(boolean correct, Long correctOptionId, String correctNumeric, String solution,
-                                 boolean learned, int correctStreak) {
+                                 boolean learned, int correctStreak, String videoId) {
     }
 
     public record NoteRequest(String note) {

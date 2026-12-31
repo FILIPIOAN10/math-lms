@@ -96,21 +96,21 @@ final class StudentQuizViews {
         EnChapterLinkDto lesson = Boolean.FALSE.equals(response.getCorrect()) ? links.linkOf(item) : null;
         if (item.getType() == QuizItemType.NUMERIC) {
             return new AnswerFeedbackDto(response.getCorrect(), null, item.getSolution(), null, item.getNumericAnswer(),
-                    lesson, List.of());
+                    lesson, List.of(), item.getVideoId());
         }
         if (item.getType() != QuizItemType.SINGLE_CHOICE) {
             // No verdict on an open problem: the student compares with the barem, so the lessons come with it.
             List<QuizItemPart> parts = partRepository.findByItemIdOrderByPosition(item.getId());
             return new AnswerFeedbackDto(null, null, item.getSolution(), null, null,
                     parts.isEmpty() ? links.linkOf(item) : null,
-                    parts.stream().map(p -> new PartLessonDto(p.label(), links.linkOf(p))).toList());
+                    parts.stream().map(p -> new PartLessonDto(p.label(), links.linkOf(p))).toList(), item.getVideoId());
         }
         Long correctOptionId = optionRepository.findByItemIdOrderByPosition(item.getId()).stream()
                 .filter(QuizOption::isCorrect)
                 .map(QuizOption::getId)
                 .findFirst().orElse(null);
         return new AnswerFeedbackDto(response.getCorrect(), correctOptionId, item.getSolution(), response.mistakeExplained(),
-                null, lesson, List.of());
+                null, lesson, List.of(), item.getVideoId());
     }
 
     /** The student's own handed-in attempt, question by question ({@link QuizAttemptService#getResult}). */
@@ -191,7 +191,8 @@ final class StudentQuizViews {
                     chapterLink(chapterOf(attempt.getQuiz(), item), withExercises),
                     keyHidden ? null : mistakeLesson(response),
                     response != null && response.getSelectedOption() != null
-                            && asked.contains(response.getSelectedOption().getId())));
+                            && asked.contains(response.getSelectedOption().getId()),
+                    keyHidden ? null : item.getVideoId()));
         }
         return new AttemptResultViewDto(attempt.getId(), attempt.getQuiz().getTitle(),
                 attempt.getStatus(), attempt.getScore(), maxScore, itemResults, attempt.getMode(),

@@ -347,6 +347,7 @@ export function AdminEnChapterPage() {
           initial={{
             code: page.code, title: page.title, area: page.area, notes: page.notes,
             parentId: page.parentId, bookPage: page.bookPage, revisionTopic: page.revisionTopic,
+            videoUrl: page.videoId ? `https://youtu.be/${page.videoId}` : null,
           }}
           onSubmit={async (input) => {
             await updateEnChapter(page.id, input)

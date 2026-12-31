@@ -380,7 +380,7 @@ public class EnSimulationService {
                         i.getSolution(), parts.getOrDefault(i.getId(), List.of()).stream()
                         .map(p -> new SelfGradePartDto(p.getId(), p.label(), p.getStatement(), p.getPoints(), p.getSolution()))
                         .toList(),
-                        responses.containsKey(i.getId()) ? responses.get(i.getId()).photoIds() : List.of()))
+                        responses.containsKey(i.getId()) ? responses.get(i.getId()).photoIds() : List.of(), i.getVideoId()))
                 .toList();
         return new SelfGradeSheetDto(attemptId, open);
     }

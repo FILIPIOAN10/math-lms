@@ -77,6 +77,8 @@ export interface QuizItemDto {
   enChapterId?: number | null
   /** What "automatic" points at here; null/absent = its place has no default. */
   enChapterAuto?: number | null
+  /** The YouTube id of the explanation on video; null/absent = none. */
+  videoId?: string | null
 }
 
 /** One requirement of an open problem: "(2p) a) Arată că x = 25.", with its barem. */
@@ -168,6 +170,8 @@ export interface ItemInput {
   parts?: PartInput[] | null
   /** The EN chapter page for this question; null/absent = automatic (by its place on the paper). */
   enChapterId?: number | null
+  /** The YouTube link of the explanation (youtube.com/watch?v=… or youtu.be/…); null/blank = none. */
+  videoUrl?: string | null
 }
 
 // ---------- Quiz from textbook photos (Faza 3, AI) ----------

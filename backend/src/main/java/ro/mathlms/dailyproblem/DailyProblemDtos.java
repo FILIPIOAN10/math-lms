@@ -24,7 +24,8 @@ public final class DailyProblemDtos {
     public record ProblemDto(Long id, Long itemId,
                              boolean again, // they had it before and did not finish it
                              EnChapterLinkDto chapter, String statement, String image, Integer points, String solution,
-                             List<ProblemPartDto> parts, List<String> hints) {
+                             List<ProblemPartDto> parts, List<String> hints,
+                             String videoId) { // the explanation on video, shown with the barem; null = none
     }
 
     /** One requirement: a), b)... */

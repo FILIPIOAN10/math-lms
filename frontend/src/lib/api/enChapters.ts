@@ -38,6 +38,8 @@ export interface EnSection {
   bookPage: number | null
   /** The written theory of this section (LaTeX between $...$); null = none yet. */
   notes: string | null
+  /** The YouTube id of the section's clip; null/absent = none. */
+  videoId?: string | null
 }
 
 /** A worked example; `image` is a version token for enExampleImageUrl(), or null when it has no figure. */
@@ -64,6 +66,8 @@ export interface EnChapterPage {
   photos: { id: number }[]
   examples: EnExample[]
   revisionTopic: string | null
+  /** The YouTube id of the chapter's clip; null/absent = none. */
+  videoId?: string | null
 }
 
 export interface EnChapterInput {
@@ -75,6 +79,8 @@ export interface EnChapterInput {
   parentId?: number | null
   bookPage?: number | null
   revisionTopic?: string | null
+  /** The YouTube link of the clip; null/blank = none. */
+  videoUrl?: string | null
 }
 
 export interface EnExampleInput {

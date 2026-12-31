@@ -27,6 +27,8 @@ export interface DailyProblem {
   points: number | null
   /** The barem of the whole problem, or what its requirements share. */
   solution: string | null
+  /** The YouTube id of the explanation on video; null/absent = none. */
+  videoId?: string | null
   parts: DailyProblemPart[]
   hints: string[]
 }

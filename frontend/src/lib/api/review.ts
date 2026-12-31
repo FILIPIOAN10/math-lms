@@ -45,6 +45,8 @@ export interface ReviewResult {
   correct: boolean
   correctOptionId: number | null
   solution: string | null
+  /** The YouTube id of the explanation on video; null/absent = none. */
+  videoId?: string | null
   /** The teacher's words about the wrong option chosen; null/absent = none. */
   mistake?: string | null
   /** The lesson to revise; only after a wrong answer. */
@@ -115,6 +117,8 @@ export interface ChapterPracticeResult {
   correct: boolean
   correctOptionId: number | null
   solution: string | null
+  /** The YouTube id of the explanation on video; null/absent = none. */
+  videoId?: string | null
   mistake?: string | null
 }
 

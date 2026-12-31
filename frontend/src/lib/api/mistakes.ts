@@ -38,6 +38,8 @@ export interface MistakeEntry {
   awardedPoints: number | null
   keyHidden: boolean
   solution: string | null
+  /** The YouTube id of the explanation on video; null/absent = none. */
+  videoId?: string | null
   correctNumeric: string | null
   parts: MistakePart[]
   teacherComment: string | null
@@ -101,6 +103,8 @@ export interface MistakeRetryResult {
   correctOptionId: number | null
   correctNumeric: string | null
   solution: string | null
+  /** The YouTube id of the explanation on video; null/absent = none. */
+  videoId?: string | null
   learned: boolean
   correctStreak: number
 }

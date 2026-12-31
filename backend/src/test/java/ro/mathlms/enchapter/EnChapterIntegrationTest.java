@@ -114,6 +114,21 @@ class EnChapterIntegrationTest {
     }
 
     @Test
+    void aChapterCanHaveAYouTubeClipAndNothingElse() throws Exception {
+        String code = code();
+        long id = createChapter(code, "Cercul");
+        String body = "{\"code\":\"" + code + "\",\"title\":\"Cercul\",\"area\":\"ALGEBRA\",\"videoUrl\":\"%s\"}";
+        mockMvc.perform(put("/api/admin/en-chapters/" + id).with(csrf()).with(teacher)
+                .contentType(MediaType.APPLICATION_JSON).content(body.formatted("https://evil.ro/clip")))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/admin/en-chapters/" + id).with(csrf()).with(teacher)
+                .contentType(MediaType.APPLICATION_JSON).content(body.formatted("https://youtu.be/dQw4w9WgXcQ")))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/en-chapters/" + id).with(student)).andExpect(jsonPath("$.videoId").value("dQw4w9WgXcQ"));
+        mockMvc.perform(delete("/api/admin/en-chapters/" + id).with(csrf()).with(teacher)).andExpect(status().isNoContent());
+    }
+
+    @Test
     void theTeacherWritesWhatAWrongAnswerSendsTheStudentToRevise() throws Exception {
         String code = code();
         long id = createChapter(code, "Simetrie");

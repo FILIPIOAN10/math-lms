@@ -334,7 +334,7 @@ public class MistakeNotebookService {
         }
         return new RetryResultDto(correct, correctOptionId,
                 item.getType() == QuizItemType.NUMERIC ? item.getNumericAnswer() : null, item.getSolution(),
-                outcome.learned(), outcome.correctStreak());
+                outcome.learned(), outcome.correctStreak(), item.getVideoId());
     }
 
     // ---------------------------------------------------------------- building the notebook
@@ -415,7 +415,8 @@ public class MistakeNotebookService {
                 keyHidden || item.getType() != QuizItemType.NUMERIC ? null : item.getNumericAnswer(),
                 parts.stream().map(p -> part(p, !keyHidden)).toList(),
                 response == null ? null : response.getTeacherComment(), mistakeNote, row.note(), chapter,
-                row.learned(), row.correctStreak(), row.firstWrongAt(), row.lastWrongAt());
+                row.learned(), row.correctStreak(), row.firstWrongAt(), row.lastWrongAt(),
+                keyHidden ? null : item.getVideoId());
     }
 
     private static MistakePartDto part(QuizItemPart part, boolean withSolution) {

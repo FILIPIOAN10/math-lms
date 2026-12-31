@@ -49,6 +49,8 @@ export interface AnswerFeedback {
   correct: boolean | null
   correctOptionId: number | null
   solution: string | null
+  /** The YouTube id of the explanation on video; null/absent = none. */
+  videoId?: string | null
   /** The teacher's words about the wrong option chosen; null/absent = none. */
   mistake?: string | null
   /** A numeric question: the right answer as the teacher wrote it. */
@@ -161,6 +163,8 @@ export interface ItemResultDto {
   selectedOptionLetter?: string | null
   correctOptionLetter?: string | null
   barem: string | null
+  /** The YouTube id of the explanation on video; null/absent = none. */
+  videoId?: string | null
   photoUploaded: boolean
   /** S2: the pages of the open answer, oldest first. */
   photoIds: number[]

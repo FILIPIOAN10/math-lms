@@ -136,10 +136,11 @@ public final class StudentQuizDtos {
                                     String correctNumber, // NUMERIC only: the right answer as the teacher wrote it
                                     // The lesson to revise: after a wrong answer, or beside the barem of an open problem.
                                     EnChapterLinkDto enChapter,
-                                    List<PartLessonDto> partLessons // an open problem with requirements: one per a), b)...
+                                    List<PartLessonDto> partLessons, // an open problem with requirements: one per a), b)...
+                                    String videoId // the explanation on video, with the barem; null = none
     ) {
         public AnswerFeedbackDto(Boolean correct, Long correctOptionId, String solution) {
-            this(correct, correctOptionId, solution, null, null, null, List.of());
+            this(correct, correctOptionId, solution, null, null, null, List.of(), null);
         }
     }
 
@@ -295,7 +296,8 @@ public final class StudentQuizDtos {
             String mistake, // the teacher's words about the wrong option chosen; null = right, or none written
             ChapterLinkDto chapter, // the class chapter with exercises to practise; null = none
             LessonLinks.LessonLinkDto mistakeLesson, // the lesson that explanation comes from (V70); null = none
-            boolean explanationRequested // „De ce am greșit?" asked and waiting for the teacher
+            boolean explanationRequested, // „De ce am greșit?" asked and waiting for the teacher
+            String videoId // the explanation on video, hidden with the barem; null = none
     ) {}
 
     /** The student's graded attempt: the score plus a per-item breakdown. */

@@ -14,6 +14,7 @@ import type { AnswerFeedback, Confidence, StudentItemDto } from '@/lib/api'
 import { optionLetter } from '@/lib/format'
 import { optionRadioClass, optionRowClass, optionStateClass, readingTextClass } from '@/lib/formClasses'
 import { OptionVerdict, VerdictPanel } from '@/components/VerdictPanel'
+import { VideoLink } from '@/components/VideoLink'
 import { Solution } from '@/components/Solution'
 import { headingId } from '@/lib/useQuestionNavigation'
 import { cn } from '@/lib/utils'
@@ -177,6 +178,7 @@ export function QuestionCard({
               >
                 {feedback.mistake && <MistakeNote text={feedback.mistake} />}
                 {feedback.solution && <Solution text={feedback.solution} />}
+                <VideoLink videoId={feedback.videoId} />
                 {feedback.enChapter?.ready && <RevisionNote chapter={feedback.enChapter} newTab />}
               </VerdictPanel>
             )}
@@ -211,6 +213,7 @@ export function QuestionCard({
                 title={feedback.correct ? 'Corect!' : `Greșit — răspunsul corect e ${feedback.correctNumber}.`}
               >
                 {feedback.solution && <Solution text={feedback.solution} />}
+                <VideoLink videoId={feedback.videoId} />
                 {feedback.enChapter?.ready && <RevisionNote chapter={feedback.enChapter} newTab />}
               </VerdictPanel>
             )}

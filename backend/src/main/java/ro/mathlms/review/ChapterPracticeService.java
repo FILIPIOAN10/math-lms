@@ -136,7 +136,7 @@ public class ChapterPracticeService {
         // The study plan ticks a practice or a mini test on these (audit L5).
         practiceLog.record(student.getId(), chapter.getId(), item.getId(), chosen.isCorrect());
         return new ChapterPracticeResultDto(chosen.isCorrect(), correctOptionId, item.getSolution(),
-                chosen.isCorrect() ? null : chosen.getMistake());
+                chosen.isCorrect() ? null : chosen.getMistake(), item.getVideoId());
     }
 
     /**

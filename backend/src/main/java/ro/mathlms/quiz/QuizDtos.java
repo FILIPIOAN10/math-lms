@@ -54,7 +54,8 @@ public final class QuizDtos {
             Long enChapterId, // the EN chapter page the teacher chose; null = automatic (by its place on the paper)
             Long enChapterAuto, // what "automatic" points at for this question; null when its place has no default
             String numericAnswer, // NUMERIC only: the right answer as the teacher wrote it
-            List<Integer> figureBox // where its picture was cut on the page kept with it (0-1000); null = cannot recut
+            List<Integer> figureBox, // where its picture was cut on the page kept with it (0-1000); null = cannot recut
+            String videoId // the YouTube id of the explanation on video; null = none
     ) {
         public static ItemDto from(QuizItem item, List<QuizOption> options, List<QuizItemHint> hints) {
             return from(item, options, hints, List.of());
@@ -84,7 +85,8 @@ public final class QuizDtos {
                     item.getEnChapter() == null ? null : item.getEnChapter().getId(),
                     links == null ? null : EnChapterLinks.idOf(links.itemDefault(item)),
                     item.getNumericAnswer(),
-                    item.getFigureSourceBox());
+                    item.getFigureSourceBox(),
+                    item.getVideoId());
         }
     }
 

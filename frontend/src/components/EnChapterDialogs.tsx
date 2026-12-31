@@ -36,6 +36,7 @@ export function EnChapterDialog({
   const [area, setArea] = useState<EnArea>(initial?.area ?? 'ALGEBRA')
   const [notes, setNotes] = useState(initial?.notes ?? '')
   const [revisionTopic, setRevisionTopic] = useState(initial?.revisionTopic ?? '')
+  const [video, setVideo] = useState(initial?.videoUrl ?? '')
   const [parentId, setParentId] = useState<number | null>(initial?.parentId ?? null)
   const [bookPage, setBookPage] = useState(initial?.bookPage != null ? String(initial.bookPage) : '')
   const [busy, setBusy] = useState(false)
@@ -62,6 +63,7 @@ export function EnChapterDialog({
         parentId,
         bookPage: bookPage.trim() === '' ? null : Number(bookPage),
         revisionTopic: revisionTopic.trim() || null,
+        videoUrl: video.trim() || null,
       })
       onClose()
     } catch (err) {
@@ -141,6 +143,12 @@ export function EnChapterDialog({
             După un răspuns greșit, elevul citește: „Dacă vrei să recapitulezi noțiunile despre {revisionTopic.trim() || '…'}:”,
             cu linkul către această pagină.
           </p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="en-video">Clip video (opțional)</Label>
+          <Input id="en-video" type="url" value={video} onChange={(e) => setVideo(e.target.value)} maxLength={300}
+            placeholder="https://youtu.be/…" />
+          <p className="text-xs text-muted-foreground">Un link de YouTube. Elevul îl deschide din pagina capitolului.</p>
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="en-notes">Text pe pagină (opțional)</Label>

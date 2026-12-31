@@ -583,6 +583,7 @@ public class QuizAdminService {
         fresh.tagChapter(item.getChapter());
         fresh.pointToEnChapter(item.getEnChapter());
         fresh.placeInSection(item.getSection());
+        fresh.explainOnVideo(item.getVideoId());
         if (item.getType() == QuizItemType.NUMERIC) {
             fresh.expectNumber(item.getNumericAnswer());
         }

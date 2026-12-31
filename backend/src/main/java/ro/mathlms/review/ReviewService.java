@@ -168,7 +168,7 @@ public class ReviewService {
         EnChapterLinkDto lesson = chosen.isCorrect() ? null
                 : enChapterLinks.resolve(itemRepository.findByQuizIdOrderByPosition(item.getQuiz().getId())).linkOf(item);
         return new ReviewResultDto(chosen.isCorrect(), correctOptionId, item.getSolution(), before.box(), after.box(),
-                after.dueOn(), chosen.isCorrect() ? null : chosen.getMistake(), lesson);
+                after.dueOn(), chosen.isCorrect() ? null : chosen.getMistake(), lesson, item.getVideoId());
     }
 
     // ---------------------------------------------------------------- "Încă 5": practice beyond today's queue
@@ -224,7 +224,7 @@ public class ReviewService {
         EnChapterLinkDto lesson = chosen.isCorrect() ? null
                 : enChapterLinks.resolve(itemRepository.findByQuizIdOrderByPosition(item.getQuiz().getId())).linkOf(item);
         return new ReviewResultDto(chosen.isCorrect(), correctOptionId, item.getSolution(), card.box(), card.box(),
-                card.dueOn(), chosen.isCorrect() ? null : chosen.getMistake(), lesson);
+                card.dueOn(), chosen.isCorrect() ? null : chosen.getMistake(), lesson, item.getVideoId());
     }
 
     // ---------------------------------------------------------------- parent and teacher

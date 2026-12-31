@@ -1,4 +1,5 @@
 import { Page } from '@/components/Page'
+import { VideoLink } from '@/components/VideoLink'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -129,6 +130,11 @@ function headingOf(section: EnSection, all: EnSection[]): string {
   return number ? `${number} ${shortTitle(section, all)}` : shortTitle(section, all)
 }
 
+/** Something of its own to read or watch under its heading. */
+function hasLesson(section: EnSection): boolean {
+  return Boolean(section.notes || section.videoId)
+}
+
 const SERIF = '"Times New Roman", Times, serif'
 
 /**
@@ -199,7 +205,7 @@ export function EnChapterPage() {
    */
   function openSection(section: EnSection) {
     if (!page) return
-    if (section.notes || page.sections.some((s) => s.parentId === section.id && s.notes)) {
+    if (hasLesson(section) || page.sections.some((s) => s.parentId === section.id && hasLesson(s))) {
       setContentsShown(false)
       requestAnimationFrame(() => {
         document.getElementById(`sectiune-${section.id}`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
@@ -281,11 +287,12 @@ export function EnChapterPage() {
   const photoUrls = page ? page.photos.map((p) => enChapterPhotoUrl(page.id, p.id)) : []
   const sections = page?.sections ?? []
   const pointsOf = (parent: EnSection) => sections.filter((s) => s.parentId === parent.id)
-  // A heading is shown when its section, or a point under it, has text.
-  const hasText = (s: EnSection) => Boolean(s.notes) || pointsOf(s).some((p) => Boolean(p.notes))
+  // A heading is shown when its section, or a point under it, has text or a clip.
+  const hasText = (s: EnSection) => hasLesson(s) || pointsOf(s).some(hasLesson)
   const chapters = page ? sections.filter((s) => s.parentId === page.id && hasText(s)) : []
-  const written = sections.filter((s) => s.notes)
+  const written = sections.filter(hasLesson)
   const empty = page && !page.notes && written.length === 0 && page.photos.length === 0 && page.examples.length === 0
+    && !page.videoId
   const bookPageOf = (n: number) => (page?.bookPage != null ? page.bookPage + n - 1 : n)
   // The book's pages are only for checking the text against: always behind "Vezi mai mult", the lesson reads first.
   // With no written text yet the contents show straight away; with text they wait behind a button too.
@@ -318,6 +325,8 @@ export function EnChapterPage() {
           </CardContent>
         </Card>
       )}
+
+      {page && !offline && <VideoLink videoId={page.videoId} label="Vezi lecția video" />}
 
       {page && sections.length > 0 && (
         <HomeSection title="Cuprins">
@@ -373,8 +382,9 @@ export function EnChapterPage() {
                     <MarkdownText photoUrl={photoUrl} headingLevel={4}>{chapter.notes}</MarkdownText>
                   </div>
                 )}
+                {!offline && chapter.videoId && <div className="mt-3"><VideoLink videoId={chapter.videoId} /></div>}
                 <div className="space-y-8 pt-6">
-                  {pointsOf(chapter).filter((p) => p.notes).map((point) => {
+                  {pointsOf(chapter).filter(hasLesson).map((point) => {
                     const index = photoIndexOf(point.bookPage, page!.bookPage, page!.photos.length)
                     return (
                       <article key={point.id} id={`sectiune-${point.id}`} className="scroll-mt-4 space-y-2">
@@ -386,7 +396,8 @@ export function EnChapterPage() {
                             </Button>
                           )}
                         </div>
-                        <MarkdownText photoUrl={photoUrl} headingLevel={5}>{point.notes!}</MarkdownText>
+                        {point.notes && <MarkdownText photoUrl={photoUrl} headingLevel={5}>{point.notes}</MarkdownText>}
+                        {!offline && <VideoLink videoId={point.videoId} />}
                       </article>
                     )
                   })}

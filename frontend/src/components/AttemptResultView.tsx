@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { MessageCircle } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { VideoLink } from '@/components/VideoLink'
 import { Card, CardContent } from '@/components/ui/card'
 import { AttemptModeBadge } from '@/components/AttemptModeBadge'
 import { AttemptStatusBadge } from '@/components/AttemptStatusBadge'
@@ -372,6 +373,7 @@ function ItemResult({
             )}
           </div>
         )}
+        <VideoLink videoId={item.videoId} />
       </CardContent>
     </Card>
   )

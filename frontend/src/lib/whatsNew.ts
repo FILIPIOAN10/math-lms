@@ -15,6 +15,13 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2026-12-video',
+    date: '2026-12-31',
+    roles: ['TEACHER', 'ADMIN'],
+    title: 'Explicații video',
+    text: 'La o întrebare sau la un capitol poți pune un link de YouTube. La întrebare, elevul îl vede doar după ce răspunde.',
+  },
+  {
     id: '2026-12-teacher-week',
     date: '2026-12-31',
     roles: ['TEACHER', 'ADMIN'],

@@ -82,6 +82,10 @@ public class EnChapter {
     @Column(name = "revision_topic", length = MAX_REVISION_TOPIC)
     private String revisionTopic;
 
+    /** The YouTube id of the chapter's clip ({@link ro.mathlms.common.VideoLink}); {@code null} = none. */
+    @Column(name = "video_id", length = 20)
+    private String videoId;
+
     public EnChapter(String code, String title, EnArea area, int position, String notes) {
         this.position = position;
         update(code, title, area, notes);
@@ -128,6 +132,11 @@ public class EnChapter {
             throw new IllegalArgumentException("Ce recapitulează elevul are cel mult " + MAX_REVISION_TOPIC + " de caractere.");
         }
         this.revisionTopic = trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /** The clip that explains the theory, by its id; {@code null} takes it away. */
+    public void explainOnVideo(String videoId) {
+        this.videoId = videoId;
     }
 
     public void moveTo(int position) {

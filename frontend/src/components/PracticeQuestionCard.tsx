@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { optionRadioClass, optionRowClass, optionStateClass, readingTextClass } from '@/lib/formClasses'
 import { OptionVerdict, VerdictPanel } from '@/components/VerdictPanel'
+import { VideoLink } from '@/components/VideoLink'
 import { Solution } from '@/components/Solution'
 import { cn } from '@/lib/utils'
 
@@ -29,6 +30,8 @@ export interface PracticeCheck {
   correctOptionId: number | null
   mistake?: string | null
   solution?: string | null
+  /** The YouTube id of the explanation on video; null/absent = none. */
+  videoId?: string | null
 }
 
 /**
@@ -151,6 +154,7 @@ export function PracticeQuestionCard({
           >
             {result.mistake && !secondChecked && !gaveUp && <MistakeNote text={result.mistake} />}
             {result.solution && <Solution text={result.solution} />}
+            <VideoLink videoId={result.videoId} />
             {extraFeedback}
           </VerdictPanel>
         )}

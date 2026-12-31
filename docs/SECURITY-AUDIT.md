@@ -76,6 +76,13 @@ accepted on purpose are not listed here, because this repository is public.
 
 These libraries have no fixed version, so CI does not stop on them; look again when one appears.
 
+## Changed since
+
+- **2026-12-31, frames:** the page's policy gained `frame-src https://www.youtube-nocookie.com` for the teacher's clips; no
+  other site can be framed. The server keeps only the clip's 11-character id (`common/VideoLink`, everything that is not a
+  YouTube link is refused) and the page builds the address. The frame loads only after the student presses the button, and
+  a question's clip is sent only where its solution is.
+
 ---
 
 # First audit (2026-09-03)

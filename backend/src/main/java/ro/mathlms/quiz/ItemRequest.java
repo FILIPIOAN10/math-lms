@@ -29,8 +29,17 @@ public record ItemRequest(
         // the item's points are their sum and {@code points} is ignored
         @Valid @Size(max = QuizItemPart.MAX_PARTS) List<PartDtos.PartRequest> parts,
         Long enChapterId, // optional: the EN chapter page for this question; null = the default for its place (V34)
-        @Size(max = NumericAnswer.MAX_LENGTH) String numericAnswer // NUMERIC only: the right answer, "1/2", "0,5"...
+        @Size(max = NumericAnswer.MAX_LENGTH) String numericAnswer, // NUMERIC only: the right answer, "1/2", "0,5"...
+        @Size(max = 300) String videoUrl // optional: the YouTube link of the explanation; null or blank = none (V137)
 ) {
+    /** A question with no explanation on video (what the builder sent before V137). */
+    public ItemRequest(QuizItemType type, int position, String statement, int points, String solution,
+                       List<OptionRequest> options, List<String> hints, Long chapterId, String section,
+                       Boolean imageRequired, List<PartDtos.PartRequest> parts, Long enChapterId, String numericAnswer) {
+        this(type, position, statement, points, solution, options, hints, chapterId, section, imageRequired, parts,
+                enChapterId, numericAnswer, null);
+    }
+
     /** A question that is not answered with a number (what the builder sent before V48). */
     public ItemRequest(QuizItemType type, int position, String statement, int points, String solution,
                        List<OptionRequest> options, List<String> hints, Long chapterId, String section,

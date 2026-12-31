@@ -13,6 +13,7 @@ import ro.mathlms.audit.AuditLog;
 import ro.mathlms.audit.AuditText;
 import ro.mathlms.cache.AfterCommitCacheEvictor;
 import ro.mathlms.cache.CacheNames;
+import ro.mathlms.common.VideoLink;
 import ro.mathlms.content.RoCount;
 import ro.mathlms.quiz.QuizDtos.ItemDto;
 import ro.mathlms.teaching.TeacherScope;
@@ -92,12 +93,14 @@ public class QuizItemService {
         requireValidHints(request.hints()); // before anything is written
         requireValidParts(request);
         requireNumber(request);
+        String videoId = videoOf(request);
         QuizItem fresh = new QuizItem(
                 quiz, request.position(), request.type(), request.statement(),
                 pointsOf(request), request.solution());
         fresh.tagChapter(admin.chapterFitting(request.chapterId(), quiz.getSchoolClass(), null));
         fresh.pointToEnChapter(enChapter(request.enChapterId()));
         fresh.placeInSection(request.section());
+        fresh.explainOnVideo(videoId);
         fresh.requireImage(Boolean.TRUE.equals(request.imageRequired()));
         if (request.type() == QuizItemType.NUMERIC) {
             fresh.expectNumber(request.numericAnswer());
@@ -145,11 +148,13 @@ public class QuizItemService {
         requireValidHints(request.hints());
         requireValidParts(request);
         requireNumber(request);
+        String videoId = videoOf(request);
         boolean journalled = admin.seenByStudents(item.getQuiz());
         ItemSnapshot before = journalled ? snapshot(item) : null;
         // The chapter tag is bookkeeping for the mastery map, not part of the grade: it may change even once taken.
         item.tagChapter(admin.chapterFitting(request.chapterId(), item.getQuiz().getSchoolClass(), item.getChapter()));
         item.pointToEnChapter(enChapter(request.enChapterId())); // where to revise: allowed even once taken
+        item.explainOnVideo(videoId); // like the barem's text: allowed even once taken
         item.placeInSection(request.section()); // layout only, like the chapter tag: allowed even once taken
         List<QuizOption> options;
         List<QuizItemPart> parts;
@@ -303,7 +308,8 @@ public class QuizItemService {
     /** What a question looked like, to word what an edit changed ("punctaj 3 → 5, răspuns corect"). */
     private record ItemSnapshot(String number, String statement, int points, String solution, List<String> options,
                                 int correctOption, List<String> hints, String section, Long chapterId,
-                                List<String> parts, Long enChapterId, List<String> mistakes, String numericAnswer) {
+                                List<String> parts, Long enChapterId, List<String> mistakes, String numericAnswer,
+                                String videoId) {
 
         String changesTo(ItemSnapshot after) {
             return new AuditText.Changes()
@@ -320,6 +326,7 @@ public class QuizItemService {
                     .addIfDifferent(enChapterId, after.enChapterId, "capitol EN")
                     .addIfDifferent(mistakes, after.mistakes, "explicații greșeli")
                     .addIfDifferent(numericAnswer, after.numericAnswer, "răspuns corect")
+                    .addIfDifferent(videoId, after.videoId, "clip video")
                     .joined();
         }
     }
@@ -349,7 +356,17 @@ public class QuizItemService {
                         + " | " + (p.getEnChapter() == null ? "" : p.getEnChapter().getCode())
                         + " | " + (p.getFinalAnswer() == null ? "" : p.getFinalAnswer())).toList(),
                 item.getEnChapter() == null ? null : item.getEnChapter().getId(),
-                ordered.stream().map(o -> String.valueOf(o.getMistake())).toList(), item.getNumericAnswer());
+                ordered.stream().map(o -> String.valueOf(o.getMistake())).toList(), item.getNumericAnswer(),
+                item.getVideoId());
+    }
+
+    /** The clip of the link the teacher gave, or a 400 that says which links are accepted. */
+    private static String videoOf(ItemRequest request) {
+        try {
+            return VideoLink.idOf(request.videoUrl());
+        } catch (IllegalArgumentException e) {
+            throw new InvalidQuizException(e.getMessage());
+        }
     }
 
     /** The question an option belongs to: 404 for an option that does not exist. */

@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import ro.mathlms.audit.AuditAction;
+import ro.mathlms.common.VideoLink;
 import ro.mathlms.audit.AuditEvent;
 import ro.mathlms.audit.AuditLog;
 import ro.mathlms.audit.AuditText;
@@ -86,13 +87,14 @@ public class EnChapterService {
     }
 
     /**
-     * The pages a student can open to something: those with photos or worked examples, and every section and point
+     * The pages a student can open to something: those with photos, worked examples or a clip, and every section and point
      * under one of them (they open that chapter at their page).
      */
     @Transactional(readOnly = true)
     public Set<Long> readyIds() {
         Set<Long> withContent = new HashSet<>(counts(photoRepository.countPerChapter()).keySet());
         withContent.addAll(counts(exampleRepository.countPerChapter()).keySet());
+        withContent.addAll(chapterRepository.findIdsWithVideo());
         Set<Long> ready = new HashSet<>(withContent);
         if (withContent.isEmpty()) {
             return ready;
@@ -121,7 +123,7 @@ public class EnChapterService {
                 tree.descendantsOf(chapter).stream().map(c -> SectionDto.of(c, notes.apply(c))).toList(),
                 photoRepository.findByChapterIdOrderByPositionAscIdAsc(id).stream().map(p -> new PhotoDto(p.getId())).toList(),
                 exampleRepository.findByChapterIdOrderByPositionAscIdAsc(id).stream().map(ExampleDto::from).toList(),
-                chapter.getRevisionTopic());
+                chapter.getRevisionTopic(), chapter.getVideoId());
     }
 
     @Transactional(readOnly = true)
@@ -151,6 +153,7 @@ public class EnChapterService {
                 chapterRepository.maxPosition() + 1, request.notes());
         created.placeIn(request.parentId(), request.bookPage());
         created.describeRevision(request.revisionTopic());
+        created.explainOnVideo(VideoLink.idOf(request.videoUrl()));
         EnChapter saved = chapterRepository.save(created);
         auditLog.record(AuditEvent.of(AuditAction.EN_CHAPTER_CREATED, saved.getId(), label(saved)));
         return EnChapterSummaryDto.of(saved, 0, 0);
@@ -166,14 +169,17 @@ public class EnChapterService {
         String notesBefore = chapter.getNotes();
         String placeBefore = place(chapter);
         String topicBefore = chapter.getRevisionTopic();
+        String videoBefore = chapter.getVideoId();
         chapter.update(code, request.title(), request.area(), request.notes());
         chapter.placeIn(request.parentId(), request.bookPage());
         chapter.describeRevision(request.revisionTopic());
+        chapter.explainOnVideo(VideoLink.idOf(request.videoUrl()));
         String details = new AuditText.Changes()
                 .addIfDifferent(before, label(chapter), "fost „" + before + "”")
                 .addIfDifferent(notesBefore, chapter.getNotes(), "textul paginii")
                 .addIfDifferent(placeBefore, place(chapter), "locul în carte")
                 .addIfDifferent(topicBefore, chapter.getRevisionTopic(), "ce recapitulează elevul")
+                .addIfDifferent(videoBefore, chapter.getVideoId(), "clipul video")
                 .joined();
         auditLog.record(AuditEvent.of(AuditAction.EN_CHAPTER_UPDATED, id, label(chapter)).details(details));
         return EnChapterSummaryDto.of(chapter, photoRepository.countByChapterId(id), exampleRepository.countByChapterId(id));

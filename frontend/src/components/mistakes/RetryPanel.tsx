@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { OptionVerdict, VerdictPanel } from '@/components/VerdictPanel'
+import { VideoLink } from '@/components/VideoLink'
 import { Solution } from '@/components/Solution'
 import { optionStateClass } from '@/lib/formClasses'
 import { Confetti } from '@/components/Confetti'
@@ -172,6 +173,7 @@ export function RetryPanel({ mistakeId, onDone }: { mistakeId: number; onDone: (
         >
           {result.correctNumeric && <p>Răspunsul corect: <MathContent inline>{result.correctNumeric}</MathContent></p>}
           {question.type !== 'OPEN' && result.solution && <Solution text={result.solution} />}
+          <VideoLink videoId={result.videoId} />
         </VerdictPanel>
       )}
     </div>

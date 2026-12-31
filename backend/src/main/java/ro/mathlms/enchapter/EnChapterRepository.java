@@ -21,6 +21,9 @@ public interface EnChapterRepository extends JpaRepository<EnChapter, Long> {
             + " where p.en_chapter_id = :id and i.deleted_at is null)", nativeQuery = true)
     long countChosenBy(@org.springframework.data.repository.query.Param("id") Long id);
 
+    @Query("select c.id from EnChapter c where c.videoId is not null")
+    List<Long> findIdsWithVideo();
+
     /** Where a new chapter goes: after the last one. */
     @Query("select coalesce(max(c.position), 0) from EnChapter c")
     int maxPosition();

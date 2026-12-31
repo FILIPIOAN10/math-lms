@@ -1,4 +1,5 @@
 import { Page } from '@/components/Page'
+import { VideoLink } from '@/components/VideoLink'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
@@ -67,6 +68,7 @@ function SelfGradeSheetView({ attemptId }: { attemptId: number }) {
                 Vezi rezolvarea ta ({item.photoIds.length} {item.photoIds.length === 1 ? 'pagină' : 'pagini'})
               </Button>
             )}
+            <VideoLink videoId={item.videoId} />
             {item.parts.length > 0 ? item.parts.map((part) => (
               <div key={part.partId} className="space-y-2 rounded-md border p-3">
                 <p className="text-sm font-medium">{part.label}) · {part.points} p</p>

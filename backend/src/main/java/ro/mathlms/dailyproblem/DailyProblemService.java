@@ -172,14 +172,15 @@ public class DailyProblemService {
                     parts.isEmpty() ? item.getPoints() : null, item.getSolution(),
                     parts.stream().map(p -> new ProblemPartDto(p.label(), p.getPoints(), p.getStatement(), p.getSolution()))
                             .toList(),
-                    hintRepository.findByItemIdOrderByPosition(item.getId()).stream().map(QuizItemHint::getText).toList());
+                    hintRepository.findByItemIdOrderByPosition(item.getId()).stream().map(QuizItemHint::getText).toList(),
+                    item.getVideoId());
         }
         RecapExercise exercise = recapRepository.findById(given.exerciseId()).orElseThrow();
         List<RecapPart> parts = exercise.getParts();
         return new ProblemDto(given.id(), null, given.again(), chapter, exercise.getStatement(), exercise.getImageKey(), null,
                 exercise.barem(), IntStream.range(0, parts.size())
                 .mapToObj(i -> new ProblemPartDto(RecapPart.label(i), null, parts.get(i).getStatement(), parts.get(i).barem()))
-                .toList(), List.of());
+                .toList(), List.of(), null);
     }
 
     private Given requireOwn(User student, Long id) {

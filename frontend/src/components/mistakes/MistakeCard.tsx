@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { MathContent } from '@/components/MathContent'
+import { VideoLink } from '@/components/VideoLink'
 import { MistakeNote } from '@/components/MistakeNote'
 import { PhotoViewer } from '@/components/PhotoViewer'
 import { RetryPanel } from '@/components/mistakes/RetryPanel'
@@ -129,6 +130,7 @@ export function MistakeCard({
                 <MathContent inline>{p.solution!}</MathContent>
               </div>
             ))}
+            <VideoLink videoId={entry.videoId} />
           </>
         )}
         {entry.teacherComment && (

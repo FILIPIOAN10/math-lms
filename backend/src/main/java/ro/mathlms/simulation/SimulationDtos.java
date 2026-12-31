@@ -47,7 +47,7 @@ public final class SimulationDtos {
     }
 
     public record SelfGradeItemDto(Long itemId, String number, String statement, int points, String solution,
-                                   List<SelfGradePartDto> parts, List<Long> photoIds) {
+                                   List<SelfGradePartDto> parts, List<Long> photoIds, String videoId) {
     }
 
     public record SelfGradeSheetDto(Long attemptId, List<SelfGradeItemDto> items) {
