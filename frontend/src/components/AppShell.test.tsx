@@ -275,6 +275,22 @@ describe('AppShell', () => {
     expect(auth.value.logout).toHaveBeenCalled()
   })
 
+  it('„Ce e nou” has a dot until it is opened, and stays read', async () => {
+    localStorage.clear()
+    auth.value.user = user({ fullName: 'Ana Maria Pop' })
+    const { unmount } = renderShell('/quizzes')
+    expect(screen.getByTestId('news-dot')).toBeInTheDocument()
+    expect(screen.getByTestId('account-menu')).toHaveAccessibleName('Contul meu: Ana Maria Pop, ai noutăți necitite')
+    await userEvent.click(screen.getByTestId('account-menu'))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Ce e nou/ }))
+    expect(await screen.findByRole('dialog', { name: 'Ce e nou' })).toBeInTheDocument()
+    expect(screen.queryByTestId('news-dot')).toBeNull()
+    unmount()
+
+    renderShell('/quizzes')
+    expect(screen.queryByTestId('news-dot')).toBeNull()
+  })
+
   describe('on a phone: the tab bar at the bottom', () => {
     it("shows all of the student's links, with no \"Mai mult\"", () => {
       auth.value.user = user({})

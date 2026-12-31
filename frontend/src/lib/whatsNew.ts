@@ -1,0 +1,66 @@
+import type { Role } from '@/lib/api'
+
+/**
+ * „Ce e nou”: what a release brought, in a few words for the people it is for. Written by hand, newest first; an `id` is
+ * never reused or changed (it is what the browser remembers as read).
+ */
+export interface NewsItem {
+  id: string
+  /** The day of the release, YYYY-MM-DD. */
+  date: string
+  roles: readonly Role[]
+  title: string
+  text: string
+}
+
+export const NEWS: readonly NewsItem[] = [
+  {
+    id: '2026-12-hide-clock',
+    date: '2026-12-31',
+    roles: ['STUDENT'],
+    title: 'Poți ascunde ceasul la test',
+    text: 'Apasă „Ascunde ceasul” în banda de sus. Revine singur când mai ai 10 minute.',
+  },
+  {
+    id: '2026-12-study-reminder',
+    date: '2026-12-31',
+    roles: ['STUDENT'],
+    title: 'Aducere aminte la ora ta',
+    text: 'Alege în Contul meu ora la care vrei să exersezi. Dacă n-ai recapitulat încă în ziua aceea, îți amintim.',
+  },
+  {
+    id: '2026-12-feedback-reply',
+    date: '2026-12-31',
+    roles: ['STUDENT', 'PARENT', 'TEACHER', 'PRINCIPAL', 'ADMIN'],
+    title: 'Primești răspuns la mesajele tale',
+    text: 'Ce ai scris cu „Spune-ne ce nu merge” și răspunsul primit sunt în Contul meu, la „Părerile mele”.',
+  },
+]
+
+const key = (role: Role) => `mathlms-whats-new-${role}`
+
+/** The news for this role, newest first. */
+export function newsFor(role: Role, news: readonly NewsItem[] = NEWS): NewsItem[] {
+  return news.filter((item) => item.roles.includes(role))
+}
+
+/** Whether this browser has not shown the role's latest news yet. */
+export function hasUnreadNews(role: Role, news: readonly NewsItem[] = NEWS): boolean {
+  const latest = newsFor(role, news)[0]
+  if (!latest) return false
+  try {
+    return localStorage.getItem(key(role)) !== latest.id
+  } catch {
+    return false // blocked storage: a dot that never goes away would be worse than none
+  }
+}
+
+export function markNewsRead(role: Role, news: readonly NewsItem[] = NEWS): void {
+  const latest = newsFor(role, news)[0]
+  if (!latest) return
+  try {
+    localStorage.setItem(key(role), latest.id)
+  } catch {
+    // the dot is not shown either
+  }
+}

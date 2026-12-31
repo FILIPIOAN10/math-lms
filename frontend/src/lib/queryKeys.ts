@@ -260,6 +260,7 @@ export const queryKeys = {
   /** „Spune-ne ce nu merge”, as the admin reads it. */
   feedback: {
     all: ['feedback'] as const,
+    mine: () => ['feedback', 'mine'] as const,
     list: (status: FeedbackStatus | undefined) => ['feedback', 'list', status ?? null] as const,
   },
   /** How often each page is opened (admin). */

@@ -6,6 +6,8 @@ import org.springframework.core.annotation.Order;
 import ro.mathlms.common.ErasureStep;
 import ro.mathlms.common.ExportSection;
 
+import java.util.Objects;
+
 /** What {@code feedback} holds about a person, for the GDPR endpoints. */
 @Configuration(proxyBeanMethods = false)
 public class FeedbackPersonalData {
@@ -14,7 +16,8 @@ public class FeedbackPersonalData {
     @Order(170)
     public ExportSection feedbackExport(FeedbackRepository feedback) {
         return (userId, archive) -> archive.put("feedback", feedback.findByUserIdOrderById(userId).stream()
-                .map(f -> new SentFeedback(f.getMessage(), f.getPage(), f.getUserAgent(), f.getCreatedAt().toString()))
+                .map(f -> new SentFeedback(f.getMessage(), f.getPage(), f.getUserAgent(), f.getCreatedAt().toString(),
+                        f.getReply(), Objects.toString(f.getRepliedAt(), null)))
                 .toList());
     }
 
@@ -25,6 +28,7 @@ public class FeedbackPersonalData {
     }
 
     /** A message sent with „Spune-ne ce nu merge”. */
-    record SentFeedback(String message, String page, String browser, String sentAt) {
+    record SentFeedback(String message, String page, String browser, String sentAt, String reply,
+                        String repliedAt) {
     }
 }

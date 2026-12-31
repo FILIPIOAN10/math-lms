@@ -36,6 +36,7 @@ const api = vi.hoisted(() => ({
   changeMyAiConsent: vi.fn(),
   withdrawMyConsent: vi.fn(),
   listChildConsents: vi.fn(),
+  listMyFeedback: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -96,6 +97,7 @@ describe('AccountPage', () => {
     api.getMyConsent.mockResolvedValue(consent({ state: 'NOT_ASKED', answeredBy: null, answeredAt: null }))
     api.getPrivacyInfo.mockResolvedValue({ operator: 'Școala 1', contact: '', version: '2026-12-23', aiQuestions: false, aiPhotos: false })
     api.listChildConsents.mockResolvedValue([])
+    api.listMyFeedback.mockResolvedValue([])
     api.listSessions.mockResolvedValue([session('s1', true), session('s2', false, 'Safari pe iPhone')])
     auth.refreshUser.mockReset().mockResolvedValue(undefined)
     api.resetTour.mockResolvedValue(undefined)
@@ -133,6 +135,24 @@ describe('AccountPage', () => {
     await userEvent.selectOptions(hour, 'Fără')
     expect(api.saveNotificationPreferences).toHaveBeenLastCalledWith({ ...kept, studyReminderAt: null })
     expect(await within(push).findByText('Nu îți mai amintim să exersezi.')).toBeInTheDocument()
+  })
+
+  it('shows what the person wrote to us and the answer; nothing until they wrote', async () => {
+    const { unmount } = renderPage()
+    await section('Notificări')
+    expect(screen.queryByRole('region', { name: 'Părerile mele' })).toBeNull()
+    unmount()
+
+    api.listMyFeedback.mockResolvedValue([
+      { id: 2, createdAt: '2026-12-30T10:00:00Z', message: 'Nu merge poza.', status: 'RESOLVED', reply: 'Am reparat.', repliedAt: '2026-12-31T10:00:00Z' },
+      { id: 1, createdAt: '2026-12-29T10:00:00Z', message: 'Ceva.', status: 'NEW', reply: null, repliedAt: null },
+    ])
+    renderPage()
+    const [answered, waiting] = within(await section('Părerile mele')).getAllByTestId('my-feedback')
+    expect(answered).toHaveTextContent('Nu merge poza.')
+    expect(answered).toHaveTextContent('Am reparat.')
+    expect(waiting).toHaveTextContent('Trimis')
+    expect(waiting).not.toHaveTextContent('Răspuns')
   })
 
   it('a parent has no hour to practise at', async () => {

@@ -4,6 +4,9 @@ import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ro.mathlms.feedback.FeedbackDtos.FeedbackDto;
+import ro.mathlms.feedback.FeedbackDtos.MyFeedbackDto;
+import ro.mathlms.notification.NotificationService;
+import ro.mathlms.notification.NotificationType;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 
@@ -18,12 +21,16 @@ public class FeedbackService {
 
     /** More than this unread is not read as a list any more; resolving some brings the older ones up. */
     private static final int SHOWN = 200;
+    private static final int MINE_SHOWN = 20;
 
     private final FeedbackRepository repository;
     private final UserRepository users;
+    private final NotificationService notifications;
     private final Clock clock;
 
-    public FeedbackService(FeedbackRepository repository, UserRepository users, Clock clock) {
+    public FeedbackService(FeedbackRepository repository, UserRepository users, NotificationService notifications,
+                           Clock clock) {
+        this.notifications = notifications;
         this.repository = repository;
         this.users = users;
         this.clock = clock;
@@ -47,6 +54,24 @@ public class FeedbackService {
         Feedback feedback = repository.findById(id).orElseThrow(() -> new FeedbackNotFoundException(id));
         feedback.mark(status);
         return FeedbackDto.from(feedback);
+    }
+
+    /** Saves the answer and rings its author; without one any more (the account is gone) it is only saved. */
+    @Transactional
+    public FeedbackDto reply(Long id, String reply) {
+        Feedback feedback = repository.findById(id).orElseThrow(() -> new FeedbackNotFoundException(id));
+        feedback.answer(reply, clock.instant());
+        notifications.notify(feedback.getUser(), NotificationType.FEEDBACK_REPLY, "Ai primit un răspuns la mesajul tău",
+                feedback.getReply(), "/account#pareri");
+        return FeedbackDto.from(feedback);
+    }
+
+    /** What this account sent, newest first. */
+    @Transactional(readOnly = true)
+    public List<MyFeedbackDto> mine(String email) {
+        User author = users.findByEmail(email).orElseThrow();
+        return repository.findByUserIdOrderById(author.getId()).reversed().stream().limit(MINE_SHOWN)
+                .map(MyFeedbackDto::from).toList();
     }
 
     /** The links from emails carry their code after the ? or #: it is nobody's business here. */

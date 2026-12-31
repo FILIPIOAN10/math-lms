@@ -28,6 +28,7 @@ const PUSH_LABELS: Record<string, string> = {
   REPORT_READY: 'Rapoarte pentru ședință',
   CONSENT: 'Acordul părintelui',
   STUDY_REMINDER: 'Ora mea de exersat',
+  FEEDBACK_REPLY: 'Răspunsuri la mesajele mele',
 }
 
 /** Every half hour a student may pick for the daily reminder, 06:00 to 23:30. */

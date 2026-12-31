@@ -5,6 +5,8 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { sendFeedback } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useRefresh } from '@/lib/queries'
+import { queryKeys } from '@/lib/queryKeys'
 import { toast } from '@/lib/toast'
 
 /** What the server takes (Feedback.MAX_MESSAGE). */
@@ -19,6 +21,7 @@ export function FeedbackDialog({ open, onClose, page }: { open: boolean; onClose
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const id = useId()
+  const refresh = useRefresh()
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -27,6 +30,7 @@ export function FeedbackDialog({ open, onClose, page }: { open: boolean; onClose
     setError(null)
     try {
       await sendFeedback(message.trim(), page)
+      void refresh(queryKeys.feedback.mine())
       setMessage('')
       onClose()
       toast({ message: 'Mulțumim! Mesajul a ajuns la administrator.', tone: 'success' })

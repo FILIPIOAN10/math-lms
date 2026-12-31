@@ -16,6 +16,7 @@ export type NotificationType =
   | 'REPORT_READY'
   | 'CONSENT'
   | 'STUDY_REMINDER'
+  | 'FEEDBACK_REPLY'
 
 export interface AppNotification {
   id: number

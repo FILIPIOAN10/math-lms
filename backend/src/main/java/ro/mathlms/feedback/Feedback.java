@@ -63,6 +63,13 @@ public class Feedback {
     @Column(nullable = false, length = 16)
     private Status status = Status.NEW;
 
+    /** The admin's answer (V134), read by the author only; null = none yet. */
+    @Column(columnDefinition = "text")
+    private String reply;
+
+    @Column(name = "replied_at")
+    private Instant repliedAt;
+
     Feedback(User user, String message, String page, String userAgent, Instant createdAt) {
         this.user = user;
         this.role = user.getRole();
@@ -74,5 +81,12 @@ public class Feedback {
 
     void mark(Status status) {
         this.status = status;
+    }
+
+    /** Answers the author, which also solves it; a second answer replaces the first. */
+    void answer(String reply, Instant now) {
+        this.reply = reply.strip();
+        this.repliedAt = now;
+        this.status = Status.RESOLVED;
     }
 }

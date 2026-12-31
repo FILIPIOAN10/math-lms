@@ -19,6 +19,7 @@ import {
   getAuditLog,
   getUsage,
   listFeedback,
+  listMyFeedback,
   type FeedbackStatus,
   getCalendarEvents,
   getCalendarSubscription,
@@ -667,6 +668,10 @@ export const useAuditLog = (query: AuditQuery, limit: number) =>
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (last) => last.nextBefore ?? undefined,
   }, useAppQueryClient())
+
+/** The messages this person sent with „Spune-ne ce nu merge”, and the answers. */
+export const useMyFeedback = () =>
+  useQuery({ queryKey: queryKeys.feedback.mine(), queryFn: listMyFeedback }, useAppQueryClient())
 
 export const useFeedback = (status: FeedbackStatus | undefined) =>
   useQuery({ queryKey: queryKeys.feedback.list(status), queryFn: () => listFeedback(status) }, useAppQueryClient())

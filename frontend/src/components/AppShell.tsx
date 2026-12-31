@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react'
-import { ChevronsUpDown, Ellipsis, LogOut, MessageSquareWarning, Moon, Search, Sun, UserRound } from 'lucide-react'
+import { ChevronsUpDown, Ellipsis, LogOut, MessageSquareWarning, Moon, Search, Sparkles, Sun, UserRound } from 'lucide-react'
 import { Menu } from '@base-ui/react/menu'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -26,6 +26,7 @@ import { isNewPage } from '@/lib/shell'
 import { tourAllowedOn, tourSteps } from '@/lib/tour'
 import { track } from '@/lib/usage'
 import { cn } from '@/lib/utils'
+import { hasUnreadNews, markNewsRead } from '@/lib/whatsNew'
 import { LoadingCards } from '@/components/LoadingCards'
 import { PageRetryContext } from '@/lib/pageRetry'
 
@@ -33,6 +34,7 @@ import { PageRetryContext } from '@/lib/pageRetry'
 const CommandPalette = lazy(() => import('@/components/CommandPalette').then((m) => ({ default: m.CommandPalette })))
 const GuidedTour = lazy(() => import('@/components/GuidedTour').then((m) => ({ default: m.GuidedTour })))
 const FeedbackDialog = lazy(() => import('@/components/FeedbackDialog').then((m) => ({ default: m.FeedbackDialog })))
+const WhatsNewDialog = lazy(() => import('@/components/WhatsNewDialog').then((m) => ({ default: m.WhatsNewDialog })))
 const StudentTutorBox = lazy(() => import('@/components/StudentTutorBox').then((m) => ({ default: m.StudentTutorBox })))
 
 type Counts = Record<NavCount, number | null>
@@ -286,26 +288,30 @@ const MENU_ITEM =
 
 /**
  * The account corner of the side menu on a computer: the initials, name and role open a menu with "Contul meu", the
- * theme, „Spune-ne ce nu merge” and "Ieșire" - one tidy row pinned at the bottom instead of a link and two loose buttons.
+ * theme, „Ce e nou” (a dot until the latest is read), „Spune-ne ce nu merge” and "Ieșire" - one tidy row pinned at the
+ * bottom instead of a link and two loose buttons.
  */
-function AccountMenu({ fullName, role, onFeedback, onLogout }: {
+function AccountMenu({ fullName, role, onNews, onFeedback, onLogout }: {
   fullName: string
   role: Role
+  onNews: () => void
   onFeedback?: () => void
   onLogout: () => void
 }) {
   const navigate = useNavigate()
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
+  const [unreadNews, setUnreadNews] = useState(() => hasUnreadNews(role))
   return (
     <Menu.Root>
       <Menu.Trigger
         data-testid="account-menu"
         data-tour="account"
-        aria-label={`Contul meu: ${fullName}`}
+        aria-label={`Contul meu: ${fullName}${unreadNews ? ', ai noutăți necitite' : ''}`}
         className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left leading-tight outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 data-[popup-open]:bg-muted"
       >
-        <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+        <span aria-hidden="true" className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
           {initials(fullName)}
+          {unreadNews && <span data-testid="news-dot" className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-destructive ring-2 ring-background" />}
         </span>
         <span aria-hidden="true" className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{fullName}</span>
@@ -330,6 +336,22 @@ function AccountMenu({ fullName, role, onFeedback, onLogout }: {
             >
               {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
               Temă {dark ? 'luminoasă' : 'întunecată'}
+            </Menu.Item>
+            <Menu.Item
+              className={MENU_ITEM}
+              onClick={() => {
+                setUnreadNews(false)
+                onNews()
+              }}
+            >
+              <Sparkles aria-hidden="true" />
+              Ce e nou
+              {unreadNews && (
+                <>
+                  <span aria-hidden="true" className="ml-auto size-2 rounded-full bg-destructive" />
+                  <span className="sr-only">, necitit</span>
+                </>
+              )}
             </Menu.Item>
             {onFeedback && (
               <Menu.Item className={MENU_ITEM} onClick={onFeedback}>
@@ -411,6 +433,11 @@ export function AppShell() {
   const openFeedback = pathname.endsWith('/take') ? undefined : () => {
     setFeedbackMounted(true)
     setTellingUs(true)
+  }
+  const [news, setNews] = useState<'never' | 'open' | 'closed'>('never')
+  function openNews() {
+    if (user?.role) markNewsRead(user.role)
+    setNews('open')
   }
   const pageRef = usePageEnter(pathname)
   // A new page: focus goes to its content, so a screen reader starts there and Tab does not begin again in the menu.
@@ -523,7 +550,7 @@ export function AppShell() {
           </div>
           <div className="flex items-center gap-2 md:shrink-0 md:flex-col md:items-stretch md:border-t md:pt-3">
             <div className="hidden lg:block">
-              <AccountMenu fullName={user.fullName} role={user.role} onFeedback={openFeedback} onLogout={logout} />
+              <AccountMenu fullName={user.fullName} role={user.role} onNews={openNews} onFeedback={openFeedback} onLogout={logout} />
             </div>
             {/* Tablet and phone: the account link, the theme and "Ieșire" - in the top bar, or one under another on the rail. */}
             <Link
@@ -575,6 +602,11 @@ export function AppShell() {
       {feedbackMounted && (
         <Suspense fallback={null}>
           <FeedbackDialog open={tellingUs} onClose={() => setTellingUs(false)} page={pathname} />
+        </Suspense>
+      )}
+      {news !== 'never' && (
+        <Suspense fallback={null}>
+          <WhatsNewDialog role={user.role} open={news === 'open'} onClose={() => setNews('closed')} />
         </Suspense>
       )}
       {withNav && <TabBar role={user.role} counts={counts} pathname={pathname} />}

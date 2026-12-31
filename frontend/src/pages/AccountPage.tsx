@@ -5,6 +5,7 @@ import { ConsentSection } from '@/components/account/ConsentSection'
 import { DataSection } from '@/components/account/DataSection'
 import { EraseSection } from '@/components/account/EraseSection'
 import { GuideSection } from '@/components/account/GuideSection'
+import { MyFeedbackSection } from '@/components/account/MyFeedbackSection'
 import { MessagingSettingsSection } from '@/components/account/MessagingSettingsSection'
 import { PasswordSection } from '@/components/account/PasswordSection'
 import { FeedbackSection } from '@/components/account/FeedbackSection'
@@ -80,6 +81,7 @@ export function AccountPage() {
           <SessionsSection sessions={sessions} failed={sessionsFailed} signingOut={signingOut} reload={reloadSessions} onLogoutAll={() => void signOutEverywhere()} />
           <InstallAppSection />
           <FeedbackSection />
+          <MyFeedbackSection />
           {account.role === 'STUDENT' && <ConsentSection confirm={confirm} />}
           {account.role === 'PARENT' && <ChildConsentsSection />}
           <DataSection email={account.email} />

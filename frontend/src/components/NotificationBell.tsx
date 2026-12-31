@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlarmClock, Award, Bell, BookOpen, CalendarClock, CalendarRange, CheckCheck, FileCheck2, FileText, Inbox, Megaphone, MessageCircle, ShieldCheck, Sparkles, UserPlus, type LucideIcon } from 'lucide-react'
+import { AlarmClock, Award, Bell, BookOpen, CalendarClock, CalendarRange, CheckCheck, FileCheck2, FileText, Inbox, Megaphone, MessageCircle, MessageSquareReply, ShieldCheck, Sparkles, UserPlus, type LucideIcon } from 'lucide-react'
 import { Menu } from '@base-ui/react/menu'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { markAllNotificationsRead, markNotificationRead, type AppNotification, type NotificationType } from '@/lib/api'
@@ -27,6 +27,7 @@ const ICONS: Record<NotificationType, LucideIcon> = {
   REPORT_READY: FileText,
   CONSENT: ShieldCheck,
   STUDY_REMINDER: AlarmClock,
+  FEEDBACK_REPLY: MessageSquareReply,
 }
 
 const UNREAD_KEYS = [queryKeys.notifications.unread()] as const
