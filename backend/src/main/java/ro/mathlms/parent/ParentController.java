@@ -24,9 +24,11 @@ import java.util.List;
 public class ParentController {
 
     private final ParentService service;
+    private final ParentTips tips;
 
-    public ParentController(ParentService service) {
+    public ParentController(ParentService service, ParentTips tips) {
         this.service = service;
+        this.tips = tips;
     }
 
     @GetMapping("/api/parent/children")
@@ -55,6 +57,12 @@ public class ParentController {
     @GetMapping("/api/parent/children/{studentId}/mastery")
     public List<ChapterMasteryDto> mastery(@PathVariable Long studentId, Authentication auth) {
         return service.childMastery(auth.getName(), studentId);
+    }
+
+    /** „Ce poți face acasă”: a few things to do this evening; empty when nothing asks for help. */
+    @GetMapping("/api/parent/children/{studentId}/tips")
+    public List<ParentTips.TipDto> tips(@PathVariable Long studentId, Authentication auth) {
+        return tips.forChild(auth.getName(), studentId);
     }
 
     @GetMapping("/api/parent/children/{studentId}/progress")

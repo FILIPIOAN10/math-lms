@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   getChildEnMastery: vi.fn(),
   getChildWeakSpots: vi.fn(),
   getChildBadges: vi.fn(),
+  getChildTips: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -48,6 +49,7 @@ describe('ParentChildPage', () => {
     api.getChildEnMastery.mockResolvedValue([])
     api.getChildWeakSpots.mockResolvedValue([])
     api.getChildBadges.mockResolvedValue([])
+    api.getChildTips.mockResolvedValue([])
   })
 
   const chapter = (chapterTitle: string, percent: number | null) => ({
@@ -60,6 +62,21 @@ describe('ParentChildPage', () => {
   const spot = (title: string, percent: number) => ({
     chapterId: 2, code: 'A3', title, percent, questions: 2, recentWrong: 0, recentAnswered: 0, sureWrong: 0,
     lastAnsweredAt: null, lessonChapterId: 2, lessonSectionId: null, ready: true, gradeGain: 0.5,
+  })
+
+  it('says what can be done at home, and shows no card with nothing to say', async () => {
+    api.getChildTips.mockResolvedValue([{ title: 'Fracții, 32%', text: 'Recitiți împreună lecția.' }])
+    const { unmount } = renderPage()
+    const card = await screen.findByTestId('child-tips')
+    expect(card).toHaveTextContent('Ce poți face acasă')
+    expect(card).toHaveTextContent('Fracții, 32%Recitiți împreună lecția.')
+    unmount()
+
+    queryClient.clear()
+    api.getChildTips.mockResolvedValue([])
+    renderPage()
+    expect(await screen.findByTestId('child-summary')).toBeInTheDocument()
+    expect(screen.queryByTestId('child-tips')).not.toBeInTheDocument()
   })
 
   describe('De lucrat acum', () => {

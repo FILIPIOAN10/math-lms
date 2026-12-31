@@ -38,6 +38,7 @@ import {
   getChildAssignments,
   getChildAttempts,
   getChildBadges,
+  getChildTips,
   getChildEnMastery,
   getChildMastery,
   getChildProgress,
@@ -623,6 +624,9 @@ export const useChildMastery = (childId: number) =>
   useQuery({ queryKey: queryKeys.parent.mastery(childId), queryFn: () => getChildMastery(childId) }, useAppQueryClient())
 export const useChildEnMastery = (childId: number) =>
   useQuery({ queryKey: queryKeys.parent.enMastery(childId), queryFn: () => getChildEnMastery(childId) }, useAppQueryClient())
+/** „Ce poți face acasă": the card is an extra, so one that did not load is simply not shown. */
+export const useChildTips = (childId: number) =>
+  useQuery({ queryKey: queryKeys.parent.tips(childId), queryFn: () => getChildTips(childId) }, useAppQueryClient())
 export const useChildBadges = (childId: number) =>
   useQuery({ queryKey: queryKeys.parent.badges(childId), queryFn: () => getChildBadges(childId) }, useAppQueryClient())
 /** „De lucrat acum”: the child's weak EN chapters; one that cannot be read counts as none. */

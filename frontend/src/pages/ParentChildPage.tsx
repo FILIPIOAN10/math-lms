@@ -28,7 +28,7 @@ import { chaptersToRevise } from '@/lib/mastery'
 import { PageHeader } from '@/components/PageHeader'
 import { SentReportsSection } from '@/components/reports/SentReportsSection'
 import { LoadingCards } from '@/components/LoadingCards'
-import { useChildBadges, useChildCore, useChildEnMastery, useChildMastery, useChildWeakSpots, useMyChildren } from '@/lib/queries'
+import { useChildBadges, useChildCore, useChildEnMastery, useChildMastery, useChildTips, useChildWeakSpots, useMyChildren } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
 
 /** What a parent came for, in plain words: the homework still to hand in, and the chapters to go back to, by name. */
@@ -54,6 +54,27 @@ function WorkOnNow({ homework, chapters }: { homework: StudentAssignment[]; chap
             {chapters.length > 0 && <li>De recapitulat: {chapters.join(', ')}</li>}
           </ul>
         )}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** What the parent can do this evening, even without knowing the maths. Nothing to say = no card. */
+function AtHome({ childId }: { childId: number }) {
+  const tips = useChildTips(childId).data ?? []
+  if (tips.length === 0) return null
+  return (
+    <Card>
+      <CardContent data-testid="child-tips" className="space-y-3 py-4">
+        <h2 className="font-medium">Ce poți face acasă</h2>
+        <ul className="space-y-3 text-sm">
+          {tips.map((t) => (
+            <li key={t.title}>
+              <p className="font-medium">{t.title}</p>
+              <p className="text-muted-foreground">{t.text}</p>
+            </li>
+          ))}
+        </ul>
       </CardContent>
     </Card>
   )
@@ -150,6 +171,7 @@ export function ParentChildPage() {
           {assignments && mastery && spotsQ.data && (
             <WorkOnNow homework={assignments} chapters={chaptersToRevise(mastery, spotsQ.data)} />
           )}
+          <AtHome childId={id} />
           <SentReportsSection childId={id} />
           {progress && (
             <Card>

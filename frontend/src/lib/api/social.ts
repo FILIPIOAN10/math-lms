@@ -270,6 +270,17 @@ export async function markBadgesSeen(): Promise<void> {
   await postJson('/student/gamification/badges/seen', {})
 }
 
+/** One thing the parent can do at home (`ParentTips`). */
+export interface HomeTip {
+  title: string
+  text: string
+}
+
+export async function getChildTips(childId: number): Promise<HomeTip[]> {
+  const response = await apiFetch(`/parent/children/${childId}/tips`)
+  return response.json()
+}
+
 export async function getChildBadges(childId: number): Promise<Badge[]> {
   const response = await apiFetch(`/parent/children/${childId}/badges`)
   return response.json()

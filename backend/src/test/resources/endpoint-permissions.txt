@@ -376,6 +376,7 @@
 /api/parent/children/{studentId}/review GET | PARENT
 /api/parent/children/{studentId}/simulations GET | PARENT
 /api/parent/children/{studentId}/study-plan GET | PARENT
+/api/parent/children/{studentId}/tips GET | PARENT
 /api/parent/children/{studentId}/weak-spots GET | PARENT
 /api/parent/consents GET | PARENT
 /api/principal/classes GET | PRINCIPAL

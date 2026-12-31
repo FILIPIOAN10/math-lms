@@ -18,7 +18,7 @@ import static org.mockito.Mockito.when;
 class ParentControllerTest {
 
     private final ParentService service = mock(ParentService.class);
-    private final ParentController controller = new ParentController(service);
+    private final ParentController controller = new ParentController(service, mock(ParentTips.class));
     private final Authentication auth = new UsernamePasswordAuthenticationToken("maria@scoala.ro", null);
 
     @Test

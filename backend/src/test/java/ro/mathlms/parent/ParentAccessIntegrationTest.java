@@ -122,6 +122,15 @@ class ParentAccessIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    @WithMockUser(username = MARIA, authorities = {"ROLE_PARENT", "STATUS_ACTIVE"})
+    void aParentGetsTheTipsOfTheirOwnChildOnly() throws Exception {
+        mockMvc.perform(get("/api/parent/children/" + ana.getId() + "/tips"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0))); // no answers yet: nothing to advise on
+        mockMvc.perform(get("/api/parent/children/" + dan.getId() + "/tips")).andExpect(status().isForbidden());
+    }
+
     private org.springframework.test.web.servlet.ResultActions pressSeen(User child, long attemptId) throws Exception {
         return mockMvc.perform(post("/api/parent/children/" + child.getId() + "/attempts/" + attemptId + "/seen").with(csrf()));
     }

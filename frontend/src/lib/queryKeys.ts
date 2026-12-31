@@ -254,6 +254,7 @@ export const queryKeys = {
     mastery: (childId: number) => ['parent', 'mastery', childId] as const,
     enMastery: (childId: number) => ['parent', 'enMastery', childId] as const,
     badges: (childId: number) => ['parent', 'badges', childId] as const,
+    tips: (childId: number) => ['parent', 'tips', childId] as const,
     weakSpots: (childId: number) => ['parent', 'weakSpots', childId] as const,
     sentReports: (childId: number) => ['parent', 'sentReports', childId] as const,
   },

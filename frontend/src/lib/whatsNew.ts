@@ -15,6 +15,13 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2026-12-sfaturi-acasa',
+    date: '2026-12-31',
+    roles: ['PARENT'],
+    title: 'Ce poți face acasă',
+    text: 'Pe pagina copilului vezi câteva lucruri simple de făcut împreună, după ce i-a mers mai greu.',
+  },
+  {
     id: '2026-12-live-ajutor',
     date: '2026-12-31',
     roles: ['STUDENT'],
