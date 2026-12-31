@@ -134,6 +134,7 @@
   } ],
   "pushQuietFrom" : "22:00",
   "pushQuietTo" : "07:00",
+  "studyReminderAt" : null,
   "conversations" : [ {
     "id" : 40,
     "teacherId" : 2,
@@ -198,6 +199,7 @@
     "to" : "2026-12-31",
     "teacherComment" : "Progres bun.",
     "sharedAt" : "2026-12-01T10:00:00Z",
+    "parentSeenAt" : "2026-12-01T10:00:00Z",
     "report" : {
       "average" : 8.5
     }
@@ -206,6 +208,8 @@
     "message" : "Nu merge poza.",
     "page" : "/quizzes",
     "browser" : "Firefox",
-    "sentAt" : "2026-12-01T10:00:00Z"
+    "sentAt" : "2026-12-01T10:00:00Z",
+    "reply" : null,
+    "repliedAt" : null
   } ]
 }

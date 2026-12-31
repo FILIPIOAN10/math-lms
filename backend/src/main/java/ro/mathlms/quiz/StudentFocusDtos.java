@@ -1,5 +1,6 @@
 package ro.mathlms.quiz;
 
+import java.time.Instant;
 import java.util.List;
 
 /** Response DTOs of „Pe elevi": what each student of one test has to work on. */
@@ -22,9 +23,10 @@ public final class StudentFocusDtos {
     /**
      * One student's paper that counts (their highest grade): the numbers of the questions where points were lost, with the
      * requirements when only some lost them ("III.1 b)"), and the chapters to work on, the weakest first.
+     * {@code parentSeenAt} = when the parent confirmed they saw it (null = not yet).
      */
     public record StudentRowDto(Long studentId, String fullName, Long attemptId, int score,
-                                List<String> missed, List<FocusTopicDto> focus) {
+                                List<String> missed, List<FocusTopicDto> focus, Instant parentSeenAt) {
     }
 
     /** Students weakest first; {@code classFocus} = where most of the class is weak. */

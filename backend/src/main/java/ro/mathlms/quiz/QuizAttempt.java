@@ -83,6 +83,10 @@ public class QuizAttempt {
     @Column(name = "result_seen_at")
     private Instant resultSeenAt;
 
+    /** V135: when the parent pressed „Am văzut” on this grade; null = not yet (again after the grade was corrected). */
+    @Column(name = "parent_seen_at")
+    private Instant parentSeenAt;
+
     /** The quiz's shuffle switches as they were when the attempt started (V65); see {@link AttemptOrder}. */
     @Column(name = "shuffle_items", nullable = false)
     private boolean shuffleItems;
@@ -238,6 +242,16 @@ public class QuizAttempt {
         }
     }
 
+    /** The parent confirms they saw the final grade; pressed again, the first time stays. */
+    public void confirmSeenByParent(Instant at) {
+        if (mode != AttemptMode.TEST || status != QuizAttemptStatus.GRADED) {
+            throw new IllegalStateException("Only a graded test can be confirmed, was " + mode + " " + status);
+        }
+        if (parentSeenAt == null) {
+            this.parentSeenAt = Objects.requireNonNull(at, "at");
+        }
+    }
+
     /** Records the final total once every item is scored. Only valid after submission. */
     public void markGraded(int score) {
         if (status != QuizAttemptStatus.SUBMITTED) {
@@ -260,6 +274,7 @@ public class QuizAttempt {
         }
         this.score = score;
         this.resultSeenAt = null;
+        this.parentSeenAt = null;
     }
 
     /**
@@ -273,5 +288,6 @@ public class QuizAttempt {
         this.score = null;
         this.status = QuizAttemptStatus.SUBMITTED;
         this.resultSeenAt = null;
+        this.parentSeenAt = null;
     }
 }

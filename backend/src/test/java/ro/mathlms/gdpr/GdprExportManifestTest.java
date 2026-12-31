@@ -226,7 +226,7 @@ class GdprExportManifestTest {
                         "Aflați aria."),
                 new DailyProblemLog.Given(6L, 1L, 101L, null, 3L, true, WHEN, null, null, "Rezolvă.")));
         when(reports.storedFor(1L)).thenReturn(List.of(new ProgressReportService.StoredReport("IX A", DAY, DAY.plusDays(30),
-                "Progres bun.", WHEN, JsonMapper.builder().build().readTree("{\"average\":8.5}"))));
+                "Progres bun.", WHEN, WHEN, JsonMapper.builder().build().readTree("{\"average\":8.5}"))));
         Feedback wrote = mock(Feedback.class);
         when(wrote.getMessage()).thenReturn("Nu merge poza.");
         when(wrote.getPage()).thenReturn("/quizzes");

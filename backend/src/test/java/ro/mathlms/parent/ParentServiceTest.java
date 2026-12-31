@@ -127,7 +127,7 @@ class ParentServiceTest {
         when(userRepository.findByEmail(PARENT_EMAIL)).thenReturn(Optional.of(parent));
         when(userRepository.findByIdAndParentId(2L, 1L)).thenReturn(Optional.of(child));
         when(quizAttemptService.listMyAttempts(CHILD_EMAIL)).thenReturn(List.of(attempt(50L)));
-        when(quizAttemptService.getResult(50L, CHILD_EMAIL)).thenReturn(view);
+        when(quizAttemptService.getResultForParent(50L, CHILD_EMAIL)).thenReturn(view);
 
         assertThat(service.childResult(PARENT_EMAIL, 2L, 50L)).isSameAs(view);
     }
@@ -140,7 +140,9 @@ class ParentServiceTest {
 
         assertThatThrownBy(() -> service.childResult(PARENT_EMAIL, 2L, 777L))
                 .isInstanceOf(ParentAccessException.class);
-        verify(quizAttemptService, never()).getResult(org.mockito.ArgumentMatchers.anyLong(), anyString());
+        assertThatThrownBy(() -> service.markSeen(PARENT_EMAIL, 2L, 777L)).isInstanceOf(ParentAccessException.class);
+        verify(quizAttemptService, never()).getResultForParent(org.mockito.ArgumentMatchers.anyLong(), anyString());
+        verify(quizAttemptService, never()).confirmSeenByParent(org.mockito.ArgumentMatchers.anyLong(), anyString());
     }
 
     // --- homework ---

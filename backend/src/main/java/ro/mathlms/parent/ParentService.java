@@ -76,13 +76,23 @@ public class ParentService {
      * a foreign id and a made-up id are refused identically, so ids cannot be probed.
      */
     public AttemptResultViewDto childResult(String parentEmail, Long studentId, Long attemptId) {
+        return quizAttemptService.getResultForParent(attemptId, requireOwnAttempt(parentEmail, studentId, attemptId).getEmail());
+    }
+
+    /** „Am văzut” on a final grade, once: pressing again changes nothing. Refused like {@link #childResult}. */
+    public void markSeen(String parentEmail, Long studentId, Long attemptId) {
+        quizAttemptService.confirmSeenByParent(attemptId, requireOwnAttempt(parentEmail, studentId, attemptId).getEmail());
+    }
+
+    /** The parent's own child, whose attempt this is. */
+    private User requireOwnAttempt(String parentEmail, Long studentId, Long attemptId) {
         User child = requireOwnChild(parentEmail, studentId);
         boolean isTheirs = quizAttemptService.listMyAttempts(child.getEmail()).stream()
                 .anyMatch(attempt -> attempt.attemptId().equals(attemptId));
         if (!isTheirs) {
             throw new ParentAccessException("Lucrarea nu e a copilului tău.");
         }
-        return quizAttemptService.getResult(attemptId, child.getEmail());
+        return child;
     }
 
     private User requireParent(String parentEmail) {

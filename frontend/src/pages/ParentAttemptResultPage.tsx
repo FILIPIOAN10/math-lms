@@ -2,7 +2,10 @@ import { Page } from '@/components/Page'
 import { Link, useParams } from 'react-router-dom'
 import { AttemptResultView } from '@/components/AttemptResultView'
 import { ErrorState } from '@/components/ErrorState'
+import { ParentSeen } from '@/components/ParentSeen'
+import { confirmChildAttemptSeen } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { queryKeys } from '@/lib/queryKeys'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { LoadingCards } from '@/components/LoadingCards'
 import { useChildAttemptResult } from '@/lib/queries'
@@ -33,6 +36,13 @@ export function ParentAttemptResultPage() {
       {stale && <StaleNote onRetry={() => void query.refetch()} />}
       {!result && error === null && <LoadingCards />}
 
+      {result?.status === 'GRADED' && result.mode === 'TEST' && (
+        <ParentSeen
+          seenAt={result.parentSeenAt}
+          confirm={() => confirmChildAttemptSeen(Number(childId), result.attemptId)}
+          refreshes={queryKeys.parent.attemptResult(Number(childId), Number(attemptId))}
+        />
+      )}
       {result && <AttemptResultView result={result} audience="parent" />}
     </Page>
   )

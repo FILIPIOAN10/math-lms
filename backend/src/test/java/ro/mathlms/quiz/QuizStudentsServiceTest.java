@@ -6,6 +6,7 @@ import ro.mathlms.enchapter.EnArea;
 import ro.mathlms.enchapter.EnChapter;
 import ro.mathlms.quiz.StudentFocusDtos.QuizStudentsDto;
 
+import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,6 +44,7 @@ class QuizStudentsServiceTest {
             public Long getStudentId() { return studentId; }
             public String getFullName() { return name; }
             public Integer getScore() { return score; }
+            public Instant getParentSeenAt() { return null; }
         };
     }
 

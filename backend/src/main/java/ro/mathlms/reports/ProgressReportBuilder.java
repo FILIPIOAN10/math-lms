@@ -110,7 +110,7 @@ public class ProgressReportBuilder {
         return new ProgressReportDto(student.getId(), student.getFullName(), schoolClass.getId(), schoolClass.getName(),
                 teacherName, from, to, grades, average, classAverage, chapterRows, estimate(student, from, to),
                 lastSimulation(student, from, to), homework(student, schoolClass.getId(), from, to),
-                activity(student, from, to), strengths, toWork, comment, sharedAt);
+                activity(student, from, to), strengths, toWork, comment, sharedAt, null);
     }
 
     private Estimate estimate(User student, LocalDate from, LocalDate to) {

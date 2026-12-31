@@ -590,6 +590,25 @@ public class QuizAttemptService {
         attempt.markResultSeen(Instant.now(clock));
     }
 
+    /** {@link #getResult} for the student's parent, with when they confirmed it. The caller checked whose child it is. */
+    @Transactional(readOnly = true)
+    public AttemptResultViewDto getResultForParent(Long attemptId, String studentEmail) {
+        AttemptResultViewDto result = views.result(attemptId, studentEmail);
+        return result.withParentSeenAt(attemptRepository.findById(attemptId).map(QuizAttempt::getParentSeenAt).orElse(null));
+    }
+
+    /** „Am văzut” on this student's final grade; anything not finally graded (or a practice) is refused. */
+    @Transactional
+    public void confirmSeenByParent(Long attemptId, String studentEmail) {
+        QuizAttempt attempt = attemptRepository.findByIdForUpdate(attemptId)
+                .filter(a -> a.getStudent().getEmail().equals(studentEmail))
+                .orElseThrow(() -> new QuizNotFoundException("QuizAttempt", attemptId));
+        if (attempt.getMode() != AttemptMode.TEST || attempt.getStatus() != QuizAttemptStatus.GRADED) {
+            throw new InvalidQuizException("Lucrarea nu are încă nota finală.");
+        }
+        attempt.confirmSeenByParent(Instant.now(clock));
+    }
+
     /** 7.3: the attempt's questions as the student sees them (a paper attempt: in its printed variant's order). */
     @Transactional(readOnly = true)
     public StudentQuizDto studentQuizOf(QuizAttempt attempt) {

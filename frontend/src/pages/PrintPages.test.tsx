@@ -220,6 +220,18 @@ describe('print pages', () => {
       expect(document.title).toContain('Teză')
     })
 
+    it('„Am văzut” is offered on a final grade only', async () => {
+      api.getChildAttemptResult.mockResolvedValue({ ...result(), status: 'SUBMITTED', finalScore: null })
+      const { unmount } = page()
+      await screen.findByText('Teză')
+      expect(screen.queryByRole('button', { name: 'Am văzut' })).toBeNull()
+      unmount()
+
+      api.getChildAttemptResult.mockResolvedValue({ ...result(), parentSeenAt: '2026-12-31T10:00:00Z' })
+      page()
+      expect(await screen.findByTestId('parent-seen')).toHaveTextContent('31 dec. 2026')
+    })
+
     it('a result the parent may not see shows why', async () => {
       api.getChildAttemptResult.mockRejectedValue(new ApiError(403, 'Nu e copilul tău.'))
       page()

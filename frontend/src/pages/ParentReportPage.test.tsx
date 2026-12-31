@@ -9,7 +9,7 @@ import { axeAfterEach } from '@/test/axe'
 
 axeAfterEach()
 
-const api = vi.hoisted(() => ({ getSentReport: vi.fn() }))
+const api = vi.hoisted(() => ({ getSentReport: vi.fn(), confirmReportSeen: vi.fn() }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
 const report: ProgressReport = {
@@ -43,6 +43,17 @@ describe('ParentReportPage', () => {
     expect(screen.getByRole('link', { name: 'Ana Pop' })).toHaveAttribute('href', '/parent/children/4')
     await userEvent.click(screen.getByRole('button', { name: 'Tipărește' }))
     expect(print).toHaveBeenCalled()
+  })
+
+  it('„Am văzut” tells the teacher, then says since when', async () => {
+    api.getSentReport.mockResolvedValue(report)
+    api.confirmReportSeen.mockResolvedValue(undefined)
+    renderPage()
+    const button = await screen.findByRole('button', { name: 'Am văzut' })
+    api.getSentReport.mockResolvedValue({ ...report, parentSeenAt: '2026-12-31T10:00:00Z' })
+    await userEvent.click(button)
+    expect(api.confirmReportSeen).toHaveBeenCalledWith(4, 9)
+    expect(await screen.findByTestId('parent-seen')).toHaveTextContent('31 dec. 2026')
   })
 
   it('says why when the report cannot be read', async () => {

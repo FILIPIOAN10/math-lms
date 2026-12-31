@@ -252,6 +252,11 @@ export async function getChildAttemptResult(childId: number, attemptId: number):
   return response.json()
 }
 
+/** „Am văzut” on a child's final grade; pressing it again changes nothing. */
+export async function confirmChildAttemptSeen(childId: number, attemptId: number): Promise<void> {
+  await apiFetch(`/parent/children/${childId}/attempts/${attemptId}/seen`, { method: 'POST' })
+}
+
 /** What a student sees before starting a quiz - starts nothing and reveals no statement. */
 export interface QuizPreview {
   id: number
@@ -515,6 +520,8 @@ export interface StudentFocusRow {
   score: number
   missed: string[]
   focus: FocusTopic[]
+  /** „Am văzut”: when the parent confirmed it; null = not yet. */
+  parentSeenAt?: string | null
 }
 
 /** Students weakest first. */
@@ -552,6 +559,8 @@ export interface ProgressReport {
   toWork: string[]
   teacherComment: string | null
   sharedAt: string | null
+  /** „Am văzut”: when the parent confirmed it; null = not yet. */
+  parentSeenAt?: string | null
 }
 
 export interface ReportRow {
@@ -560,6 +569,8 @@ export interface ReportRow {
   reportId: number | null
   comment: string | null
   sharedAt: string | null
+  /** „Am văzut”: when the parent confirmed it; null = not yet. */
+  parentSeenAt?: string | null
 }
 
 export interface SentReport {
@@ -595,6 +606,11 @@ export async function shareReports(classId: number, from: string, to: string): P
 export async function listSentReports(childId: number): Promise<SentReport[]> {
   const response = await apiFetch(`/parent/children/${childId}/reports`)
   return response.json()
+}
+
+/** „Am văzut” on a sent report. */
+export async function confirmReportSeen(childId: number, reportId: number): Promise<void> {
+  await apiFetch(`/parent/children/${childId}/reports/${reportId}/seen`, { method: 'POST' })
 }
 
 export async function getSentReport(childId: number, reportId: number): Promise<ProgressReport> {

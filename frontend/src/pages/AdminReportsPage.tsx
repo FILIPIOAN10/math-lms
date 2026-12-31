@@ -113,6 +113,7 @@ export function AdminReportsPage() {
                 <span className="font-medium">{row.name}</span>
                 <span className="flex items-center gap-2 text-xs text-muted-foreground">
                   {row.sharedAt ? `Trimis ${formatDate(row.sharedAt)}` : 'Netrimis'}
+                  {row.parentSeenAt && ` · Văzut de părinte, ${formatDate(row.parentSeenAt)}`}
                   <Button size="sm" variant="outline" onClick={() => void preview(row.studentId)}>
                     {open?.studentId === row.studentId ? 'Ascunde' : 'Previzualizează'}
                   </Button>

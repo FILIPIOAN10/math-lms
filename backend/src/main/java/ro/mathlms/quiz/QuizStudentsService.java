@@ -78,7 +78,7 @@ public class QuizStudentsService {
         List<Paper> papers = rows.stream()
                 .map(r -> new Paper(r.getStudentId(), r.getFullName(), r.getAttemptId(), r.getScore(),
                         awarded.getOrDefault(r.getAttemptId(), Map.of()),
-                        partPoints.getOrDefault(r.getAttemptId(), Map.of())))
+                        partPoints.getOrDefault(r.getAttemptId(), Map.of()), r.getParentSeenAt()))
                 .toList();
         return StudentFocus.build(quizId, infos, papers);
     }

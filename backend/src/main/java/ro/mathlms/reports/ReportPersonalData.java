@@ -20,7 +20,7 @@ public class ReportPersonalData {
     public ExportSection reportExport(ProgressReportService reports) {
         return (userId, archive) -> archive.put("progressReports", reports.storedFor(userId).stream()
                 .map(r -> new ExportedReport(r.className(), r.from().toString(), r.to().toString(), r.teacherComment(),
-                        Objects.toString(r.sharedAt(), null), r.report()))
+                        Objects.toString(r.sharedAt(), null), Objects.toString(r.parentSeenAt(), null), r.report()))
                 .toList());
     }
 
@@ -37,6 +37,6 @@ public class ReportPersonalData {
      * {@code sharedAt} and {@code report} null = not sent yet.
      */
     record ExportedReport(String className, String from, String to, String teacherComment, String sharedAt,
-                          JsonNode report) {
+                          String parentSeenAt, JsonNode report) {
     }
 }

@@ -266,6 +266,38 @@ class ProgressReportIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    private JsonNode anasRow() throws Exception {
+        JsonNode rows = json(mockMvc.perform(get("/api/admin/classes/" + schoolClass.getId() + "/reports")
+                .with(as(prof, "TEACHER")).param("from", FROM).param("to", TO)).andExpect(status().isOk()));
+        for (JsonNode row : rows) {
+            if (row.get("studentId").asLong() == ana.getId()) {
+                return row;
+            }
+        }
+        throw new AssertionError("no row for Ana");
+    }
+
+    @Test
+    void theParentConfirmsTheReportOnceAndSendingItAgainAsksAgain() throws Exception {
+        share(prof).andExpect(status().isOk());
+        assertThat(anasRow().get("parentSeenAt").isNull()).isTrue();
+        String report = "/api/parent/children/" + ana.getId() + "/reports/" + anasRow().get("reportId").asLong();
+
+        mockMvc.perform(post(report + "/seen").with(as(tata, "PARENT")).with(csrf())).andExpect(status().isForbidden());
+        mockMvc.perform(post(report.replace("/" + ana.getId() + "/", "/" + ion.getId() + "/") + "/seen")
+                .with(as(tata, "PARENT")).with(csrf())).andExpect(status().isNotFound());
+        assertThat(anasRow().get("parentSeenAt").isNull()).isTrue();
+
+        mockMvc.perform(post(report + "/seen").with(as(mama, "PARENT")).with(csrf())).andExpect(status().isNoContent());
+        String first = anasRow().get("parentSeenAt").asString();
+        mockMvc.perform(post(report + "/seen").with(as(mama, "PARENT")).with(csrf())).andExpect(status().isNoContent());
+        assertThat(anasRow().get("parentSeenAt").asString()).isEqualTo(first);
+        assertThat(json(mockMvc.perform(get(report).with(as(mama, "PARENT")))).get("parentSeenAt").asString()).isEqualTo(first);
+
+        share(prof).andExpect(status().isOk());
+        assertThat(anasRow().get("parentSeenAt").isNull()).as("a new copy, not seen yet").isTrue();
+    }
+
     @Test
     void anotherTeacherCannotSeeOrSendTheClassReports() throws Exception {
         preview(bogdan, ana).andExpect(status().isNotFound());

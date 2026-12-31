@@ -15,6 +15,20 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2026-12-parent-seen',
+    date: '2026-12-31',
+    roles: ['PARENT'],
+    title: 'Butonul „Am văzut”',
+    text: 'La o lucrare cu nota finală și la un raport primit, apasă „Am văzut”, iar profesorul află că ai citit.',
+  },
+  {
+    id: '2026-12-parent-seen-teacher',
+    date: '2026-12-31',
+    roles: ['TEACHER', 'ADMIN'],
+    title: 'Afli ce au văzut părinții',
+    text: 'La statisticile testului și la rapoarte scrie „Văzut de părinte”, cu data, după ce părintele confirmă.',
+  },
+  {
     id: '2026-12-hide-clock',
     date: '2026-12-31',
     roles: ['STUDENT'],

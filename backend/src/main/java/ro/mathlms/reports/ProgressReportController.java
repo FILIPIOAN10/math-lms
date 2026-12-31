@@ -82,4 +82,12 @@ public class ProgressReportController {
     public ProgressReportDto sentReport(@PathVariable Long childId, @PathVariable Long reportId, Authentication auth) {
         return service.sentReport(auth.getName(), childId, reportId);
     }
+
+    /** „Am văzut” on a sent report (204, also the second time). */
+    @PostMapping("/api/parent/children/{childId}/reports/{reportId}/seen")
+    @PreAuthorize("hasRole('PARENT')")
+    public ResponseEntity<Void> seen(@PathVariable Long childId, @PathVariable Long reportId, Authentication auth) {
+        service.markSeen(auth.getName(), childId, reportId);
+        return ResponseEntity.noContent().build();
+    }
 }

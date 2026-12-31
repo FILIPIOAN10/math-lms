@@ -20,12 +20,17 @@ import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 
+import java.time.Instant;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -115,6 +120,40 @@ class ParentAccessIntegrationTest {
     void aParentCannotReadAnotherChildsProgress() throws Exception {
         mockMvc.perform(get("/api/parent/children/" + dan.getId() + "/progress"))
                 .andExpect(status().isForbidden());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions pressSeen(User child, long attemptId) throws Exception {
+        return mockMvc.perform(post("/api/parent/children/" + child.getId() + "/attempts/" + attemptId + "/seen").with(csrf()));
+    }
+
+    @Test
+    @WithMockUser(username = MARIA, authorities = {"ROLE_PARENT", "STATUS_ACTIVE"})
+    void aParentConfirmsAFinalGradeOnceAndASecondPressKeepsTheFirstDate() throws Exception {
+        String result = "/api/parent/children/" + ana.getId() + "/attempts/" + anasAttemptId + "/result";
+        mockMvc.perform(get(result)).andExpect(jsonPath("$.parentSeenAt").value(nullValue()));
+
+        pressSeen(ana, anasAttemptId).andExpect(status().isNoContent());
+        QuizAttempt attempt = attemptRepository.findById(anasAttemptId).orElseThrow();
+        Instant first = attempt.getParentSeenAt();
+        assertThat(first).isNotNull();
+        pressSeen(ana, anasAttemptId).andExpect(status().isNoContent());
+        assertThat(attempt.getParentSeenAt()).isEqualTo(first);
+        mockMvc.perform(get(result)).andExpect(jsonPath("$.parentSeenAt").isNotEmpty());
+
+        // The teacher corrects the grade: the parent has not seen this one
+        attempt.reopenGrading();
+        attemptRepository.saveAndFlush(attempt);
+        pressSeen(ana, anasAttemptId).andExpect(status().isBadRequest());
+        attempt.markGraded(9);
+        assertThat(attempt.getParentSeenAt()).isNull();
+    }
+
+    @Test
+    @WithMockUser(username = MARIA, authorities = {"ROLE_PARENT", "STATUS_ACTIVE"})
+    void aParentCannotConfirmForAnotherParentsChild() throws Exception {
+        pressSeen(dan, dansAttemptId).andExpect(status().isForbidden());
+        pressSeen(ana, dansAttemptId).andExpect(status().isForbidden());
+        assertThat(attemptRepository.findById(dansAttemptId).orElseThrow().getParentSeenAt()).isNull();
     }
 
     // --- ... and nobody else's ---

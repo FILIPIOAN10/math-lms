@@ -4,7 +4,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
 import { errorMessage } from '@/lib/errors'
-import { roCount } from '@/lib/format'
+import { formatDate, roCount } from '@/lib/format'
 import { useQuizStudents } from '@/lib/queries'
 import { formatGrade, GRADE_TEXT, gradeBand, romanianGrade } from '@/lib/grades'
 import { cn } from '@/lib/utils'
@@ -74,6 +74,7 @@ export function QuizStudentsPanel({ quizId }: { quizId: number }) {
                       )}
                       <span className="tabular-nums text-muted-foreground">{s.score} / {data.maxScore} p</span>
                     </p>
+                    {s.parentSeenAt && <p className="text-xs text-muted-foreground">Văzut de părinte, {formatDate(s.parentSeenAt)}</p>}
                     {s.missed.length === 0 ? (
                       <p className="text-success-foreground">Totul corect ✓</p>
                     ) : (

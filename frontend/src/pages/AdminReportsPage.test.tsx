@@ -99,5 +99,12 @@ describe('AdminReportsPage', () => {
     api.listClassReports.mockResolvedValue([{ ...row, sharedAt: '2026-12-05T10:00:00Z' }])
     renderPage()
     expect(await screen.findByText(/^Trimis 5 dec\. 2026/)).toBeInTheDocument()
+    expect(screen.queryByText(/Văzut de părinte/)).toBeNull()
+  })
+
+  it('a report the parent confirmed says when', async () => {
+    api.listClassReports.mockResolvedValue([{ ...row, sharedAt: '2026-12-05T10:00:00Z', parentSeenAt: '2026-12-07T10:00:00Z' }])
+    renderPage()
+    expect(await screen.findByText(/Văzut de părinte, 7 dec\. 2026/)).toBeInTheDocument()
   })
 })

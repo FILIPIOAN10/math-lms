@@ -312,6 +312,19 @@ public final class StudentQuizDtos {
             boolean practiceAllowed, // S4: whether "Exersează greșelile" can open a practice of this quiz
             // A retake is still left: right or wrong only - no right option, numeric answer, barem nor note on a wrong
             // option until the last attempt (see AnswerKeys)
-            boolean answerKeyHidden
-    ) {}
+            boolean answerKeyHidden,
+            Instant parentSeenAt // „Am văzut”, only in the parent's view; null = not pressed yet
+    ) {
+        AttemptResultViewDto(Long attemptId, String quizTitle, QuizAttemptStatus status, Integer finalScore, int maxScore,
+                             List<ItemResultDto> items, AttemptMode mode, String teacherComment, Long quizId,
+                             boolean practiceAllowed, boolean answerKeyHidden) {
+            this(attemptId, quizTitle, status, finalScore, maxScore, items, mode, teacherComment, quizId, practiceAllowed,
+                    answerKeyHidden, null);
+        }
+
+        AttemptResultViewDto withParentSeenAt(Instant seenAt) {
+            return new AttemptResultViewDto(attemptId, quizTitle, status, finalScore, maxScore, items, mode, teacherComment,
+                    quizId, practiceAllowed, answerKeyHidden, seenAt);
+        }
+    }
 }

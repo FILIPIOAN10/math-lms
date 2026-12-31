@@ -1,9 +1,12 @@
 package ro.mathlms.parent;
 
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import ro.mathlms.parent.ParentDtos.ChildDto;
 import ro.mathlms.quiz.StudentQuizDtos.AttemptResultViewDto;
@@ -63,5 +66,12 @@ public class ParentController {
     public AttemptResultViewDto result(@PathVariable Long studentId, @PathVariable Long attemptId,
                                        Authentication auth) {
         return service.childResult(auth.getName(), studentId, attemptId);
+    }
+
+    /** „Am văzut”: the parent confirms they saw the final grade; the teacher sees when (204, also the second time). */
+    @PostMapping("/api/parent/children/{studentId}/attempts/{attemptId}/seen")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void seen(@PathVariable Long studentId, @PathVariable Long attemptId, Authentication auth) {
+        service.markSeen(auth.getName(), studentId, attemptId);
     }
 }

@@ -23,7 +23,14 @@ public final class ProgressReportDtos {
                                     BigDecimal average, BigDecimal classAverage, List<ChapterRow> chapters,
                                     Estimate estimate, SimulationRow lastSimulation, Homework homework,
                                     Activity activity, List<String> strengths, List<String> toWork,
-                                    String teacherComment, Instant sharedAt) {
+                                    String teacherComment, Instant sharedAt, Instant parentSeenAt) {
+
+        /** The sent copy with when the parent confirmed it, which is not part of what was frozen. */
+        ProgressReportDto withParentSeenAt(Instant seenAt) {
+            return new ProgressReportDto(studentId, studentName, classId, className, teacherName, from, to, grades, average,
+                    classAverage, chapters, estimate, lastSimulation, homework, activity, strengths, toWork, teacherComment,
+                    sharedAt, seenAt);
+        }
     }
 
     public record GradeRow(String title, LocalDate date, BigDecimal grade, BigDecimal classAverage) {
@@ -50,8 +57,9 @@ public final class ProgressReportDtos {
     public record Activity(int activeDays, int longestStreak) {
     }
 
-    /** One student in the teacher's list: the saved comment, and whether (when) it was sent. */
-    public record ReportRowDto(Long studentId, String name, Long reportId, String comment, Instant sharedAt) {
+    /** One student in the teacher's list: the saved comment, whether (when) it was sent and the parent confirmed it. */
+    public record ReportRowDto(Long studentId, String name, Long reportId, String comment, Instant sharedAt,
+                               Instant parentSeenAt) {
     }
 
     public record CommentRequest(@NotNull Long studentId, @NotNull Long classId, @NotNull LocalDate from,

@@ -4,6 +4,9 @@ import { ErrorState } from '@/components/ErrorState'
 import { useParams } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
 import { ProgressReportView } from '@/components/reports/ProgressReportView'
+import { ParentSeen } from '@/components/ParentSeen'
+import { confirmReportSeen } from '@/lib/api'
+import { queryKeys } from '@/lib/queryKeys'
 import { Button } from '@/components/ui/button'
 import { errorMessage } from '@/lib/errors'
 import { usePageTitle } from '@/lib/usePageTitle'
@@ -29,6 +32,11 @@ export function ParentReportPage() {
       {report && (
         <>
           <ProgressReportView report={report} className="rounded-lg border p-4" />
+          <ParentSeen
+            seenAt={report.parentSeenAt}
+            confirm={() => confirmReportSeen(Number(childId), Number(reportId))}
+            refreshes={queryKeys.parent.report(Number(childId), Number(reportId))}
+          />
           <Button variant="outline" className="print:hidden" onClick={() => window.print()}>Tipărește</Button>
         </>
       )}

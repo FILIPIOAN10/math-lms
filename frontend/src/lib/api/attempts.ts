@@ -207,4 +207,6 @@ export interface AttemptResultViewDto {
    * wrong option - until the last attempt. Absent = false.
    */
   answerKeyHidden?: boolean
+  /** „Am văzut”, only when a parent reads it; null = not pressed yet. */
+  parentSeenAt?: string | null
 }

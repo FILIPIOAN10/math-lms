@@ -5,6 +5,7 @@ import ro.mathlms.quiz.StudentFocusDtos.FocusTopicDto;
 import ro.mathlms.quiz.StudentFocusDtos.QuizStudentsDto;
 import ro.mathlms.quiz.StudentFocusDtos.StudentRowDto;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -41,9 +42,9 @@ final class StudentFocus {
 
     /** One paper that counts: the points per question id and per requirement id (one with no row was left blank). */
     record Paper(Long studentId, String fullName, Long attemptId, int score, Map<Long, Integer> awarded,
-                 Map<Long, Integer> partPoints) {
+                 Map<Long, Integer> partPoints, Instant parentSeenAt) {
         Paper(Long studentId, String fullName, Long attemptId, int score, Map<Long, Integer> awarded) {
-            this(studentId, fullName, attemptId, score, awarded, Map.of());
+            this(studentId, fullName, attemptId, score, awarded, Map.of(), null);
         }
     }
 
@@ -96,7 +97,7 @@ final class StudentFocus {
                     .thenComparingDouble(f -> (double) f.earned() / f.possible())
                     .thenComparing(FocusTopicDto::title, Comparator.nullsLast(Comparator.naturalOrder())));
             rows.add(new StudentRowDto(paper.studentId(), paper.fullName(), paper.attemptId(), paper.score(),
-                    List.copyOf(missed), focus.stream().limit(MAX_TOPICS).toList()));
+                    List.copyOf(missed), focus.stream().limit(MAX_TOPICS).toList(), paper.parentSeenAt()));
         }
         rows.sort(Comparator.comparingInt(StudentRowDto::score)
                 .thenComparing(StudentRowDto::fullName, Comparator.nullsLast(Comparator.naturalOrder())));

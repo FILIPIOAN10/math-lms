@@ -98,7 +98,8 @@ class StudentFocusTest {
                     new PartInfo(42L, "b", 2, PROCENTE), new PartInfo(43L, "c", 2, PROCENTE))));
 
     private static Paper paper(String name, Map<Long, Integer> partPoints) {
-        return new Paper(7L, name, 70L, partPoints.values().stream().mapToInt(Integer::intValue).sum(), Map.of(), partPoints);
+        return new Paper(7L, name, 70L, partPoints.values().stream().mapToInt(Integer::intValue).sum(), Map.of(), partPoints,
+                null);
     }
 
     @Test

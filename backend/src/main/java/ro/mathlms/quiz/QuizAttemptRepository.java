@@ -50,7 +50,7 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
     /** {@link #findCountedAttempts} with whose paper it is - „Pe elevi" on the statistics page. */
     @Query(nativeQuery = true, value = """
             select distinct on (a.student_id) a.id as attemptId, a.student_id as studentId,
-                   u.full_name as fullName, a.score as score
+                   u.full_name as fullName, a.score as score, a.parent_seen_at as parentSeenAt
               from quiz_attempts a join users u on u.id = a.student_id
              where a.quiz_id = :quizId and a.status = 'GRADED' and a.mode = 'TEST' and a.score is not null
              order by a.student_id, a.score desc, a.id
@@ -65,6 +65,8 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
         String getFullName();
 
         Integer getScore();
+
+        Instant getParentSeenAt();
     }
 
     /**

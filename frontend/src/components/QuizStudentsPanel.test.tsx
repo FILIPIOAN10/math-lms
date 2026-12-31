@@ -20,7 +20,7 @@ const data: QuizStudentsDto = {
       studentId: 8, fullName: 'Bogdan Pop', attemptId: 80, score: 10, missed: ['1', '3', '4'],
       focus: [{ enChapterId: 2, code: 'G4', title: 'Arii', earned: 0, possible: 10 }],
     },
-    { studentId: 7, fullName: 'Ana Ionescu', attemptId: 70, score: 30, missed: [], focus: [] },
+    { studentId: 7, fullName: 'Ana Ionescu', attemptId: 70, score: 30, missed: [], focus: [], parentSeenAt: '2026-12-31T10:00:00Z' },
   ],
 }
 
@@ -31,6 +31,14 @@ function renderPanel() {
 describe('QuizStudentsPanel', () => {
   beforeEach(() => {
     api.getQuizStudents.mockReset()
+  })
+
+  it('shows whose parent confirmed they saw the grade', async () => {
+    api.getQuizStudents.mockResolvedValue(data)
+    renderPanel()
+    const [bogdan, ana] = await screen.findAllByTestId('student-focus')
+    expect(ana).toHaveTextContent('Văzut de părinte, 31 dec. 2026')
+    expect(bogdan).not.toHaveTextContent('Văzut')
   })
 
   it('says where the class should work first', async () => {

@@ -25,6 +25,8 @@ import ro.mathlms.user.UserRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -81,17 +83,17 @@ public class ProgressReportService {
         requireClass(classId);
         Map<Long, Object[]> saved = new HashMap<>();
         jdbc.query("""
-                select id, student_id, teacher_comment, shared_at from progress_reports
+                select id, student_id, teacher_comment, shared_at, parent_seen_at from progress_reports
                  where school_class_id = :classId and period_from = :from and period_to = :to
                 """, period(classId, from, to), rs -> {
-            Timestamp shared = rs.getTimestamp("shared_at");
             saved.put(rs.getLong("student_id"), new Object[]{rs.getLong("id"), rs.getString("teacher_comment"),
-                    shared == null ? null : shared.toInstant()});
+                    instant(rs, "shared_at"), instant(rs, "parent_seen_at")});
         });
         return students(classId).stream().map(student -> {
             Object[] row = saved.get(student.getId());
             return new ReportRowDto(student.getId(), student.getFullName(), row == null ? null : (Long) row[0],
-                    row == null ? null : (String) row[1], row == null ? null : (Instant) row[2]);
+                    row == null ? null : (String) row[1], row == null ? null : (Instant) row[2],
+                    row == null ? null : (Instant) row[3]);
         }).toList();
     }
 
@@ -132,7 +134,8 @@ public class ProgressReportService {
                     insert into progress_reports (student_id, school_class_id, period_from, period_to, data, shared_at, shared_by)
                     values (:student, :classId, :from, :to, cast(:data as jsonb), :now, :teacher)
                     on conflict (student_id, school_class_id, period_from, period_to)
-                    do update set data = excluded.data, shared_at = excluded.shared_at, shared_by = excluded.shared_by
+                    do update set data = excluded.data, shared_at = excluded.shared_at, shared_by = excluded.shared_by,
+                                  parent_seen_at = null
                     returning id
                     """, period(classId, from, to).addValue("student", student.getId())
                     .addValue("data", json.writeValueAsString(report)).addValue("now", Timestamp.from(now))
@@ -168,42 +171,62 @@ public class ProgressReportService {
     @Transactional(readOnly = true)
     public ProgressReportDto sentReport(String parentEmail, Long childId, Long reportId) {
         parents.ownChild(parentEmail, childId);
-        List<String> data = jdbc.query("""
-                select data::text as data from progress_reports
+        List<ProgressReportDto> found = jdbc.query("""
+                select data::text as data, parent_seen_at from progress_reports
                  where id = :id and student_id = :student and shared_at is not null and data is not null
                 """, new MapSqlParameterSource("id", reportId).addValue("student", childId),
-                (rs, n) -> rs.getString("data"));
-        if (data.isEmpty()) {
+                (rs, n) -> json.readValue(rs.getString("data"), ProgressReportDto.class)
+                        .withParentSeenAt(instant(rs, "parent_seen_at")));
+        if (found.isEmpty()) {
             throw new ContentNotFoundException("ProgressReport", reportId);
         }
-        return json.readValue(data.getFirst(), ProgressReportDto.class);
+        return found.getFirst();
+    }
+
+    /** „Am văzut” on a sent report of their own child; pressed again, the first time stays. */
+    @Transactional
+    public void markSeen(String parentEmail, Long childId, Long reportId) {
+        parents.ownChild(parentEmail, childId);
+        int found = jdbc.update("""
+                update progress_reports set parent_seen_at = coalesce(parent_seen_at, :now)
+                 where id = :id and student_id = :student and shared_at is not null and data is not null
+                """, new MapSqlParameterSource("id", reportId).addValue("student", childId)
+                .addValue("now", Timestamp.from(clock.instant())));
+        if (found == 0) {
+            throw new ContentNotFoundException("ProgressReport", reportId);
+        }
     }
 
     // --- the student's own data ---
 
     /** One report as it is stored; {@code sharedAt} and {@code report} null = not sent yet, only the comment. */
     public record StoredReport(String className, LocalDate from, LocalDate to, String teacherComment, Instant sharedAt,
-                               JsonNode report) {
+                               Instant parentSeenAt, JsonNode report) {
     }
 
     /** GDPR Art. 15: every report about the student, sent or not, oldest period first. */
     @Transactional(readOnly = true)
     public List<StoredReport> storedFor(Long studentId) {
         return jdbc.query("""
-                select c.name, r.period_from, r.period_to, r.teacher_comment, r.shared_at, r.data::text as data
+                select c.name, r.period_from, r.period_to, r.teacher_comment, r.shared_at, r.parent_seen_at,
+                       r.data::text as data
                   from progress_reports r join school_classes c on c.id = r.school_class_id
                  where r.student_id = :student
                  order by r.period_from, r.id
                 """, new MapSqlParameterSource("student", studentId), (rs, n) -> {
-            Timestamp shared = rs.getTimestamp("shared_at");
             String data = rs.getString("data");
             return new StoredReport(rs.getString("name"), rs.getObject("period_from", LocalDate.class),
                     rs.getObject("period_to", LocalDate.class), rs.getString("teacher_comment"),
-                    shared == null ? null : shared.toInstant(), data == null ? null : json.readTree(data));
+                    instant(rs, "shared_at"), instant(rs, "parent_seen_at"), data == null ? null : json.readTree(data));
         });
     }
 
     // --- helpers ---
+
+    private static Instant instant(ResultSet rs, String column) throws SQLException {
+        Timestamp at = rs.getTimestamp(column);
+        return at == null ? null : at.toInstant();
+    }
 
     private List<User> students(Long classId) {
         return enrollments.findBySchoolClassIdFetchStudent(classId).stream().map(Enrollment::getStudent)
