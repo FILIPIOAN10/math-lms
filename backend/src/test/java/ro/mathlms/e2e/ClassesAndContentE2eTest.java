@@ -60,6 +60,8 @@ class ClassesAndContentE2eTest extends E2eBase {
     @Test
     void aClassIsMadeEditedAndHoldsTheStudentsAddedToIt() {
         String name = "E2E clasa " + System.nanoTime();
+        // Somebody besides the seeded student, for "Selectează tot": run before the other classes, there is nobody else
+        newStudent("Coleg Nou", freshEmail("coleg"), "TestCopil1!");
         login(ADMIN, PASSWORD);
         open("/admin/content");
 
