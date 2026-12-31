@@ -194,7 +194,7 @@ class GdprExportManifestTest {
         when(goals.history(1L)).thenReturn(List.of(new EnGoalService.Snapshot(DAY, 7.4, 6.9, 7.9)));
         when(goals.stepsOf(1L)).thenReturn(List.of(new EnGoalService.StepDone("A3", "MINI_TEST", WHEN)));
         when(practice.of(1L)).thenReturn(List.of(new ChapterPracticeLog.Kept("A3", true, WHEN)));
-        when(notifications.allOf(1L)).thenReturn(List.of(new NotificationDtos.NotificationDto(7L, "RESULT_READY",
+        when(notifications.allOf(1L)).thenReturn(List.of(new NotificationDtos.NotificationDto(7L, NotificationType.RESULT_READY,
                 "Nota e gata", "Ai primit 8 p din 10.", "/quizzes/attempts/50/result", WHEN, null)));
         when(badges.badges(1L))
                 .thenReturn(List.of(new GamificationDtos.BadgeDto("FIRST_TEST", "Primul test", "Teză", WHEN, true)));

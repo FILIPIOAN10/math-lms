@@ -200,7 +200,7 @@ class GdprExportServiceTest {
         when(userRepository.findByEmail("elev@scoala.ro")).thenReturn(Optional.of(student));
         when(userRepository.findById(1L)).thenReturn(Optional.of(student));
         when(notifications.allOf(1L)).thenReturn(List.of(new ro.mathlms.notification.NotificationDtos.NotificationDto(
-                7L, "RESULT_READY", "Nota e gata: Teză", "Ai primit 8 p din 10.", "/quizzes/attempts/3/result",
+                7L, ro.mathlms.notification.NotificationType.RESULT_READY, "Nota e gata: Teză", "Ai primit 8 p din 10.", "/quizzes/attempts/3/result",
                 java.time.Instant.parse("2026-12-01T10:00:00Z"), null)));
 
         String manifest = new String(unzip(service.exportZip("elev@scoala.ro")).get("manifest.json"));

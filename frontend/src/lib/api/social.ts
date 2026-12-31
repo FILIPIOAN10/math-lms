@@ -13,6 +13,7 @@ export type NotificationType =
   | 'WEEKLY_DIGEST'
   | 'ANNOUNCEMENT'
   | 'MESSAGE_RECEIVED'
+  | 'SIMULATION_BANK_SHORT'
   | 'REPORT_READY'
   | 'CONSENT'
   | 'STUDY_REMINDER'

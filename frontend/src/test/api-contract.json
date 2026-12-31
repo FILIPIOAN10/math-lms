@@ -695,7 +695,7 @@
 "MistakeDtos.SummaryDto": {"fields":{"chapters":[{"ref":"MistakeDtos.ChapterCountDto"}],"learned":"number","open":"number"}},
 "MistakeRequest": {"fields":{"lessonId":"number","lessonPage":"number","mistake":"string"}},
 "MistakeSuggestionService.MistakeSuggestionDto": {"fields":{"text":"string"}},
-"NotificationDtos.NotificationDto": {"fields":{"body":"string","createdAt":"string","id":"number","link":"string","readAt":"string","title":"string","type":"string"}},
+"NotificationDtos.NotificationDto": {"fields":{"body":"string","createdAt":"string","id":"number","link":"string","readAt":"string","title":"string","type":{"enum":["ACCOUNT_PENDING","ANNOUNCEMENT","ASSIGNMENT_DUE_SOON","ASSIGNMENT_NEW","BADGE_EARNED","CONSENT","FEEDBACK_REPLY","FOLLOWUP_ASSIGNED","MESSAGE_RECEIVED","REPORT_READY","RESULT_READY","SIMULATION_BANK_SHORT","STUDY_REMINDER","SUBMISSION_RECEIVED","WEEKLY_DIGEST"]}}},
 "NotificationDtos.UnreadCountDto": {"fields":{"count":"number"}},
 "OptionRequest": {"fields":{"correct":"boolean","mistake":"string","position":"number","text":"string"},"required":["text"]},
 "PaperDtos.ChoiceDto": {"fields":{"itemId":"number","number":"number","options":[{"ref":"PaperDtos.ChoiceOptionDto"}],"selectedOptionId":"number","statement":"string"}},

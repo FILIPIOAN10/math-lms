@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { HomeSection } from '@/components/home/HomeBits'
-import { deletePushDevice, saveNotificationPreferences, type PushPreferences } from '@/lib/api'
+import { deletePushDevice, saveNotificationPreferences, type NotificationType, type PushPreferences } from '@/lib/api'
 import { selectClass } from '@/lib/formClasses'
 import { formatDate } from '@/lib/format'
 import { currentPermission, pushSupported, subscribePush } from '@/lib/push'
@@ -14,7 +14,8 @@ import { queryKeys } from '@/lib/queryKeys'
 import { cn } from '@/lib/utils'
 import { okText } from './Field'
 
-const PUSH_LABELS: Record<string, string> = {
+/** Every kind the server knows: one without a name here does not compile. */
+const PUSH_LABELS: Record<NotificationType, string> = {
   RESULT_READY: 'Rezultate corectate',
   ASSIGNMENT_NEW: 'Teme noi',
   ASSIGNMENT_DUE_SOON: 'Termene apropiate',
@@ -25,6 +26,7 @@ const PUSH_LABELS: Record<string, string> = {
   WEEKLY_DIGEST: 'Rezumatul săptămânii',
   ANNOUNCEMENT: 'Anunțuri',
   MESSAGE_RECEIVED: 'Mesaje noi',
+  SIMULATION_BANK_SHORT: 'Prea puține întrebări pentru o simulare EN',
   REPORT_READY: 'Rapoarte pentru ședință',
   CONSENT: 'Acordul părintelui',
   STUDY_REMINDER: 'Ora mea de exersat',
@@ -173,7 +175,7 @@ export function PushSettingsSection({ student = false }: { student?: boolean }) 
                 {Object.entries(preferences.types).map(([type, enabled]) => (
                   <label key={type} className="flex min-h-10 items-center gap-2 rounded-md border px-3">
                     <input type="checkbox" checked={enabled} onChange={(event) => void changeType(type, event.target.checked)} />
-                    {PUSH_LABELS[type] ?? type}
+                    {PUSH_LABELS[type as NotificationType] ?? type}
                   </label>
                 ))}
               </fieldset>

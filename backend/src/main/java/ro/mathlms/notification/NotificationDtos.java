@@ -8,10 +8,10 @@ public final class NotificationDtos {
     }
 
     /** One bell row. {@code readAt} null = unread; {@code link} a route of the SPA, or null. */
-    public record NotificationDto(Long id, String type, String title, String body, String link, Instant createdAt,
-                                  Instant readAt) {
+    public record NotificationDto(Long id, NotificationType type, String title, String body, String link,
+                                  Instant createdAt, Instant readAt) {
         static NotificationDto from(Notification n) {
-            return new NotificationDto(n.getId(), n.getType().name(), n.getTitle(), n.getBody(), n.getLink(),
+            return new NotificationDto(n.getId(), n.getType(), n.getTitle(), n.getBody(), n.getLink(),
                     n.getCreatedAt(), n.getReadAt());
         }
     }

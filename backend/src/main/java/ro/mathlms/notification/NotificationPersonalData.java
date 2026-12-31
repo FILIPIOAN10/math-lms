@@ -16,7 +16,7 @@ public class NotificationPersonalData {
     @Order(90)
     public ExportSection notificationExport(NotificationService notifications) {
         return (userId, archive) -> archive.put("notifications", notifications.allOf(userId).stream()
-                .map(n -> new BellEntry(n.type(), n.title(), n.body(), n.createdAt().toString(),
+                .map(n -> new BellEntry(n.type().name(), n.title(), n.body(), n.createdAt().toString(),
                         n.readAt() == null ? null : n.readAt().toString()))
                 .toList());
     }
