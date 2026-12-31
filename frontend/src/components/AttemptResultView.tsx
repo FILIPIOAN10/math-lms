@@ -23,6 +23,7 @@ import { GradeFigure } from '@/components/GradeFigure'
 import { celebrateFirstTen } from '@/lib/celebrate'
 import { chapterExercisesHref, itemVerdict, missed, mistakesOf, practiceMistakesHref, VERDICT_LABELS, type ItemVerdict } from '@/lib/mistakes'
 import { MistakeNote } from '@/components/MistakeNote'
+import { FlagItemButton } from '@/components/FlagItemButton'
 import { WhyWrongButton } from '@/components/WhyWrongButton'
 import { SimilarPractice } from '@/components/SimilarPractice'
 import { RevisionNote } from '@/components/RevisionNote'
@@ -382,6 +383,7 @@ function ItemResult({
           </div>
         )}
         <VideoLink videoId={item.videoId} />
+        {own && <FlagItemButton itemId={item.itemId} label={label} flagged={item.flagged ?? false} />}
       </CardContent>
     </Card>
   )

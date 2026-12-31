@@ -13,6 +13,8 @@ export const queryKeys = {
     shared: () => ['quizzes', 'shared'] as const,
     /** The teacher's tests where students asked „De ce am greșit?” and wait. */
     explanationRequests: () => ['quizzes', 'explanationRequests'] as const,
+    /** The questions students flagged as wrong, waiting for the teacher. */
+    itemFlags: () => ['quizzes', 'itemFlags'] as const,
     /** „Ordine diferită la fiecare elev”: the test's two shuffle switches. */
     shuffle: (quizId: number) => ['quizzes', 'shuffle', quizId] as const,
     /** „Pe elevi” on a test's statistics. */

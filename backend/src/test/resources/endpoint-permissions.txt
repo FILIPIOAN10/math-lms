@@ -124,6 +124,8 @@
 /api/admin/invites POST | ADMIN
 /api/admin/invites/admin GET | ADMIN
 /api/admin/invites/admin POST | ADMIN
+/api/admin/item-flags GET | TEACHER ADMIN
+/api/admin/item-flags/{itemId} DELETE | TEACHER ADMIN
 /api/admin/live GET | TEACHER ADMIN
 /api/admin/live POST | TEACHER ADMIN
 /api/admin/live/exit-ticket POST | TEACHER ADMIN
@@ -405,6 +407,7 @@
 /api/quiz/en-goal PUT | STUDENT
 /api/quiz/en-mastery GET | STUDENT
 /api/quiz/en-prediction GET | STUDENT
+/api/quiz/items/{itemId}/flag POST | STUDENT
 /api/quiz/items/{itemId}/image GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/quiz/items/{itemId}/similar GET | STUDENT
 /api/quiz/mastery GET | STUDENT

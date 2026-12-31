@@ -46,6 +46,18 @@ describe('AttemptResultView', () => {
     expect(screen.getByText('Elevul a trimis 2 pagini cu rezolvarea.')).toBeInTheDocument()
   })
 
+  it('lets the student say a question is wrong, never the parent, and remembers one already sent', () => {
+    const sent = { ...graded, items: graded.items.map((i, n) => (n === 0 ? { ...i, flagged: true } : i)) }
+    const { unmount } = render(<AttemptResultView result={sent} />, { wrapper: MemoryRouter })
+    expect(screen.getAllByRole('button', { name: /^Întrebarea .* e greșită$/ })).toHaveLength(1)
+    expect(screen.getAllByTestId('item-flagged')).toHaveLength(1)
+    unmount()
+
+    render(<AttemptResultView result={sent} audience="parent" />, { wrapper: MemoryRouter })
+    expect(screen.queryByRole('button', { name: /e greșită$/ })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('item-flagged')).not.toBeInTheDocument()
+  })
+
   it('shows the grade as the big number once the attempt is graded, the points under it', () => {
     render(<AttemptResultView result={graded} />, { wrapper: MemoryRouter })
 

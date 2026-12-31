@@ -1,4 +1,5 @@
-import { apiFetch, postJson, putJson } from './client'
+import { apiFetch, del, postJson, putJson } from './client'
+import type { QuizItemType } from './quizzes'
 import type { ChapterPracticeResult, ReviewQuestion } from './review'
 
 // ---------- Tutor: hints written from the EN chapter pages ----------
@@ -143,6 +144,38 @@ export interface ExplanationRequestsRow {
 export async function listExplanationRequests(): Promise<ExplanationRequestsRow[]> {
   const response = await apiFetch('/admin/explanation-requests')
   return response.json()
+}
+
+// ---------- „Întrebarea asta e greșită" ----------
+
+export type FlagReason = 'WRONG_KEY' | 'UNCLEAR' | 'TYPO' | 'FIGURE'
+
+/** A question students say is wrong: how many, for which reasons (the most named first), their notes. */
+export interface FlaggedItem {
+  itemId: number
+  quizId: number
+  quizTitle: string
+  statement: string
+  type: QuizItemType
+  students: number
+  reasons: { reason: FlagReason; students: number }[]
+  notes: string[]
+  oldest: string
+}
+
+/** Only for a question of a test the student handed in; a second time changes nothing. */
+export async function flagItem(itemId: number, reason: FlagReason, note: string | null): Promise<void> {
+  await postJson(`/quiz/items/${itemId}/flag`, { reason, note })
+}
+
+export async function listItemFlags(): Promise<FlaggedItem[]> {
+  const response = await apiFetch('/admin/item-flags')
+  return response.json()
+}
+
+/** The teacher looked at the question: all its flags go. */
+export async function dismissItemFlags(itemId: number): Promise<void> {
+  await del(`/admin/item-flags/${itemId}`)
 }
 
 // ---------- „Dă-mi una asemănătoare": the nearest grile and worked examples by meaning (search only) ----------

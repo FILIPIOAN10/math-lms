@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { PageHeader } from '@/components/PageHeader'
 import { BuilderNotices } from '@/components/quiz/BuilderNotices'
@@ -22,7 +22,7 @@ const sameSection = (a: QuizItemDto | undefined, b: QuizItemDto | undefined) =>
 /** One test on its own page: its questions, what can be done to each, and the ways to add more. */
 export function QuizBuilder({
   quiz, classId, ofArchive, chapters, enChapters, ai, notice, error, onError, reload, onPublish, onUnpublish, onDuplicate,
-  onChooseClass,
+  onChooseClass, openAt = null,
 }: {
   quiz: QuizDetail
   /** The class the test is only for, when it is. */
@@ -43,7 +43,14 @@ export function QuizBuilder({
   onUnpublish: () => void
   onDuplicate: () => void
   onChooseClass: (quiz: QuizSummary) => void
+  /** The question to show first (a link from Acasă); null = from the top. */
+  openAt?: number | null
 }) {
+  useEffect(() => {
+    const card = openAt === null ? null : document.getElementById(`intrebarea-${openAt}`)
+    card?.scrollIntoView?.({ block: 'start' })
+    card?.focus({ preventScroll: true })
+  }, [openAt])
   const [dialog, setDialog] = useState<BuilderDialog | null>(null)
   const questions = useQuestionActions({ quizId: quiz.id, reload, onError, onRecut: () => setDialog(null) })
 
@@ -135,6 +142,7 @@ export function QuizBuilder({
           {numberItems(quiz.items).map(({ item, label, local, heading }, index) => (
             <Fragment key={item.id}>
             {heading && <SectionHeadingView heading={heading} />}
+            <div id={`intrebarea-${item.id}`} tabIndex={-1} className="scroll-mt-4 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
             <ItemCard
               item={item}
               label={label}
@@ -154,6 +162,7 @@ export function QuizBuilder({
                 { label: 'Șterge întrebarea', destructive: true, onClick: () => void questions.removeItem(item, label) },
               ]}
             />
+            </div>
             </Fragment>
           ))}
         </div>

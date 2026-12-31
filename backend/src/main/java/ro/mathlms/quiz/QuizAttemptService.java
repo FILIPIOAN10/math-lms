@@ -86,6 +86,11 @@ public class QuizAttemptService {
         views.useExplanations(explanationRequests, lessonLinks);
     }
 
+    @Autowired
+    void useFlags(ItemFlags itemFlags) {
+        views.useFlags(itemFlags);
+    }
+
     public QuizAttemptService(QuizRepository quizRepository, QuizItemRepository itemRepository,
                               QuizOptionRepository optionRepository, QuizItemHintRepository hintRepository,
                               QuizAttemptRepository attemptRepository,

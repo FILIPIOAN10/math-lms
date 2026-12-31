@@ -224,6 +224,7 @@ class OwnershipTest {
         put("invite-links", invite);
         put("enrollments", enrollment);
         put("comment-snippets", snippet);
+        put("item-flags", choice);
         put("templates", template);
         put("from-template", template);
         put("ai-imports", aiImport);
@@ -470,6 +471,7 @@ class OwnershipTest {
         body.putAll(Map.of("chapterIds", List.of(1), "exerciseIds", List.of(1), "itemIds", List.of(1), "itemId", 1,
                 "optionId", 1, "percent", 25, "value", "7", "email", "cineva@scoala.ro", "permission", "FULL",
                 "result", "CORRECT"));
+        body.put("reason", "UNCLEAR");
         body.putAll(Map.of("agree", true, "guardian", true, "parentEmail", "cineva@mail.ro"));
         body.putAll(Map.of("from", LocalDate.now().minusDays(30).toString(), "to", LocalDate.now().toString(),
                 "picks", List.of(Map.of("itemId", 1, "kind", "QUESTION", "id", 1)),

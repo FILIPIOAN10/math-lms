@@ -75,6 +75,7 @@ import {
   getStudentWeakSpots,
   listClassInvites,
   listExplanationRequests,
+  listItemFlags,
   listLessonDrawings,
   listQuizTemplates,
   getShuffle,
@@ -192,6 +193,9 @@ export const useQuizStats = (quizId: number) =>
   useQuery({ queryKey: queryKeys.quizzes.stats(quizId), queryFn: () => getQuizStats(quizId) }, useAppQueryClient())
 export const useExplanationRequests = () =>
   useQuery({ queryKey: queryKeys.quizzes.explanationRequests(), queryFn: () => listExplanationRequests() }, useAppQueryClient())
+
+export const useItemFlags = () =>
+  useQuery({ queryKey: queryKeys.quizzes.itemFlags(), queryFn: () => listItemFlags() }, useAppQueryClient())
 
 // --- Clase și capitole ---
 export const useClasses = (enabled = true) =>

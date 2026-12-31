@@ -15,6 +15,20 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2026-12-intrebare-gresita',
+    date: '2026-12-31',
+    roles: ['STUDENT'],
+    title: 'Întrebarea asta e greșită',
+    text: 'În rezultatul unui test, sub fiecare întrebare, îi poți spune profesorului că răspunsul, enunțul sau figura e greșită.',
+  },
+  {
+    id: '2026-12-intrebari-semnalate',
+    date: '2026-12-31',
+    roles: ['TEACHER', 'ADMIN'],
+    title: 'Întrebări semnalate de elevi',
+    text: 'Când un elev spune că o întrebare e greșită, o vezi pe Acasă, cu motivul, și de acolo schimbi răspunsul corect.',
+  },
+  {
     id: '2026-12-clasa-de-proba',
     date: '2026-12-31',
     roles: ['TEACHER', 'ADMIN'],

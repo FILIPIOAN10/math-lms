@@ -102,6 +102,15 @@ describe('AdminQuizStatsPage', () => {
     expect(screen.getByTestId('stats-average-points')).toHaveTextContent('20 / 25 p · 80%')
   })
 
+  it('a link to one question (flagged by students) opens it with its answers ready to change', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    api.getQuizStats.mockResolvedValue(stats({ items: [grila()] }))
+    renderPage('intrebari&intrebare=2')
+
+    expect(await screen.findByRole('button', { name: /Schimbă răspunsul corect/, expanded: true })).toBeInTheDocument()
+    await vi.waitFor(() => expect(document.activeElement).toHaveTextContent('Întrebarea 1'))
+  })
+
   it('writes a fraction of a point with a comma', async () => {
     api.getQuizStats.mockResolvedValue(stats({ averageScore: 7.25, averagePercent: 29 }))
     renderPage()

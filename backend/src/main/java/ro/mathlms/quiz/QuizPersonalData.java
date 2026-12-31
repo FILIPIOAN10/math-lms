@@ -41,6 +41,20 @@ public class QuizPersonalData {
     }
 
     @Bean
+    @Order(61)
+    public ExportSection flagExport(ItemFlags flags) {
+        return (userId, archive) -> archive.put("flaggedQuestions", flags.ofStudent(userId).stream()
+                .map(f -> new FlaggedQuestion(f.statement(), f.reason().name(), f.note(), f.createdAt().toString()))
+                .toList());
+    }
+
+    @Bean
+    @Order(11)
+    public ErasureStep flagErasure(ItemFlags flags) {
+        return erasure -> flags.deleteForStudent(erasure.userId());
+    }
+
+    @Bean
     @Order(10)
     public ErasureStep quizErasure(ResponsePhotoRepository photos, ItemResponseRepository responses,
                                    QuizAttemptRepository attempts, StorageProperties storage) {
@@ -125,6 +139,10 @@ public class QuizPersonalData {
             String confidence, // V117: GUESS / THINK / SURE; null = not said
             String teacherAudioFile // V139: the spoken comment, in the ZIP under audio/, once the grade is final; null = none
     ) {
+    }
+
+    /** „Întrebarea asta e greșită" (V141), not closed by the teacher yet. */
+    record FlaggedQuestion(String itemStatement, String reason, String note, String createdAt) {
     }
 
     /** „De ce am greșit?" asked about a wrong option and still waiting for the teacher (V70). */

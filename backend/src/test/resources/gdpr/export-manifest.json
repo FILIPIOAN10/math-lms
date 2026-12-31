@@ -77,6 +77,12 @@
     "chosenOption" : "7",
     "requestedAt" : "2026-12-01T10:00:00Z"
   } ],
+  "flaggedQuestions" : [ {
+    "itemStatement" : "Cât e 3+3?",
+    "reason" : "WRONG_KEY",
+    "note" : "E 6, nu 7.",
+    "createdAt" : "2026-12-01T10:00:00Z"
+  } ],
   "enGoal" : {
     "targetGrade" : 9.25,
     "estimateWhenSet" : 7.4,

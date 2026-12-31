@@ -37,6 +37,7 @@ final class StudentQuizViews {
     // „De ce am greșit?" (V70): from the service once Spring has them; none in the unit tests built with `new`.
     private ExplanationRequests explanationRequests;
     private LessonLinks lessonLinks;
+    private ItemFlags itemFlags;
 
     StudentQuizViews(QuizRepository quizRepository, QuizItemRepository itemRepository,
                      QuizOptionRepository optionRepository, QuizItemHintRepository hintRepository,
@@ -55,6 +56,10 @@ final class StudentQuizViews {
     void useExplanations(ExplanationRequests explanationRequests, LessonLinks lessonLinks) {
         this.explanationRequests = explanationRequests;
         this.lessonLinks = lessonLinks;
+    }
+
+    void useFlags(ItemFlags itemFlags) {
+        this.itemFlags = itemFlags;
     }
 
     /** The quiz as the student sees it; hint counts only exist in a practice - a graded test hides even that. */
@@ -139,6 +144,8 @@ final class StudentQuizViews {
         Set<Long> asked = explanationRequests == null ? Set.of() : explanationRequests.askedBy(attempt.getStudent().getId(),
                 byItem.values().stream().map(ItemResponse::getSelectedOption).filter(Objects::nonNull)
                         .filter(o -> !o.isCorrect()).map(QuizOption::getId).toList());
+        Set<Long> flagged = itemFlags == null ? Set.of()
+                : itemFlags.flaggedBy(attempt.getStudent().getId(), attempt.getQuiz().getId());
         int maxScore = 0;
         List<ItemResultDto> itemResults = new ArrayList<>();
         for (QuizItem item : resultItems) {
@@ -193,7 +200,8 @@ final class StudentQuizViews {
                     response != null && response.getSelectedOption() != null
                             && asked.contains(response.getSelectedOption().getId()),
                     keyHidden ? null : item.getVideoId(),
-                    response != null && response.teacherAudioForStudent() != null));
+                    response != null && response.teacherAudioForStudent() != null,
+                    flagged.contains(item.getId())));
         }
         return new AttemptResultViewDto(attempt.getId(), attempt.getQuiz().getTitle(),
                 attempt.getStatus(), attempt.getScore(), maxScore, itemResults, attempt.getMode(),

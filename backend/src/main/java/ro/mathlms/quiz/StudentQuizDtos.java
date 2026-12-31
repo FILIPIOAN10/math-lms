@@ -298,7 +298,8 @@ public final class StudentQuizDtos {
             LessonLinks.LessonLinkDto mistakeLesson, // the lesson that explanation comes from (V70); null = none
             boolean explanationRequested, // „De ce am greșit?" asked and waiting for the teacher
             String videoId, // the explanation on video, hidden with the barem; null = none
-            boolean teacherAudio // the teacher's spoken comment is there to listen to (V139), once the grade is final
+            boolean teacherAudio, // the teacher's spoken comment is there to listen to (V139), once the grade is final
+            boolean flagged // „Întrebarea asta e greșită" said by this student and not closed yet (V141)
     ) {}
 
     /** The student's graded attempt: the score plus a per-item breakdown. */

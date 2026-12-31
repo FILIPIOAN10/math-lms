@@ -34,6 +34,7 @@ import ro.mathlms.push.PushSubscription;
 import ro.mathlms.push.PushSubscriptionRepository;
 import ro.mathlms.quiz.Confidence;
 import ro.mathlms.quiz.ExplanationRequests;
+import ro.mathlms.quiz.ItemFlags;
 import ro.mathlms.quiz.ItemResponse;
 import ro.mathlms.quiz.ItemResponseRepository;
 import ro.mathlms.quiz.Quiz;
@@ -96,6 +97,7 @@ class GdprExportManifestTest {
     private final FileService files = mock(FileService.class);
     private final StudentTutorService tutor = mock(StudentTutorService.class);
     private final ExplanationRequests explanations = mock(ExplanationRequests.class);
+    private final ItemFlags flags = mock(ItemFlags.class);
     private final QuizItemPartRepository parts = mock(QuizItemPartRepository.class);
     private final EnGoalService goals = mock(EnGoalService.class);
     private final NotificationService notifications = mock(NotificationService.class);
@@ -115,7 +117,7 @@ class GdprExportManifestTest {
 
     private final GdprExportService service = new GdprExportService(users, files,
             JsonMapper.builderWithJackson2Defaults().build(), // as the app: spring.jackson.use-jackson2-defaults
-            ExportSections.over(users, consents, enrollments, attempts, responses, reviews, tutor, explanations, parts, goals,
+            ExportSections.over(users, consents, enrollments, attempts, responses, reviews, tutor, explanations, flags, parts, goals,
                     notifications, badges, dailyGoals, digests, devices, preferences, conversations, messages, formulas,
                     mistakes, practice, dailyProblems, reports, feedback,
                     new StorageProperties("uploads/quiz-photos", null, null, "uploads/messages", "uploads/teacher-audio")));
@@ -189,6 +191,8 @@ class GdprExportManifestTest {
                 .thenReturn(List.of(new ReviewAnswer(student, choice, four, true, WHEN, Confidence.THINK)));
         when(tutor.questionsOf(1L))
                 .thenReturn(List.of(new StudentTutorService.UnansweredDto(3L, "Ce e un logaritm?", WHEN)));
+        when(flags.ofStudent(1L)).thenReturn(List.of(new ItemFlags.OwnFlag("Cât e 3+3?", ItemFlags.Reason.WRONG_KEY,
+                "E 6, nu 7.", WHEN)));
         when(explanations.ofStudent(1L)).thenReturn(List.of(new ExplanationRequests.OwnRequest("Cât e 3+3?", "7", WHEN)));
         when(goals.goal(1L)).thenReturn(Optional.of(new EnGoalService.Goal(9.25, 7.4, DAY)));
         when(goals.history(1L)).thenReturn(List.of(new EnGoalService.Snapshot(DAY, 7.4, 6.9, 7.9)));

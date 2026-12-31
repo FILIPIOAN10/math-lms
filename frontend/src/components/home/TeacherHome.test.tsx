@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
   listQuizzes: vi.fn(),
   listQuizSummaries: vi.fn(),
   listExplanationRequests: vi.fn(),
+  listItemFlags: vi.fn(),
   listRunningLive: vi.fn(),
   sendAssignmentReminder: vi.fn(),
   createDemoClass: vi.fn(),
@@ -41,6 +42,7 @@ beforeEach(() => {
   api.listQuizzes.mockResolvedValue([{ id: 1, title: 'Fracții' }])
   api.listQuizSummaries.mockResolvedValue([{ quizId: 1, questions: 3, papers: 6, average: 5, dueAt: null, toCheck: 2 }])
   api.listExplanationRequests.mockResolvedValue([])
+  api.listItemFlags.mockResolvedValue([])
   api.listRunningLive.mockResolvedValue([])
 })
 

@@ -35,6 +35,7 @@ import { TryDemoClass } from '@/components/content/DemoClass'
 import { StaleNote } from '@/components/StaleNote'
 import { cn } from '@/lib/utils'
 import { ExplanationRequestsSection } from '@/components/ExplanationRequestsSection'
+import { ItemFlagsSection } from '@/components/ItemFlagsSection'
 import { RunningLiveSection } from '@/components/home/RunningLiveSection'
 import { TeacherWeekSection } from '@/components/home/TeacherWeekSection'
 
@@ -267,6 +268,7 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
                 </Card>
               </HomeSection>
             )}
+            <ItemFlagsSection />
             <ExplanationRequestsSection />
             <TeacherWeekSection />
             <HomeSection

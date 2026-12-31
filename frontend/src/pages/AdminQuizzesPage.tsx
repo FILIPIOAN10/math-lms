@@ -155,6 +155,7 @@ export function AdminQuizzesPage() {
             <LoadingCards />
           ) : (
             <QuizBuilder
+              openAt={Number(new URLSearchParams(location.search).get('intrebare')) || null}
               quiz={quiz}
               classId={quizClassId}
               ofArchive={ofArchive}

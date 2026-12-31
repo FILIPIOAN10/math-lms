@@ -190,6 +190,8 @@ export function AdminQuizStatsPage() {
     pendingItem.current = itemId
     setTab('intrebari')
   }
+  // `&intrebare=ID` (a question students flagged): it is reached once the numbers are here, its answers ready to change.
+  const wanted = Number(searchParams.get('intrebare')) || null
   // Shown at once on the way back to it, then refreshed (lib/queries); after a change, refetch.
   const statsQ = useQuizStats(Number(quizId))
   const stats = statsQ.data
@@ -203,7 +205,7 @@ export function AdminQuizStatsPage() {
   const [aiOn, setAiOn] = useState(false) // "Propune cu AI" only where the server has the AI switched on
   const [tutorOn, setTutorOn] = useState(false) // "Propune din lecții" only where the tutor service is on
   // The questions whose "Asta e varianta corectă" buttons the teacher opened.
-  const [keyOpen, setKeyOpen] = useState<ReadonlySet<number>>(new Set())
+  const [keyOpen, setKeyOpen] = useState<ReadonlySet<number>>(new Set(wanted === null ? [] : [wanted]))
   const toggleKey = (itemId: number) =>
     setKeyOpen((open) => {
       const next = new Set(open)
@@ -211,6 +213,11 @@ export function AdminQuizStatsPage() {
       else next.add(itemId)
       return next
     })
+
+  const loaded = stats !== undefined
+  useEffect(() => {
+    if (loaded && wanted !== null) goToItem(wanted)
+  }, [loaded, wanted])
 
   useEffect(() => {
     getAiImportSettings()

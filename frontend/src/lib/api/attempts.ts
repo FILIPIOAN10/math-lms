@@ -189,6 +189,8 @@ export interface ItemResultDto {
   mistakeLesson?: TutorLessonLink | null
   /** „De ce am greșit?" asked about this question and waiting for the teacher. */
   explanationRequested?: boolean
+  /** „Întrebarea asta e greșită” said by this student and not closed by the teacher yet. */
+  flagged?: boolean
   /** The class chapter with exercises to practise; null/absent = none. */
   chapter?: ChapterLink | null
   /** The EN chapter page to open when points were lost; null/absent = none. */
