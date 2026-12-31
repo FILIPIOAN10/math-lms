@@ -276,6 +276,25 @@ class StudentTakesTestE2eTest extends E2eBase {
         }
     }
 
+    @Test
+    void theClockCanBeHiddenAndStaysHiddenAfterAReload() {
+        long quizId = admin.createQuiz(quizTitle(), classId, 30, false, null);
+        admin.addItem(quizId, grila(0, "Cât face $2+2$?", 5, 0, "patru", "cinci"));
+        admin.publish(quizId);
+
+        login(email, STUDENT_PASSWORD);
+        open("/quizzes/" + quizId + "/take");
+        take().start();
+        byTestId("hide-clock").click();
+        assertThat(byTestId("quiz-timer").getText()).isEqualTo("Ceas ascuns · Arată");
+
+        driver.navigate().refresh();
+        take().start();
+        assertThat(byTestId("quiz-timer").getText()).startsWith("Ceas ascuns");
+        byTestId("hide-clock").click();
+        assertThat(byTestId("quiz-timer").getText()).startsWith("⏱ Timp rămas: ");
+    }
+
     /** Slow (about a minute and a half): the clock of a one-minute test has to run out. Skip with -DexcludedGroups=slow. */
     @Test
     @Tag("slow")

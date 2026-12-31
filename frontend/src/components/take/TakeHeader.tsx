@@ -1,15 +1,28 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EyeOff, GalleryHorizontal, Maximize } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatClock } from '@/lib/countdown'
 import { roCount } from '@/lib/format'
+import { readHideClock, saveHideClock } from '@/lib/hideClock'
 import { TIMER_ANNOUNCEMENTS, TIMER_CLASSES } from '@/lib/useQuizClock'
 import { cn } from '@/lib/utils'
 
 type Tone = keyof typeof TIMER_CLASSES
 
-/** The strip fixed at the top: the countdown of a timed test (read out at its thresholds), or "Exersare". */
+/**
+ * The strip fixed at the top: the countdown of a timed test (read out at its thresholds), or "Exersare". The student may
+ * hide the countdown while there is time enough; from the first warning on it is shown whatever they chose.
+ */
 export function TopBanner({ timeLeft, timeUp, tone, practice }: { timeLeft: number | null; timeUp: boolean; tone: Tone; practice: boolean }) {
+  const [hideClock, setHideClock] = useState(readHideClock)
+  const mayHide = !timeUp && tone === 'normal'
+  const hidden = mayHide && hideClock
+  function switchClock() {
+    saveHideClock(!hideClock)
+    setHideClock(!hideClock)
+  }
+
   return (
     <>
       {timeLeft !== null && (
@@ -21,7 +34,23 @@ export function TopBanner({ timeLeft, timeUp, tone, practice }: { timeLeft: numb
             className={`fixed inset-x-0 top-0 z-10 border-b p-2 text-center text-sm font-semibold transition-colors ${TIMER_CLASSES[tone]}`}
           >
             {timeUp ? 'Timpul a expirat — se trimite lucrarea...' : (
-              <span className={tone === 'danger' ? 'soft-pulse' : undefined}>⏱ Timp rămas: {formatClock(timeLeft)}</span>
+              <span className={tone === 'danger' ? 'soft-pulse' : undefined}>
+                {hidden ? 'Ceas ascuns' : `⏱ Timp rămas: ${formatClock(timeLeft)}`}
+              </span>
+            )}
+            {mayHide && (
+              <>
+                {' · '}
+                <button
+                  type="button"
+                  data-testid="hide-clock"
+                  aria-label={hidden ? 'Arată ceasul' : undefined}
+                  className="font-medium text-primary underline-offset-2 hover:underline"
+                  onClick={switchClock}
+                >
+                  {hidden ? 'Arată' : 'Ascunde ceasul'}
+                </button>
+              </>
             )}
           </div>
           <div aria-live="polite" className="sr-only" data-testid="quiz-timer-announcement">

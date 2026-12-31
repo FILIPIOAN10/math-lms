@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TakeHeader, TopBanner } from '@/components/take/TakeHeader'
+import { HIDE_CLOCK_KEY } from '@/lib/hideClock'
 
 type Props = Parameters<typeof TakeHeader>[0]
 
@@ -17,6 +18,8 @@ function renderHeader(over: Partial<Props> = {}) {
 }
 
 describe('TopBanner', () => {
+  afterEach(() => localStorage.removeItem(HIDE_CLOCK_KEY))
+
   it('shows the time left with its tone, and announces only the threshold', () => {
     render(<TopBanner timeLeft={125} timeUp={false} tone="warning" practice={false} />)
     expect(screen.getByRole('timer')).toHaveAttribute('data-tone', 'warning')
@@ -28,6 +31,29 @@ describe('TopBanner', () => {
     render(<TopBanner timeLeft={0} timeUp tone="danger" practice={false} />)
     expect(screen.getByRole('timer')).toHaveTextContent('Timpul a expirat — se trimite lucrarea...')
     expect(screen.getByTestId('quiz-timer-announcement')).toBeEmptyDOMElement()
+  })
+
+  it('hides the clock when asked, remembers it, and shows it again', async () => {
+    const { unmount } = render(<TopBanner timeLeft={1500} timeUp={false} tone="normal" practice={false} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Ascunde ceasul' }))
+    expect(screen.getByRole('timer')).toHaveTextContent('Ceas ascuns · Arată')
+    expect(screen.getByRole('timer')).not.toHaveTextContent('25:00')
+    unmount()
+
+    render(<TopBanner timeLeft={1500} timeUp={false} tone="normal" practice={false} />)
+    expect(screen.getByRole('timer')).toHaveTextContent('Ceas ascuns')
+    await userEvent.click(screen.getByRole('button', { name: 'Arată ceasul' }))
+    expect(screen.getByRole('timer')).toHaveTextContent('Timp rămas: 25:00')
+  })
+
+  it('a hidden clock comes back by itself for the last ten minutes, and cannot be hidden then', () => {
+    localStorage.setItem(HIDE_CLOCK_KEY, '1')
+    const { rerender } = render(<TopBanner timeLeft={601} timeUp={false} tone="normal" practice={false} />)
+    expect(screen.getByRole('timer')).toHaveTextContent('Ceas ascuns')
+    rerender(<TopBanner timeLeft={600} timeUp={false} tone="warning" practice={false} />)
+    expect(screen.getByRole('timer')).toHaveTextContent('Timp rămas: 10:00')
+    expect(screen.queryByTestId('hide-clock')).toBeNull()
+    expect(screen.getByTestId('quiz-timer-announcement')).toHaveTextContent('Mai ai mai puțin de 10 minute.')
   })
 
   it('an untimed practice shows the practice strip and no clock', () => {
