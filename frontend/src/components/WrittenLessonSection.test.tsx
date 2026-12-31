@@ -6,6 +6,7 @@ import type { WrittenLesson } from '@/lib/api'
 
 const api = vi.hoisted(() => ({
   getWrittenLesson: vi.fn(),
+  getGlossary: vi.fn(),
   editWrittenLesson: vi.fn(),
   approveWrittenLesson: vi.fn(),
 }))
@@ -33,6 +34,19 @@ const review = (over: Partial<WrittenLesson> = {}): WrittenLesson => ({
 describe('WrittenLessonSection', () => {
   beforeEach(() => {
     Object.values(api).forEach((fn) => fn.mockReset())
+    api.getGlossary.mockResolvedValue([])
+  })
+
+  it('explains a term of the dictionary where it first appears', async () => {
+    api.getGlossary.mockResolvedValue([{ id: 4, term: 'ipotenuză', definition: 'Latura opusă unghiului drept.', chapterId: null, chapterCode: null }])
+    api.getWrittenLesson.mockResolvedValue({ exists: true, markdown: '## Despre ipotenuză\n\nCea mai lungă latură e **ipotenuza**. O ipotenuză se află cu Pitagora; altă ipotenuză nu e.' })
+    renderWithQuery(<WrittenLessonSection chapterId={1} teacher={false} />)
+
+    const term = await screen.findByRole('button', { name: 'ipotenuză' })
+    expect(screen.queryByText('Latura opusă unghiului drept.')).not.toBeInTheDocument()
+    fireEvent.click(term)
+    expect(await screen.findByText('Latura opusă unghiului drept.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Despre ipotenuză' })).toBeInTheDocument()
   })
 
   it('shows at once the lesson already read when coming back to the chapter, without asking again', async () => {

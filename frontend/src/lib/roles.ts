@@ -1,4 +1,4 @@
-import { BookOpen, Building2, Dumbbell, NotebookPen, Sigma, CalendarDays, ClipboardList, History, House, Library, MessageCircle, PenLine, RotateCcw, School, Tags, TrendingUp, Users, type LucideIcon } from 'lucide-react'
+import { BookA, BookOpen, Building2, Dumbbell, NotebookPen, Sigma, CalendarDays, ClipboardList, History, House, Library, MessageCircle, PenLine, RotateCcw, School, Tags, TrendingUp, Users, type LucideIcon } from 'lucide-react'
 import { type Role } from '@/lib/api'
 
 const LABELS: Record<Role, string> = { ADMIN: 'Administrator', TEACHER: 'Profesor', STUDENT: 'Elev', PARENT: 'Părinte', PRINCIPAL: 'Director' }
@@ -37,7 +37,7 @@ const NAV: Record<Role, NavItem[]> = {
     { to: '/', label: 'Acasă', icon: House, also: ['/calendar'] },
     { to: '/quizzes', label: 'Testele mele', short: 'Teste', icon: ClipboardList, count: 'newResults', also: ['/simulare'] },
     { to: '/exersez', label: 'Exersez', icon: Dumbbell, testId: 'my-practice',
-      also: ['/review', '/caiet-greseli', '/capitole', '/fisa-formule', '/content'] },
+      also: ['/review', '/caiet-greseli', '/capitole', '/fisa-formule', '/dictionar', '/content'] },
     { to: '/progress', label: 'Progresul meu', short: 'Progres', icon: TrendingUp, testId: 'my-progress', also: ['/plan', '/saptamana'] },
     { to: '/mesaje', label: 'Mesaje', short: 'Mesaje', icon: MessageCircle, count: 'messages' },
   ],
@@ -84,7 +84,7 @@ const MORE: Record<Role, NavItem[]> = {
   PARENT: [],
   PRINCIPAL: [],
   ADMIN: [
-    { to: '/admin/en-chapters', label: 'Capitole EN', icon: BookOpen },
+    { to: '/admin/en-chapters', label: 'Capitole EN', icon: BookOpen, also: ['/dictionar'] },
     { to: '/admin/question-bank', label: 'Banca de întrebări', icon: Library },
     { to: '/admin/greseli-tipice', label: 'Greșeli tipice', icon: Tags },
     { to: '/admin/journal', label: 'Jurnal', icon: History, also: ['/admin/usage', '/admin/feedback'] },
@@ -93,7 +93,7 @@ const MORE: Record<Role, NavItem[]> = {
   // The chapter pages as the students see them (editing them is an admin's job). The photo import is under Teste → Test
   // nou (and in the search).
   TEACHER: [
-    { to: '/capitole', label: 'Capitole EN', icon: BookOpen },
+    { to: '/capitole', label: 'Capitole EN', icon: BookOpen, also: ['/dictionar'] },
     { to: '/admin/question-bank', label: 'Banca de întrebări', icon: Library },
     { to: '/admin/greseli-tipice', label: 'Greșeli tipice', icon: Tags },
   ],
@@ -118,6 +118,7 @@ export const PRACTICE_PAGES: PracticePage[] = [
   { to: '/caiet-greseli', label: 'Caiet de greșeli', text: 'Toate greșelile tale, cu rezolvarea, de reluat până le știi.', icon: NotebookPen, testId: 'my-mistakes' },
   { to: '/capitole', label: 'Capitole EN', text: 'Lecții, modele rezolvate și exerciții pe capitole.', icon: BookOpen, testId: 'en-chapters' },
   { to: '/fisa-formule', label: 'Fișa de formule', text: 'Formulele salvate de tine, de citit sau de repetat.', icon: Sigma, testId: 'my-formulas' },
+  { to: '/dictionar', label: 'Dicționar', text: 'Ce înseamnă un cuvânt din lecții sau dintr-un enunț.', icon: BookA, testId: 'my-glossary' },
   { to: '/content', label: 'Conținut', text: 'Cărțile și exercițiile puse de profesor pentru clasa ta.', icon: Library, testId: 'my-content' },
 ]
 

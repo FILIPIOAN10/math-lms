@@ -75,6 +75,7 @@ const MistakeNotebookPage = lazy(() => import('@/pages/MistakeNotebookPage').the
 const SimulationIntroPage = lazy(() => import('@/pages/SimulationIntroPage').then((m) => ({ default: m.SimulationIntroPage })))
 const SimulationReportPage = lazy(() => import('@/pages/SimulationReportPage').then((m) => ({ default: m.SimulationReportPage })))
 const SimulationSelfGradePage = lazy(() => import('@/pages/SimulationSelfGradePage').then((m) => ({ default: m.SimulationSelfGradePage })))
+const GlossaryPage = lazy(() => import('@/pages/GlossaryPage').then((m) => ({ default: m.GlossaryPage })))
 const FormulaSheetPage = lazy(() => import('@/pages/FormulaSheetPage').then((m) => ({ default: m.FormulaSheetPage })))
 const FormulaSheetPrintPage = lazy(() => import('@/pages/FormulaSheetPrintPage').then((m) => ({ default: m.FormulaSheetPrintPage })))
 const FormulaDrillPage = lazy(() => import('@/pages/FormulaDrillPage').then((m) => ({ default: m.FormulaDrillPage })))
@@ -458,6 +459,14 @@ function App() {
                 <RoleRoute role="PARENT">
                   <ParentAttemptResultPage />
                 </RoleRoute>
+              }
+            />
+            <Route
+              path="/dictionar"
+              element={
+                <ProtectedRoute>
+                  <GlossaryPage />
+                </ProtectedRoute>
               }
             />
             <Route

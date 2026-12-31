@@ -48,7 +48,7 @@ function isUnreachable(error: unknown): boolean {
 }
 
 /** The pages that open without internet, from what this device kept (lib/offlineStore). */
-const READABLE_OFFLINE = /^\/(fisa-formule|capitole(\/\d+)?)\/?$/
+const READABLE_OFFLINE = /^\/(fisa-formule|dictionar|capitole(\/\d+)?)\/?$/
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)

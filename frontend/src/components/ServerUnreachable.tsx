@@ -41,6 +41,7 @@ export function ServerUnreachable({ onRetry, reader = null }: { onRetry: () => P
                 <a href="/fisa-formule" className={buttonVariants({ variant: 'outline' })}>Fișa mea de formule</a>
               )}
               <a href="/capitole" className={buttonVariants({ variant: 'outline' })}>Capitole EN</a>
+              <a href="/dictionar" className={buttonVariants({ variant: 'outline' })}>Dicționar</a>
             </nav>
           )}
         </CardContent>

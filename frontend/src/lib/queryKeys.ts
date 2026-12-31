@@ -122,6 +122,9 @@ export const queryKeys = {
     sheet: () => ['formulas', 'sheet'] as const,
     drill: () => ['formulas', 'drill'] as const,
   },
+  glossary: {
+    all: () => ['glossary'] as const,
+  },
   /** „Greșeli tipice”: the shared catalogue, the explanations not tagged yet, and each person's own list. */
   misconceptions: {
     all: ['misconceptions'] as const,

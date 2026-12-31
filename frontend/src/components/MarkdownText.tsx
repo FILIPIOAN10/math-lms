@@ -1,10 +1,13 @@
-import { useMemo } from 'react'
+import { useContext, useMemo } from 'react'
+import { GlossaryTerm } from '@/components/GlossaryTerm'
 import { MathContent } from '@/components/MathContent'
 import { PhotoCrop } from '@/components/PhotoCrop'
 import { readingTextClass } from '@/lib/formClasses'
 import { cn } from '@/lib/utils'
 import { SpeakButton } from '@/components/SpeakButton'
+import type { GlossaryTerm as Term } from '@/lib/api'
 import { splitFormulas } from '@/lib/formulaBlocks'
+import { GlossaryContext, piecesOf, termMarker } from '@/lib/glossary'
 import { FormulaCard } from '@/components/formulas/FormulaCard'
 
 /** A run of inline text: plain or bold. Math ($...$) stays inside the text and is drawn by MathContent. */
@@ -148,15 +151,18 @@ export function parseBlocks(markdown: string): Block[] {
   return blocks
 }
 
+/** Text with its formulas, and the dictionary's terms found in it (lib/glossary) to press. */
+function Words({ text }: { text: string }) {
+  return piecesOf(text).map((piece, i) => piece.termId === null
+    ? <MathContent key={i} inline>{piece.text}</MathContent>
+    : <GlossaryTerm key={i} id={piece.termId}>{piece.text}</GlossaryTerm>)
+}
+
 function Inline({ text }: { text: string }) {
   return (
     <>
       {inlineRuns(text).map((run, i) =>
-        run.bold ? (
-          <strong key={i}><MathContent inline>{run.text}</MathContent></strong>
-        ) : (
-          <MathContent key={i} inline>{run.text}</MathContent>
-        ),
+        run.bold ? <strong key={i}><Words text={run.text} /></strong> : <Words key={i} text={run.text} />,
       )}
     </>
   )
@@ -166,7 +172,7 @@ function Inline({ text }: { text: string }) {
  * Theory written as text in the app: paragraphs and bold labels, tables as tables and formulas typeset, all as React
  * elements (the text is never inserted as HTML, so nothing in it can inject markup).
  */
-export function MarkdownText({ speakable = false, ...props }: {
+export function MarkdownText({ speakable = false, glossary, ...props }: {
   children: string
   className?: string
   photoUrl?: (photoId: number) => string
@@ -174,14 +180,16 @@ export function MarkdownText({ speakable = false, ...props }: {
   headingLevel?: 2 | 3 | 4 | 5 | 6
   /** 6.4: a 🔊 at the top reads the whole text, formulas in words. */
   speakable?: boolean
+  /** The dictionary: the first time one of its terms appears in the text, it can be pressed for its meaning. */
+  glossary?: Term[]
 }) {
-  if (!speakable) return <MarkdownSegments {...props} />
-  return (
+  const text = speakable ? (
     <div className="space-y-2">
       <div className="flex justify-end"><SpeakButton text={props.children} label="Ascultă lecția" /></div>
       <MarkdownSegments {...props} />
     </div>
-  )
+  ) : <MarkdownSegments {...props} />
+  return glossary ? <GlossaryContext value={glossary}>{text}</GlossaryContext> : text
 }
 
 function MarkdownSegments(props: {
@@ -192,8 +200,15 @@ function MarkdownSegments(props: {
   headingLevel?: 2 | 3 | 4 | 5 | 6
 }) {
   // 6.5: a lesson's :::formula blocks become cards with „☆ Pune în fișa mea”; the text around them reads as before.
-  const segments = useMemo(() => splitFormulas(props.children), [props.children])
-  if (!segments.some((s) => s.kind === 'formula')) return <MarkdownBody {...props} />
+  // The terms are looked for only in the text between the cards, so a formula's name stays as it was saved.
+  const terms = useContext(GlossaryContext)
+  const segments = useMemo(() => {
+    const mark = termMarker(terms)
+    return splitFormulas(props.children).map((s) => (s.kind === 'text' ? { ...s, text: mark(s.text) } : s))
+  }, [props.children, terms])
+  if (!segments.some((s) => s.kind === 'formula')) {
+    return <MarkdownBody {...props}>{segments.map((s) => (s.kind === 'text' ? s.text : '')).join('\n')}</MarkdownBody>
+  }
   return (
     <div className={cn('space-y-3', readingTextClass, props.className)}>
       {segments.map((segment, i) => segment.kind === 'formula'

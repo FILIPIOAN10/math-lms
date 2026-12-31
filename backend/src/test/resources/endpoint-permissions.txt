@@ -121,6 +121,9 @@
 /api/admin/feedback GET | ADMIN
 /api/admin/feedback/{id} PATCH | ADMIN
 /api/admin/feedback/{id}/reply POST | ADMIN
+/api/admin/glossary POST | ADMIN
+/api/admin/glossary/{id} DELETE | ADMIN
+/api/admin/glossary/{id} PUT | ADMIN
 /api/admin/invite-links/{linkId} DELETE | TEACHER ADMIN
 /api/admin/invites POST | ADMIN
 /api/admin/invites/admin GET | ADMIN
@@ -311,6 +314,7 @@
 /api/exercises/{id} GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/feedback POST | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/feedback/mine GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/glossary GET | STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/live/join POST | STUDENT
 /api/live/{id}/answer POST | STUDENT
 /api/live/{id}/events GET | STUDENT

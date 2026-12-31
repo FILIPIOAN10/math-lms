@@ -14,7 +14,7 @@ import {
   type WrittenLessonSource,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
-import { useWrittenLesson } from '@/lib/queries'
+import { useGlossary, useWrittenLesson } from '@/lib/queries'
 import { useAppQueryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
 import { FORMULAS_SECTION, splitFormulas } from '@/lib/formulaBlocks'
@@ -79,6 +79,7 @@ export function WrittenLessonSection({ chapterId, teacher, photoUrl }: {
   // keyed by chapter; the chapter page works without it
   const lesson = useWrittenLesson(chapterId).data ?? null
   const setLesson = (l: WrittenLesson) => client.setQueryData<WrittenLesson>(queryKeys.chapters.writtenLesson(chapterId), l)
+  const glossary = useGlossary(!teacher).data
   const [error, setError] = useState<string | null>(null)
   const [reviewing, setReviewing] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
@@ -93,7 +94,7 @@ export function WrittenLessonSection({ chapterId, teacher, photoUrl }: {
     return (
       <HomeSection title="Lecția">
         <FormulaStarProvider chapterId={chapterId}>
-          <MarkdownText photoUrl={photoUrl} headingLevel={3} speakable>{lesson.markdown}</MarkdownText>
+          <MarkdownText photoUrl={photoUrl} headingLevel={3} speakable glossary={glossary}>{lesson.markdown}</MarkdownText>
         </FormulaStarProvider>
       </HomeSection>
     )

@@ -15,6 +15,20 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2026-12-dictionar',
+    date: '2026-12-31',
+    roles: ['STUDENT', 'PARENT', 'TEACHER'],
+    title: 'Dicționar',
+    text: 'Termenii din lecții, cu ce înseamnă fiecare. În lecție, un cuvânt subliniat cu puncte se poate apăsa.',
+  },
+  {
+    id: '2026-12-dictionar-admin',
+    date: '2026-12-31',
+    roles: ['ADMIN'],
+    title: 'Dicționar',
+    text: 'La Capitole EN → Dicționar adaugi termenii din lecții. Elevii îi apasă în lecție și văd ce înseamnă.',
+  },
+  {
     id: '2026-12-ai-inteles',
     date: '2026-12-31',
     roles: ['STUDENT', 'PARENT'],

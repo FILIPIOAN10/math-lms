@@ -1,4 +1,4 @@
-import { type AdminUserSummary, type EnChapterSummary, type QuizSummary, type Role } from '@/lib/api'
+import { type AdminUserSummary, type EnChapterSummary, type GlossaryTerm, type QuizSummary, type Role } from '@/lib/api'
 import { isStaff, navItems, secondaryNavItems, STUDENT_INNER_PAGES } from '@/lib/roles'
 import { matchesQuery } from '@/lib/search'
 
@@ -6,7 +6,7 @@ import { matchesQuery } from '@/lib/search'
  * The search behind Ctrl+K: every page of the role, and - typed for - the teacher's tests and students, or the EN
  * chapters. Pure functions; the palette (CommandPalette) loads the lists and draws the result.
  */
-export type CommandGroup = 'Pagini' | 'Teste' | 'Elevi' | 'Capitole'
+export type CommandGroup = 'Pagini' | 'Teste' | 'Elevi' | 'Capitole' | 'Dicționar'
 
 export interface CommandEntry {
   /** Unique in the palette: "page:/admin/grading", "quiz:12". */
@@ -22,7 +22,7 @@ export interface CommandEntry {
   opens?: 'feedback'
 }
 
-const GROUP_ORDER: CommandGroup[] = ['Pagini', 'Teste', 'Elevi', 'Capitole']
+const GROUP_ORDER: CommandGroup[] = ['Pagini', 'Teste', 'Elevi', 'Capitole', 'Dicționar']
 
 /** Words a user may type for a page whose name says it differently. */
 const PAGE_KEYWORDS: Record<string, string> = {
@@ -36,6 +36,7 @@ const PAGE_KEYWORDS: Record<string, string> = {
   '/caiet-greseli': 'greseli gresite caiet reincearca invatat',
   '/simulare': 'simulare examen evaluare nationala en subiect nota cronometru',
   '/fisa-formule': 'fisa formule formula teorema repeta tipareste',
+  '/dictionar': 'glosar termeni definitii cuvinte notiuni',
   '/exersez': 'exersare practica exercitii',
   '/content': 'carti lectii materie',
   '/capitole': 'lectii teorie modele rezolvate',
@@ -60,7 +61,7 @@ export function pageEntries(role: Role): CommandEntry[] {
     ...secondaryNavItems(role),
     // Reached from a page's tabs or buttons rather than the side menu, but still a search away.
     ...(isStaff(role) ? [{ to: '/admin/quizzes/ai-import', label: 'Import din poze' }, { to: '/admin/assignments', label: 'Teme' },
-      { to: '/admin/culegere', label: 'Culegere' }] : []),
+      { to: '/admin/culegere', label: 'Culegere' }, { to: '/dictionar', label: 'Dicționar' }] : []),
     ...(role === 'ADMIN' ? [{ to: '/admin/usage', label: 'Folosire' }, { to: '/admin/feedback', label: 'Ce nu merge' }] : []),
     ...(role === 'STUDENT' ? STUDENT_INNER_PAGES : []),
     { to: '/account', label: 'Contul meu' },
@@ -105,6 +106,11 @@ export function chapterEntries(chapters: EnChapterSummary[], role: Role): Comman
   return chapters
     .filter((c) => c.parentId === null)
     .map((c) => ({ id: `chapter:${c.id}`, group: 'Capitole', label: c.title, hint: c.code, to: `${base}/${c.id}` }))
+}
+
+/** The dictionary's terms: each opens the dictionary at that word. */
+export function glossaryEntries(terms: GlossaryTerm[]): CommandEntry[] {
+  return terms.map((t) => ({ id: `term:${t.id}`, group: 'Dicționar', label: t.term, to: `/dictionar?termen=${t.id}` }))
 }
 
 export interface CommandSection {

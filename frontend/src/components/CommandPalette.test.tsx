@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   listQuizzes: vi.fn(),
   listActiveUsers: vi.fn(),
   listEnChapters: vi.fn(),
+  getGlossary: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -37,6 +38,7 @@ describe('CommandPalette', () => {
     api.listQuizzes.mockResolvedValue([{ id: 7, title: 'Simulare EN', schoolClassName: '8B' }])
     api.listActiveUsers.mockResolvedValue([{ id: 3, fullName: 'Ana Popescu', email: 'ana@scoala.ro' }])
     api.listEnChapters.mockResolvedValue([{ id: 5, code: 'A1', title: 'Numere reale', parentId: null }])
+    api.getGlossary.mockResolvedValue([{ id: 4, term: 'Ipotenuză', definition: 'Latura cea mai lungă.', chapterId: null, chapterCode: null }])
   })
 
   it('lists the pages before anything is typed, the first one picked', () => {

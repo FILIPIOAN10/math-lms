@@ -11,7 +11,7 @@ const chapter = (id: number, title: string, parentId: number | null = null) =>
 describe('commandSearch', () => {
   it("lists a teacher's pages once each, with the rare ones, homework, the collection and the account", () => {
     const labels = pageEntries('TEACHER').map((e) => e.label)
-    expect(labels).toEqual(['Acasă', 'Clase', 'Teste', 'Corectură', 'Elevi', 'Mesaje', 'Calendar', 'Capitole EN', 'Banca de întrebări', 'Greșeli tipice', 'Import din poze', 'Teme', 'Culegere', 'Contul meu'])
+    expect(labels).toEqual(['Acasă', 'Clase', 'Teste', 'Corectură', 'Elevi', 'Mesaje', 'Calendar', 'Capitole EN', 'Banca de întrebări', 'Greșeli tipice', 'Import din poze', 'Teme', 'Culegere', 'Dicționar', 'Contul meu'])
   })
 
   it('gives a parent their home, messages, calendar and account', () => {
@@ -20,7 +20,7 @@ describe('commandSearch', () => {
 
   it("still lists every page of a student, those inside a menu link too", () => {
     expect(pageEntries('STUDENT').map((e) => e.to)).toEqual(['/', '/quizzes', '/exersez', '/progress', '/mesaje',
-      '/review', '/caiet-greseli', '/capitole', '/fisa-formule', '/content', '/simulare', '/plan', '/calendar', '/account'])
+      '/review', '/caiet-greseli', '/capitole', '/fisa-formule', '/dictionar', '/content', '/simulare', '/plan', '/calendar', '/account'])
   })
 
   it('shows the pages while nothing is typed, never the long lists', () => {

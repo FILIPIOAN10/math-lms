@@ -57,6 +57,7 @@ export function EnChaptersPage() {
         title="Capitole EN"
         breadcrumbs={isStudent ? [{ label: 'Exersez', to: '/exersez' }, { label: 'Capitole EN' }] : undefined}
         description="Materia și modele rezolvate pentru fiecare tip de exercițiu de la Evaluarea Națională."
+        actions={<Link to="/dictionar" className={buttonVariants({ variant: 'outline' })}>Dicționar</Link>}
       />
       <OfflineStrip since={offlineSince}>Se deschid capitolele pe care le-ai mai citit pe acest dispozitiv.</OfflineStrip>
       {error && <ErrorState message={error} />}

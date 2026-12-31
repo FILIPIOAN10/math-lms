@@ -44,6 +44,7 @@ public enum AuditAction {
     EN_EXAMPLE_UPDATED(AuditCategory.CONTENT),
     EN_EXAMPLE_DELETED(AuditCategory.CONTENT),
     EN_CHECKS_UPDATED(AuditCategory.CONTENT),
+    GLOSSARY_CHANGED(AuditCategory.CONTENT),
     /** The automatic links: which EN chapter each place on the paper points at by default. */
     EN_CHAPTER_SLOTS_UPDATED(AuditCategory.CONTENT),
     /** The school's EN exam date (V84), which every student's study plan counts down to. */

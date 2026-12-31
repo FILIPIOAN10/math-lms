@@ -6,13 +6,14 @@ import { type Role } from '@/lib/api'
 import {
   chapterEntries,
   FEEDBACK_ENTRY,
+  glossaryEntries,
   pageEntries,
   quizEntries,
   searchCommands,
   studentEntries,
   type CommandEntry,
 } from '@/lib/commandSearch'
-import { useActiveUsers, useEnChapters, useQuizzes } from '@/lib/queries'
+import { useActiveUsers, useEnChapters, useGlossary, useQuizzes } from '@/lib/queries'
 import { isStaff } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 
@@ -26,7 +27,8 @@ function useEntries(role: Role, open: boolean): CommandEntry[] | null {
   const quizzes = useQuizzes(open && staff)
   const students = useActiveUsers('STUDENT', open && staff)
   const chapters = useEnChapters(open && role !== 'PARENT')
-  const waiting = [quizzes, students, chapters].some((q) => q.isPending && q.fetchStatus === 'fetching')
+  const terms = useGlossary(open && role !== 'PRINCIPAL')
+  const waiting = [quizzes, students, chapters, terms].some((q) => q.isPending && q.fetchStatus === 'fetching')
   return useMemo(
     () =>
       waiting
@@ -35,8 +37,9 @@ function useEntries(role: Role, open: boolean): CommandEntry[] | null {
             ...(staff ? quizEntries(quizzes.data ?? []) : []),
             ...(staff ? studentEntries(students.data ?? []) : []),
             ...(role !== 'PARENT' ? chapterEntries(chapters.data ?? [], role) : []),
+            ...(role !== 'PRINCIPAL' ? glossaryEntries(terms.data ?? []) : []),
           ],
-    [waiting, staff, role, quizzes.data, students.data, chapters.data],
+    [waiting, staff, role, quizzes.data, students.data, chapters.data, terms.data],
   )
 }
 

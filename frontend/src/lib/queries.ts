@@ -69,6 +69,7 @@ import {
   getTwoFactorStatus,
   getWrittenLesson,
   getLessonChecks,
+  getGlossary,
   getGamification,
   getMistakeNotebook,
   getUnreadNotificationCount,
@@ -222,6 +223,9 @@ export const useWrittenLesson = (chapterId: number) =>
   useQuery(keptOffline(queryKeys.chapters.writtenLesson(chapterId), () => getWrittenLesson(chapterId)), useAppQueryClient())
 export const useLessonChecks = (chapterId: number) =>
   useQuery(keptOffline(queryKeys.chapters.checks(chapterId), () => getLessonChecks(chapterId)), useAppQueryClient())
+/** The dictionary: its page, the terms inside a lesson, and the search. */
+export const useGlossary = (enabled = true) =>
+  useQuery({ ...keptOffline(queryKeys.glossary.all(), () => getGlossary()), enabled }, useAppQueryClient())
 export const useClassLeaderboard = (classId: number) =>
   useQuery({ queryKey: queryKeys.classes.leaderboard(classId), queryFn: () => getClassLeaderboard(classId) }, useAppQueryClient())
 export const useClassTutorQuestions = (classId: number) =>
