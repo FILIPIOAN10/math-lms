@@ -2,10 +2,13 @@ import { screen, waitFor } from '@testing-library/react'
 import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FormulaSheetPage } from '@/pages/FormulaSheetPage'
 import { ApiError, type FormulaEntry, type FormulaSheet } from '@/lib/api'
+import { rememberUser, saveCopy } from '@/lib/offlineStore'
+import { queryKeys } from '@/lib/queryKeys'
 import { axeAfterEach } from '@/test/axe'
+import { fakeIndexedDb } from '@/test/fakeIndexedDb'
 
 axeAfterEach()
 
@@ -36,6 +39,7 @@ describe('FormulaSheetPage', () => {
   beforeEach(() => {
     Object.values(api).forEach((fn) => fn.mockReset())
   })
+  afterEach(() => vi.unstubAllGlobals())
 
   it('groups the formulas by EN chapter (algebra first, own ones last) with the drill count', async () => {
     api.getFormulaSheet.mockResolvedValue(sheet())
@@ -46,6 +50,20 @@ describe('FormulaSheetPage', () => {
     expect(screen.getByTestId('formula-drill-link')).toHaveTextContent('Repetă (2)')
     expect(screen.getByText('· a mea')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Copiază fișa clasei (4)' })).toBeInTheDocument()
+  })
+
+  it('without internet shows the kept sheet, says from when, and nothing that saves can be pressed', async () => {
+    vi.stubGlobal('indexedDB', fakeIndexedDb().factory)
+    rememberUser({ email: 'ana@x.ro', fullName: 'Ana', role: 'STUDENT', status: 'ACTIVE' })
+    await saveCopy(JSON.stringify(queryKeys.formulas.sheet()), sheet())
+    api.getFormulaSheet.mockRejectedValue(new TypeError('Failed to fetch'))
+    renderPage()
+
+    expect(await screen.findByTestId('offline-strip')).toHaveTextContent(/Ești offline, vezi varianta din .*20\d\d/)
+    expect(screen.getByText('Aria pătratului')).toBeInTheDocument()
+    for (const button of screen.getAllByRole('button')) expect(button).toBeDisabled()
+    for (const note of screen.getAllByRole('textbox')) expect(note).toBeDisabled()
+    expect(screen.queryByTestId('formula-drill-link')).not.toBeInTheDocument()
   })
 
   it('removes a formula and loads the sheet again', async () => {

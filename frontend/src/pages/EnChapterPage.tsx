@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { LessonPages } from '@/components/LessonPages'
 import { MarkdownText } from '@/components/MarkdownText'
 import { MathContent } from '@/components/MathContent'
+import { OfflineStrip } from '@/components/OfflineStrip'
 import { PageHeader } from '@/components/PageHeader'
 import { PhotoViewer } from '@/components/PhotoViewer'
 import { ZoomableImage } from '@/components/QuestionImage'
@@ -24,6 +25,7 @@ import {
   type EnExample,
   type EnSection,
 } from '@/lib/api'
+import { useOfflineCopy } from '@/lib/offlineCopy'
 import { useEnChapterPage, useEnChapters, useEnLesson } from '@/lib/queries'
 import { useAppQueryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
@@ -143,6 +145,9 @@ export function EnChapterPage() {
   const wantedPage = Number(search.get('pagina')) || null
   const pageQuery = useEnChapterPage(chapterId)
   const page: EnChapterPageDto | null = pageQuery.data ?? null
+  // Read from this device's copy: the text and the formulas, without photos and without anything that saves.
+  const offlineSince = useOfflineCopy(queryKeys.chapters.enPage(chapterId), pageQuery.refetch)
+  const offline = offlineSince !== null
   // An error belongs to the chapter it happened on: a refused "Arată-o elevilor" is not the next chapter's.
   const [failure, setFailure] = useState<{ chapterId: number; message: string } | null>(null)
   const setError = (message: string) => setFailure({ chapterId, message })
@@ -202,7 +207,7 @@ export function EnChapterPage() {
       return
     }
     const index = photoIndexOf(section.bookPage, page.bookPage, page.photos.length)
-    if (index !== null) setViewing(index)
+    if (index !== null && !offline) setViewing(index)
   }
 
   /** The teacher shows the written-out lesson to the students, or hides it again. */
@@ -284,7 +289,7 @@ export function EnChapterPage() {
   const bookPageOf = (n: number) => (page?.bookPage != null ? page.bookPage + n - 1 : n)
   // The book's pages are only for checking the text against: always behind "Vezi mai mult", the lesson reads first.
   // With no written text yet the contents show straight away; with text they wait behind a button too.
-  const photosOpen = photosShown
+  const photosOpen = photosShown && !offline
   const contentsOpen = contentsShown || written.length === 0
   const photoUrl = page ? (photoId: number) => enChapterPhotoUrl(page.id, photoId) : undefined
   // The text repeats the chapter's name on its first line; the page title says it already.
@@ -301,6 +306,7 @@ export function EnChapterPage() {
           ← {returnLabel(back)}
         </Button>
       )}
+      <OfflineStrip since={offlineSince}>Pozele și exercițiile au nevoie de internet.</OfflineStrip>
       {error && <ErrorState message={error} />}
       {!page && !error && <LoadingCards />}
       {empty && <p className="text-muted-foreground">Profesorul n-a pus încă materia pentru acest capitol.</p>}
@@ -375,7 +381,7 @@ export function EnChapterPage() {
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <h4 className="text-base font-semibold">{headingOf(point, sections)}</h4>
                           {index !== null && (
-                            <Button size="sm" variant="ghost" onClick={() => setViewing(index)}>
+                            <Button size="sm" variant="ghost" disabled={offline} onClick={() => setViewing(index)}>
                               Vezi pagina {point.bookPage} din carte
                             </Button>
                           )}
@@ -452,7 +458,7 @@ export function EnChapterPage() {
 
       {page && page.photos.length > 0 && (
         <HomeSection title="Paginile cărții">
-          <Button variant="outline" size="sm" onClick={() => setPhotosShown((s) => !s)} aria-expanded={photosOpen}>
+          <Button variant="outline" size="sm" disabled={offline} onClick={() => setPhotosShown((s) => !s)} aria-expanded={photosOpen}>
             {photosOpen ? 'Ascunde paginile cărții' : `Vezi mai mult: paginile cărții (${page.photos.length})`}
           </Button>
           {photosOpen && (
@@ -490,7 +496,7 @@ export function EnChapterPage() {
         <nav aria-label="Mai departe" className="flex flex-wrap items-center gap-2 border-t pt-5">
           {back && fromPlan ? (
             // The plan reads the tick as soon as it opens, so the step is saved first.
-            <Button variant="outline" size="sm" disabled={leaving} data-testid="lesson-read-back-to-plan" onClick={() => {
+            <Button variant="outline" size="sm" disabled={leaving || offline} data-testid="lesson-read-back-to-plan" onClick={() => {
               setLeaving(true)
               void markStepBeforeLeaving(page.id, 'LESSON').then(() => backToTest(back, navigate))
             }}>
@@ -507,7 +513,8 @@ export function EnChapterPage() {
               </Button>
             )
           )}
-          {student && (
+          {student && offline && <Button size="sm" disabled>Exersează capitolul</Button>}
+          {student && !offline && (
             <Link
               to={withReturn(`/capitole/${page.id}/exersare`, back)}
               data-testid="chapter-practice"

@@ -495,10 +495,14 @@ de oprire/expirare își termină intrarea. Linkurile vechi „pe rol” (§4a) 
   `apple-touch-icon.png`
 - **Service worker-ul (`public/sw.js`):** NU atinge niciodată `/api`, `/oauth2`, `/login/oauth2`, `/actuator` (răspunsurile,
   notele, pozele elevilor nu ajung în niciun cache); paginile vin mereu din rețea (un deploy se vede imediat); fișierele
-  `/assets/*` (cu hash) vin din cache după prima încărcare (max. 80); fără rețea, orice pagină arată „Ești offline”
+  `/assets/*` (cu hash) vin din cache după prima încărcare (max. 160); fără rețea se deschide ultima pagină păstrată a aplicației
+  (aceeași pentru orice adresă, fără date), iar dacă nu s-a păstrat niciuna, „Ești offline”
+- **Citit fără internet (elev, părinte):** fișa de formule, lista capitolelor EN și capitolele deschise cel puțin o dată rămân pe
+  dispozitiv (IndexedDB `mathlms-offline`), cu banda „Ești offline, vezi varianta din …”; butoanele care salvează sunt oprite.
+  Notele, răspunsurile și pozele nu se păstrează. Copiile se șterg la ieșirea din cont, la o oră nefolosită și la o nouă conectare
 - Verificare (Chrome, build de producție): DevTools → Application → Manifest (fără erori, 3 iconițe) și Service workers
-  („activated”); Cache storage: doar `math-lms-shell-v1` (offline + iconițe) și `math-lms-assets-v1` (fișiere din `/assets`);
-  oprește serverul și deschide o pagină → „Ești offline”. Pentru a scăpa de el: Application → Service workers → Unregister
+  („activated”); Cache storage: doar `math-lms-shell-v3` (offline, iconițe, `/index.html`) și `math-lms-assets-v3` (fișiere din `/assets`);
+  oprește serverul și deschide `/` → „Nu ne putem conecta la server”, cu legături spre fișa de formule și capitole. Pentru a scăpa de el: Application → Service workers → Unregister
 - Iconițele se regenerează cu `python scripts/make-pwa-icons.py` (din `frontend/`); la orice schimbare în `sw.js` crește
   `VERSION`, ca să se șteargă cache-urile vechi
 - Teste: `sw.test.ts` (regulile service worker-ului, rulate cu `caches`/`fetch` simulate), `InstallApp.test.tsx`

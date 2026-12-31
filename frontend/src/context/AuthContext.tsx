@@ -10,7 +10,9 @@ import {
   type User,
 } from '@/lib/api'
 import { clearAllAnswerQueues } from '@/lib/answerQueue'
-import { clearCached } from '@/lib/queryClient'
+import { isNoAnswer } from '@/lib/errors'
+import { clearOffline, lastUser, rememberUser } from '@/lib/offlineStore'
+import { clearCached, queryClient } from '@/lib/queryClient'
 import { forgetActivity } from '@/lib/idleSession'
 import { forgetReturnOnSignOut } from '@/lib/returnTo'
 import { unsubscribePush } from '@/lib/push'
@@ -45,20 +47,52 @@ function isUnreachable(error: unknown): boolean {
   return !(error instanceof ApiError) || error.status >= 500 || error.status === 429
 }
 
+/** The pages that open without internet, from what this device kept (lib/offlineStore). */
+const READABLE_OFFLINE = /^\/(fisa-formule|capitole(\/\d+)?)\/?$/
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
-  const [unreachable, setUnreachable] = useState(false)
+  /** `lost`: no answer, the connection screen shows. `reading`: no internet, but the page can be read from this device. */
+  const [connection, setConnection] = useState<'ok' | 'lost' | 'reading'>('ok')
+  // No internet, but this device knows who was signed in: the connection screen then names what can be read.
+  const [offlineUser, setOfflineUser] = useState<User | null>(null)
+  const readOffline = useRef(false)
 
   const checkSession = useCallback(async () => {
     try {
-      setUser(await getCurrentUser())
-      setUnreachable(false)
+      const current = await getCurrentUser()
+      rememberUser(current)
+      setUser(current)
+      setConnection('ok')
+      if (readOffline.current) {
+        readOffline.current = false
+        void queryClient.invalidateQueries() // what the pages could not load, or showed from a copy
+      }
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 401)) {
         console.error('Auth check failed', error)
       }
-      setUnreachable(isUnreachable(error))
+      if (isUnreachable(error)) {
+        const known = isNoAnswer(error) ? lastUser() : null
+        setOfflineUser(known)
+        if (known && READABLE_OFFLINE.test(window.location.pathname)) {
+          readOffline.current = true
+          setUser((u) => u ?? known)
+        }
+        // Once reading, going on to another page keeps the app: that page says by itself what it could not load.
+        setConnection(readOffline.current ? 'reading' : 'lost')
+        return
+      }
+      setConnection('ok')
+      if (readOffline.current) {
+        readOffline.current = false
+        clearCached()
+        setUser(null)
+      } else {
+        // The server's word: nobody is signed in here, so nothing to read offline stays on the device.
+        void clearOffline()
+      }
     } finally {
       setLoading(false)
     }
@@ -69,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [checkSession])
 
   useEffect(() => {
-    if (!unreachable) return
+    if (connection === 'ok') return
     const retry = () => void checkSession()
     const timer = window.setInterval(retry, RETRY_MS)
     window.addEventListener('online', retry)
@@ -77,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.clearInterval(timer)
       window.removeEventListener('online', retry)
     }
-  }, [unreachable, checkSession])
+  }, [connection, checkSession])
 
   // A parent can take their agreement back while the student is here: every call is then refused, and the page to
   // show is /acord. Asked once a minute at most, since a page may be refused for other reasons too.
@@ -94,25 +128,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(REFUSED_EVENT, refused)
   }, [openStudent, checkSession])
 
+  function enter(loggedIn: User) {
+    rememberUser(loggedIn)
+    setUser(loggedIn)
+  }
+
   async function login(email: string, password: string) {
     clearCached() // a new sign-in may be someone else: nothing the last one loaded may show
     const loggedIn = await apiLogin(email, password)
-    if (loggedIn) setUser(loggedIn)
+    if (loggedIn) enter(loggedIn)
     return loggedIn
   }
 
   async function verifyTwoFactor(code: string) {
     const loggedIn = await apiVerifyTwoFactor(code)
     clearCached()
-    setUser(loggedIn)
+    enter(loggedIn)
     return loggedIn
   }
 
   async function refreshUser() {
-    setUser(await getCurrentUser())
+    enter(await getCurrentUser())
   }
 
   function forgetThisPerson() {
+    // Reading without internet ends here too: the check must not bring this person back.
+    readOffline.current = false
+    setConnection('ok')
     // Counted for this person's role, not for whoever signs in next.
     flushUsage()
     // Answers waiting for a connection belong to this person: the next one on this computer must not send them.
@@ -145,7 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider value={{ user, loading, login, verifyTwoFactor, refreshUser, logout, expireSession }}>
-      {unreachable ? <ServerUnreachable onRetry={checkSession} /> : children}
+      {connection === 'lost' ? <ServerUnreachable onRetry={checkSession} reader={offlineUser} /> : children}
     </AuthContext.Provider>
   )
 }

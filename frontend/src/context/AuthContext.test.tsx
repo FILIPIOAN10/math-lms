@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider, useAuth } from '@/context/AuthContext'
 import { ApiError, REFUSED_EVENT, type User } from '@/lib/api'
+import { lastUser, rememberUser } from '@/lib/offlineStore'
 
 const api = vi.hoisted(() => ({ getCurrentUser: vi.fn(), logout: vi.fn() }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
@@ -112,6 +113,66 @@ describe('AuthProvider', () => {
 
     expect(await screen.findByRole('button', { name: 'Reîncearcă' })).toBeEnabled()
     expect(screen.getByTestId('server-unreachable')).toBeInTheDocument()
+  })
+
+  describe('without internet, on a device that knows who was signed in', () => {
+    const noInternet = new TypeError('Failed to fetch')
+    beforeEach(() => {
+      rememberUser(student)
+      api.getCurrentUser.mockRejectedValue(noInternet)
+    })
+    afterEach(() => window.history.replaceState(null, '', '/'))
+
+    it.each(['/fisa-formule', '/capitole', '/capitole/12'])('opens %s for the last known user', async (path) => {
+      window.history.replaceState(null, '', path)
+      renderApp()
+      expect(await screen.findByText('conectat: Ana')).toBeInTheDocument()
+      expect(screen.queryByTestId('server-unreachable')).not.toBeInTheDocument()
+    })
+
+    it('keeps the connection screen on any other page, with the way to what can be read', async () => {
+      window.history.replaceState(null, '', '/capitole/12/exersare')
+      renderApp()
+      await screen.findByTestId('server-unreachable')
+      expect(screen.getByRole('link', { name: 'Fișa mea de formule' })).toHaveAttribute('href', '/fisa-formule')
+      expect(screen.getByRole('link', { name: 'Capitole EN' })).toHaveAttribute('href', '/capitole')
+    })
+
+    it.each([new ApiError(502, ''), new ApiError(500, '')])('shows the connection screen when the server is down, not the internet', async (down) => {
+      window.history.replaceState(null, '', '/fisa-formule')
+      api.getCurrentUser.mockRejectedValue(down)
+      renderApp()
+      await screen.findByTestId('server-unreachable')
+      expect(screen.queryByRole('link', { name: 'Fișa mea de formule' })).not.toBeInTheDocument()
+    })
+
+    it('signs out, and keeps nothing, when the server says the session is over', async () => {
+      window.history.replaceState(null, '', '/fisa-formule')
+      renderApp()
+      await screen.findByText('conectat: Ana')
+
+      api.getCurrentUser.mockRejectedValue(new ApiError(401, ''))
+      act(() => { window.dispatchEvent(new Event('online')) })
+
+      expect(await screen.findByText('neconectat')).toBeInTheDocument()
+      expect(lastUser()).toBeNull()
+    })
+
+    it('does not know a person who signed out', async () => {
+      window.history.replaceState(null, '', '/fisa-formule')
+      api.logout.mockResolvedValue(undefined)
+      api.getCurrentUser.mockResolvedValue(student)
+      const { unmount } = render(<AuthProvider><Expire /></AuthProvider>)
+      await screen.findByText('conectat: Ana')
+      await userEvent.click(screen.getByRole('button', { name: 'ieși' }))
+      await screen.findByText('neconectat')
+      unmount()
+
+      api.getCurrentUser.mockRejectedValue(noInternet)
+      renderApp()
+      await screen.findByTestId('server-unreachable')
+      expect(screen.queryByRole('link', { name: 'Fișa mea de formule' })).not.toBeInTheDocument()
+    })
   })
 
   it('a refused call asks whether the student’s account still opens, once a minute at most', async () => {

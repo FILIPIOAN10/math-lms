@@ -2,10 +2,13 @@ import { screen } from '@testing-library/react'
 import { renderWithQuery } from '@/test/query'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EnChapterPage } from '@/pages/EnChapterPage'
 import { ApiError, type EnChapterPage as EnChapterPageDto, type EnChapterSummary } from '@/lib/api'
+import { rememberUser, saveCopy } from '@/lib/offlineStore'
+import { queryKeys } from '@/lib/queryKeys'
 import { axeAfterEach } from '@/test/axe'
+import { fakeIndexedDb } from '@/test/fakeIndexedDb'
 
 axeAfterEach()
 
@@ -44,6 +47,7 @@ function renderPage(url = '/capitole/3') {
 }
 
 describe('EnChapterPage', () => {
+  afterEach(() => vi.unstubAllGlobals())
   beforeEach(() => {
     Object.values(api).forEach((fn) => fn.mockReset())
     api.getEnChapterLesson.mockRejectedValue(new ApiError(404, 'no lesson'))
@@ -63,6 +67,21 @@ describe('EnChapterPage', () => {
     expect(screen.getByTestId('chapter-practice')).toHaveAttribute('href', '/capitole/3/exersare')
     expect(await screen.findByRole('link', { name: /Capitolul următor: A4 · Ecuații/ })).toHaveAttribute('href', '/capitole/4')
     expect(screen.getByRole('link', { name: /Capitolul anterior: A2 · Fracții/ })).toHaveAttribute('href', '/capitole/2')
+  })
+
+  it('without internet shows the kept text, without the photos and the practice', async () => {
+    vi.stubGlobal('indexedDB', fakeIndexedDb().factory)
+    rememberUser({ email: 'ana@x.ro', fullName: 'Ana', role: 'STUDENT', status: 'ACTIVE' })
+    await saveCopy(JSON.stringify(queryKeys.chapters.enPage(3)), chapter())
+    api.getEnChapter.mockRejectedValue(new TypeError('Failed to fetch'))
+    renderPage()
+
+    expect(await screen.findByTestId('offline-strip')).toHaveTextContent('Ești offline, vezi varianta din')
+    expect(screen.getByText('Un procent este o sutime dintr-un întreg.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Arată rezolvarea' })) // reading still works
+    expect(screen.getByText('10')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Exersează capitolul' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /paginile cărții/ })).toBeDisabled()
   })
 
   it('keeps the pages of the book behind "Vezi mai mult"', async () => {

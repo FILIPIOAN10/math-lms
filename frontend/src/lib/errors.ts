@@ -49,6 +49,11 @@ export function errorMessage(e: unknown): string {
   return 'Operația a eșuat. Reîncearcă.'
 }
 
+/** The request got no answer at all (no internet, a cut connection), as opposed to a refusal or a server's error. */
+export function isNoAnswer(e: unknown): boolean {
+  return e instanceof TypeError || (e as { status?: number } | null)?.status === 0
+}
+
 /** What kind of failure a page shows (components/ErrorState): each has its own picture, words and way forward. */
 export type ErrorKind = 'offline' | 'forbidden' | 'notFound' | 'server'
 
@@ -56,7 +61,7 @@ export type ErrorKind = 'offline' | 'forbidden' | 'notFound' | 'server'
 export function errorKind(e: unknown): ErrorKind {
   const { body, status } = (e ?? {}) as { body?: string; status?: number }
   const gateway = status === 502 || status === 503 || status === 504
-  if (e instanceof TypeError || status === 0 || (gateway && (!body || body.trimStart().startsWith('<')))) return 'offline'
+  if (isNoAnswer(e) || (gateway && (!body || body.trimStart().startsWith('<')))) return 'offline'
   if (status === 403) return 'forbidden'
   if (status === 404) return 'notFound'
   return 'server'

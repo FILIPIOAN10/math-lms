@@ -6,10 +6,13 @@ import { Link } from 'react-router-dom'
 import { ListCard, ListRow } from '@/components/ListCard'
 import { buttonVariants } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
+import { OfflineStrip } from '@/components/OfflineStrip'
 import { PageHeader } from '@/components/PageHeader'
 import { HomeSection } from '@/components/home/HomeBits'
 import { useAuth } from '@/context/AuthContext'
 import { type EnChapterMastery } from '@/lib/api'
+import { useOfflineCopy } from '@/lib/offlineCopy'
+import { queryKeys } from '@/lib/queryKeys'
 import { useEnChapters, useMyEnMastery, useWeakSpots } from '@/lib/queries'
 import { EN_AREAS, enPageForStudents, hasEnContent, inArea, rootsOf } from '@/lib/enChapters'
 import { errorMessage } from '@/lib/errors'
@@ -30,6 +33,7 @@ export function EnChaptersPage() {
   // shown at once on the way back, then refreshed (lib/queries); the same list as the teacher's pages
   const chaptersQ = useEnChapters()
   const chapters = chaptersQ.data
+  const offlineSince = useOfflineCopy(queryKeys.chapters.en(), chaptersQ.refetch)
   const error = chaptersQ.error && !chapters ? errorMessage(chaptersQ.error) : null
   const stale = chaptersQ.error !== null && chapters !== undefined
   // The marks are a help, not the page: without them the list still works. Same cache entry as "Progresul meu".
@@ -54,6 +58,7 @@ export function EnChaptersPage() {
         breadcrumbs={isStudent ? [{ label: 'Exersez', to: '/exersez' }, { label: 'Capitole EN' }] : undefined}
         description="Materia și modele rezolvate pentru fiecare tip de exercițiu de la Evaluarea Națională."
       />
+      <OfflineStrip since={offlineSince}>Se deschid capitolele pe care le-ai mai citit pe acest dispozitiv.</OfflineStrip>
       {error && <ErrorState message={error} />}
       {stale && <StaleNote onRetry={() => void chaptersQ.refetch()} />}
       {!chapters && !error && <LoadingCards />}

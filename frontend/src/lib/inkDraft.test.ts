@@ -8,40 +8,7 @@ vi.mock('@/lib/ink', async (importOriginal) => ({
 
 import { drawStrokes, type InkDoc } from '@/lib/ink'
 import { deleteInkDraft, inkDraftKey, inkPageToFile, loadInkDraft, saveInkDraft } from '@/lib/inkDraft'
-
-/** Just enough IndexedDB for one object store: open, get, put, delete (callbacks fire on the next tick). */
-function fakeIndexedDb(failOpen = false) {
-  const data = new Map<string, unknown>()
-  const request = <T>(result: () => T) => {
-    const r: { result?: T; onsuccess?: () => void; onerror?: () => void; onupgradeneeded?: () => void } = {}
-    setTimeout(() => {
-      r.result = result()
-      r.onsuccess?.()
-    })
-    return r
-  }
-  const store = {
-    get: (key: string) => request(() => data.get(key)),
-    put: (value: unknown, key: string) => data.set(key, structuredClone(value)),
-    delete: (key: string) => data.delete(key),
-  }
-  const db = { transaction: () => ({ objectStore: () => store }), createObjectStore: vi.fn() }
-  return {
-    data,
-    factory: {
-      open: () => {
-        const r: { result?: unknown; onsuccess?: () => void; onerror?: () => void; onupgradeneeded?: () => void } = {}
-        setTimeout(() => {
-          if (failOpen) return r.onerror?.()
-          r.result = db
-          r.onupgradeneeded?.()
-          r.onsuccess?.()
-        })
-        return r
-      },
-    },
-  }
-}
+import { fakeIndexedDb } from '@/test/fakeIndexedDb'
 
 const doc: InkDoc = {
   current: 1,

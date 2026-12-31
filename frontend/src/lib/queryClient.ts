@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientContext, type QueryKey } from '@tanstack/react-query'
 import { useContext } from 'react'
+import { clearOffline } from '@/lib/offlineStore'
 
 /**
  * The one cache of server data for this tab (TanStack Query). What a page loaded shows at once on the way back, then
@@ -46,6 +47,7 @@ let generation = 0
 export function clearCached() {
   void queryClient.cancelQueries()
   queryClient.clear()
+  void clearOffline()
   generation++
 }
 

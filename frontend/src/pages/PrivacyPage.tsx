@@ -97,6 +97,11 @@ export function PrivacyPage() {
               Numărăm și de câte ori se deschide fiecare pagină și câte teste se încep și se predau, pe zile și pe rol (elev,
               părinte, profesor). Sunt doar numărători: nu notăm cine.
             </p>
+            <p>
+              Fișa de formule și capitolele pe care le deschizi rămân și pe dispozitivul tău, împreună cu numele și emailul
+              contului, ca să le poți citi fără internet. Se șterg de acolo când ieși din cont. Notele, răspunsurile și pozele nu
+              se păstrează pe dispozitiv.
+            </p>
             <p>Nu cerem data nașterii, CNP-ul, adresa de acasă sau numărul de telefon.</p>
           </Section>
 

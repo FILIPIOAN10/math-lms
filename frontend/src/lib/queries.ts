@@ -150,6 +150,7 @@ import {
 } from '@/lib/api'
 import { elapsedClock } from '@/lib/countdown'
 import { useAppQueryClient } from '@/lib/queryClient'
+import { keptOffline } from '@/lib/offlineCopy'
 import { queryKeys } from '@/lib/queryKeys'
 import { NAV_COUNTS_CHANGED } from '@/lib/roles'
 
@@ -202,12 +203,11 @@ export const useClassGradebook = (classId: number) =>
   useQuery({ queryKey: queryKeys.classes.gradebook(classId), queryFn: () => getClassGradebook(classId) }, useAppQueryClient())
 export const useChapterOptions = () =>
   useQuery({ queryKey: queryKeys.chapters.options(), queryFn: () => listChapterOptions() }, useAppQueryClient())
-/** The EN chapters; `load` lets a test hand in its own answer. */
+/** The EN chapters (like the chapter, its lesson and the formula sheet, readable offline: lib/offlineCopy); `load` lets a test hand in its own answer. */
 export const useEnChapters = (enabled = true, load = listEnChapters) =>
-  useQuery({ queryKey: queryKeys.chapters.en(), queryFn: () => load(), enabled }, useAppQueryClient())
+  useQuery({ ...keptOffline(queryKeys.chapters.en(), () => load()), enabled }, useAppQueryClient())
 export const useWrittenLesson = (chapterId: number) =>
-  useQuery({ queryKey: queryKeys.chapters.writtenLesson(chapterId), queryFn: () => getWrittenLesson(chapterId) },
-    useAppQueryClient())
+  useQuery(keptOffline(queryKeys.chapters.writtenLesson(chapterId), () => getWrittenLesson(chapterId)), useAppQueryClient())
 export const useClassLeaderboard = (classId: number) =>
   useQuery({ queryKey: queryKeys.classes.leaderboard(classId), queryFn: () => getClassLeaderboard(classId) }, useAppQueryClient())
 export const useClassTutorQuestions = (classId: number) =>
@@ -232,7 +232,7 @@ export const useMyClasses = (enabled = true) =>
   useQuery({ queryKey: queryKeys.classes.mine(), queryFn: () => listMyClasses(), enabled }, useAppQueryClient())
 /** One EN chapter page with its sections, photos and examples. */
 export const useEnChapterPage = (id: number) =>
-  useQuery({ queryKey: queryKeys.chapters.enPage(id), queryFn: () => getEnChapter(id) }, useAppQueryClient())
+  useQuery(keptOffline(queryKeys.chapters.enPage(id), () => getEnChapter(id)), useAppQueryClient())
 /** The written-out lesson of a chapter: only for „Lecția completă”, so a refusal is not asked again. */
 export const useEnLesson = (id: number) =>
   useQuery({ queryKey: queryKeys.chapters.enLesson(id), queryFn: () => getEnChapterLesson(id), retry: false }, useAppQueryClient())
@@ -323,7 +323,7 @@ export const usePaperPrint = (printId: number) =>
 
 // --- Formula sheet and simulations ---
 export const useFormulaSheet = () =>
-  useQuery({ queryKey: queryKeys.formulas.sheet(), queryFn: () => getFormulaSheet() }, useAppQueryClient())
+  useQuery(keptOffline(queryKeys.formulas.sheet(), () => getFormulaSheet()), useAppQueryClient())
 export const useSimulationHistory = () =>
   useQuery({ queryKey: queryKeys.student.simulations(), queryFn: () => getSimulationHistory() }, useAppQueryClient())
 export const useSelfGradeSheet = (attemptId: number) =>

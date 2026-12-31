@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useMemo, type ReactNode } from 
 import { MathContent } from '@/components/MathContent'
 import { addFormula, removeFormula, type FormulaEntry, type FormulaSheet } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { useKeptSince } from '@/lib/offlineCopy'
 import { useFormulaSheet } from '@/lib/queries'
 import { useAppQueryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
@@ -11,6 +12,8 @@ import { cn } from '@/lib/utils'
 
 interface FormulaStar {
   saved: (slug: string) => boolean
+  /** Read without internet: the ☆ shows what is saved, but nothing can be changed. */
+  offline: boolean
   toggle: (slug: string, name: string) => Promise<void>
 }
 
@@ -25,6 +28,7 @@ export function FormulaStarProvider({ chapterId, children }: { chapterId: number
   // the same sheet as „Fișa mea de formule”: a ☆ saved here is there at once, and the other way round
   const client = useAppQueryClient()
   const entries = useFormulaSheet().data?.entries ?? null
+  const offline = useKeptSince(queryKeys.formulas.sheet()) !== null
   const setEntries = useCallback((change: (list: FormulaEntry[]) => FormulaEntry[]) =>
     client.setQueryData<FormulaSheet>(queryKeys.formulas.sheet(), (sheet) => (sheet ? { ...sheet, entries: change(sheet.entries) } : sheet)),
   [client])
@@ -36,6 +40,7 @@ export function FormulaStarProvider({ chapterId, children }: { chapterId: number
 
   const value = useMemo<FormulaStar>(() => ({
     saved: (slug) => entryOf(slug) !== undefined,
+    offline,
     toggle: async (slug, name) => {
       const existing = entryOf(slug)
       try {
@@ -60,7 +65,7 @@ export function FormulaStarProvider({ chapterId, children }: { chapterId: number
         toast({ message: errorMessage(e), tone: 'danger' })
       }
     },
-  }), [entryOf, chapterId, setEntries])
+  }), [entryOf, chapterId, setEntries, offline])
 
   return <FormulaStarContext.Provider value={entries === null ? null : value}>{children}</FormulaStarContext.Provider>
 }
@@ -80,7 +85,8 @@ export function FormulaCard({ slug, name, latex }: { slug: string; name: string;
           type="button"
           onClick={() => void star.toggle(slug, name)}
           aria-pressed={saved}
-          className={cn('inline-flex min-h-11 items-center gap-1 rounded-md border px-3 text-sm',
+          disabled={star.offline}
+          className={cn('inline-flex min-h-11 items-center gap-1 rounded-md border px-3 text-sm disabled:opacity-50',
             saved ? 'border-primary bg-primary/10' : 'hover:bg-muted')}
         >
           <Star className={cn('size-4', saved && 'fill-current')} aria-hidden="true" />

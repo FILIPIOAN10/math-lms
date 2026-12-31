@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { ErrorState } from '@/components/ErrorState'
 import { LoadingCards } from '@/components/LoadingCards'
 import { MathContent } from '@/components/MathContent'
+import { OfflineStrip } from '@/components/OfflineStrip'
 import { PageHeader } from '@/components/PageHeader'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -16,6 +17,7 @@ import {
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { groupByChapter, moveEntry } from '@/lib/formulaSheet'
+import { useOfflineCopy } from '@/lib/offlineCopy'
 import { useFormulaSheet, useRefresh } from '@/lib/queries'
 import { useAppQueryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
@@ -33,6 +35,9 @@ export function FormulaSheetPage() {
   const sheetQuery = useFormulaSheet()
   const sheet = sheetQuery.data
   const error = sheetQuery.error && !sheet ? errorMessage(sheetQuery.error) : null
+  // Read from this device's copy: nothing that saves works until the internet is back.
+  const offlineSince = useOfflineCopy(queryKeys.formulas.sheet(), sheetQuery.refetch)
+  const offline = offlineSince !== null
   const [adding, setAdding] = useState(false)
   // one change to the sheet at a time: a double click must not move, remove or copy twice
   const [busy, setBusy] = useState(false)
@@ -106,17 +111,27 @@ export function FormulaSheetPage() {
       <PageHeader title="Fișa mea de formule"
         breadcrumbs={[{ label: 'Exersez', to: '/exersez' }, { label: 'Fișa de formule' }]}
         description="Formulele salvate din lecții (☆) și cele scrise de tine, pe capitole." />
+      <OfflineStrip since={offlineSince}>Schimbările se pot face când revine internetul.</OfflineStrip>
       <div className="flex flex-wrap gap-2">
-        <Link to="/fisa-formule/repeta" className={buttonVariants()} data-testid="formula-drill-link">
-          Repetă{sheet.dueToday > 0 ? ` (${sheet.dueToday})` : ''}
-        </Link>
-        <Link to="/fisa-formule/tipar" className={buttonVariants({ variant: 'outline' })}>Tipărește</Link>
-        <Button variant="outline" onClick={() => setAdding((a) => !a)}>Scrie o formulă</Button>
+        {offline ? (
+          <>
+            <Button disabled>Repetă</Button>
+            <Button variant="outline" disabled>Tipărește</Button>
+          </>
+        ) : (
+          <>
+            <Link to="/fisa-formule/repeta" className={buttonVariants()} data-testid="formula-drill-link">
+              Repetă{sheet.dueToday > 0 ? ` (${sheet.dueToday})` : ''}
+            </Link>
+            <Link to="/fisa-formule/tipar" className={buttonVariants({ variant: 'outline' })}>Tipărește</Link>
+          </>
+        )}
+        <Button variant="outline" disabled={offline} onClick={() => setAdding((a) => !a)}>Scrie o formulă</Button>
         {sheet.classSheet > 0 && (
-          <Button variant="outline" onClick={copyClass} disabled={busy}>Copiază fișa clasei ({sheet.classSheet})</Button>
+          <Button variant="outline" onClick={copyClass} disabled={busy || offline}>Copiază fișa clasei ({sheet.classSheet})</Button>
         )}
       </div>
-      {adding && <OwnFormulaForm onSaved={() => { setAdding(false); load() }} />}
+      {adding && !offline && <OwnFormulaForm onSaved={() => { setAdding(false); load() }} />}
 
       {sheet.entries.length === 0 ? (
         <Card>
@@ -136,11 +151,11 @@ export function FormulaSheetPage() {
                     <p className="text-sm font-medium">{entry.name}{entry.own && <span className="text-muted-foreground"> · a mea</span>}</p>
                     <MathContent>{entry.latex}</MathContent>
                   </div>
-                  <Button size="icon" variant="ghost" aria-label={`Mută mai sus: ${entry.name}`} disabled={busy} onClick={() => move(entry.id, -1)}><ArrowUp /></Button>
-                  <Button size="icon" variant="ghost" aria-label={`Mută mai jos: ${entry.name}`} disabled={busy} onClick={() => move(entry.id, 1)}><ArrowDown /></Button>
-                  <Button size="icon" variant="ghost" aria-label={`Scoate din fișă: ${entry.name}`} disabled={busy} onClick={() => remove(entry)}><Trash2 /></Button>
+                  <Button size="icon" variant="ghost" aria-label={`Mută mai sus: ${entry.name}`} disabled={busy || offline} onClick={() => move(entry.id, -1)}><ArrowUp /></Button>
+                  <Button size="icon" variant="ghost" aria-label={`Mută mai jos: ${entry.name}`} disabled={busy || offline} onClick={() => move(entry.id, 1)}><ArrowDown /></Button>
+                  <Button size="icon" variant="ghost" aria-label={`Scoate din fișă: ${entry.name}`} disabled={busy || offline} onClick={() => remove(entry)}><Trash2 /></Button>
                 </div>
-                <NoteField entry={entry} />
+                <NoteField entry={entry} disabled={offline} />
               </CardContent>
             </Card>
           ))}
@@ -150,7 +165,7 @@ export function FormulaSheetPage() {
   )
 }
 
-function NoteField({ entry }: { entry: FormulaEntry }) {
+function NoteField({ entry, disabled }: { entry: FormulaEntry; disabled: boolean }) {
   const client = useAppQueryClient()
   const [note, setNote] = useState(entry.note ?? '')
   async function save() {
@@ -168,7 +183,7 @@ function NoteField({ entry }: { entry: FormulaEntry }) {
     }
   }
   return (
-    <Input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} onBlur={save}
+    <Input value={note} disabled={disabled} maxLength={300} onChange={(e) => setNote(e.target.value)} onBlur={save}
       placeholder="Nota ta (de ex. „folosesc la arii”)" aria-label={`Nota la ${entry.name}`} />
   )
 }

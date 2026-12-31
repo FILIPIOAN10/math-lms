@@ -1,20 +1,22 @@
 /*
- * Math LMS service worker (E11 PWA). Deliberately small, and deliberately NOT an offline copy of the app:
+ * Math LMS service worker (E11 PWA). Deliberately small. It keeps the app's own files, never anyone's data:
  *   - /api, sign-in and /actuator are never touched: answers, grades and a minor's photos stay out of any cache,
  *     and every request still reaches the server with its cookies (the browser handles them as if there were no worker)
- *   - pages (navigations) always come from the network, so a deploy is visible on the next click; only when the network
- *     is down does the "Ești offline" page answer
+ *   - pages (navigations) always come from the network, so a deploy is visible on the next click; the last one is kept
+ *     (every address serves the same empty page) and answers when the network is down, so the app still opens and shows
+ *     the formulas and lessons it kept itself (src/lib/offlineStore.ts). Before any page was kept: "Ești offline"
  *   - /assets/* (Vite's content-hashed JS/CSS: a new build means new names) come from the cache once seen
  * The file name never changes and nginx serves it with Cache-Control: no-cache, so the browser checks it on every visit.
  * Changing anything below? Bump VERSION so the old caches are dropped.
  */
-const VERSION = 'v2'
+const VERSION = 'v3'
 const SHELL_CACHE = `math-lms-shell-${VERSION}`
 const ASSET_CACHE = `math-lms-assets-${VERSION}`
 const OFFLINE_URL = '/offline.html'
+const APP_URL = '/index.html' // the key the app's page is kept under, whatever the address it was asked at
 const PRECACHE = [OFFLINE_URL, '/icon-192.png', '/favicon-32.png']
 const NETWORK_ONLY = ['/api/', '/oauth2/', '/login/oauth2/', '/actuator/']
-const MAX_ASSETS = 80
+const MAX_ASSETS = 160 // the build has about 260 files: too few kept would push out the app's first one, and nothing opens offline
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll(PRECACHE)))
@@ -100,7 +102,7 @@ self.addEventListener('fetch', (event) => {
   if (NETWORK_ONLY.some((prefix) => url.pathname.startsWith(prefix))) return
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL)))
+    event.respondWith(page(event))
     return
   }
   if (url.pathname.startsWith('/assets/')) {
@@ -108,6 +110,20 @@ self.addEventListener('fetch', (event) => {
   }
   // anything else (icons, the manifest): the browser's normal handling
 })
+
+async function page(event) {
+  try {
+    const response = await fetch(event.request)
+    const html = response.headers.get('Content-Type')?.startsWith('text/html')
+    if (response.ok && html && !response.redirected && new URL(event.request.url).pathname !== OFFLINE_URL) {
+      const copy = response.clone()
+      event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.put(APP_URL, copy)).catch(() => undefined))
+    }
+    return response
+  } catch {
+    return (await caches.match(APP_URL)) || caches.match(OFFLINE_URL)
+  }
+}
 
 async function cacheFirst(request) {
   const cache = await caches.open(ASSET_CACHE)

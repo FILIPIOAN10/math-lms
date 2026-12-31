@@ -239,7 +239,7 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   - Rapoartele pentru ședință: `PrintAndCalendarLinkE2eTest`: câte o pagină A4 de elev, și cu 8 teste. Codul QR de pe foaie îl
     citește `ClassroomE2eTest`.
   - Aplicația instalată: `InstalledAppE2eTest` (2 teste, doar pe aplicația construită, nu cu `npm run dev`): Chrome o poate instala, fără
-    internet apare „Ești offline”, pe telefon nu rămân date, iar un mesaj push devine notificare.
+    internet se deschide fișa de formule păstrată, notele nu rămân pe telefon, iar un mesaj push devine notificare.
   - Rămân de mână: contul Google adevărat, camera și degetul pe un telefon real, imprimanta, calendarul abonat în Google sau Apple,
     notificările prin serviciul Google/Apple (cer serverul public) și AI-ul real (costă).
 - Emailul cu nota: `ResultEmailE2eTest` (1 test, Mailpit și un backend cu `NOTIFY_RESULT_READY=true`). Abia după „Finalizează
