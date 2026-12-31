@@ -69,12 +69,12 @@ describe('LessonChecksEditor', () => {
   it('moves a question up and deletes one after a yes', async () => {
     renderWithQuery(<MemoryRouter><LessonChecksEditor chapterId={3} /></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'Mai multe acțiuni pentru întrebarea de verificare 2' }))
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Mută mai sus' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Mută mai sus' }))
     expect(api.saveLessonChecks).toHaveBeenLastCalledWith(3, [input(prime), input(sum)])
 
     await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Mai multe acțiuni pentru întrebarea de verificare 1' })).toBeEnabled())
     await userEvent.click(screen.getByRole('button', { name: 'Mai multe acțiuni pentru întrebarea de verificare 1' }))
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Șterge întrebarea' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Șterge întrebarea' }))
     expect(api.saveLessonChecks).toHaveBeenCalledTimes(1)
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Șterge întrebarea' }))
     expect(api.saveLessonChecks).toHaveBeenLastCalledWith(3, [input(prime)])

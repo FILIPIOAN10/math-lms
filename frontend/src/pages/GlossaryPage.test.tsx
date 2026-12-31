@@ -69,7 +69,7 @@ describe('GlossaryPage', () => {
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
     await userEvent.click(screen.getByRole('button', { name: 'Mai multe acțiuni pentru „Ipotenuză”' }))
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Șterge' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Șterge' }))
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Șterge termenul' }))
     expect(api.deleteGlossaryTerm).toHaveBeenCalledWith(2)
   })
