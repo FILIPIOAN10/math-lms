@@ -10,6 +10,7 @@ import { PhotoPages } from '@/components/PhotoPages'
 import { QuestionImage } from '@/components/QuestionImage'
 import { PartsView } from '@/components/PartsView'
 import { SectionHeadingView } from '@/components/SectionHeadingView'
+import { inkOf } from '@/lib/photoInk'
 import { numberItems } from '@/lib/sections'
 import { ownPhotoUrl, startConversation, type AttemptResultViewDto, type ItemResultDto } from '@/lib/api'
 import { roCount } from '@/lib/format'
@@ -236,6 +237,7 @@ function ItemResult({
       ? 'în corectare'
       : `${item.awardedPoints ?? 0} / ${item.points} p`
 
+  const ink = inkOf(item)
   const verdict = itemVerdict(item)
   return (
     <Card data-verdict={verdict} className={cn('border-l-4', VERDICT_EDGE[verdict])}>
@@ -300,10 +302,14 @@ function ItemResult({
                 : 'Elevul nu a trimis nicio poză pentru această întrebare.'}
           </p>
           {/* Only the student's own API serves the photos; the parent view has no endpoint for them. */}
+          {own && ink.some((lines) => lines.length > 0) && (
+            <p>Profesorul a scris pe poză. Apas-o ca să vezi mare.</p>
+          )}
           {own && (
             <PhotoPages
               urls={item.photoIds.map((photoId) => ownPhotoUrl(attemptId, item.itemId, photoId))}
               alt={(page) => `Poza ta pentru întrebarea ${label}, pagina ${page}`}
+              ink={ink}
             />
           )}
           </div>

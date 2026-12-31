@@ -168,7 +168,7 @@ describe('GradeByItem', () => {
     await user.click(await screen.findByRole('radio', { name: '4' }))
     await user.click(screen.getByRole('button', { name: 'Înapoi la lucrări' }))
 
-    expect(await screen.findByText('Punctajul de pe lucrarea deschisă nu s-a salvat. Verifică-l, apoi ieși.')).toBeInTheDocument()
+    expect(await screen.findByText('Punctajul sau ce ai scris pe poză nu s-a salvat. Verifică, apoi ieși.')).toBeInTheDocument()
     expect(onExit).not.toHaveBeenCalled()
   })
 

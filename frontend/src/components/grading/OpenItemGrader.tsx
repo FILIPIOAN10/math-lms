@@ -5,12 +5,15 @@ import {
   attemptPhotoUrl,
   gradeOpenItem,
   gradeOpenItemParts,
+  savePhotoInk,
   type AdminAttemptDetail,
   type AiProposal,
   type AdminItemReview,
 } from '@/lib/api'
 import { type SaveStatus } from '@/lib/useAutosave'
 import { gradedItem, hasParts, partsPayload } from '@/lib/grading'
+import type { Stroke } from '@/lib/ink'
+import { inkOf } from '@/lib/photoInk'
 import { type SnippetBank } from '@/lib/useCommentSnippets'
 import { cn } from '@/lib/utils'
 
@@ -30,6 +33,9 @@ export function OpenItemGrader({
   aiOn,
   aiProposal,
   onRequestAiProposal,
+  onWritten,
+  registerInkFlush,
+  onInkStatus,
 }: {
   attempt: AdminAttemptDetail
   item: AdminItemReview
@@ -43,6 +49,10 @@ export function OpenItemGrader({
   onGraded: (item: AdminItemReview) => void
   registerFlush: (flush: (() => Promise<boolean>) | null) => void
   onStatus: (status: SaveStatus) => void
+  /** „Scrie pe poză”: what is now on a photo, and how its saving stands. */
+  onWritten: (photoId: number, strokes: Stroke[]) => void
+  registerInkFlush: (photoId: number, flush: (() => Promise<boolean>) | null) => void
+  onInkStatus: (photoId: number, status: SaveStatus) => void
 }) {
   const hasPhotos = item.photoIds.length > 0
   return (
@@ -53,6 +63,15 @@ export function OpenItemGrader({
             stacked
             urls={item.photoIds.map((photoId) => attemptPhotoUrl(attempt.attemptId, item.itemId, photoId))}
             alt={(page) => `Rezolvarea trimisă de elev, pagina ${page} din ${item.photoIds.length}`}
+            ink={inkOf(item)}
+            writing={attempt.status !== 'SUBMITTED' ? undefined : {
+              save: async (index, strokes) => {
+                await savePhotoInk(attempt.attemptId, item.itemId, item.photoIds[index], strokes)
+                onWritten(item.photoIds[index], strokes)
+              },
+              registerFlush: (index, flush) => registerInkFlush(item.photoIds[index], flush),
+              onStatus: (index, status) => onInkStatus(item.photoIds[index], status),
+            }}
           />
         ) : (
           <p className="text-sm text-muted-foreground">Elevul nu a trimis nicio poză.</p>

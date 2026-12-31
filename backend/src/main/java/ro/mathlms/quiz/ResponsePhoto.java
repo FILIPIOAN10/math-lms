@@ -12,6 +12,8 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -38,9 +40,19 @@ public class ResponsePhoto {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** The teacher's lines on this page, as {@link PhotoInk} stores them; null = none. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "teacher_ink")
+    private String teacherInk;
+
     ResponsePhoto(ItemResponse response, String imageKey, Instant createdAt) {
         this.response = Objects.requireNonNull(response, "response");
         this.imageKey = Objects.requireNonNull(imageKey, "imageKey");
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
+    }
+
+    /** Replaces the teacher's lines with these ({@link PhotoInk#toJson}; null wipes them). */
+    void annotate(String json) {
+        this.teacherInk = json;
     }
 }

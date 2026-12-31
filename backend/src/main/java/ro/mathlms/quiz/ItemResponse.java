@@ -24,6 +24,7 @@ import lombok.NoArgsConstructor;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -278,6 +279,22 @@ public class ItemResponse {
     /** The photos' ids in the order taken - what the pages use to show and delete them. */
     public List<Long> photoIds() {
         return photos.stream().map(ResponsePhoto::getId).toList();
+    }
+
+    /** What the teacher wrote on the photos, by photo id; a photo without any is left out. */
+    Map<Long, List<PhotoInk.Line>> photoInk() {
+        Map<Long, List<PhotoInk.Line>> ink = new LinkedHashMap<>();
+        for (ResponsePhoto photo : photos) {
+            if (photo.getTeacherInk() != null) {
+                ink.put(photo.getId(), PhotoInk.fromJson(photo.getTeacherInk()));
+            }
+        }
+        return ink;
+    }
+
+    /** The same for the student and their parent: like the points, only once the paper has its final grade. */
+    Map<Long, List<PhotoInk.Line>> photoInkForStudent() {
+        return teacherStillGrading() ? Map.of() : photoInk();
     }
 
     /** Records that hint number {@code number} (1-based) was revealed; asking for an earlier one never lowers the count. */

@@ -1,6 +1,7 @@
 import { apiFetch, del, postJson, putJson } from './client'
 import type { AiImportStatus, GradedPart, ItemInput, QuizItemDto, QuizItemType, QuizSummary } from './quizzes'
 import type { QuizAttemptStatus } from './attempts'
+import type { Stroke } from '@/lib/ink'
 import type { TutorLessonLink } from './tutor'
 import type { QuizInput } from './analytics'
 
@@ -348,6 +349,8 @@ export interface AdminItemReview {
   photoUploaded: boolean
   /** S2: the pages of the open answer, oldest first. */
   photoIds: number[]
+  /** What the teacher wrote on them, by photo id (see lib/photoInk); absent = nothing. */
+  photoInk?: Record<string, Stroke[]>
   teacherComment: string | null
   /** The heading it sits under (EN style: "SUBIECTUL I" + optional instruction lines); null/absent = none. */
   section?: string | null
@@ -415,6 +418,11 @@ export async function getAttemptForGrading(attemptId: number): Promise<AdminAtte
 /** Points for one open answer, with an optional comment for the student (blank = none). */
 export async function gradeOpenItem(attemptId: number, itemId: number, points: number, comment: string | null = null): Promise<void> {
   await putJson(`/admin/quiz/attempts/${attemptId}/responses/${itemId}/grade`, { points, comment })
+}
+
+/** What the teacher wrote on one photo of the answer: all its lines each time (none = wiped). */
+export async function savePhotoInk(attemptId: number, itemId: number, photoId: number, lines: Stroke[]): Promise<void> {
+  await putJson(`/admin/quiz/attempts/${attemptId}/responses/${itemId}/photos/${photoId}/ink`, { lines })
 }
 
 /** A problem with requirements a), b)...: points per requirement (null = not yet), one comment for the whole answer. */

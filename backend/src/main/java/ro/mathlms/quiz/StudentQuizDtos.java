@@ -6,6 +6,7 @@ import ro.mathlms.user.ExtraTime;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Student-facing quiz DTOs. Unlike {@link QuizDtos} (the admin view), these deliberately
@@ -286,6 +287,7 @@ public final class StudentQuizDtos {
             String section, // the heading it sits under; null = none
             String image, // the picture under the statement: a version token for its URL, or null
             List<Long> photoIds, // S2: the pages of an OPEN answer, oldest first (only the student's own API serves them)
+            Map<Long, List<PhotoInk.Line>> photoInk, // what the teacher wrote on them, by photo id; empty until the final grade
             List<PartDtos.GradedPartDto> parts, // requirements a), b)... with their barem and points; empty = none
             String selectedOptionLetter, // "a", "b"... as on the paper test; null = no answer / not a grilă
             String correctOptionLetter,

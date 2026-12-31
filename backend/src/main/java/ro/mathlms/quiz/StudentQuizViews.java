@@ -184,6 +184,7 @@ final class StudentQuizViews {
                     item.getSection(),
                     item.getImageKey(),
                     response == null ? List.of() : response.photoIds(),
+                    response == null ? Map.of() : response.photoInkForStudent(),
                     keyHidden ? parts.stream().map(PartDtos.GradedPartDto::withoutBarem).toList() : parts,
                     selectedLetter, correctLetter, links.linkOf(item),
                     keyHidden || response == null ? null : response.mistakeExplained(),

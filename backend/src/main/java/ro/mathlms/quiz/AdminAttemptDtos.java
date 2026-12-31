@@ -3,6 +3,7 @@ package ro.mathlms.quiz;
 import ro.mathlms.content.SchoolClass;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Teacher-side views of student attempts (the grading screen). Unlike {@link StudentQuizDtos}
@@ -59,6 +60,7 @@ public final class AdminAttemptDtos {
             String section, // the heading it sits under; null = none
             String image, // the picture under the statement: a version token for its URL, or null
             List<Long> photoIds, // S2: the pages of the answer, oldest first
+            Map<Long, List<PhotoInk.Line>> photoInk, // what the teacher wrote on them, by photo id
             List<PartDtos.GradedPartDto> parts, // requirements a), b)... graded one by one; empty = none
             String selectedOptionLetter, // "a", "b"... as on the paper test; null = no answer / not a grilă
             String correctOptionLetter,

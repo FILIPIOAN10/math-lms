@@ -158,6 +158,35 @@ public class AttemptGradingService {
                         + (commentChange == null ? "" : ", " + commentChange)));
     }
 
+    /**
+     * What the teacher wrote on one photo of an answer, as the whole set of lines (none = wiped). The journal gets a row
+     * when something first appears on a page and when it is wiped; the lines in between are one act of writing.
+     */
+    @Transactional
+    public void annotatePhoto(Long attemptId, Long itemId, Long photoId, List<PhotoInk.Line> lines) {
+        QuizAttempt attempt = lockPaper(attemptId);
+        requireWaitingForGrade(attempt);
+        ItemResponse response = responseRepository.findByAttemptIdAndItemId(attemptId, itemId)
+                .orElseThrow(() -> new QuizNotFoundException("ResponsePhoto", photoId));
+        int page = response.photoIds().indexOf(photoId);
+        if (page < 0) {
+            throw new QuizNotFoundException("ResponsePhoto", photoId);
+        }
+        ResponsePhoto photo = response.getPhotos().get(page);
+        String json = PhotoInk.toJson(lines);
+        boolean had = photo.getTeacherInk() != null;
+        photo.annotate(json);
+        if (had == (json != null)) {
+            return;
+        }
+        QuizItem item = response.getItem();
+        String number = QuestionNumbers.of(item, itemRepository.findByQuizIdOrderByPosition(item.getQuiz().getId()));
+        auditLog.record(AuditEvent.of(AuditAction.ANSWER_GRADED, attemptId,
+                        AuditText.question(attempt.getQuiz().getTitle(), number))
+                .about(attempt.getStudent())
+                .details((had ? "șters ce era scris pe poză, pagina " : "scris pe poză, pagina ") + (page + 1)));
+    }
+
     /** "comentariu adăugat / modificat / șters", or null when the comment stayed the same. */
     private static String commentChange(String before, String after) {
         if (Objects.equals(before, after)) {
@@ -335,6 +364,7 @@ public class AttemptGradingService {
                     item.getSection(),
                     item.getImageKey(),
                     response == null ? List.of() : response.photoIds(),
+                    response == null ? Map.of() : response.photoInk(),
                     PartDtos.GradedPartDto.of(partsByItem.getOrDefault(item.getId(), List.of()), response),
                     selectedLetter, correctLetter,
                     wrongChoice == null ? null : wrongChoice.getId(),

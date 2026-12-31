@@ -34,6 +34,8 @@ import {
   type QuizAttemptStatus,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import type { Stroke } from '@/lib/ink'
+import { withInk } from '@/lib/photoInk'
 import { PageRetryContext } from '@/lib/pageRetry'
 import { NAV_COUNTS_CHANGED } from '@/lib/roles'
 import { PageHeader } from '@/components/PageHeader'
@@ -124,7 +126,13 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
 
   /** A grade the server accepted: shown on the page without fetching the paper again. */
   const graded = useCallback((updated: AdminItemReview) => {
-    setDetail((d) => d && { ...d, items: d.items.map((i) => (i.itemId === updated.itemId ? updated : i)) })
+    // The lines on the photos are saved on their own (below): these points may have left before the newest ones.
+    setDetail((d) => d && {
+      ...d, items: d.items.map((i) => (i.itemId === updated.itemId ? { ...updated, photoInk: i.photoInk } : i)),
+    })
+  }, [])
+  const written = useCallback((itemId: number, photoId: number, strokes: Stroke[]) => {
+    setDetail((d) => d && { ...d, items: d.items.map((i) => (i.itemId === itemId ? withInk(i, photoId, strokes) : i)) })
   }, [])
   const [error, setError] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -514,6 +522,9 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
                       onGraded={graded}
                       registerFlush={(f) => registerFlush(`item-${item.itemId}`, f)}
                       onStatus={(st) => reportStatus(`item-${item.itemId}`, st)}
+                      onWritten={(photoId, strokes) => written(item.itemId, photoId, strokes)}
+                      registerInkFlush={(photoId, f) => registerFlush(`ink-${photoId}`, f)}
+                      onInkStatus={(photoId, st) => reportStatus(`ink-${photoId}`, st)}
                     />
                   )}
                 </CardContent>

@@ -10,6 +10,7 @@ import ro.mathlms.storage.StorageProperties;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /** What {@code quiz} holds about a person, for the GDPR endpoints. */
 @Configuration(proxyBeanMethods = false)
@@ -72,11 +73,22 @@ public class QuizPersonalData {
                 response.getItem().getStatement(),
                 response.getSelectedOption() == null ? response.getNumericAnswer() : response.getSelectedOption().getText(),
                 response.getPhotos().stream().map(ResponsePhoto::getImageKey).toList(),
+                inkByFile(response),
                 response.getAwardedPoints(),
                 response.getCorrect(),
                 response.getTeacherComment(),
                 typedResults(response, parts),
                 response.getConfidence() == null ? null : response.getConfidence().name());
+    }
+
+    /** What the teacher wrote on the photos, by the photo's file, once the student may see it. */
+    private static Map<String, List<PhotoInk.Line>> inkByFile(ItemResponse response) {
+        Map<Long, List<PhotoInk.Line>> ink = response.photoInkForStudent();
+        if (ink.isEmpty()) {
+            return Map.of();
+        }
+        return response.getPhotos().stream().filter(photo -> ink.containsKey(photo.getId()))
+                .collect(Collectors.toMap(ResponsePhoto::getImageKey, photo -> ink.get(photo.getId())));
     }
 
     /** The final results the student typed for a problem's requirements, labelled as on the paper: "a) 25". */
@@ -101,6 +113,7 @@ public class QuizPersonalData {
             String itemStatement,
             String selectedOptionText,
             List<String> photoFiles, // S2: every page, in the order taken; each is in the ZIP under photos/
+            Map<String, List<PhotoInk.Line>> teacherInk, // the teacher's lines on them, by file (fractions of the photo)
             Integer awardedPoints,
             Boolean correct,
             String teacherComment,

@@ -1,3 +1,4 @@
+import type { Stroke } from '@/lib/ink'
 import type { EnChapterLink } from './enChapters'
 import type { AttemptMode, GradedPart, QuizItemType } from './quizzes'
 import type { ChapterLink, Confidence } from './review'
@@ -163,6 +164,8 @@ export interface ItemResultDto {
   photoUploaded: boolean
   /** S2: the pages of the open answer, oldest first. */
   photoIds: number[]
+  /** What the teacher wrote on them, by photo id; absent or empty until the final grade. */
+  photoInk?: Record<string, Stroke[]>
   /** Practice only (0 in a graded test). */
   hintsUsed: number
   hintsAvailable: number

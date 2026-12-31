@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
+import { useEffect, useState, type FormEvent, type RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
 import { Card, CardContent } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { MathContent } from '@/components/MathContent'
-import { PhotoPages } from '@/components/PhotoPages'
+import { PhotoPages, type PhotoWriting } from '@/components/PhotoPages'
 import { QuestionImage } from '@/components/QuestionImage'
 import { ItemGradeForm } from '@/components/grading/ItemGradeForm'
 import { LoadingCards } from '@/components/LoadingCards'
@@ -15,6 +15,7 @@ import {
   getAttemptForGrading as getAttemptForGradingRequest,
   gradeOpenItem as gradeOpenItemRequest,
   gradeOpenItemParts as gradeOpenItemPartsRequest,
+  savePhotoInk as savePhotoInkRequest,
   requestAiProposal as requestAiProposalRequest,
   ApiError,
   type AdminAttemptDetail,
@@ -24,6 +25,9 @@ import {
 import { errorMessage } from '@/lib/errors'
 import { PageRetryContext } from '@/lib/pageRetry'
 import { roCount } from '@/lib/format'
+import type { Stroke } from '@/lib/ink'
+import { inkOf, withInk } from '@/lib/photoInk'
+import { usePendingSaves } from '@/lib/usePendingSaves'
 import { numberItems, parseSection } from '@/lib/sections'
 import { cn } from '@/lib/utils'
 import { EMPTY_BANK, type SnippetBank } from '@/lib/useCommentSnippets'
@@ -44,6 +48,7 @@ interface Props {
   getAttemptForGrading?: typeof getAttemptForGradingRequest
   gradeOpenItem?: typeof gradeOpenItemRequest
   gradeOpenItemParts?: typeof gradeOpenItemPartsRequest
+  savePhotoInk?: typeof savePhotoInkRequest
   finalizeGrading?: typeof finalizeGradingRequest
   attemptPhotoUrl?: typeof attemptPhotoUrlDefault
   /** The AI's proposals are on: each answer shows its proposal (asked for once per paper). */
@@ -69,6 +74,7 @@ export function GradeByItem({
   getAttemptForGrading = getAttemptForGradingRequest,
   gradeOpenItem = gradeOpenItemRequest,
   gradeOpenItemParts = gradeOpenItemPartsRequest,
+  savePhotoInk = savePhotoInkRequest,
   finalizeGrading = finalizeGradingRequest,
   attemptPhotoUrl = attemptPhotoUrlDefault,
   aiOn = false,
@@ -86,17 +92,14 @@ export function GradeByItem({
   const [confirming, setConfirming] = useState(false)
   const [finalizing, setFinalizing] = useState(false)
   const [finalized, setFinalized] = useState<number | null>(null)
-  // The answer on screen: send what it still holds before moving to another one or finalising.
-  const flushCurrent = useRef<(() => Promise<boolean>) | null>(null)
-  const registerFlush = useCallback((flush: (() => Promise<boolean>) | null) => {
-    flushCurrent.current = flush
-  }, [])
+  // The answer on screen, points and photos: send what it still holds before moving to another one or finalising.
+  const { registerFlush, reportStatus, flushAll } = usePendingSaves()
 
   /** "Înapoi la lucrări": the answer on screen is saved first; if it cannot be, the teacher stays on it. */
   async function exit() {
     setError(null)
-    if (await (flushCurrent.current ? flushCurrent.current() : true)) onExit()
-    else setError('Punctajul de pe lucrarea deschisă nu s-a salvat. Verifică-l, apoi ieși.')
+    if (await flushAll()) onExit()
+    else setError('Punctajul sau ce ai scris pe poză nu s-a salvat. Verifică, apoi ieși.')
   }
   useEffect(() => {
     if (exitRef) exitRef.current = () => void exit()
@@ -180,9 +183,7 @@ export function GradeByItem({
   const ready = papers.filter(complete)
 
   /** Moves on only once the answer on screen is saved (a failed save stays on screen with its error). */
-  async function leaveCurrent(): Promise<boolean> {
-    return flushCurrent.current ? flushCurrent.current() : true
-  }
+  const leaveCurrent = flushAll
 
   async function goTo(to: number) {
     if (await leaveCurrent()) setIndex(to)
@@ -200,7 +201,14 @@ export function GradeByItem({
   function graded(attemptId: number, updated: AdminItemReview) {
     setPapers((prev) => prev!.map((p) => (p.attemptId !== attemptId ? p : {
       ...p,
-      items: p.items.map((i) => (i.itemId === updated.itemId ? updated : i)),
+      // The lines on the photos are saved on their own: these points may have left before the newest ones.
+      items: p.items.map((i) => (i.itemId === updated.itemId ? { ...updated, photoInk: i.photoInk } : i)),
+    })))
+  }
+
+  function written(attemptId: number, itemId: number, photoId: number, strokes: Stroke[]) {
+    setPapers((prev) => prev!.map((p) => (p.attemptId !== attemptId ? p : {
+      ...p, items: p.items.map((i) => (i.itemId === itemId ? withInk(i, photoId, strokes) : i)),
     })))
   }
 
@@ -294,7 +302,15 @@ export function GradeByItem({
             total={papers.length}
             photoUrl={(photoId) => attemptPhotoUrl(paper.attemptId, current.item.itemId, photoId)}
             bank={bank}
-            registerFlush={registerFlush}
+            registerFlush={(flush) => registerFlush('points', flush)}
+            writing={(photoIds) => ({
+              save: async (i, strokes) => {
+                await savePhotoInk(paper.attemptId, current.item.itemId, photoIds[i], strokes)
+                written(paper.attemptId, current.item.itemId, photoIds[i], strokes)
+              },
+              registerFlush: (i, flush) => registerFlush(`ink-${photoIds[i]}`, flush),
+              onStatus: (i, status) => reportStatus(`ink-${photoIds[i]}`, status),
+            })}
             save={async (grade) => {
               const answer = answerOf(paper, current.item.itemId)
               const comment = grade.comment.trim() === '' ? null : grade.comment.trim()
@@ -353,6 +369,7 @@ function AnswerGrader({
   position,
   total,
   photoUrl,
+  writing,
   bank,
   save,
   registerFlush,
@@ -368,6 +385,8 @@ function AnswerGrader({
   total: number
   /** The address of one page of this answer. */
   photoUrl: (photoId: number) => string
+  /** „Scrie pe poză” on the pages of this answer. */
+  writing: (photoIds: number[]) => PhotoWriting
   bank: SnippetBank
   save: (grade: GradeValue) => Promise<void>
   registerFlush: (flush: (() => Promise<boolean>) | null) => void
@@ -400,6 +419,8 @@ function AnswerGrader({
                 stacked
                 urls={answer.photoIds.map(photoUrl)}
                 alt={(page) => `Rezolvarea lui ${paper.studentName}, pagina ${page} din ${answer.photoIds.length}`}
+                ink={inkOf(answer)}
+                writing={writing(answer.photoIds)}
               />
             ) : (
               <p className="text-sm text-muted-foreground">Elevul nu a trimis nicio poză.</p>

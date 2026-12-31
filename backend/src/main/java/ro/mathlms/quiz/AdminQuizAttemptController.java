@@ -39,6 +39,10 @@ public class AdminQuizAttemptController {
         this.scope = scope;
     }
 
+    /** Empty or missing {@code lines} wipe the photo clean; {@link PhotoInk} checks the rest. */
+    public record PhotoInkRequest(List<PhotoInk.Line> lines) {
+    }
+
     /** The grading queue. Defaults to SUBMITTED (waiting for the teacher); ?status=GRADED shows history. */
     @GetMapping
     public List<AdminAttemptSummaryDto> list(
@@ -82,6 +86,15 @@ public class AdminQuizAttemptController {
             }
             grading.gradeOpenResponse(attemptId, itemId, request.points(), request.comment());
         }
+        return ResponseEntity.noContent().build();
+    }
+
+    /** What the teacher wrote on one photo: the whole set of lines each time, so sending it twice changes nothing. */
+    @PutMapping("/{attemptId}/responses/{itemId}/photos/{photoId}/ink")
+    public ResponseEntity<Void> writeOnPhoto(@PathVariable Long attemptId, @PathVariable Long itemId,
+                                             @PathVariable Long photoId, @RequestBody PhotoInkRequest request) {
+        scope.requireAttempt(attemptId);
+        grading.annotatePhoto(attemptId, itemId, photoId, request.lines());
         return ResponseEntity.noContent().build();
     }
 

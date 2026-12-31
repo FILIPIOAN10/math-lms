@@ -1,7 +1,11 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
+import { PhotoInk } from '@/components/PhotoInk'
 import { Button } from '@/components/ui/button'
+import type { Stroke } from '@/lib/ink'
 import { cn } from '@/lib/utils'
+
+const NO_STROKES: Stroke[] = []
 
 /**
  * The pages of a photographed solution, large, on the same page: turn a sideways photo (⟳, or R), switch between
@@ -12,6 +16,7 @@ export function PhotoViewer({
   urls,
   alt,
   title,
+  ink,
   index,
   onIndexChange,
   onClose,
@@ -20,6 +25,8 @@ export function PhotoViewer({
   alt: (page: number) => string
   /** The heading ("Pagina 3 din 5" by default); `page` is 1-based. */
   title?: (page: number, total: number) => string
+  /** What the teacher wrote on each page, drawn on top. */
+  ink?: Stroke[][]
   /** The page shown (0-based); null = closed. */
   index: number | null
   onIndexChange: (index: number) => void
@@ -87,11 +94,14 @@ export function PhotoViewer({
           </div>
           <div className={cn('flex flex-1 overflow-auto p-3', !actualSize && 'items-center justify-center')}>
             {open && (
-              <img
+              <PhotoInk
+                key={urls[page]}
                 src={urls[page]}
                 alt={alt(page + 1)}
-                data-testid="photo-viewer-image"
-                style={{ ...(actualSize ? {} : fit), transform: `rotate(${turn}deg)` }}
+                testId="photo-viewer-image"
+                strokes={ink?.[page] ?? NO_STROKES}
+                turn={turn}
+                style={actualSize ? undefined : fit}
                 className={cn('rounded-lg bg-background object-contain transition-transform', actualSize && 'max-w-none')}
               />
             )}
