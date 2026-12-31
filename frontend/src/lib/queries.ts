@@ -86,6 +86,7 @@ import {
   getChildEnGoal,
   getChildEnPrediction,
   getChildLatestDigest,
+  getTeacherDigest,
   getLeaderboard,
   getMyEnMastery,
   getMyEnPrediction,
@@ -439,6 +440,9 @@ export const useLatestDigest = (childId?: number) =>
     queryKey: childId === undefined ? queryKeys.student.digest() : queryKeys.parent.digest(childId),
     queryFn: () => (childId === undefined ? getMyLatestDigest() : getChildLatestDigest(childId)),
   }, useAppQueryClient())
+
+export const useTeacherDigest = () =>
+  useQuery({ queryKey: queryKeys.teacherDigest(), queryFn: () => getTeacherDigest() }, useAppQueryClient())
 
 /** Whose EN estimate and target: the student's own (neither id), a parent's child or, for the teacher, any student. */
 export interface Whose { childId?: number; studentId?: number }

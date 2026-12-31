@@ -23,7 +23,8 @@ export function GuideSection({ account }: { account: Account }) {
   const [news, setNews] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const role = account.role
-  const withDigest = account.role === 'STUDENT' || account.role === 'PARENT'
+  const teaches = account.role === 'TEACHER' || account.role === 'ADMIN'
+  const withDigest = account.role === 'STUDENT' || account.role === 'PARENT' || teaches
 
   function showNews(role: Role) {
     markNewsRead(role)
@@ -69,7 +70,10 @@ export function GuideSection({ account }: { account: Account }) {
               />
               <span>
                 <span className="block font-medium">Rezumatul săptămânii pe email</span>
-                <span className="text-muted-foreground">Lunea dimineața: ce s-a lucrat în săptămâna dinainte. În aplicație îl vezi oricum.</span>
+                <span className="text-muted-foreground">
+                  Lunea dimineața: {teaches ? 'ce a rămas de făcut la clasele tale.' : 'ce s-a lucrat în săptămâna dinainte.'} În
+                  aplicație îl vezi oricum.
+                </span>
               </span>
             </label>
           )}

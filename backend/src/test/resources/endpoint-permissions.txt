@@ -114,6 +114,7 @@
 /api/admin/exercises/{id} DELETE | TEACHER ADMIN
 /api/admin/exercises/{id} PUT | TEACHER ADMIN
 /api/admin/explanation-requests GET | TEACHER ADMIN
+/api/admin/digest/latest GET | TEACHER ADMIN
 /api/admin/feedback GET | ADMIN
 /api/admin/feedback/{id} PATCH | ADMIN
 /api/admin/feedback/{id}/reply POST | ADMIN

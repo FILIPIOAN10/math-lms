@@ -24,13 +24,16 @@ import ro.mathlms.user.UserRepository;
 public class WeeklyDigestController {
 
     private final WeeklyDigestService digests;
+    private final TeacherDigestService teacherDigests;
     private final UserRepository userRepository;
     private final ParentService parentService;
     private final UnsubscribeLinks unsubscribeLinks;
 
-    public WeeklyDigestController(WeeklyDigestService digests, UserRepository userRepository,
+    public WeeklyDigestController(WeeklyDigestService digests, TeacherDigestService teacherDigests,
+                                  UserRepository userRepository,
                                   ParentService parentService, UnsubscribeLinks unsubscribeLinks) {
         this.digests = digests;
+        this.teacherDigests = teacherDigests;
         this.userRepository = userRepository;
         this.parentService = parentService;
         this.unsubscribeLinks = unsubscribeLinks;
@@ -48,6 +51,14 @@ public class WeeklyDigestController {
     public ResponseEntity<WeeklyDigestDto> child(@PathVariable Long studentId, Authentication auth) {
         User child = parentService.ownChild(auth.getName(), studentId);
         return digests.latest(child.getId()).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /** „Săptămâna trecută” on the teacher's home page. */
+    @GetMapping("/api/admin/digest/latest")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    public ResponseEntity<TeacherDigestDto> teacher(Authentication auth) {
+        User me = userRepository.findByEmail(auth.getName()).orElseThrow();
+        return teacherDigests.latest(me.getId()).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     /** 204 = the emails are off now (again is fine); a bad or expired link is a 400 with the reason. */

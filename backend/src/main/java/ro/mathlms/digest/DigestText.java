@@ -1,5 +1,6 @@
 package ro.mathlms.digest;
 
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
@@ -13,9 +14,39 @@ final class DigestText {
 
     /** "1 - 7 decembrie" / "29 decembrie - 4 ianuarie". */
     static String week(WeeklyDigestDto d) {
-        boolean sameMonth = d.weekStart().getMonth() == d.weekEnd().getMonth();
-        return (sameMonth ? String.valueOf(d.weekStart().getDayOfMonth()) : DAY.format(d.weekStart()))
-                + " - " + DAY.format(d.weekEnd());
+        return week(d.weekStart(), d.weekEnd());
+    }
+
+    static String week(LocalDate start, LocalDate end) {
+        boolean sameMonth = start.getMonth() == end.getMonth();
+        return (sameMonth ? String.valueOf(start.getDayOfMonth()) : DAY.format(start)) + " - " + DAY.format(end);
+    }
+
+    /** The teacher's bell: "3 lucrări așteaptă corectare, 2 elevi fără nicio temă predată." */
+    static String teacherHeadline(int toGrade, int withoutHomework) {
+        String papers = toGrade == 0 ? "" : count(toGrade, "lucrare așteaptă", "lucrări așteaptă") + " corectare";
+        String students = withoutHomework == 0 ? ""
+                : count(withoutHomework, "elev", "elevi") + " fără nicio temă predată";
+        return papers + (papers.isEmpty() || students.isEmpty() ? "" : ", ") + students + ".";
+    }
+
+    /** The teacher's email: a few lines per class, numbers only. */
+    static String teacherLines(TeacherDigestDto d) {
+        StringBuilder text = new StringBuilder("Bună!\n\nSăptămâna trecută (").append(week(d.weekStart(), d.weekEnd()))
+                .append("), pe clase:\n");
+        for (TeacherDigestDto.ClassWeek c : d.classes()) {
+            text.append('\n').append(c.className()).append('\n');
+            text.append("- ").append(c.toGrade() == 0 ? "nicio lucrare de corectat"
+                    : count(c.toGrade(), "lucrare așteaptă", "lucrări așteaptă") + " corectare").append('\n');
+            if (!c.noHomework().isEmpty()) {
+                text.append("- ").append(count(c.noHomework().size(), "elev", "elevi")).append(" fără nicio temă predată\n");
+            }
+            if (c.weakest() != null) {
+                text.append("- capitolul cel mai slab: ").append(c.weakest().title()).append(" (")
+                        .append(c.weakest().percent()).append("%)\n");
+            }
+        }
+        return text.toString().stripTrailing();
     }
 
     /** One line: "42 de întrebări, 2 teste predate, 3 zile cu lucru." */

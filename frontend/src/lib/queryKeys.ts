@@ -224,6 +224,8 @@ export const queryKeys = {
     result: (attemptId: number) => ['student', 'result', attemptId] as const,
     simulationReport: (attemptId: number) => ['student', 'simulationReport', attemptId] as const,
   },
+  /** „Săptămâna trecută” on the teacher's home page. */
+  teacherDigest: () => ['teacherDigest'] as const,
   parent: {
     all: ['parent'] as const,
     children: () => ['parent', 'children'] as const,

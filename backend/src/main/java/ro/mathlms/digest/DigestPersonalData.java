@@ -24,8 +24,12 @@ public class DigestPersonalData {
     @Bean
     @Order(120)
     public ErasureStep digestErasure(NamedParameterJdbcTemplate jdbc) {
-        return erasure -> jdbc.update("delete from weekly_digests where student_id = :id",
-                new MapSqlParameterSource("id", erasure.userId()));
+        return erasure -> {
+            MapSqlParameterSource id = new MapSqlParameterSource("id", erasure.userId());
+            jdbc.update("delete from weekly_digests where student_id = :id", id);
+            // A teacher's own; about their students, so it is not in the teacher's export
+            jdbc.update("delete from teacher_digests where teacher_id = :id", id);
+        };
     }
 
     /** One Monday summary (V90), as kept. */

@@ -63,6 +63,10 @@ public class WeeklyDigestService {
 
     /** The Monday of the week that ended most recently (on a Monday, last week's). */
     public LocalDate lastWeekStart() {
+        return lastWeekStart(clock);
+    }
+
+    static LocalDate lastWeekStart(Clock clock) {
         LocalDate today = Instant.now(clock).atZone(WeeklyDigestBuilder.ZONE).toLocalDate();
         return today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(1);
     }

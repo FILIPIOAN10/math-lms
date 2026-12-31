@@ -15,6 +15,13 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2026-12-teacher-week',
+    date: '2026-12-31',
+    roles: ['TEACHER', 'ADMIN'],
+    title: 'Săptămâna trecută, pe clase',
+    text: 'Lunea vezi pe Acasă ce lucrări așteaptă, cine n-a predat nicio temă și la ce capitol stă cel mai slab clasa.',
+  },
+  {
     id: '2026-12-parent-seen',
     date: '2026-12-31',
     roles: ['PARENT'],

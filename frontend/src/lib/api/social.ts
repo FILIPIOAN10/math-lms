@@ -334,6 +334,27 @@ export async function getMyLatestDigest(): Promise<WeeklyDigest | null> {
   return response.status === 204 ? null : response.json()
 }
 
+/** „Săptămâna trecută” of a teacher's classes; the students of `noHomework` had homework due and handed in none. */
+export interface TeacherDigest {
+  weekStart: string
+  weekEnd: string
+  classes: {
+    classId: number
+    className: string
+    /** Papers that waited for a grade when the week ended. */
+    toGrade: number
+    noHomework: { studentId: number; fullName: string }[]
+    /** The class's lowest chapter; null = too few answers. */
+    weakest: { title: string; percent: number } | null
+  }[]
+}
+
+/** Null before Monday's summary. */
+export async function getTeacherDigest(): Promise<TeacherDigest | null> {
+  const response = await apiFetch('/admin/digest/latest')
+  return response.status === 204 ? null : response.json()
+}
+
 export async function getChildLatestDigest(childId: number): Promise<WeeklyDigest | null> {
   const response = await apiFetch(`/parent/children/${childId}/digest/latest`)
   return response.status === 204 ? null : response.json()

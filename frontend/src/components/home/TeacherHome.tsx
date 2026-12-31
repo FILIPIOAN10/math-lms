@@ -35,6 +35,7 @@ import { StaleNote } from '@/components/StaleNote'
 import { cn } from '@/lib/utils'
 import { ExplanationRequestsSection } from '@/components/ExplanationRequestsSection'
 import { RunningLiveSection } from '@/components/home/RunningLiveSection'
+import { TeacherWeekSection } from '@/components/home/TeacherWeekSection'
 
 const GRADING_PREVIEW = 5
 /** With this few students left, a deadline names them ("Lipsește: Radu Marin") - the one thing the teacher acts on. */
@@ -262,6 +263,7 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
               </HomeSection>
             )}
             <ExplanationRequestsSection />
+            <TeacherWeekSection />
             <HomeSection
               title="Termene"
               action={

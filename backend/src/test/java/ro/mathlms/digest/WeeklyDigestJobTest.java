@@ -28,6 +28,8 @@ class WeeklyDigestJobTest {
     private final UserRepository users = mock(UserRepository.class);
     private final WeeklyDigestService service = mock(WeeklyDigestService.class);
 
+    private final TeacherDigestService teachers = mock(TeacherDigestService.class);
+
     private final User ana = student(1L, "ana");
     private final User ion = student(2L, "ion");
     private final User dan = student(3L, "dan");
@@ -39,7 +41,7 @@ class WeeklyDigestJobTest {
     }
 
     private WeeklyDigestJob job(boolean enabled) {
-        return new WeeklyDigestJob(users, service, enabled);
+        return new WeeklyDigestJob(users, service, teachers, enabled);
     }
 
     @Test
@@ -78,6 +80,24 @@ class WeeklyDigestJobTest {
     }
 
     @Test
+    void teachersAndTeachingAdminsComeAfterTheStudentsAndOneFailingStopsNobody() {
+        User prof = student(7L, "prof");
+        User coleg = student(8L, "coleg");
+        User admin = student(9L, "admin");
+        when(service.lastWeekStart()).thenReturn(WEEK);
+        when(users.findByRoleAndStatusAndErasedFalse(Role.STUDENT, AccountStatus.ACTIVE)).thenReturn(List.of(ana));
+        when(users.findByRoleAndStatusAndErasedFalse(Role.TEACHER, AccountStatus.ACTIVE)).thenReturn(List.of(prof, coleg));
+        when(users.findByRoleAndStatusAndErasedFalse(Role.ADMIN, AccountStatus.ACTIVE)).thenReturn(List.of(admin));
+        when(service.publish(ana, WEEK)).thenReturn(true);
+        when(teachers.publish(prof, WEEK)).thenThrow(new IllegalStateException("boom"));
+        when(teachers.publish(coleg, WEEK)).thenReturn(true);
+        when(teachers.publish(admin, WEEK)).thenReturn(false); // teaches no class
+
+        assertThat(job(true).run()).isEqualTo(2);
+        verify(teachers).publish(admin, WEEK);
+    }
+
+    @Test
     void aBrokenRunIsSwallowedSoTheSchedulerKeepsGoing() {
         when(service.lastWeekStart()).thenThrow(new IllegalStateException("db down"));
 
@@ -88,7 +108,7 @@ class WeeklyDigestJobTest {
     @Test
     void switchedOffItTouchesNothing() {
         assertThat(job(false).run()).isZero();
-        verifyNoInteractions(users, service);
+        verifyNoInteractions(users, service, teachers);
     }
 
     @Test

@@ -66,6 +66,21 @@ class WeeklyDigestE2eTest extends E2eBase {
         assertThat(byTestId("digest-email-toggle").isSelected()).isFalse();
     }
 
+    /** A teacher's Monday summary: the email with the numbers, and the class on their home page. */
+    @Test
+    void theTeacherGetsWhatWaitsAtTheirClasses() {
+        String studentEmail = freshEmail("rezelev3");
+        long classId = newStudent("Elev Lucrare " + System.nanoTime(), studentEmail, STUDENT_PASSWORD);
+        long quizId = signedIn(ADMIN, PASSWORD).createPublishedQuiz("E2E rezumat " + System.nanoTime(), classId);
+        signedIn(studentEmail, STUDENT_PASSWORD).takeAndSubmit(quizId, "Varianta B"); // its open question waits
+        // The class comes last: a run of the job before this makes nothing for a teacher without one
+        String teacherEmail = newTeacher(classId, "Prof Rezumat", PARENT_PASSWORD);
+
+        waitLong(() -> Mailbox.count(teacherEmail, "/dezabonare") > 0);
+        login(teacherEmail, PARENT_PASSWORD);
+        assertThat(byTestId("teacher-week").getText()).contains("O lucrare aștepta corectare.");
+    }
+
     private record Setup(String parentEmail, String quietParentEmail, String quietChild) {}
 
     /** Two children with a parent each; the second parent switches „Rezumatul săptămânii pe email” off in Contul meu. */

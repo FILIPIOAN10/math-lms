@@ -14,8 +14,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Monday 08:00, Romanian time: last week's summary for every active student (C). Each student is their own
- * transaction; one failing never stops the rest, and a second run the same week rings nothing (see
+ * Monday 08:00, Romanian time: last week's summary for every active student (C), then for every active teacher
+ * with a class (an admin may teach too). Each person is their own transaction; one failing never stops the rest, and a second run the same week rings nothing (see
  * {@link WeeklyDigestService#publish}). {@code app.digest.enabled=false} turns it off.
  */
 @Component
@@ -25,12 +25,14 @@ public class WeeklyDigestJob {
 
     private final UserRepository userRepository;
     private final WeeklyDigestService service;
+    private final TeacherDigestService teachers;
     private final boolean enabled;
 
-    public WeeklyDigestJob(UserRepository userRepository, WeeklyDigestService service,
+    public WeeklyDigestJob(UserRepository userRepository, WeeklyDigestService service, TeacherDigestService teachers,
                            @Value("${app.digest.enabled:true}") boolean enabled) {
         this.userRepository = userRepository;
         this.service = service;
+        this.teachers = teachers;
         this.enabled = enabled;
     }
 
@@ -58,9 +60,27 @@ public class WeeklyDigestJob {
                 }
             }
             log.info("Weekly summary of {}: {} new of {} active students", week, made, students.size());
+            made += teachersOf(week);
         } catch (Exception e) {
             log.error("Weekly summary run failed", e); // never let a bad run kill the scheduler thread
         }
+        return made;
+    }
+
+    private int teachersOf(LocalDate week) {
+        int made = 0;
+        for (Role role : List.of(Role.TEACHER, Role.ADMIN)) {
+            for (User teacher : userRepository.findByRoleAndStatusAndErasedFalse(role, AccountStatus.ACTIVE)) {
+                try {
+                    if (teachers.publish(teacher, week)) {
+                        made++;
+                    }
+                } catch (Exception e) {
+                    log.error("The weekly summary of teacher {} failed", teacher.getId(), e);
+                }
+            }
+        }
+        log.info("Weekly summary of {}: {} new for teachers", week, made);
         return made;
     }
 }
