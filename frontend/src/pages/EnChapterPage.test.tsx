@@ -74,6 +74,20 @@ describe('EnChapterPage', () => {
     expect(screen.getByAltText('Materia, pagina 40')).toBeInTheDocument()
   })
 
+  it('has figures to move only on the chapters they belong to', async () => {
+    api.getEnChapter.mockResolvedValue(chapter({ code: 'G4', title: 'Triunghiul dreptunghic', area: 'GEOMETRY' }))
+    renderPage()
+    expect(await screen.findByRole('group', { name: 'Teorema lui Pitagora' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Mișcă figura' })).toBeInTheDocument()
+  })
+
+  it('has no such section on the others', async () => {
+    api.getEnChapter.mockResolvedValue(chapter())
+    renderPage()
+    await screen.findByRole('heading', { name: 'A3 · Procente', level: 1 })
+    expect(screen.queryByRole('region', { name: 'Mișcă figura' })).not.toBeInTheDocument()
+  })
+
   it('says so when the teacher has not put anything in yet', async () => {
     api.getEnChapter.mockResolvedValue(chapter({ sections: [], photos: [], examples: [] }))
     renderPage()

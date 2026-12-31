@@ -1,5 +1,5 @@
 import { Page } from '@/components/Page'
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { ErrorState } from '@/components/ErrorState'
@@ -40,6 +40,7 @@ import {
 } from '@/lib/enChapters'
 import { errorMessage } from '@/lib/errors'
 import { roCount } from '@/lib/format'
+import { figuresOf } from '@/lib/interactiveFigures'
 import { markStepBeforeLeaving, PLAN_PATH } from '@/lib/studyPlan'
 import { cn } from '@/lib/utils'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -271,6 +272,7 @@ export function EnChapterPage() {
     return <Navigate to={withReturn(`/capitole/${page.rootId}?sectiune=${page.id}${pageOfBook}`, back)} replace />
   }
 
+  const figures = page ? figuresOf(page.code) : []
   const photoUrls = page ? page.photos.map((p) => enChapterPhotoUrl(page.id, p.id)) : []
   const sections = page?.sections ?? []
   const pointsOf = (parent: EnSection) => sections.filter((s) => s.parentId === parent.id)
@@ -437,6 +439,14 @@ export function EnChapterPage() {
                 </div>
               )} />
           )}
+        </HomeSection>
+      )}
+
+      {figures.length > 0 && (
+        <HomeSection title="Mișcă figura">
+          {figures.map((Figure, i) => (
+            <Suspense key={i} fallback={<LoadingCards cards={1} />}><Figure /></Suspense>
+          ))}
         </HomeSection>
       )}
 

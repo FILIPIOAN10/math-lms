@@ -24,3 +24,19 @@ describe('accessibility of the pages', () => {
     expect(checked, `call axeAfterEach() in the test file of ${page}`).toBe(true)
   })
 })
+
+/** The same for the figures a student moves (components/figures): each file has its own test, checked by axe. */
+describe('accessibility of the figures that move', () => {
+  const parts = ['DragPoint', 'FigureFrame'] // drawn by every figure, so checked with each
+  const figures = Object.keys(import.meta.glob('/src/components/figures/*.tsx'))
+    .map((file) => file.split('/').pop()!.replace('.tsx', ''))
+    .filter((name) => !name.endsWith('.test') && !parts.includes(name))
+
+  it('finds them', () => {
+    expect(figures).toEqual(expect.arrayContaining(['TriangleAngles', 'LinearFunction']))
+  })
+
+  it.each(figures)('%s goes through axe after each of its tests', (name) => {
+    expect(tests[`/src/components/figures/${name}.test.tsx`] ?? '').toMatch(/^axeAfterEach\(\)$/m)
+  })
+})
