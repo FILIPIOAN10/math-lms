@@ -10,6 +10,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -42,11 +43,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -78,6 +86,7 @@ class LiveSessionIntegrationTest {
     @Autowired private StringRedisTemplate redis;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private LiveSessionService liveService;
+    @MockitoSpyBean private LiveEvents events;
 
     private String stamp;
     private User prof;
@@ -172,6 +181,29 @@ class LiveSessionIntegrationTest {
     private JsonNode state(User student, long sessionId) throws Exception {
         return json(mockMvc.perform(get("/api/live/" + sessionId + "/state").with(as(student, "STUDENT")))
                 .andExpect(status().isOk()));
+    }
+
+    /** The projector reads the state as soon as it hears an event: told before the save, it kept „0/2 au răspuns”. */
+    @Test
+    void anAnswerIsAnnouncedOnlyOnceOthersCanReadIt() throws Exception {
+        JsonNode started = start();
+        long id = started.get("sessionId").asLong();
+        join(ana, started.get("code").asString());
+        join(ion, started.get("code").asString());
+        teacher("next", id).andExpect(status().isOk());
+
+        Map<String, Integer> readable = new ConcurrentHashMap<>();
+        doAnswer(call -> {
+            // from another thread, so on another connection: what the projector's own request would find
+            readable.put(call.getArgument(1), CompletableFuture.supplyAsync(() -> jdbc.queryForObject(
+                    "select count(*) from live_answers where session_id = ?", Integer.class, id)).get());
+            return call.callRealMethod();
+        }).when(events).publish(eq(id), anyString(), any(), anyBoolean());
+
+        answer(ana, id, choice.getId(), right.getId(), null).andExpect(status().isOk());
+        assertThat(readable).containsExactlyInAnyOrderEntriesOf(Map.of("count", 1));
+        answer(ion, id, choice.getId(), wrong.getId(), null).andExpect(status().isOk()); // the last one: the results go up
+        assertThat(readable).containsExactlyInAnyOrderEntriesOf(Map.of("count", 2, "phase", 2));
     }
 
     @Test

@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
+import ro.mathlms.common.AfterTransaction;
 import ro.mathlms.content.EnrollmentRepository;
 import ro.mathlms.live.LiveDtos.AcceptedDto;
 import ro.mathlms.live.LiveDtos.AnswerRequest;
@@ -362,7 +363,9 @@ public class LiveSessionService {
                 new Live(Phase.REVEAL, now.index(), now.itemId(), now.deadline(), now.shownAt(), clock.millis()))) {
             return false;
         }
-        events.publish(id, "phase", Map.of("phase", Phase.REVEAL.name(), "index", now.index()), false);
+        // After the last answer is saved: whoever reads the results on this event must find it among them.
+        AfterTransaction.afterCommit(() ->
+                events.publish(id, "phase", Map.of("phase", Phase.REVEAL.name(), "index", now.index()), false));
         return true;
     }
 
@@ -767,7 +770,9 @@ public class LiveSessionService {
                 .addValue("option", optionId).addValue("value", value).addValue("correct", correct)
                 .addValue("ms", now.shownAt() == null ? null : (int) Math.min(Integer.MAX_VALUE, at - now.shownAt())));
         if (inserted > 0) {
-            events.publish(id, "count", Map.of("answered", count(id, item.getId())), true);
+            // Only once it is saved: the projector reads the state on this event, and no other one would correct it.
+            int answered = count(id, item.getId());
+            AfterTransaction.afterCommit(() -> events.publish(id, "count", Map.of("answered", answered), true));
             if (!reopened(id, item.getId()) && everyoneAnswered(id, item.getId())) {
                 showResults(id, now); // the last one answered: nobody waits for the clock
             }
