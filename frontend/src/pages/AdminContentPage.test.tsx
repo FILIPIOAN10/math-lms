@@ -186,6 +186,15 @@ describe('AdminContentPage — the archive and the new school year', () => {
     api.listClassSummaries.mockResolvedValue([numbers(1, 24), numbers(2, 1), numbers(9, 26)])
   })
 
+  it('leaves a demo class out: no invitation, no archive, no new school year', async () => {
+    api.listClasses.mockResolvedValue([{ ...of(4, 'Clasă de probă'), demo: true }])
+    api.listClassSummaries.mockResolvedValue([numbers(4, 6)])
+    renderAt('/admin/content')
+    expect(await menuOf('Clasă de probă')).toEqual(['Deschide'])
+    expect(screen.queryByRole('button', { name: 'Invită elevi' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /An școlar nou/ })).not.toBeInTheDocument()
+  })
+
   it('puts a class in the archive after one question, with a way back', async () => {
     api.archiveClass.mockResolvedValue(of(2, '8A (2026–2027)', '2027-06-20T09:00:00Z'))
     api.restoreClass.mockResolvedValue(of(2, '8A'))

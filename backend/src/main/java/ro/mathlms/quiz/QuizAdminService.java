@@ -766,6 +766,13 @@ public class QuizAdminService {
         auditLog.record(along.isEmpty() ? deleted : deleted.details("cu " + String.join(" și ", along)));
     }
 
+    /** The papers of a demo class's made-up students, wherever they have one; for real students they stay (GDPR). */
+    @Transactional
+    public void deletePapersOf(java.util.Collection<Long> demoStudentIds) {
+        unfinishedAttempts.discardOf(demoStudentIds);
+        dropScoreCaches();
+    }
+
     // --- item-level (editing a question: QuizItemService) ---
 
     public QuizItem getItem(Long itemId) {

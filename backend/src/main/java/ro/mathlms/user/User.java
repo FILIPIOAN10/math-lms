@@ -146,6 +146,10 @@ public class User {
     @Column(name = "ai_consent", nullable = false)
     private boolean aiConsent;
 
+    /** V140: a made-up student of a teacher's „Clasă de probă"; nobody signs in to it and nothing is ever sent to it. */
+    @Column(nullable = false, updatable = false)
+    private boolean demo;
+
     public User(String email, String fullName, Role role) {
         this.email = requireNonBlank(email, "email");
         this.fullName = personName(fullName);
@@ -198,6 +202,15 @@ public class User {
         user.requestedRole = Objects.requireNonNull(requestedRole, "requestedRole");
         user.emailVerified = true;
         user.status = AccountStatus.PENDING_APPROVAL;
+        return user;
+    }
+
+    /** A made-up student of a demo class: active, so that it can be enrolled and have papers, but with no way to sign in. */
+    public static User demoStudent(String email, String fullName) {
+        User user = new User(email, fullName, Role.STUDENT);
+        user.demo = true;
+        user.status = AccountStatus.ACTIVE;
+        user.weeklyDigestEnabled = false;
         return user;
     }
 

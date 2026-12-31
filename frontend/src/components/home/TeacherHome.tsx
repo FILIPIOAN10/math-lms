@@ -31,6 +31,7 @@ import {
   useQuizSummaries,
   useQuizzes,
 } from '@/lib/queries'
+import { TryDemoClass } from '@/components/content/DemoClass'
 import { StaleNote } from '@/components/StaleNote'
 import { cn } from '@/lib/utils'
 import { ExplanationRequestsSection } from '@/components/ExplanationRequestsSection'
@@ -146,8 +147,11 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
   const summaries = useQuizSummaries().data
   // With tests of a class in the archive the teacher is not new here, even before this year's first class.
   const newHere = quizzes !== undefined && !quizzes.some((q) => q.classArchived)
+  // What is in the demo class was not done by the teacher: the first steps wait for a real class.
+  const demoClasses = new Set<number | null>((classes ?? []).filter((c) => c.demo).map((c) => c.id))
   const firstRun: FirstRunStep[] | null = quizzes && newHere && classes && students && assignments
-    ? firstRunSteps({ classes: classes.length, students: students.length, quizzes: quizzes.length, assignments: assignments.length })
+    ? firstRunSteps({ classes: classes.filter((c) => !c.demo).length, students: students.length,
+      quizzes: quizzes.filter((q) => !demoClasses.has(q.schoolClassId)).length, assignments: assignments.length })
     : null
   const titles = new Map((quizzes ?? []).filter((q) => !q.classArchived).map((q) => [q.id, q.title]))
   const keysToCheck: KeyToCheck[] = quizzes && summaries
@@ -178,6 +182,7 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
     <div className="space-y-6">
       {confirmDialog}
       {stale && <StaleNote onRetry={retry} />}
+      {classes?.length === 0 && newHere && <TryDemoClass />}
       {firstRun && <FirstRunChecklist steps={firstRun} />}
       <HomeColumns
         // On a computer the counts head the side column, so it is never empty; on a phone they come first.

@@ -80,6 +80,7 @@ class SchoolClassControllerTest {
 
     @Test
     void deleteReturns204AndDelegates() {
+        when(service.get(5L)).thenReturn(new SchoolClass("Clasa a 9-a", null));
         ResponseEntity<Void> response = controller.delete(5L, false, false);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);

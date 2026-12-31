@@ -48,7 +48,7 @@ public class ResultNotifier {
         ring(attempt);
         // The badges of a grade (perfect test, first mock, comeback): same transaction as the grade.
         listeners.forEach(listener -> listener.attemptGraded(attempt));
-        if (!enabled) {
+        if (!enabled || attempt.getStudent().isDemo()) {
             return;
         }
         publisher.publish(OutboxEventTypes.RESULT_READY_EMAIL, new ResultReadyPayload(attempt.getId(), Audience.STUDENT));

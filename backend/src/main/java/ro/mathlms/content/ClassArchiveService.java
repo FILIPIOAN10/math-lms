@@ -95,6 +95,9 @@ public class ClassArchiveService {
         if (schoolClass.isArchived()) {
             throw new ClassArchiveException("Clasa „" + name + "” e deja în arhivă.");
         }
+        if (schoolClass.isDemo()) {
+            throw new ClassArchiveException("O clasă de probă nu se arhivează: șterge-o de pe pagina ei.");
+        }
         schoolClass.archive(freeArchiveName(name, LocalDate.ofInstant(now, ZONE)), now);
         SchoolClass saved = repository.saveAndFlush(schoolClass); // the name is free from here on
         auditLog.record(AuditEvent.of(AuditAction.CLASS_ARCHIVED, id, name)

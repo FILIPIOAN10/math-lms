@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import ro.mathlms.teaching.TeacherScope;
 
@@ -53,7 +54,9 @@ public class SchoolClassController {
         } else if (!access.isStaff(authentication)) {
             classes = List.of(); // a PRINCIPAL reads their school's classes in numbers, at /api/principal/classes
         } else {
-            classes = scope.keepOwnedClasses(service.list(), SchoolClass::getId); // a TEACHER: their own only
+            Long me = scope.currentUserId();
+            classes = scope.keepOwnedClasses(service.list(), SchoolClass::getId).stream() // a TEACHER: their own only
+                    .filter(c -> !c.isDemo() || Objects.equals(c.getTeacherId(), me)).toList();
         }
         return classes.stream().map(SchoolClassDto::from).toList();
     }
@@ -110,6 +113,9 @@ public class SchoolClassController {
                                        @RequestParam(defaultValue = "false") boolean withContents,
                                        @RequestParam(defaultValue = "false") boolean stopOpenAttempts) {
         scope.requireFullClass(id); // a class in the archive too
+        if (service.get(id).isDemo()) {
+            throw new ContentInUseException("Clasa de probă se șterge cu tot cu elevii ei, de pe pagina clasei.");
+        }
         service.delete(id, withContents, stopOpenAttempts);
         return ResponseEntity.noContent().build();
     }

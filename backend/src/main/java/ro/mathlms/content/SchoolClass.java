@@ -46,9 +46,19 @@ public class SchoolClass {
     @Column(name = "name_before_archive", length = 120)
     private String nameBeforeArchive;
 
+    /** V140: a teacher's „Clasă de probă", with made-up students only; it goes with them (demo/DemoClassService). */
+    @Column(nullable = false, updatable = false)
+    private boolean demo;
+
     public SchoolClass(String name, String description) {
         this.name = requireNonBlank(name, "name");
         this.description = description;
+    }
+
+    static SchoolClass demo(String name, String description) {
+        SchoolClass schoolClass = new SchoolClass(name, description);
+        schoolClass.demo = true;
+        return schoolClass;
     }
 
     /** Hands the class to another teacher (an ADMIN's decision); null leaves it to the ADMINs. */

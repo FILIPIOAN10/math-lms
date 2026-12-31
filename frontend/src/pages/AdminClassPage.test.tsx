@@ -12,7 +12,7 @@ axeAfterEach()
 const api = vi.hoisted(() => ({
   listClasses: vi.fn(), getClassReview: vi.fn(), listStudentRows: vi.fn(), listAssignments: vi.fn(),
   listArchivedClasses: vi.fn(), getClassGradebook: vi.fn(), restoreClass: vi.fn(), listClassSummaries: vi.fn(),
-  listEnChapters: vi.fn(), startExitTicket: vi.fn(),
+  listEnChapters: vi.fn(), startExitTicket: vi.fn(), deleteDemoClass: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 // The pieces have their own tests; here they only say they are there.
@@ -49,6 +49,21 @@ describe('AdminClassPage', () => {
     api.listAssignments.mockReset().mockResolvedValue([])
     api.listArchivedClasses.mockReset().mockResolvedValue([])
     api.listClassSummaries.mockReset().mockResolvedValue([])
+  })
+
+  it('on a demo class says so, invites nobody, and deletes it only after a yes', async () => {
+    api.listClasses.mockResolvedValue([{ id: 8, name: 'Clasă de probă', description: null, demo: true }])
+    api.deleteDemoClass.mockResolvedValue(undefined)
+    renderPage()
+    const banner = await screen.findByTestId('demo-class-banner')
+    expect(screen.queryByRole('button', { name: 'Invită elevi' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Adaugă sau scoate elevi' })).not.toBeInTheDocument()
+
+    await userEvent.click(within(banner).getByRole('button', { name: 'Șterge clasa de probă' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(api.deleteDemoClass).not.toHaveBeenCalled()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Șterge clasa de probă' }))
+    await waitFor(() => expect(api.deleteDemoClass).toHaveBeenCalledTimes(1))
   })
 
   it('lists the students by name with the latest grade and the daily review, each leading to their page', async () => {

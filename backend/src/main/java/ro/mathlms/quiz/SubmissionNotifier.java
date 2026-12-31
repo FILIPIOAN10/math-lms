@@ -28,7 +28,7 @@ public class SubmissionNotifier implements SubmissionListener {
 
     @Override
     public void submitted(QuizAttempt attempt, List<QuizItem> items, Map<Long, ItemResponse> responsesByItem) {
-        if (attempt.getStatus() != QuizAttemptStatus.SUBMITTED) {
+        if (attempt.getStatus() != QuizAttemptStatus.SUBMITTED || attempt.getStudent().isDemo()) {
             return;
         }
         String title = "Lucrare predată: " + attempt.getStudent().getFullName();

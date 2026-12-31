@@ -278,7 +278,7 @@ export function AdminContentPage() {
                 visible={classes.map((c) => c.id)}
                 selection={selection}
                 counted={(n) => roCount(n, 'clasă selectată', 'clase selectate')}
-                onDelete={() => void removeClasses(classes.filter((c) => selection.has(c.id)))}
+                onDelete={() => void removeClasses(classes.filter((c) => selection.has(c.id) && !c.demo))}
               />
               {classes.map((c) => (
                 <ClassCard
@@ -290,7 +290,10 @@ export function AdminContentPage() {
                   teacherName={teacherOf(c)}
                   onOpen={() => navigate(`/admin/classes/${c.id}`)}
                   onInvite={() => setDialog({ kind: 'invite', schoolClass: c })}
-                  menu={[
+                  menu={c.demo ? [
+                    // It goes whole, with its made-up students: the button is on its page.
+                    { label: 'Deschide', onClick: () => navigate(`/admin/classes/${c.id}`) },
+                  ] : [
                     { label: 'Profesorii clasei', onClick: () => setDialog({ kind: 'coteachers', schoolClass: c }) },
                     { label: 'Simulări EN', onClick: () => setDialog({ kind: 'simulations', schoolClass: c }) },
                     ...(isAdmin && teachers.length > 0
@@ -306,7 +309,7 @@ export function AdminContentPage() {
                   ]}
                 />
               ))}
-              {classes.some((c) => managesClass(summaries[c.id])) && (
+              {classes.some((c) => !c.demo && managesClass(summaries[c.id])) && (
                 <div className="flex flex-wrap items-center justify-end gap-3 pt-1 text-sm text-muted-foreground">
                   <span>S-a încheiat anul școlar?</span>
                   <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'schoolYear' })}>An școlar nou</Button>

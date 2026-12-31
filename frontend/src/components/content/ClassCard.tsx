@@ -33,7 +33,7 @@ export function ClassCard({ schoolClass, summary, teacherName, onOpen, onInvite,
         </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" onClick={onInvite}>Invită elevi</Button>
+          {!schoolClass.demo && <Button size="sm" variant="outline" onClick={onInvite}>Invită elevi</Button>}
           <Button size="sm" onClick={onOpen}>Deschide</Button>
           <RowMenu label={`Mai multe acțiuni pentru ${schoolClass.name}`} items={menu} />
         </div>

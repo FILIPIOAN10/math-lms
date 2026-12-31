@@ -13,6 +13,7 @@ import { LoadingCards } from '@/components/LoadingCards'
 import { Page } from '@/components/Page'
 import { PageHeader } from '@/components/PageHeader'
 import { ArchivedClass, ClassProblem } from '@/components/content/ArchivedClass'
+import { DemoClassBanner } from '@/components/content/DemoClass'
 import { EnrollDialog } from '@/components/content/ContentDialogs'
 import { ExitTicketDialog } from '@/components/live/ExitTicketDialog'
 import { HomeRow, HomeSection } from '@/components/home/HomeBits'
@@ -68,14 +69,17 @@ export function AdminClassPage() {
         breadcrumbs={[{ label: 'Clase', to: '/admin/content' }, { label: schoolClass?.name ?? 'Clasă' }]}
         actions={schoolClass && (
           <>
-            <Button variant="outline" onClick={() => setDialog('enroll')}>Adaugă sau scoate elevi</Button>
+            {!schoolClass.demo && (
+              <Button variant="outline" onClick={() => setDialog('enroll')}>Adaugă sau scoate elevi</Button>
+            )}
             {students && students.length > 0 && (
               <Button variant="outline" onClick={() => setDialog('ticket')}>Bilet de ieșire</Button>
             )}
-            <Button onClick={() => setDialog('invite')}>Invită elevi</Button>
+            {!schoolClass.demo && <Button onClick={() => setDialog('invite')}>Invită elevi</Button>}
           </>
         )}
       />
+      {schoolClass?.demo && <DemoClassBanner />}
       <ClassTabs classId={id} current="students" />
 
       {extrasFailed && (

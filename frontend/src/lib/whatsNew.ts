@@ -15,6 +15,13 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2026-12-clasa-de-proba',
+    date: '2026-12-31',
+    roles: ['TEACHER', 'ADMIN'],
+    title: 'Clasă de probă',
+    text: 'Un profesor fără clase poate încerca aplicația pe o clasă cu elevi inventați și lucrări de corectat, din Acasă. O șterge când vrea, cu tot ce e în ea.',
+  },
+  {
     id: '2026-12-comentariu-vocal',
     date: '2026-12-31',
     roles: ['TEACHER', 'ADMIN'],

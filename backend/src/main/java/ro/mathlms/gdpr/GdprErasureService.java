@@ -122,18 +122,39 @@ public class GdprErasureService implements StudentRemoval {
         User student = userRepository.findById(studentId)
                 .filter(u -> u.getRole() == Role.STUDENT && !u.isErased())
                 .orElseThrow(() -> new UserNotFoundException("No student with id " + studentId));
+        if (student.isDemo()) {
+            throw new ErasureNotAllowedException("Elevul e inventat, din clasa de probă: se șterge odată cu ea.");
+        }
         erase(student, student.getEmail());
         // The row names nobody: the student is linked by id and now shows as "Utilizator șters".
         auditLog.record(AuditEvent.of(AuditAction.STUDENT_REMOVED, studentId, "Elev șters").about(student));
     }
 
+    /**
+     * A made-up student of a demo class goes entirely: nobody's grade is kept, so no tombstone is left either. Their
+     * papers are deleted first, by the caller ({@code DemoClassService}).
+     */
+    @Transactional
+    public void removeDemoStudent(Long studentId) {
+        User student = userRepository.findById(studentId).filter(User::isDemo)
+                .orElseThrow(() -> new UserNotFoundException("No demo student with id " + studentId));
+        deleteOwnData(student, student.getEmail());
+        userRepository.flush(); // what the steps changed on the account is written before the row goes, not after
+        var id = new MapSqlParameterSource("id", studentId);
+        jdbc.update("DELETE FROM review_answers WHERE student_id = :id", id);
+        jdbc.update("DELETE FROM users WHERE id = :id AND demo", id);
+    }
+
+    private void deleteOwnData(User user, String email) {
+        exportRepository.deleteByUserId(user.getId()); // the archives are a copy of everything about them
+        Account account = new Account(user.getId(), email, user.getFullName(), jdbc);
+        steps.forEach(step -> step.erase(account));
+    }
+
     /** Deletes the person's own data and anonymises the account in place; the caller has checked who may go. */
     private void erase(User user, String email) {
         Long userId = user.getId();
-        Account account = new Account(userId, email, user.getFullName(), jdbc);
-
-        exportRepository.deleteByUserId(userId); // the archives are a copy of everything about them
-        steps.forEach(step -> step.erase(account));
+        deleteOwnData(user, email);
 
         // Re-load after the bulk statements cleared the context, then anonymise in place.
         User fresh = userRepository.findById(userId)

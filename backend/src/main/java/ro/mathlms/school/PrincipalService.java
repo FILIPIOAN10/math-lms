@@ -72,14 +72,14 @@ public class PrincipalService {
 
     public List<PrincipalClassDto> classes(String email) {
         Long school = schoolOf(email);
-        return jdbc.query(CLASS_STATS + " where c.school_id = :school and c.archived_at is null order by c.name",
+        return jdbc.query(CLASS_STATS + " where c.school_id = :school and c.archived_at is null and not c.demo order by c.name",
                 new MapSqlParameterSource("school", school).addValue("min", MIN_STUDENTS),
                 (rs, n) -> classRow(rs, teachers(rs.getLong("id"))));
     }
 
     public PrincipalClassDetailDto classDetail(String email, Long classId) {
         Long school = schoolOf(email);
-        PrincipalClassDto row = jdbc.query(CLASS_STATS + " where c.school_id = :school and c.archived_at is null"
+        PrincipalClassDto row = jdbc.query(CLASS_STATS + " where c.school_id = :school and c.archived_at is null and not c.demo"
                         + " and c.id = :id",
                         new MapSqlParameterSource("school", school).addValue("id", classId).addValue("min", MIN_STUDENTS),
                         (rs, n) -> classRow(rs, teachers(classId)))

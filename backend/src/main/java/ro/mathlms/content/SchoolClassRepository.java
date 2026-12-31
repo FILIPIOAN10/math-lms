@@ -77,6 +77,9 @@ public interface SchoolClassRepository extends JpaRepository<SchoolClass, Long> 
             + " where e.school_class_id = :fromId and u.role = 'STUDENT' and u.erased_at is null", nativeQuery = true)
     int copyStudents(@Param("fromId") Long fromId, @Param("toId") Long toId);
 
+    /** The demo classes of a teacher (at most one, unless an ADMIN hands them another's). */
+    List<SchoolClass> findByTeacherIdAndDemoTrue(Long teacherId);
+
     Optional<SchoolClass> findByName(String name);
 
     boolean existsByName(String name);

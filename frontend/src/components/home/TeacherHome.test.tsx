@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TeacherHome } from '@/components/home/TeacherHome'
 import type { AdminAttemptSummary } from '@/lib/api'
@@ -20,6 +21,7 @@ const api = vi.hoisted(() => ({
   listExplanationRequests: vi.fn(),
   listRunningLive: vi.fn(),
   sendAssignmentReminder: vi.fn(),
+  createDemoClass: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -40,6 +42,34 @@ beforeEach(() => {
   api.listQuizSummaries.mockResolvedValue([{ quizId: 1, questions: 3, papers: 6, average: 5, dueAt: null, toCheck: 2 }])
   api.listExplanationRequests.mockResolvedValue([])
   api.listRunningLive.mockResolvedValue([])
+})
+
+describe('TeacherHome — the demo class', () => {
+  it('is offered while there is no class, and opens once made', async () => {
+    api.listClasses.mockResolvedValue([])
+    api.createDemoClass.mockResolvedValue({ id: 31, name: 'Clasă de probă', description: null, teacherId: 1, demo: true })
+    render(
+      <MemoryRouter>
+        <Routes>
+          <Route path="/" element={<TeacherHome canApprove={false} />} />
+          <Route path="/admin/classes/31" element={<p>pagina clasei</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Încearcă cu o clasă de probă' }))
+    expect(await screen.findByText('pagina clasei')).toBeInTheDocument()
+  })
+
+  it('is not offered to a teacher who has one, and does not count as their first class', async () => {
+    api.listClasses.mockResolvedValue([{ id: 31, name: 'Clasă de probă', description: null, demo: true }])
+    api.listActiveUsers.mockResolvedValue([])
+    api.listQuizzes.mockResolvedValue([{ id: 1, title: 'Test de probă', schoolClassId: 31 }])
+    render(<MemoryRouter><TeacherHome canApprove={false} /></MemoryRouter>)
+
+    expect(await screen.findByText('Creează o clasă')).toBeInTheDocument()
+    expect(screen.getByText(/0 din 4/)).toBeInTheDocument()
+    expect(screen.queryByTestId('try-demo-class')).not.toBeInTheDocument()
+  })
 })
 
 describe('TeacherHome — a live test nobody ended', () => {

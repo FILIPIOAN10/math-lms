@@ -284,7 +284,8 @@ public class ConsentService {
             return List.of();
         }
         List<User> students = onlyThese == null
-                ? users.findByRoleAndStatusAndErasedFalse(Role.STUDENT, AccountStatus.ACTIVE)
+                ? users.findByRoleAndStatusAndErasedFalse(Role.STUDENT, AccountStatus.ACTIVE).stream()
+                        .filter(ConsentService::isActiveStudent).toList()
                 : users.findAllById(onlyThese).stream().filter(ConsentService::isActiveStudent).toList();
         Map<Long, StudentConsent> rows = rows(students);
         return students.stream().map(student -> {
@@ -450,8 +451,9 @@ public class ConsentService {
         return parent == null || parent.isErased() ? null : parent;
     }
 
+    /** Whose agreement can be asked or noted: not a made-up student's (V140). */
     private static boolean isActiveStudent(User user) {
-        return user.getRole() == Role.STUDENT && user.getStatus() == AccountStatus.ACTIVE && !user.isErased();
+        return !user.isDemo() && user.getRole() == Role.STUDENT && user.getStatus() == AccountStatus.ACTIVE && !user.isErased();
     }
 
     private Long idOf(String email) {

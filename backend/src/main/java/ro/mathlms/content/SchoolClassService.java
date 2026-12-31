@@ -15,6 +15,7 @@ import ro.mathlms.user.UserRepository;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 
 /** CRUD for school classes. Writes are transactional (and journalled); uniqueness of name is checked up front. */
 @Service
@@ -59,7 +60,18 @@ public class SchoolClassService {
         if (repository.existsByName(name)) {
             throw new DuplicateContentException("Există deja o clasă cu numele „" + name + "”.");
         }
-        SchoolClass schoolClass = new SchoolClass(name, description);
+        return create(new SchoolClass(name, description));
+    }
+
+    /** „Clasă de probă", or „Clasă de probă 2" while another teacher has the plain name (names are unique). */
+    @Transactional
+    public SchoolClass createDemo(String name, String description) {
+        String free = Stream.iterate(1, n -> n + 1).map(n -> n == 1 ? name : name + " " + n)
+                .filter(candidate -> !repository.existsByName(candidate)).findFirst().orElseThrow();
+        return create(SchoolClass.demo(free, description));
+    }
+
+    private SchoolClass create(SchoolClass schoolClass) {
         schoolClass.assignTeacher(scope.currentUserId()); // whoever creates the class owns it
         SchoolClass saved = repository.save(schoolClass);
         if (saved.getTeacherId() != null) {

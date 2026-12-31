@@ -76,6 +76,9 @@ public class InviteLinkService {
     public InviteLinkDto createClassInvite(Long classId, Integer maxUses) {
         SchoolClass schoolClass = schoolClassRepository.findById(classId)
                 .orElseThrow(() -> new InviteNotFoundException("Clasa nu există."));
+        if (schoolClass.isDemo()) {
+            throw new InviteRejectedException("În clasa de probă nu se invită elevi: are doar elevi inventați.");
+        }
         int cap = maxUses == null ? InviteLink.DEFAULT_CLASS_USES : maxUses;
         InviteLink link = linkRepository.save(InviteLink.forClass(newCode(), schoolClass, cap, clock.instant()));
         auditLog.record(AuditEvent.of(AuditAction.INVITE_LINK_CREATED, link.getId(), label(link))
@@ -111,6 +114,9 @@ public class InviteLinkService {
                 .orElseThrow(() -> new InviteNotFoundException("Elevul nu există."));
         if (student.getRole() != Role.STUDENT || student.getStatus() != AccountStatus.ACTIVE || student.isErased()) {
             throw new InviteRejectedException("Doar pentru un elev activ se poate genera un link pentru părinte.");
+        }
+        if (student.isDemo()) {
+            throw new InviteRejectedException("Elevul e inventat, din clasa de probă: nu are părinte.");
         }
         if (student.getParent() != null) {
             throw new InviteRejectedException(student.getFullName() + " are deja un părinte legat ("

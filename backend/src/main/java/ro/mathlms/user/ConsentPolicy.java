@@ -12,14 +12,15 @@ public record ConsentPolicy(boolean required) {
 
     /**
      * A student without the agreement: they sign in, but only the page that asks for it opens
-     * ({@code JwtCookieAuthFilter}), nothing is sent to them and the nightly jobs leave them out.
+     * ({@code JwtCookieAuthFilter}), nothing is sent to them and the nightly jobs leave them out. The same for a made-up
+     * student of a demo class, whatever {@code required} says.
      */
     public boolean stops(User user) {
-        return required && user.getRole() == Role.STUDENT && user.getConsentState() != ConsentState.GIVEN;
+        return user.isDemo() || required && user.getRole() == Role.STUDENT && user.getConsentState() != ConsentState.GIVEN;
     }
 
     /** May an AI provider read this student's own photos and questions? Only with the separate agreement for that. */
     public boolean allowsAi(User student) {
-        return !required || student.getConsentState() == ConsentState.GIVEN && student.isAiConsent();
+        return !student.isDemo() && (!required || student.getConsentState() == ConsentState.GIVEN && student.isAiConsent());
     }
 }

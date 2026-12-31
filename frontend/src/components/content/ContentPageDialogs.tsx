@@ -65,7 +65,7 @@ export function ContentPageDialogs({
       )}
       {dialog?.kind === 'schoolYear' && (
         <SchoolYearDialog
-          classes={classes}
+          classes={classes.filter((c) => !c.demo)}
           summaries={summaries}
           onClose={onClose}
           onStarted={async (opened, ended) => {

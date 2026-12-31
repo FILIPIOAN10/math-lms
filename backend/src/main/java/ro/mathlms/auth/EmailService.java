@@ -25,6 +25,8 @@ import org.springframework.stereotype.Service;
 public class EmailService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailService.class);
+    /** The addresses of a demo class's made-up students (V140). */
+    public static final String DEMO_DOMAIN = "@demo.invalid";
 
     private final JavaMailSender mailSender;
     private final String frontendBaseUrl;
@@ -262,6 +264,9 @@ public class EmailService {
     }
 
     private void send(String to, String subject, String body) {
+        if (to.endsWith(DEMO_DOMAIN)) {
+            return; // nobody is there; the callers leave these accounts out already, this is the last check
+        }
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
         if (replyTo != null) message.setReplyTo(replyTo);

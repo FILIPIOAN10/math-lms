@@ -12,6 +12,8 @@ export interface SchoolClass {
   teacherId: number | null
   /** When it went in the archive; null = a class of this school year. */
   archivedAt?: string | null
+  /** „Clasă de probă”: its students and papers are made up; absent = a real class. */
+  demo?: boolean
 }
 
 export interface Book {
@@ -101,6 +103,17 @@ export async function assignClassTeacher(id: number, teacherId: number): Promise
 
 /** {@code withContents}: also its books (chapters, exercises) and its own tests with their grades (asked twice first). */
 /** {@code stopOpenAttempts}: the teacher agreed that tests students are writing right now go with the class. */
+/** „Încearcă cu o clasă de probă”: a class with made-up students, a test and their papers. */
+export async function createDemoClass(): Promise<SchoolClass> {
+  const response = await postJson('/admin/demo-class', {})
+  return response.json()
+}
+
+/** The signed-in teacher's demo class, with everything in it. */
+export async function deleteDemoClass(): Promise<void> {
+  await del('/admin/demo-class')
+}
+
 export async function deleteClass(id: number, withContents = false, stopOpenAttempts = false): Promise<void> {
   const query = withContents ? `?withContents=true${stopOpenAttempts ? '&stopOpenAttempts=true' : ''}` : ''
   await del(`/admin/classes/${id}${query}`)

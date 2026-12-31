@@ -51,16 +51,16 @@ public interface UserRepository extends JpaRepository<User,Long> {
     /**
      * Non-erased accounts of a given status and role, with the parent eagerly fetched so the DTO
      * mapping can read it after the transaction closes (open-in-view is off). Ordered
-     * by name for a stable admin list.
+     * by name for a stable admin list. Without the made-up students of a demo class.
      */
     @Query("select u from User u left join fetch u.parent"
-            + " where u.status = :status and u.role = :role and u.erased = false order by u.fullName")
+            + " where u.status = :status and u.role = :role and u.erased = false and u.demo = false order by u.fullName")
     List<User> findByStatusAndRoleFetchParent(@Param("status") AccountStatus status,
                                               @Param("role") Role role);
 
     /** {@link #findByStatusAndRoleFetchParent} for these accounts only (a teacher's students), filtered in the query. */
     @Query("select u from User u left join fetch u.parent"
-            + " where u.status = :status and u.role = :role and u.erased = false and u.id in :ids order by u.fullName")
+            + " where u.status = :status and u.role = :role and u.erased = false and u.demo = false and u.id in :ids order by u.fullName")
     List<User> findByStatusAndRoleAndIdInFetchParent(@Param("status") AccountStatus status, @Param("role") Role role,
                                                      @Param("ids") java.util.Collection<Long> ids);
 
@@ -81,6 +81,10 @@ public interface UserRepository extends JpaRepository<User,Long> {
             update users set study_reminder_sent_on = :today
             where id = :id and (study_reminder_sent_on is null or study_reminder_sent_on < :today)""")
     int claimStudyReminder(@Param("id") Long id, @Param("today") LocalDate today);
+
+    /** The made-up students of one demo class, still enrolled in it or not: their address says which class it is. */
+    @Query("select u.id from User u where u.demo = true and u.email like concat(:prefix, '%')")
+    List<Long> findDemoIds(@Param("prefix") String emailPrefix);
 
     /**
      * Unlinks every student of this parent (GDPR erasure of the parent): the children must not stay tied to a tombstone,

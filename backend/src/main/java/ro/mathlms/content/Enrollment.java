@@ -50,6 +50,10 @@ public class Enrollment {
             throw new IllegalStateException(
                     "Only a STUDENT can be enrolled, was " + student.getRole());
         }
+        if (student.isDemo() != schoolClass.isDemo()) { // a demo class is deleted with its students
+            throw new ContentInUseException("Clasa de probă are doar elevii ei, inventați: elevii adevărați intră într-o clasă "
+                    + "adevărată.");
+        }
         this.student = student;
     }
 }

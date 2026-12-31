@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import ro.mathlms.storage.FileService;
 
 import java.io.IOException;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
@@ -48,6 +49,11 @@ class UnfinishedAttempts {
     int discardHandedIn(Long quizId) {
         return deleteWithAnswers(attemptRepository.findByQuizId(quizId).stream()
                 .filter(a -> a.getStatus() != QuizAttemptStatus.IN_PROGRESS).toList());
+    }
+
+    /** Every paper of these students, on any test: made-up students leave nothing behind. */
+    void discardOf(Collection<Long> studentIds) {
+        deleteWithAnswers(attemptRepository.findByStudentIdsFetchQuiz(studentIds));
     }
 
     private int deleteWithAnswers(List<QuizAttempt> attempts) {

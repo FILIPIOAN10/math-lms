@@ -86,6 +86,8 @@
 /api/admin/consents/{studentId}/ask-again POST | TEACHER ADMIN
 /api/admin/consents/{studentId}/request POST | TEACHER ADMIN
 /api/admin/consents/{studentId}/withdraw POST | TEACHER ADMIN
+/api/admin/demo-class DELETE | TEACHER ADMIN
+/api/admin/demo-class POST | TEACHER ADMIN
 /api/admin/differentiated GET | TEACHER ADMIN
 /api/admin/differentiated/{id}/levels GET | TEACHER ADMIN
 /api/admin/en-chapter-slots GET | ADMIN

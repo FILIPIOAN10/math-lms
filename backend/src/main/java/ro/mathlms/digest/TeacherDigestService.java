@@ -109,7 +109,7 @@ public class TeacherDigestService {
         if (teacher == null || teacher.isErased()) {
             return false;
         }
-        List<SchoolClass> taught = classes.findCurrentTaughtBy(teacher.getId());
+        List<SchoolClass> taught = classes.findCurrentTaughtBy(teacher.getId()).stream().filter(c -> !c.isDemo()).toList();
         if (taught.isEmpty()) {
             return false;
         }
