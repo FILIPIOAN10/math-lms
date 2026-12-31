@@ -55,6 +55,8 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -233,6 +235,51 @@ class LiveSessionIntegrationTest {
         assertThat(lobby.get("phase").asString()).isEqualTo("LOBBY");
         assertThat(lobby.get("joined").toString()).contains("Nume Ana");
         assertThat(lobby.get("total").asInt()).isEqualTo(2);
+    }
+
+    /** „Nu am înțeles”: the teacher sees who, until the next question; „Mai discutăm” keeps them. */
+    @Test
+    void whoDidNotUnderstandIsSeenByTheTeacherUntilTheNextQuestion() throws Exception {
+        JsonNode started = start();
+        long id = started.get("sessionId").asLong();
+        join(ana, started.get("code").asString());
+        join(ion, started.get("code").asString());
+        help(ana, id, true).andExpect(status().isConflict()); // nothing on screen yet
+        teacher("next", id).andExpect(status().isOk());
+
+        help(dan, id, true).andExpect(status().isNotFound()); // in the class, but not in the session
+        help(ana, id, true).andExpect(status().isNoContent());
+        help(ana, id, true).andExpect(status().isNoContent());
+        help(ion, id, true).andExpect(status().isNoContent());
+        help(ion, id, false).andExpect(status().isNoContent());
+        verify(events, times(3)).publish(eq(id), eq("help"), any(), eq(true)); // the second press changed nothing
+        assertThat(helpNames(id)).containsExactly("Nume Ana");
+        assertThat(state(ana, id).get("needsHelp").asBoolean()).isTrue();
+        assertThat(state(ion, id).get("needsHelp").asBoolean()).isFalse();
+
+        teacher("reveal", id).andExpect(status().isOk());
+        help(ion, id, true).andExpect(status().isNoContent()); // with the results up too
+        teacher("reopen", id).andExpect(status().isOk());
+        assertThat(helpNames(id)).containsExactly("Nume Ana", "Nume Ion");
+        teacher("reveal", id).andExpect(status().isOk());
+        teacher("next", id).andExpect(status().isOk());
+        assertThat(helpNames(id)).isEmpty();
+
+        help(ana, id, true).andExpect(status().isNoContent());
+        teacher("end", id).andExpect(status().isOk());
+        assertThat(redis.hasKey("live:" + id + ":help")).isFalse();
+        assertThat(helpNames(id)).isEmpty();
+    }
+
+    private ResultActions help(User student, long sessionId, boolean on) throws Exception {
+        return postJson("/api/live/" + sessionId + "/help", Map.of("on", on), student, "STUDENT");
+    }
+
+    private List<String> helpNames(long sessionId) throws Exception {
+        List<String> names = new java.util.ArrayList<>();
+        json(mockMvc.perform(get("/api/admin/live/" + sessionId + "/state").with(as(prof, "TEACHER"))).andExpect(status().isOk()))
+                .get("helpNames").forEach(n -> names.add(n.asString()));
+        return names;
     }
 
     @Test

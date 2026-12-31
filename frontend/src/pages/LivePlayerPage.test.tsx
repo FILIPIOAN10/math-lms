@@ -19,7 +19,7 @@ const question = {
 }
 const state = (over: Partial<LiveStudentState> = {}): LiveStudentState => ({
   sessionId: 9, quizTitle: 'Calcul rapid', phase: 'QUESTION', index: 0, total: 3, question,
-  deadline: Date.now() + 60_000, ...over,
+  deadline: Date.now() + 60_000, needsHelp: false, ...over,
 })
 
 function renderPlayer() {

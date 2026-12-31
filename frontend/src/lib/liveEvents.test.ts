@@ -33,8 +33,8 @@ describe('followLive', () => {
     followLive('/api/live/1/events', onChange, { open })
     expect(sources[0].url).toBe('/api/live/1/events')
     sources[0].onopen!()
-    for (const name of ['phase', 'joined', 'count', 'ended']) sources[0].fire(name)
-    expect(onChange.mock.calls.map((c) => c[0])).toEqual(['open', 'phase', 'joined', 'count', 'ended'])
+    for (const name of ['phase', 'joined', 'count', 'help', 'ended']) sources[0].fire(name)
+    expect(onChange.mock.calls.map((c) => c[0])).toEqual(['open', 'phase', 'joined', 'count', 'help', 'ended'])
   })
 
   it('a broken stream polls until it opens again', () => {

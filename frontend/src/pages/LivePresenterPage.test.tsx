@@ -23,7 +23,7 @@ const question = {
 }
 const state = (over: Partial<LiveTeacherState> = {}): LiveTeacherState => ({
   sessionId: 9, code: '123456', className: '8B', quizTitle: 'Calcul rapid', phase: 'LOBBY', index: 0, total: 3,
-  question: null, deadline: null, timerSeconds: null, joined: ['Ana', 'Mihai'], answered: 0, reveal: null, ...over,
+  question: null, deadline: null, timerSeconds: null, joined: ['Ana', 'Mihai'], answered: 0, reveal: null, helpNames: [], ...over,
 })
 const report: LiveReport = {
   sessionId: 9, quizTitle: 'Calcul rapid', classId: 8, className: '8B', exitTicket: false, total: 1,

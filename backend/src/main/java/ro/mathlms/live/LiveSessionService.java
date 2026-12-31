@@ -160,6 +160,11 @@ public class LiveSessionService {
         return "live:" + id + ":joined";
     }
 
+    /** The students who pressed „Nu am înțeles” at the question on screen. */
+    private static String helpKey(Long id) {
+        return "live:" + id + ":help";
+    }
+
     private static String codeKey(String code) {
         return "live:code:" + code;
     }
@@ -355,6 +360,9 @@ public class LiveSessionService {
         if (!move(session.id(), from, new Live(Phase.QUESTION, index, itemId, deadline, at, null))) {
             return false;
         }
+        if (from.index() != index) { // „Mai discutăm” keeps them: the same question is explained again
+            redis.delete(helpKey(session.id()));
+        }
         events.publish(session.id(), "phase", Map.of("phase", Phase.QUESTION.name(), "index", index), false);
         return true;
     }
@@ -535,7 +543,7 @@ public class LiveSessionService {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                redis.delete(List.of(key(id), joinedKey(id), codeKey(session.code())));
+                redis.delete(List.of(key(id), joinedKey(id), helpKey(id), codeKey(session.code())));
                 events.publish(id, "ended", Map.of(), false);
             }
         });
@@ -557,7 +565,8 @@ public class LiveSessionService {
         return new TeacherStateDto(id, session.endedAt() == null ? session.code() : null, session.className(),
                 session.quizTitle(), now.phase(), now.index(), questions.size(),
                 item == null ? null : question(item, options.getOrDefault(item.getId(), List.of())),
-                now.deadline(), session.timerSeconds(), joined, answered, reveal, now.nextAt(questions.size()));
+                now.deadline(), session.timerSeconds(), joined, answered, reveal, now.nextAt(questions.size()),
+                names(members(helpKey(id))));
     }
 
     private int count(Long id, Long itemId) {
@@ -659,8 +668,31 @@ public class LiveSessionService {
         return new LiveDtos.JoinedDto(id);
     }
 
+    /**
+     * „Nu am înțeles”, pressed or taken back at the question on screen (open, or with its results up). The projector
+     * hears how many; the names are only in the teacher's own state.
+     */
+    public void help(Long id, String email, boolean on) {
+        User student = student(email);
+        Session session = studentsSession(id, student);
+        Phase phase = live(session).phase();
+        if (phase != Phase.QUESTION && phase != Phase.REVEAL) {
+            throw conflict("Nu e nicio întrebare pe ecran.");
+        }
+        String who = student.getId().toString();
+        Long changed = on ? redis.opsForSet().add(helpKey(id), who) : redis.opsForSet().remove(helpKey(id), who);
+        redis.expire(helpKey(id), TTL);
+        if (changed != null && changed > 0) {
+            events.publish(id, "help", Map.of("count", members(helpKey(id)).size()), true);
+        }
+    }
+
     private Set<Long> joined(Long id) {
-        Set<String> members = redis.opsForSet().members(joinedKey(id));
+        return members(joinedKey(id));
+    }
+
+    private Set<Long> members(String key) {
+        Set<String> members = redis.opsForSet().members(key);
         return members == null ? Set.of() : members.stream().map(Long::valueOf).collect(Collectors.toSet());
     }
 
@@ -710,7 +742,7 @@ public class LiveSessionService {
                 : questions.stream().filter(i -> i.getId().equals(now.itemId())).findFirst().orElse(null);
         if (item == null || now.phase() == Phase.LOBBY || now.phase() == Phase.ENDED) {
             return new StudentStateDto(id, session.quizTitle(), now.phase(), now.index(), questions.size(), null, null,
-                    null, null, null, null);
+                    null, null, null, null, false);
         }
         List<QuizOption> options = options(List.of(item)).getOrDefault(item.getId(), List.of());
         boolean revealed = now.phase() == Phase.REVEAL;
@@ -725,7 +757,8 @@ public class LiveSessionService {
                 revealed ? options.stream().filter(QuizOption::isCorrect).map(QuizOption::getId).findFirst().orElse(null)
                         : null,
                 revealed && item.getType() == QuizItemType.NUMERIC ? item.getNumericAnswer() : null,
-                now.nextAt(questions.size()));
+                now.nextAt(questions.size()),
+                Boolean.TRUE.equals(redis.opsForSet().isMember(helpKey(id), student.getId().toString())));
     }
 
     /**

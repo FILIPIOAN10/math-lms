@@ -15,6 +15,20 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2026-12-live-ajutor',
+    date: '2026-12-31',
+    roles: ['STUDENT'],
+    title: 'Nu am înțeles, în testul live',
+    text: 'Apasă „Nu am înțeles” pe telefon și profesorul vede, fără să ridici mâna.',
+  },
+  {
+    id: '2026-12-live-ajutor-profesor',
+    date: '2026-12-31',
+    roles: ['ADMIN', 'TEACHER'],
+    title: 'Cine n-a înțeles, în testul live',
+    text: 'Pe proiector apare câți elevi au apăsat „Nu am înțeles”. Numele se văd doar dacă apeși „Arată cine”.',
+  },
+  {
     id: '2026-12-calcul-rapid',
     date: '2026-12-31',
     roles: ['STUDENT'],

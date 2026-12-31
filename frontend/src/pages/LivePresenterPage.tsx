@@ -16,6 +16,7 @@ import {
   type LiveTeacherState,
 } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
+import { roCount } from '@/lib/format'
 import { followLive } from '@/lib/liveEvents'
 import { formatCode, joinUrl, LIVE_COLORS, secondsLeft } from '@/lib/live'
 import { cn } from '@/lib/utils'
@@ -33,6 +34,8 @@ export function LivePresenterPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [now, setNow] = useState(() => Date.now())
+  // Whole classes look at this screen: the names of those who did not understand show only when asked for.
+  const [namesFor, setNamesFor] = useState<number | null>(null)
 
   const refresh = useCallback(() => {
     getLiveTeacherState(id)
@@ -185,6 +188,14 @@ export function LivePresenterPage() {
               <span className="ml-4 text-emerald-400">{state.reveal.correct} corecte</span>
             )}
           </p>
+          {state.helpNames.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3 text-xl text-amber-300" data-testid="live-help">
+              <p role="status">{state.helpNames.length === 1 ? 'Un elev n-a înțeles' : `${roCount(state.helpNames.length, 'elev', 'elevi')} n-au înțeles`}</p>
+              {namesFor === state.question.id
+                ? <p className="text-white">{state.helpNames.join(', ')}</p>
+                : <Button size="sm" variant="outline" className="text-black" onClick={() => setNamesFor(state.question?.id ?? null)}>Arată cine</Button>}
+            </div>
+          )}
         </section>
       )}
 

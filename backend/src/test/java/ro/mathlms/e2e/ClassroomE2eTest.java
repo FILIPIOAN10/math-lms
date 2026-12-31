@@ -360,9 +360,17 @@ class ClassroomE2eTest extends E2eBase {
                 driver.navigate().refresh();
                 wait.until(ExpectedConditions.textToBe(By.cssSelector("[data-testid='live-feedback']"), "Răspuns trimis ✓"));
                 assertThat(bodyText()).contains("Cât face 4 + 4?", "întrebarea 1 din 2");
-                assertThat(driver.findElements(By.cssSelector("[data-testid='live-player'] button")))
-                        .allMatch(b -> !b.isEnabled());
+                assertThat(driver.findElements(By.cssSelector("[data-testid='live-player'] .grid button")))
+                        .hasSize(2).allMatch(b -> !b.isEnabled());
+                clickText("Nu am înțeles");
+                waitForText("Profesorul vede.");
             });
+
+            // The projector says how many did not understand, and the names only when asked
+            WebElement help = wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[data-testid='live-help']")));
+            assertThat(help.getText()).contains("Un elev n-a înțeles").doesNotContain(phone);
+            help.findElement(By.tagName("button")).click();
+            wait.until(ExpectedConditions.textToBePresentInElementLocated(By.cssSelector("[data-testid='live-help']"), phone));
 
             // Only one of two answered: nothing moves until the 30 s are up, then the results go up by themselves
             wait.until(ExpectedConditions.textToBePresentInElementLocated(

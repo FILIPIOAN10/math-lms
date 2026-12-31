@@ -31,7 +31,7 @@ export function followLive(url: string, onChange: (event: string) => void, optio
       stopPolling()
       onChange('open') // resync: events may have been missed while away
     }
-    for (const name of ['phase', 'joined', 'count', 'ended']) {
+    for (const name of ['phase', 'joined', 'count', 'help', 'ended']) {
       source.addEventListener(name, () => onChange(name))
     }
     source.onerror = () => {

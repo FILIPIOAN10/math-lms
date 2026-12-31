@@ -318,6 +318,7 @@
 /api/live/join POST | STUDENT
 /api/live/{id}/answer POST | STUDENT
 /api/live/{id}/events GET | STUDENT
+/api/live/{id}/help POST | STUDENT
 /api/live/{id}/state GET | STUDENT
 /api/me/2fa GET | TEACHER PRINCIPAL ADMIN
 /api/me/2fa/disable POST | TEACHER PRINCIPAL ADMIN

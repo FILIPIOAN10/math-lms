@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   answerLive,
+  askLiveHelp,
   getLiveStudentState,
   joinLive,
   liveEventsUrl,
@@ -96,6 +97,19 @@ export function LivePlayerPage() {
     }
   }
 
+  async function help(on: boolean) {
+    setSending(true)
+    setError(null)
+    try {
+      await askLiveHelp(id, on)
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      refresh()
+      setSending(false)
+    }
+  }
+
   if (!state) {
     return (
       <main className="grid min-h-dvh place-items-center p-6 text-center">
@@ -161,6 +175,11 @@ export function LivePlayerPage() {
               <span>Răspunsul corect era {q.type === 'NUMERIC' ? state.correctValue : q.options.find((o) => o.id === state.correctOptionId)?.letter}.</span>
             )}
             {state.phase === 'REVEAL' && !answered && 'Nu ai răspuns la această întrebare.'}
+          </div>
+          <div className="flex flex-col items-center gap-1" data-testid="live-help">
+            <Button variant={state.needsHelp ? 'secondary' : 'outline'} aria-pressed={state.needsHelp} disabled={sending}
+                    onClick={() => void help(!state.needsHelp)}>Nu am înțeles</Button>
+            {state.needsHelp && <p role="status" className="text-sm text-muted-foreground">Profesorul vede. Apasă din nou când ai înțeles.</p>}
           </div>
           {nextIn !== null && <p className="text-center text-sm text-muted-foreground" data-testid="live-next">Următoarea întrebare în {nextIn} s</p>}
         </>

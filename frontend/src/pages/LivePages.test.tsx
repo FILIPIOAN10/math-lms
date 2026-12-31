@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
   liveAction: vi.fn(),
   endLive: vi.fn(),
   getLiveReport: vi.fn(),
+  askLiveHelp: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 // The pages follow the stream through followLive; jsdom has no EventSource, so the pages get a stub here
@@ -43,12 +44,12 @@ const question = {
 }
 
 const student = (over: Partial<LiveStudentState> = {}): LiveStudentState => ({
-  sessionId: 9, quizTitle: 'Recapitulare', phase: 'QUESTION', index: 0, total: 3, question, ...over,
+  sessionId: 9, quizTitle: 'Recapitulare', phase: 'QUESTION', index: 0, total: 3, question, needsHelp: false, ...over,
 })
 
 const teacher = (over: Partial<LiveTeacherState> = {}): LiveTeacherState => ({
   sessionId: 9, code: '482913', className: '8A', quizTitle: 'Recapitulare', phase: 'LOBBY', index: -1, total: 3,
-  question: null, deadline: null, timerSeconds: null, joined: ['Ana Pop', 'Dan Ion'], answered: 0, reveal: null, ...over,
+  question: null, deadline: null, timerSeconds: null, joined: ['Ana Pop', 'Dan Ion'], answered: 0, reveal: null, helpNames: [], ...over,
 })
 
 function renderAt(path: string, routes: React.ReactNode) {
@@ -133,6 +134,23 @@ describe('7.1 student', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Cod greșit sau sesiune a altei clase.')
   })
 
+  it('tells the teacher „Nu am înțeles”, and takes it back', async () => {
+    const user = userEvent.setup()
+    api.getLiveStudentState
+      .mockResolvedValueOnce(student())
+      .mockResolvedValueOnce(student({ needsHelp: true }))
+      .mockResolvedValue(student())
+    api.askLiveHelp.mockResolvedValue(undefined)
+    renderAt('/live/9', <Route path="/live/:sessionId" element={<LivePlayerPage />} />)
+
+    await user.click(await screen.findByRole('button', { name: 'Nu am înțeles' }))
+    expect(await screen.findByText(/Profesorul vede/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Nu am înțeles' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Nu am înțeles' }))
+    await waitFor(() => expect(screen.queryByText(/Profesorul vede/)).not.toBeInTheDocument())
+    expect(api.askLiveHelp.mock.calls).toEqual([[9, true], [9, false]])
+  })
+
   it('answers once, then sees whether it was right after the reveal', async () => {
     const user = userEvent.setup()
     api.getLiveStudentState
@@ -188,6 +206,22 @@ describe('7.1 teacher', () => {
     expect(await screen.findByTestId('live-code')).toHaveTextContent('482 913')
     expect(screen.getByTestId('live-joined')).toHaveTextContent('Au intrat: 2')
     expect(await screen.findByAltText('Cod QR pentru intrare')).toBeInTheDocument()
+  })
+
+  it('says how many did not understand, and who only when asked, question by question', async () => {
+    const user = userEvent.setup()
+    const helpNames = ['Ana Pop', 'Dan Ion']
+    api.getLiveTeacherState.mockResolvedValue(teacher({ phase: 'QUESTION', index: 0, question, helpNames, joined: [] }))
+    renderAt('/admin/live/9', <Route path="/admin/live/:sessionId" element={<LivePresenterPage />} />)
+    expect(await screen.findByTestId('live-help')).toHaveTextContent('2 elevi n-au înțeles')
+    expect(screen.queryByText(/Ana Pop/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Arată cine' }))
+    expect(screen.getByText('Ana Pop, Dan Ion')).toBeInTheDocument()
+
+    api.getLiveTeacherState.mockResolvedValue(teacher({ phase: 'QUESTION', index: 1, question: { ...question, id: 6 }, helpNames: ['Ana Pop'], joined: [] }))
+    act(() => live.onChange?.('help'))
+    await waitFor(() => expect(screen.getByTestId('live-help')).toHaveTextContent('Un elev n-a înțeles'))
+    expect(screen.queryByText('Ana Pop')).not.toBeInTheDocument()
   })
 
   it('shows how the class answered after the reveal and moves on with Space', async () => {

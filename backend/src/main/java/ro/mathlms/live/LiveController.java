@@ -129,6 +129,14 @@ public class LiveController {
         return events.open(id, false);
     }
 
+    /** „Nu am înțeles”: the teacher sees how many (204). */
+    @PostMapping("/api/live/{id}/help")
+    @PreAuthorize("hasRole('STUDENT')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void help(@PathVariable Long id, @RequestBody LiveDtos.HelpRequest request, Authentication auth) {
+        service.help(id, auth.getName(), request.on());
+    }
+
     @PostMapping("/api/live/{id}/answer")
     @PreAuthorize("hasRole('STUDENT')")
     public AcceptedDto answer(@PathVariable Long id, @Valid @RequestBody AnswerRequest request, Authentication auth) {

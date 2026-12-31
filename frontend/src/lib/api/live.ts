@@ -39,6 +39,8 @@ export interface LiveTeacherState {
   reveal: LiveReveal | null
   /** With the results up: when the next question comes by itself (epoch ms); none after the last one. */
   nextAt?: number | null
+  /** Who pressed „Nu am înțeles” at this question. */
+  helpNames: string[]
 }
 
 /** A student's phone: fields not yet known (the answer before the reveal) are left out. */
@@ -55,6 +57,8 @@ export interface LiveStudentState {
   correctValue?: string
   /** With the results up: when the next question comes by itself (epoch ms). */
   nextAt?: number
+  /** „Nu am înțeles” is pressed for this question. */
+  needsHelp: boolean
 }
 
 export interface LiveReport {
@@ -128,6 +132,11 @@ export async function getLiveStudentState(id: number): Promise<LiveStudentState>
 export async function answerLive(id: number, answer: { itemId: number; optionId?: number; value?: string }): Promise<{ accepted: boolean }> {
   const response = await postJson(`/live/${id}/answer`, answer)
   return response.json()
+}
+
+/** „Nu am înțeles” at the question on screen, or taken back. */
+export async function askLiveHelp(id: number, on: boolean): Promise<void> {
+  await postJson(`/live/${id}/help`, { on })
 }
 
 /** The event stream (SSE) of a session: the projector's or a phone's. */

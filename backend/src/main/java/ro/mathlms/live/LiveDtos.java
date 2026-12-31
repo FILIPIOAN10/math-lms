@@ -68,7 +68,11 @@ public final class LiveDtos {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record StudentStateDto(Long sessionId, String quizTitle, Phase phase, int index, int total,
                                   QuestionDto question, Long deadline, MyAnswerDto myAnswer, Long correctOptionId,
-                                  String correctValue, Long nextAt) {
+                                  String correctValue, Long nextAt, boolean needsHelp) {
+    }
+
+    /** „Nu am înțeles” pressed ({@code on}) or taken back. */
+    public record HelpRequest(boolean on) {
     }
 
     public record OptionCountDto(Long optionId, String letter, String text, int count, boolean correct) {
@@ -82,10 +86,14 @@ public final class LiveDtos {
                             List<OptionCountDto> options, List<ValueCountDto> wrongValues) {
     }
 
-    /** What the projector shows. {@code reveal} only in the REVEAL phase. */
+    /**
+     * What the projector shows. {@code reveal} only in the REVEAL phase; {@code helpNames}: who pressed „Nu am înțeles”
+     * at this question.
+     */
     public record TeacherStateDto(Long sessionId, String code, String className, String quizTitle, Phase phase,
                                   int index, int total, QuestionDto question, Long deadline, Integer timerSeconds,
-                                  List<String> joined, int answered, RevealDto reveal, Long nextAt) {
+                                  List<String> joined, int answered, RevealDto reveal, Long nextAt,
+                                  List<String> helpNames) {
     }
 
     public record QuestionReportDto(Long itemId, String statement, int answered, int correct) {
