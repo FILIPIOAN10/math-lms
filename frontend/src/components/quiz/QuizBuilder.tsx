@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { EmptyState } from '@/components/EmptyState'
-import { PageHeader } from '@/components/PageHeader'
+import { PageHeader, type Crumb } from '@/components/PageHeader'
 import { BuilderNotices } from '@/components/quiz/BuilderNotices'
 import { ItemCard } from '@/components/quiz/ItemCard'
 import { QuestionOutline } from '@/components/quiz/QuestionOutline'
@@ -23,10 +23,12 @@ const sameSection = (a: QuizItemDto | undefined, b: QuizItemDto | undefined) =>
 
 /** One test on its own page: its questions, what can be done to each, and the ways to add more. */
 export function QuizBuilder({
-  quiz, classId, ofArchive, chapters, enChapters, ai, notice, error, onError, reload, onPublish, onUnpublish, onDuplicate,
+  quiz, folders, classId, ofArchive, chapters, enChapters, ai, notice, error, onError, reload, onPublish, onUnpublish, onDuplicate,
   onChooseClass, openAt = null,
 }: {
   quiz: QuizDetail
+  /** The folders it lies in, outermost first. */
+  folders: Crumb[]
   /** The class the test is only for, when it is. */
   classId: number | null
   /** The test as the list has it, when its class is in the archive: it needs another class (or a copy) first. */
@@ -79,7 +81,7 @@ export function QuizBuilder({
     <div className="space-y-4">
       <PageHeader
         title={quiz.title}
-        breadcrumbs={[{ label: 'Teste', to: '/admin/quizzes' }, { label: quiz.title }]}
+        breadcrumbs={[{ label: 'Teste', to: '/admin/quizzes' }, ...folders, { label: quiz.title }]}
         description={
           <span className="flex flex-wrap items-center gap-2">
             <QuizStatusBadge status={quiz.status} />

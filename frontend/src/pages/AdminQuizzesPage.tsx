@@ -34,6 +34,7 @@ import {
   useDifferentiated,
   useEnChapters,
   useQuiz,
+  useQuizFolderList,
   useQuizSummaries,
   useQuizzes,
   useRefresh,
@@ -42,6 +43,7 @@ import {
 } from '@/lib/queries'
 import { useAppQueryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
+import { folderAddress, folderPath } from '@/lib/quizFolders'
 import { ATTEMPT_CHOICES, QuizDialog } from '@/components/quiz/QuizDialog'
 import { NewTestDialog } from '@/components/quiz/NewTestDialog'
 import { PublishSeveralDialog } from '@/components/quiz/PublishSeveralDialog'
@@ -49,6 +51,7 @@ import { QuizBuilder } from '@/components/quiz/QuizBuilder'
 import { QuizList } from '@/components/quiz/QuizList'
 import type { QuizRowActions } from '@/components/quiz/QuizRow'
 import { useQuizActions } from '@/components/quiz/useQuizActions'
+import { useQuizFolders } from '@/components/quiz/useQuizFolders'
 import { useQuizListView } from '@/components/quiz/useQuizListView'
 import { type Notice, PublishedNotice } from '@/components/quiz/PublishedNotice'
 
@@ -61,6 +64,7 @@ export function AdminQuizzesPage() {
   const { quizId: quizIdParam } = useParams<{ quizId?: string }>()
   const quizId = quizIdParam === undefined ? null : Number(quizIdParam)
   const navigate = useNavigate()
+  const location = useLocation()
   const { confirm, dialog: confirmDialog } = useConfirm()
 
   // Everything below comes from the query cache (lib/queries): at once on the way back, then refreshed.
@@ -84,14 +88,19 @@ export function AdminQuizzesPage() {
   const quizResult = useQuiz(quizId)
   const quiz = quizResult.data ?? null
   // The filters and the ticks live here, not in the list: they are still there on the way back from a test.
-  const view = useQuizListView(quizzes, summaries)
+  const folderList = useQuizFolderList()
+  const folderData = folderList.data ?? { folders: [], tests: [] } // without them the list is as before: one long list
+  // The open folder is in the address (?folder=3), so Back and a bookmark find it; one that is gone is the page itself.
+  const openPath = quizId === null ? folderPath(folderData.folders, Number(new URLSearchParams(location.search).get('folder'))) : []
+  const openFolder = openPath.at(-1) ?? null
+  const view = useQuizListView(quizzes, summaries, folderData, openFolder?.id ?? null)
   const [printing, setPrinting] = useState<{ id: number; title: string; schoolClassId: number | null } | null>(null)
   // 7.5: which of the tests are shared with the school, and the colleagues' shared tests
   const [schoolOpen, setSchoolOpen] = useState(false)
   // "Test nou": one button, then how to start it.
   const [choosingStart, setChoosingStart] = useState(false)
   const [goingLive, setGoingLive] = useState<{ id: number; title: string; schoolClassId: number | null } | null>(null)
-  const loading = quizList.isPending || differentiatedQuery.isPending
+  const loading = quizList.isPending || differentiatedQuery.isPending || folderList.isPending
   const [error, setError] = useState<string | null>(null)
   const listError = classesQuery.error
     ? errorMessage(classesQuery.error)
@@ -104,13 +113,12 @@ export function AdminQuizzesPage() {
   const [publishingSeveral, setPublishingSeveral] = useState<QuizSummary[] | null>(null)
   // What just happened, said in words: "published and given as homework to Clasa a 8-a, due …".
   // It can also come with the page: "Creează și dă ca temă" on the AI import lands here with what it did.
-  const location = useLocation()
   const [pickingTemplate, setPickingTemplate] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(() => (location.state as { notice?: Notice } | null)?.notice ?? null)
   useEffect(() => {
     // said once: a reload or coming back later does not say it again
-    if ((location.state as { notice?: Notice } | null)?.notice) navigate(location.pathname, { replace: true, state: null })
-  }, [location.state, location.pathname, navigate])
+    if ((location.state as { notice?: Notice } | null)?.notice) navigate(location.pathname + location.search, { replace: true, state: null })
+  }, [location.state, location.pathname, location.search, navigate])
   // Faza 3: the "Din poze (AI)" button only where the server has the reader switched on.
   const aiImportOn = useAiImportOn()
   // "Barem din poze (AI)": only where the server has the barem reader (and the AI grading) switched on.
@@ -126,8 +134,13 @@ export function AdminQuizzesPage() {
   /** Asks the server for the test again; throws its refusal, like any save. */
   const reloadQuiz = (id: number) => client.fetchQuery({ ...quizQuery(id), staleTime: 0 }).then(() => undefined)
   const openBuilder = (id: number) => navigate(`/admin/quizzes/${id}`)
+  const folders = useQuizFolders({
+    data: folderData, openId: openFolder?.id ?? null, confirm, onError: setError, onMoved: view.selection.clear,
+  })
+  const crumbs = (path: typeof openPath) => path.map((f) => ({ label: f.name, to: folderAddress(f.id) }))
   const { unpublish, duplicate, keepAsTemplate, keepSeveralAsTemplates, templatesProgress, toggleSharing, removeQuiz, removeSeveral } = useQuizActions({
-    openQuizId: quiz?.id ?? null, sharedIds, confirm, onError: setError, onDeleted: view.selection.clear, reloadList, reloadQuiz, openBuilder,
+    openQuizId: quiz?.id ?? null, sharedIds, confirm, onError: setError, onDeleted: view.selection.clear,
+    onCopied: folders.keepTogether, reloadList, reloadQuiz, openBuilder,
   })
   const rowActions: QuizRowActions = {
     publish: (q) => setPublishing({ id: q.id, title: q.title, classId: q.schoolClassId }),
@@ -139,6 +152,7 @@ export function AdminQuizzesPage() {
     toggleSharing: (q) => void toggleSharing(q),
     goLive: (q) => setGoingLive({ id: q.id, title: q.title, schoolClassId: q.schoolClassId }),
     remove: (q) => void removeQuiz(q),
+    move: folderList.data && ((q) => folders.moveTests([q])),
   }
 
   return (
@@ -160,6 +174,7 @@ export function AdminQuizzesPage() {
             <QuizBuilder
               openAt={Number(new URLSearchParams(location.search).get('intrebare')) || null}
               quiz={quiz}
+              folders={crumbs(folderPath(folderData.folders, folderData.tests.find((t) => t.quizId === quiz.id)?.folderId))}
               classId={quizClassId}
               ofArchive={ofArchive}
               chapters={chapters}
@@ -179,10 +194,15 @@ export function AdminQuizzesPage() {
           /* ----- List ----- */
           <>
             <PageHeader
-              title="Teste"
-              description="Creează teste, publică-le și dă-le ca temă. Deschide un test ca să-i adaugi întrebări."
+              title={openFolder?.name ?? 'Teste'}
+              breadcrumbs={openFolder ? [{ label: 'Teste', to: '/admin/quizzes' }, ...crumbs(openPath)] : undefined}
+              description={openFolder ? undefined
+                : 'Creează teste, publică-le și dă-le ca temă. Deschide un test ca să-i adaugi întrebări.'}
               actions={
-                <Button size="sm" onClick={() => setChoosingStart(true)}>Test nou</Button>
+                <>
+                  {folderList.data && <Button size="sm" variant="outline" onClick={folders.create}>Folder nou</Button>}
+                  <Button size="sm" onClick={() => setChoosingStart(true)}>Test nou</Button>
+                </>
               }
             />
             <TestsTabs current="quizzes" />
@@ -197,6 +217,8 @@ export function AdminQuizzesPage() {
               summaries={summaries}
               sharedIds={sharedIds}
               actions={rowActions}
+              folderActions={folders.rowActions}
+              onMoveSelected={folderList.data && (() => folders.moveTests(view.selected))}
               onDeleteSelected={() => void removeSeveral(view.selected)}
               onPublishSelected={() => { setError(null); setPublishingSeveral(view.selected.filter((q) => q.status === 'DRAFT')) }}
               onTemplatesSelected={async () => {
@@ -210,6 +232,7 @@ export function AdminQuizzesPage() {
       </Page>
 
       {confirmDialog}
+      {folders.dialog}
 
       {printing && <PrintTestDialog open onClose={() => setPrinting(null)} quiz={printing} classes={classes} />}
       <NewTestDialog open={choosingStart} onOpenChange={setChoosingStart} fromPhotos={aiImportOn}
@@ -223,8 +246,9 @@ export function AdminQuizzesPage() {
           open
           onClose={() => setPickingTemplate(false)}
           classes={classes}
-          onCreated={(created) => {
+          onCreated={async (created) => {
             setPickingTemplate(false)
+            await folders.keepTogether(created.id)
             void reloadList()
             openBuilder(created.id)
           }}
@@ -252,6 +276,7 @@ export function AdminQuizzesPage() {
               if (quiz && quiz.id === details.quiz.id) await reloadQuiz(quiz.id)
             } else {
               const created = await createQuiz(input)
+              await folders.keepTogether(created.id)
               await reloadList()
               openBuilder(created.id) // a new quiz has no items yet: go straight to adding them
             }

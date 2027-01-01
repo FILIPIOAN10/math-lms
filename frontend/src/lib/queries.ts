@@ -147,6 +147,7 @@ import {
   listSchoolMembers,
   listSchools,
   listSessions,
+  listQuizFolders,
   listSharedQuizIds,
   listRunningLive,
   listStudentRows,
@@ -191,6 +192,9 @@ export const useQuizSummaries = () => useQuery(quizSummariesQuery(), useAppQuery
 export const useQuiz = (id: number | null) =>
   useQuery({ ...quizQuery(id ?? 0), enabled: id !== null }, useAppQueryClient())
 export const useSharedQuizIds = () => useQuery(sharedQuizIdsQuery(), useAppQueryClient())
+/** The teacher's folders of tests. */
+export const useQuizFolderList = () =>
+  useQuery({ queryKey: queryKeys.quizzes.folders(), queryFn: listQuizFolders }, useAppQueryClient())
 export const useCorrectionsSwitch = (quizId: number, load = getCorrectionsSwitch) =>
   useQuery({ queryKey: queryKeys.quizzes.corrections(quizId), queryFn: () => load(quizId) }, useAppQueryClient())
 

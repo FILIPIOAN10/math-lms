@@ -165,6 +165,7 @@ class OwnershipTest {
         long enrollment = prof.send("GET", "/api/admin/classes/" + classId + "/enrollments", null).get(0).get("id").asLong();
         long snippet = prof.send("POST", "/api/admin/comment-snippets", Map.of("text", "Atenție la semne")).get("id").asLong();
         prof.send("POST", "/api/admin/quizzes/" + quizId + "/template", Map.of());
+        long folder = prof.send("POST", "/api/admin/quiz-folders", Map.of("name", "Editura")).get("id").asLong();
         long template = prof.send("GET", "/api/admin/quizzes/templates", null).valueStream()
                 .filter(t -> !t.get("builtIn").asBoolean()).findFirst().orElseThrow().get("id").asLong();
         long aiImport = prof.startAiImport(png);
@@ -224,6 +225,7 @@ class OwnershipTest {
         put("invite-links", invite);
         put("enrollments", enrollment);
         put("comment-snippets", snippet);
+        put("quiz-folders", folder);
         put("corrections", choice);
         put("item-flags", choice);
         put("templates", template);
@@ -316,6 +318,9 @@ class OwnershipTest {
                 List.of(Map.of("studentId", strangersStudent, "answeredAt", soon), Map.of("studentId", studentId, "answeredAt", soon))));
         accepted(problems, "TEACHER", "POST", "/api/admin/consents/paper",
                 Map.of("studentIds", List.of(strangersStudent, studentId), "ai", true));
+        accepted(problems, "TEACHER", "PUT", "/api/admin/quiz-folders/tests", Map.of("quizIds", List.of(strangersQuiz, quizId)));
+        accepted(problems, "TEACHER", "PUT", "/api/admin/quiz-folders/tests",
+                Map.of("quizIds", List.of(strangersQuiz), "folderId", Long.valueOf(ids.get("quiz-folders"))));
         accepted(problems, "TEACHER", "POST", "/api/admin/live", Map.of("quizId", quizId, "classId", strangersClass));
         accepted(problems, "TEACHER", "POST", "/api/admin/live", Map.of("quizId", strangersQuiz, "classId", classId));
         accepted(problems, "TEACHER", "POST", "/api/admin/quizzes/" + strangersQuiz + "/prints", Map.of("classId", classId, "variants", 1));

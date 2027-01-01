@@ -2,6 +2,7 @@ import { DifferentiatedQuizRow } from '@/components/DifferentiatedQuizRow'
 import { EmptyState } from '@/components/EmptyState'
 import { FilterBar, FilterSelect, NoMatches } from '@/components/FilterBar'
 import { ListCard } from '@/components/ListCard'
+import { FolderRow, type FolderRowActions } from '@/components/quiz/FolderRow'
 import { QuizRow, type QuizRowActions } from '@/components/quiz/QuizRow'
 import type { QuizListView, QuizOrder } from '@/components/quiz/useQuizListView'
 import { SelectionBar } from '@/components/SelectionBar'
@@ -13,8 +14,8 @@ import { roCount } from '@/lib/format'
 import { FILTER_FROM } from '@/lib/search'
 
 /** The teacher's tests: the filters, the ticks for deleting several, the rows and the way to the archived classes' tests. */
-export function QuizList({ view, loading, failed, differentiated, summaries, sharedIds, actions, onDeleteSelected, onPublishSelected,
-  onTemplatesSelected, templatesProgress }: {
+export function QuizList({ view, loading, failed, differentiated, summaries, sharedIds, actions, folderActions, onDeleteSelected,
+  onPublishSelected, onMoveSelected, onTemplatesSelected, templatesProgress }: {
   view: QuizListView
   loading: boolean
   /** The tests or the classes could not be loaded (the page says so): "you have no tests" would be wrong. */
@@ -23,18 +24,24 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
   summaries: Record<number, QuizListSummary>
   sharedIds: ReadonlySet<number>
   actions: QuizRowActions
+  folderActions: FolderRowActions
   onDeleteSelected: () => void
   onPublishSelected: () => void
+  /** Absent where there are no folders (the server did not answer). */
+  onMoveSelected?: () => void
   onTemplatesSelected: () => void
   /** "Se salvează… 10 din 100", null when nothing is being saved. */
   templatesProgress: string | null
 }) {
-  const { filters, order, setOrder, listed, visible, classNames, archivedCount, selection, selected } = view
+  const { openId, folders, filters, order, setOrder, listed, visible, classNames, archivedCount, selection, selected } = view
   return (
     <>
       {loading && <ListCard label="Teste" loading />}
-      {!loading && !failed && listed.length === 0 && <EmptyState text={EMPTY.teacher.noQuizzes} />}
-      {listed.length >= FILTER_FROM && (
+      {!loading && !failed && openId === null && listed.length === 0 && folders.length === 0 && <EmptyState text={EMPTY.teacher.noQuizzes} />}
+      {!loading && !failed && openId !== null && !filters.active && visible.length === 0 && folders.length === 0 && (
+        <EmptyState text={EMPTY.teacher.emptyFolder} />
+      )}
+      {(listed.length >= FILTER_FROM || filters.active) && (
         <FilterBar
           label="Caută test sau clasă"
           search={filters.query}
@@ -84,7 +91,12 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
           />
         </FilterBar>
       )}
-      {listed.length > 0 && visible.length === 0 && <NoMatches onClear={filters.clear} />}
+      {!loading && folders.length > 0 && (
+        <ListCard label="Foldere">
+          {folders.map((row) => <FolderRow key={row.folder.id} {...row} onOpen={filters.clear} actions={folderActions} />)}
+        </ListCard>
+      )}
+      {filters.active && visible.length === 0 && folders.length === 0 && <NoMatches onClear={filters.clear} />}
       {visible.length > 0 && (
         <SelectionBar
           visible={visible.map((q) => q.id)}
@@ -95,6 +107,7 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
           {selected.some((q) => q.status === 'DRAFT') && (
             <Button size="sm" onClick={onPublishSelected}>Publică selectate</Button>
           )}
+          {onMoveSelected && <Button size="sm" variant="outline" onClick={onMoveSelected}>Mută în folder</Button>}
           <Button size="sm" variant="outline" disabled={templatesProgress !== null} onClick={onTemplatesSelected}>
             {templatesProgress ?? 'Salvează ca șabloane'}
           </Button>
@@ -121,6 +134,7 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
                 key={q.id}
                 quiz={q}
                 summary={summaries[q.id]}
+                where={filters.active ? view.whereIs(q) : null}
                 shared={sharedIds.has(q.id)}
                 checked={selection.has(q.id)}
                 onToggle={() => selection.toggle(q.id)}

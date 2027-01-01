@@ -11,6 +11,8 @@ export const queryKeys = {
     summaries: () => ['quizzes', 'summaries'] as const,
     detail: (id: number) => ['quizzes', 'detail', id] as const,
     shared: () => ['quizzes', 'shared'] as const,
+    /** The teacher's folders, and the folder of each test. */
+    folders: () => ['quizzes', 'folders'] as const,
     /** The teacher's tests where students asked „De ce am greșit?” and wait. */
     explanationRequests: () => ['quizzes', 'explanationRequests'] as const,
     /** The questions students flagged as wrong, waiting for the teacher. */

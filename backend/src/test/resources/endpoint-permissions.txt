@@ -156,6 +156,11 @@
 /api/admin/prints/{printId}/scan POST | TEACHER ADMIN
 /api/admin/prints/{printId}/variant/{letter} GET | TEACHER ADMIN
 /api/admin/question-bank GET | TEACHER ADMIN
+/api/admin/quiz-folders GET | TEACHER ADMIN
+/api/admin/quiz-folders POST | TEACHER ADMIN
+/api/admin/quiz-folders/tests PUT | TEACHER ADMIN
+/api/admin/quiz-folders/{id} DELETE | TEACHER ADMIN
+/api/admin/quiz-folders/{id} PUT | TEACHER ADMIN
 /api/admin/quiz-items/{itemId} DELETE | TEACHER ADMIN
 /api/admin/quiz-items/{itemId} PUT | TEACHER ADMIN
 /api/admin/quiz-items/{itemId}/copy POST | TEACHER ADMIN

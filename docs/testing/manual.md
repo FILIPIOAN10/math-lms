@@ -1630,3 +1630,17 @@ vine și o alertă pe email (`ALERT_EMAIL_TO`, `docs/DEPLOY.md` §5).
 
 **Teste automate:** `clientErrors.test.ts`, `ErrorBoundary.test.tsx`; backend: `ClientErrorControllerTest`; în browser:
 `ClientErrorsE2eTest`; alertele: `monitoring/alert-rules.test.yml`.
+
+### 90. Foldere pentru teste — ca profesor (`/admin/quizzes`)
+Folderele așază doar lista ta: elevii și ceilalți profesori nu le văd. Un test stă într-un singur folder sau în niciunul.
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | **Teste** → bifezi câteva teste → **Mută în folder** → **Folder nou…** → numele → **Mută** | „… teste mutate în „…””, cu **Anulează**; folderul apare deasupra testelor, cu numărul lor |
+| 2 | Deschizi folderul → **Folder nou** | Folderul nou stă în cel deschis; sus, drumul „Teste / …”, din care te întorci |
+| 3 | Pe pagina **Teste**, cauți un test dintr-un folder | Testul, cu „în …” sub titlu. Căutarea și filtrele se uită în toate folderele de sub cel deschis |
+| 4 | ⋯ la un folder → **Mută în alt folder** | Lista nu are folderul însuși și nici ce e în el |
+| 5 | ⋯ la un folder cu teste → **Șterge folderul** | Testele rămân și trec unde era folderul |
+| 6 | Într-un folder → **Test nou** → **Test gol** | Testul nou e în folderul deschis. Cel importat din poze ajunge pe pagina **Teste** |
+
+**Teste automate:** `AdminQuizzesPage.test.tsx`; backend: `QuizFoldersIntegrationTest`, `OwnershipTest`, `EndpointPermissionsTest`.

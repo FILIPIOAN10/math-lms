@@ -47,6 +47,7 @@ export const EMPTY = {
     },
     nothingGraded: { title: 'Nicio lucrare notată încă.', symbol: '✓' },
     noQuizzes: { title: 'Niciun test încă.', body: 'Adaugă primul: de la zero, din poze sau din colecție.', symbol: '?' },
+    emptyFolder: { title: 'Folderul e gol.', body: 'Ca să aduci teste aici: le bifezi pe pagina Teste și apeși „Mută în folder”.', symbol: '?' },
     noQuestions: { title: 'Nicio întrebare încă.', body: 'Adaug-o pe prima.', symbol: '?' },
     noAssignments: { title: 'Nicio temă încă.', body: 'Apasă „Dă o temă”: alegi testul, clasa și termenul.', symbol: '∑' },
     noExercises: { title: 'Niciun exercițiu.', body: 'Adaugă exerciții, apoi poți face un test din ele.', symbol: '∑' },

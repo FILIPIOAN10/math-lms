@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { QuizListSummary, QuizSummary } from '@/lib/api'
+import type { QuizFolders, QuizListSummary, QuizSummary } from '@/lib/api'
+import { foldersIn, foldersUnder, folderPath, pathLabel } from '@/lib/quizFolders'
 import { matchesQuery, wordsOnly } from '@/lib/search'
 import { useSelection } from '@/lib/useSelection'
 
@@ -36,8 +37,13 @@ function inOrder(quizzes: QuizSummary[], order: QuizOrder, summaries: Record<num
   })
 }
 
-/** What the list of tests shows of `quizzes`: the filters, the order, the rows they leave and the ticked ones. */
-export function useQuizListView(quizzes: QuizSummary[], summaries: Record<number, QuizListSummary>) {
+/**
+ * What the list of tests shows of `quizzes` in the open folder (`openId`, null = the page itself): the filters, the
+ * order, the rows they leave and the ticked ones. Without filters, only what lies directly in it; a search or a filter
+ * looks in all its folders too.
+ */
+export function useQuizListView(quizzes: QuizSummary[], summaries: Record<number, QuizListSummary>,
+  { folders, tests }: QuizFolders, openId: number | null) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
   const [className, setClassName] = useState('')
@@ -49,16 +55,42 @@ export function useQuizListView(quizzes: QuizSummary[], summaries: Record<number
   const [openedAt] = useState(() => Date.now())
   const selection = useSelection()
 
-  const listed = showArchived ? quizzes : quizzes.filter((q) => !q.classArchived)
+  const folderOf = new Map(tests.map((t) => [t.quizId, t.folderId]))
+  /** The tests of a folder and of all the folders in it. */
+  const under = (list: QuizSummary[], folderId: number | null) => {
+    if (folderId === null) return list
+    const ids = new Set([folderId, ...foldersUnder(folders, folderId).map((f) => f.id)])
+    return list.filter((q) => ids.has(folderOf.get(q.id) ?? 0))
+  }
+  const active = query.trim() !== '' || status !== '' || className !== '' || use !== ''
+  const all = under(quizzes, openId)
+  const listed = showArchived ? all : all.filter((q) => !q.classArchived)
   const visible = inOrder(listed.filter((q) =>
-    matchesQuery(query, q.title, q.schoolClassName, wordsOnly(q.description))
+    (active || (folderOf.get(q.id) ?? null) === openId)
+    && matchesQuery(query, q.title, q.schoolClassName, wordsOnly(q.description))
     && (status === '' || q.status === status)
     && (className === '' || q.schoolClassName === className)
     && (use === '' || USES[use](summaries[q.id]))), order, summaries, openedAt)
+  const shownFolders = !active ? foldersIn(folders, openId)
+    : query.trim() === '' || status !== '' || className !== '' || use !== '' ? []
+      : foldersUnder(folders, openId).filter((f) => matchesQuery(query, f.name))
+  /** "Art / 2026", when it is not the open folder itself. */
+  const whereIs = (folderId: number | null | undefined) =>
+    (folderId === openId ? null : pathLabel(folderPath(folders, folderId)) || null)
   return {
+    openId,
+    /** The folders to show, each with what it holds. */
+    folders: shownFolders.map((folder) => ({
+      folder,
+      tests: under(listed, folder.id).length,
+      folders: foldersIn(folders, folder.id).length,
+      where: active ? whereIs(folder.parentId) : null,
+    })),
+    /** The folder a test was found in, when it is not the open one. */
+    whereIs: (q: QuizSummary) => whereIs(folderOf.get(q.id)),
     filters: {
       query, setQuery, status, setStatus, className, setClassName, use, setUse, showArchived, setShowArchived,
-      active: query.trim() !== '' || status !== '' || className !== '' || use !== '',
+      active,
       clear: () => {
         setQuery('')
         setStatus('')
@@ -69,10 +101,10 @@ export function useQuizListView(quizzes: QuizSummary[], summaries: Record<number
     /** Not a filter: it hides nothing, so „Șterge filtrele” leaves it. */
     order,
     setOrder,
-    /** Before the filters. */
+    /** Before the filters: in the open folder, and in the folders in it. */
     listed,
     visible,
-    archivedCount: quizzes.filter((q) => q.classArchived).length,
+    archivedCount: all.filter((q) => q.classArchived).length,
     classNames: [...new Set(listed.map((q) => q.schoolClassName).filter((n): n is string => n !== null))]
       .sort((a, b) => a.localeCompare(b, 'ro', { numeric: true })),
     selection,

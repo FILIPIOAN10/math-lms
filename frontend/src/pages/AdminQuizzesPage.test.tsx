@@ -13,6 +13,11 @@ axeAfterEach()
 const api = vi.hoisted(() => ({
   listQuizzes: vi.fn(),
   listQuizSummaries: vi.fn(),
+  listQuizFolders: vi.fn(),
+  addQuizFolder: vi.fn(),
+  updateQuizFolder: vi.fn(),
+  deleteQuizFolder: vi.fn(),
+  placeQuizzes: vi.fn(),
   listClasses: vi.fn(),
   listDifferentiated: vi.fn(),
   listSharedQuizIds: vi.fn(),
@@ -84,6 +89,7 @@ describe('AdminQuizzesPage', () => {
     Object.values(api).forEach((fn) => fn.mockReset())
     api.listQuizzes.mockResolvedValue([summary(7, 'Simulare EN'), summary(8, 'Ciornă nouă', 'DRAFT')])
     api.listQuizSummaries.mockResolvedValue([])
+    api.listQuizFolders.mockResolvedValue({ folders: [], tests: [] })
     api.listDifferentiated.mockResolvedValue([])
     api.listSharedQuizIds.mockResolvedValue([])
     api.listClasses.mockResolvedValue([
@@ -636,7 +642,7 @@ describe('AdminQuizzesPage', () => {
     await userEvent.click(within(await row('Simulare EN')).getByRole('button', { name: 'Mai multe acțiuni pentru Simulare EN' }))
 
     const items = (await screen.findAllByRole('menuitem')).map((i) => i.textContent)
-    expect(items).toEqual(['Editează detaliile', 'Copiază', 'Salvează ca șablon', 'Tipărește', 'Partajează cu școala', 'Pornește la clasă', 'Depublică', 'Șterge'])
+    expect(items).toEqual(['Editează detaliile', 'Copiază', 'Mută în folder', 'Salvează ca șablon', 'Tipărește', 'Partajează cu școala', 'Pornește la clasă', 'Depublică', 'Șterge'])
   })
 
   it('offers to try again when the list could not load', async () => {
@@ -793,6 +799,149 @@ describe('AdminQuizzesPage', () => {
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Ștergi 3 teste?' })).getByRole('button', { name: 'Șterge' }))
     await waitFor(() => expect(api.deleteQuiz).toHaveBeenCalledTimes(3))
     expect(api.deleteQuiz.mock.calls.map(([id]) => id).sort()).toEqual([21, 22, 23])
+  })
+
+  describe('folders', () => {
+    const ART = { id: 1, name: 'Editura Art', parentId: null }
+    const YEAR = { id: 2, name: '2026', parentId: 1 }
+    const BOOKLET = { id: 3, name: 'Booklet', parentId: null }
+    const rows = () => screen.queryAllByTestId('quiz-row').map((r) => within(r).getAllByRole('link')[0].textContent)
+    const folderRows = () => screen.queryAllByTestId('folder-row').map((r) => r.textContent)
+    const menuOf = async (folder: string, item: string) => {
+      await userEvent.click(screen.getByRole('button', { name: `Mai multe acțiuni pentru folderul ${folder}` }))
+      await userEvent.click(await screen.findByRole('menuitem', { name: item }))
+    }
+
+    beforeEach(() => {
+      api.listQuizzes.mockResolvedValue([1, 2, 3, 4, 5].map((n) => summary(n, `Testul ${n}`, n === 5 ? 'DRAFT' : 'PUBLISHED')))
+      api.listQuizFolders.mockResolvedValue({ folders: [BOOKLET, ART, YEAR], tests: [{ quizId: 1, folderId: 1 }, { quizId: 2, folderId: 2 }] })
+      api.placeQuizzes.mockResolvedValue(undefined)
+      api.addQuizFolder.mockImplementation(async (input) => ({ id: 9, ...input }))
+      api.updateQuizFolder.mockResolvedValue(undefined)
+      api.deleteQuizFolder.mockResolvedValue(undefined)
+    })
+
+    it('shows the folders with what they hold, opens them one in another, and goes back by the trail', async () => {
+      renderAt('/admin/quizzes')
+      await screen.findAllByTestId('folder-row')
+      expect(folderRows()).toEqual(['Booklet0 teste', 'Editura Art2 teste · 1 folder'].map((t) => expect.stringContaining(t)))
+      expect(rows()).toEqual(['Testul 3', 'Testul 4', 'Testul 5'])
+
+      await userEvent.click(screen.getByRole('link', { name: 'Editura Art' }))
+      expect(screen.getByRole('heading', { level: 1, name: 'Editura Art' })).toBeInTheDocument()
+      expect(rows()).toEqual(['Testul 1'])
+      await userEvent.click(screen.getByRole('link', { name: '2026' }))
+      expect(rows()).toEqual(['Testul 2'])
+      await userEvent.click(within(screen.getByRole('navigation', { name: 'Unde ești' })).getByRole('link', { name: 'Editura Art' }))
+      expect(rows()).toEqual(['Testul 1'])
+      await userEvent.click(within(screen.getByRole('navigation', { name: 'Unde ești' })).getByRole('link', { name: 'Teste' }))
+      await userEvent.click(screen.getByRole('link', { name: 'Booklet' }))
+      expect(screen.getByText('Folderul e gol.')).toBeInTheDocument()
+    })
+
+    it('searches and filters in all the folders, and says where each test was found', async () => {
+      renderAt('/admin/quizzes')
+      await screen.findAllByTestId('folder-row')
+      const search = screen.getByRole('searchbox', { name: 'Caută test sau clasă' })
+      await userEvent.type(search, 'testul 2')
+      expect(rows()).toEqual(['Testul 2'])
+      expect(screen.getByTestId('quiz-audience')).toHaveTextContent('în Editura Art / 2026')
+      expect(screen.getByText('1 din 5')).toBeInTheDocument()
+      await userEvent.clear(search)
+      await userEvent.type(search, '2026') // a folder's name finds the folder
+      expect(folderRows()).toEqual([expect.stringContaining('în Editura Art · 1 test')])
+      expect(screen.queryByTestId('no-matches')).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('link', { name: '2026' })) // opened whole, without the search
+      expect(rows()).toEqual(['Testul 2'])
+      await userEvent.click(within(screen.getByRole('navigation', { name: 'Unde ești' })).getByRole('link', { name: 'Teste' }))
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Stare' }), 'PUBLISHED')
+      expect(rows()).toEqual(['Testul 1', 'Testul 2', 'Testul 3', 'Testul 4'])
+    })
+
+    it('moves the ticked tests into a folder made on the spot, and back with „Anulează”', async () => {
+      renderAt('/admin/quizzes')
+      await screen.findAllByTestId('folder-row')
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează toate' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Mută în folder' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Muți 3 teste' })
+      expect(within(dialog).getAllByRole('option').map((o) => o.textContent)).toEqual(['Alege folderul…', 'Booklet', 'Editura Art',
+        'Editura Art / 2026', 'Folder nou…', 'Pe pagina Teste, în niciun folder'])
+      await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Unde' }), 'Folder nou…')
+      await userEvent.type(within(dialog).getByRole('textbox', { name: 'Numele folderului' }), 'Paralela 45')
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Mută' }))
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(api.addQuizFolder).toHaveBeenCalledWith({ name: 'Paralela 45', parentId: null })
+      expect(api.placeQuizzes).toHaveBeenCalledWith([3, 4, 5], 9)
+      const said = readToasts().at(-1)!
+      expect(said.message).toBe('3 teste mutate în „Paralela 45”.')
+      said.action!.onClick()
+      await waitFor(() => expect(api.placeQuizzes).toHaveBeenLastCalledWith([3, 4, 5], null))
+    })
+
+    it('makes, renames, moves and deletes a folder; what is in it stays', async () => {
+      renderAt('/admin/quizzes?folder=1')
+      await screen.findByRole('heading', { level: 1, name: 'Editura Art' })
+      await userEvent.click(screen.getByRole('button', { name: 'Folder nou' }))
+      await userEvent.type(screen.getByRole('textbox', { name: 'Numele folderului' }), '2027')
+      api.addQuizFolder.mockRejectedValueOnce(new Error('Ai deja aici un folder „2027”.'))
+      await userEvent.click(screen.getByRole('button', { name: 'Creează' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Ai deja aici un folder')
+      await userEvent.click(screen.getByRole('button', { name: 'Creează' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(api.addQuizFolder).toHaveBeenLastCalledWith({ name: '2027', parentId: 1 })
+
+      await menuOf('2026', 'Redenumește')
+      const name = await screen.findByRole('textbox', { name: 'Numele folderului' })
+      await userEvent.clear(name)
+      await userEvent.type(name, 'Anul 2026')
+      await userEvent.click(screen.getByRole('button', { name: 'Salvează' }))
+      await waitFor(() => expect(api.updateQuizFolder).toHaveBeenLastCalledWith(2, { name: 'Anul 2026', parentId: 1 }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+      await menuOf('2026', 'Mută în alt folder')
+      const places = await screen.findByRole('combobox', { name: 'Unde' })
+      expect(within(places).queryByRole('option', { name: 'Editura Art / 2026' })).not.toBeInTheDocument() // not into itself
+      await userEvent.selectOptions(places, 'Booklet')
+      await userEvent.click(screen.getByRole('button', { name: 'Mută' }))
+      await waitFor(() => expect(api.updateQuizFolder).toHaveBeenLastCalledWith(2, { name: '2026', parentId: 3 }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+      await menuOf('2026', 'Șterge folderul')
+      const question = await screen.findByRole('dialog', { name: 'Ștergi folderul „2026”?' })
+      expect(question).toHaveTextContent('Testele nu se șterg')
+      expect(question).toHaveTextContent('trece în „Editura Art”')
+      await userEvent.click(within(question).getByRole('button', { name: 'Șterge folderul' }))
+      await waitFor(() => expect(api.deleteQuizFolder).toHaveBeenCalledWith(2))
+      expect(api.deleteQuiz).not.toHaveBeenCalled()
+    })
+
+    it('puts a new test in the open folder, a copy next to its original, and shows the folder above a test', async () => {
+      api.createQuiz.mockResolvedValue(summary(30, 'Nou', 'DRAFT'))
+      const { unmount } = renderAt('/admin/quizzes?folder=2')
+      await screen.findByRole('heading', { level: 1, name: '2026' })
+      await newBlankTest()
+      const form = await screen.findByRole('dialog', { name: 'Adaugă test' })
+      await userEvent.type(within(form).getByLabelText('Titlu'), 'Nou')
+      await userEvent.click(within(form).getByRole('button', { name: 'Salvează' }))
+      await waitFor(() => expect(api.placeQuizzes).toHaveBeenCalledWith([30], 2))
+      unmount()
+
+      api.copyQuiz.mockResolvedValue(summary(31, 'Testul 1 (copie)', 'DRAFT'))
+      api.getQuiz.mockResolvedValue(detail({ id: 2, title: 'Testul 2' }))
+      renderAt('/admin/quizzes/2')
+      const trail = await screen.findByRole('navigation', { name: 'Unde ești' })
+      await waitFor(() => expect(trail).toHaveTextContent('Teste/Editura Art/2026/Testul 2'))
+    })
+
+    it('is the plain long list when the server does not answer about folders', async () => {
+      api.listQuizFolders.mockRejectedValue(new Error('404'))
+      renderAt('/admin/quizzes')
+      await waitFor(() => expect(rows()).toHaveLength(5), { timeout: 4000 })
+      expect(screen.queryByRole('button', { name: 'Folder nou' })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează toate' }))
+      expect(screen.queryByRole('button', { name: 'Mută în folder' })).not.toBeInTheDocument()
+    })
   })
 
   describe('the tests of a class in the archive', () => {

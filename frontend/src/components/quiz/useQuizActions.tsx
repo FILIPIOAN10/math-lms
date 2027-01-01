@@ -25,7 +25,7 @@ import { toast } from '@/lib/toast'
 import { undoToast } from '@/lib/undo'
 
 /** What can be done to a whole test, from its row or from its own page; a refusal goes to `onError`. */
-export function useQuizActions({ openQuizId, sharedIds, confirm, onError, onDeleted, reloadList, reloadQuiz, openBuilder }: {
+export function useQuizActions({ openQuizId, sharedIds, confirm, onError, onDeleted, onCopied, reloadList, reloadQuiz, openBuilder }: {
   /** The test open in the builder, read again when it changes. */
   openQuizId: number | null
   sharedIds: ReadonlySet<number>
@@ -33,6 +33,8 @@ export function useQuizActions({ openQuizId, sharedIds, confirm, onError, onDele
   onError: (message: string | null) => void
   /** Several tests were just deleted. */
   onDeleted: () => void
+  /** A copy was just made, before it is opened. */
+  onCopied: (copyId: number, fromId: number) => Promise<void>
   reloadList: () => Promise<unknown>
   reloadQuiz: (id: number) => Promise<void>
   openBuilder: (id: number) => void
@@ -95,6 +97,7 @@ export function useQuizActions({ openQuizId, sharedIds, confirm, onError, onDele
     onError(null)
     try {
       const copy = await copyQuiz(q.id)
+      await onCopied(copy.id, q.id)
       await reloadList()
       openBuilder(copy.id)
     } catch (e) {

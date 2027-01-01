@@ -12,13 +12,18 @@ import { roCount } from '@/lib/format'
 export type QuizRowActions = Record<
   'publish' | 'unpublish' | 'editDetails' | 'duplicate' | 'keepAsTemplate' | 'print' | 'toggleSharing' | 'goLive' | 'remove',
   (quiz: QuizSummary) => void
->
+> & {
+  /** Absent where there are no folders to move it to. */
+  move?: (quiz: QuizSummary) => void
+}
 
 /** One test on the list: ONE main action (homework once published, else „Publică”) and the rest in a "⋯" menu. */
-export function QuizRow({ quiz: q, summary, shared, checked, onToggle, actions }: {
+export function QuizRow({ quiz: q, summary, where, shared, checked, onToggle, actions }: {
   quiz: QuizSummary
   /** Its numbers; a row simply shows none if they could not be loaded. */
   summary: QuizListSummary | undefined
+  /** The folder a search found it in, when it is not the open one. */
+  where: string | null
   shared: boolean
   checked: boolean
   onToggle: () => void
@@ -53,6 +58,7 @@ export function QuizRow({ quiz: q, summary, shared, checked, onToggle, actions }
           )}
         </p>
         <p className="truncate text-xs text-muted-foreground" data-testid="quiz-audience">
+          {where && `în ${where} · `}
           {q.schoolClassName ? `Clasa: ${q.schoolClassName}` : 'Toți elevii'}
           {q.classArchived && ' · în arhivă'}
           {q.timeLimitMinutes !== null && ` · ⏱ ${q.timeLimitMinutes} min`}
@@ -91,6 +97,7 @@ export function QuizRow({ quiz: q, summary, shared, checked, onToggle, actions }
           items={[
             { label: 'Editează detaliile', onClick: () => actions.editDetails(q) },
             { label: 'Copiază', onClick: () => actions.duplicate(q) },
+            ...(actions.move ? [{ label: 'Mută în folder', onClick: () => actions.move?.(q) }] : []),
             { label: 'Salvează ca șablon', onClick: () => actions.keepAsTemplate(q) },
             ...(q.classArchived ? []
               : [{ label: 'Tipărește', onClick: () => actions.print(q) }]),

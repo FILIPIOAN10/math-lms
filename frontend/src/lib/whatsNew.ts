@@ -15,6 +15,13 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2027-01-foldere-teste',
+    date: '2027-01-01',
+    roles: ['TEACHER', 'ADMIN'],
+    title: 'Foldere pentru teste',
+    text: 'Pe pagina Teste faci câte foldere vrei, și foldere în foldere. Bifezi testele și apeși „Mută în folder”. Elevii nu le văd.',
+  },
+  {
     id: '2027-01-filtre-teste',
     date: '2027-01-01',
     roles: ['TEACHER', 'ADMIN'],
