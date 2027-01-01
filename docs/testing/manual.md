@@ -863,14 +863,14 @@ exersare le arată oricum (exersarea le dă la fiecare răspuns).
 | # | Ce faci | Ce trebuie să vezi |
 |---|---|---|
 | 1 | Profesor: test cu o problemă cu rezolvare și **Încercări: Oricâte**, fără exersare. Elev: dă testul, greșește o grilă, predă | ✓/✗ la fiecare grilă; nici „Răspuns corect”, nici **Rezolvare**, nici „De ce e greșit”; sus: „Răspunsurile corecte și rezolvarea apar după ce termini testul și primești nota.” |
-| 2 | Profesor: notează problema, **Finalizează** | La elev: răspunsul corect, **Rezolvare** în pași la fiecare întrebare și la a), b), „De ce e greșit” |
+| 2 | Profesor: notează problema, **Finalizează** | La elev: răspunsul corect, **Rezolvare** în pași la grilele greșite și la a), b), „De ce e greșit”; la grilele corecte nici rezolvare, nici „Întreabă profesorul” |
 | 3 | Elevul începe testul din nou și deschide rezultatul vechi | Cheia dispare până predă |
 | 4 | Profesor: o temă de recuperare cu același test | Cheia dispare până când e notată și lucrarea nouă |
 | 5 | Test cu o singură încercare și o problemă | Cheia apare imediat ce predă, înainte de notă |
 | 6 | Test deschis pentru exersare, 2 încercări | Cheia apare de la prima predare |
 | 7 | **Recapitulare** a doua zi și **Exersează capitolul** EN | Grilele unui test fără notă finală nu apar |
 | 8 | Ca părinte: rezultatul copilului de la pasul 1 | Aceeași regulă: „…după ce elevul termină testul și primește nota.” |
-| 9 | Elev: **Întreabă profesorul despre această întrebare**. Profesor: **Mesaje** | Deasupra mesajelor: enunțul, figura, cerințele și rezolvarea; **Pune rezolvarea în mesaj** o scrie în casetă. Elevul vede acolo rezolvarea doar dacă o vede și pe rezultat |
+| 9 | Elev, la o greșeală: **Întreabă profesorul despre această întrebare**. Profesor: **Mesaje** | Deasupra mesajelor: enunțul, figura, cerințele și rezolvarea; **Pune rezolvarea în mesaj** o scrie în casetă. Elevul vede acolo rezolvarea doar dacă o vede și pe rezultat |
 
 ### 49. Temă programată („Programează”) — ca profesor, apoi ca elev
 La **Dă o temă** (și la **Publică → Dă-l și ca temă**) bifează **Programează: apare elevilor mai târziu** → **Apare elevilor la**

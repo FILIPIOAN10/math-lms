@@ -236,6 +236,9 @@ function ItemResult({
   const [askError, setAskError] = useState<string | null>(null)
   const navigate = useNavigate()
   const own = audience === 'student'
+  // A grilă or a number answered right has nothing left to explain: no solution, no question to the teacher.
+  const settled = item.type !== 'OPEN' && item.correct === true
+  const asks = canAsk && !settled
   const exercises = missed(item) ? item.chapter ?? null : null
   // An unanswered grilă has no response row at all, so null there means 0 — only OPEN waits for the teacher.
   const points =
@@ -333,7 +336,7 @@ function ItemResult({
           </div>
         )}
 
-        {item.barem && (
+        {item.barem && !settled && (
           <div className="rounded-lg bg-muted p-3" data-testid="item-solution">
             <Solution text={item.barem} />
           </div>
@@ -357,11 +360,11 @@ function ItemResult({
           <WhyWrongButton attemptId={attemptId} itemId={item.itemId} requested={item.explanationRequested ?? false} />
         )}
         {/* The question's own actions side by side, not stacked (a found exercise opens below them, full width). */}
-        {((own && missed(item)) || canAsk) && (
+        {((own && missed(item)) || asks) && (
           <div className="flex flex-wrap items-start gap-2">
         {own && missed(item) && <SimilarPractice itemId={item.itemId} />}
 
-        {canAsk && (
+        {asks && (
           <div className="space-y-1">
             <Button size="sm" variant="outline" disabled={asking} onClick={() => {
               setAsking(true)

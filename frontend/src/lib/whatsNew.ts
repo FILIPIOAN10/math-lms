@@ -19,7 +19,7 @@ export const NEWS: readonly NewsItem[] = [
     date: '2027-01-01',
     roles: ['STUDENT', 'PARENT'],
     title: 'Rezolvarea în pași, după notă',
-    text: 'Când primești nota, vezi la fiecare întrebare răspunsul corect și rezolvarea. La „Scrie pe ecran”, enunțul stă lângă foaie.',
+    text: 'Când primești nota, vezi la fiecare greșeală răspunsul corect și rezolvarea. La „Scrie pe ecran”, enunțul stă lângă foaie.',
   },
   {
     id: '2027-01-rezolvare-in-pasi-profesor',

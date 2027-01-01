@@ -205,6 +205,20 @@ describe('AttemptResultView', () => {
     expect(screen.getAllByTestId('item-solution')[0]).toHaveTextContent('Rezolvare')
   })
 
+  it('a grilă answered right has neither the solution nor the question to the teacher; a wrong one has both', () => {
+    const right = { ...graded.items[0], barem: 'Scădem.' }
+    const only = (item: typeof right) => render(<AttemptResultView result={{ ...graded, items: [item] }} />, { wrapper: MemoryRouter })
+    const ask = () => screen.queryByRole('button', { name: 'Întreabă profesorul despre această întrebare' })
+    const { unmount } = only(right)
+    expect(screen.queryByTestId('item-solution')).not.toBeInTheDocument()
+    expect(ask()).not.toBeInTheDocument()
+    unmount()
+
+    only({ ...right, correct: false, awardedPoints: 0, selectedOptionText: 'Varianta A' })
+    expect(screen.getByTestId('item-solution')).toHaveTextContent('Scădem.')
+    expect(ask()).toBeInTheDocument()
+  })
+
   it('shows the steps of each requirement under it', () => {
     render(<AttemptResultView result={{
       ...graded,
