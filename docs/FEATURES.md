@@ -20,6 +20,9 @@ Everything the app does, with more screenshots. The short version is in the [REA
   per chapter that are only shown to students once the teacher has checked them. The lessons' figures, drawn again by
   the app, are approved one by one next to the book page (two keys, no AI); until then students are sent to the book.
 - Paper tests: printable variants with a QR code per student, for classes that write on paper.
+- **In the EN lessons:** figures that move in four chapters (drag a corner, the angles change), up to ten short check
+  questions under a lesson, and a dictionary whose terms can be pressed in the text.
+- **Video:** a YouTube clip on a question or a chapter. On a question, the student sees it only after answering.
 
 ## Teaching and assessment
 - Classes, homework with deadlines (also scheduled for later), differentiated homework by level, catch-up homework
@@ -35,7 +38,10 @@ Everything the app does, with more screenshots. The short version is in the [REA
 - Grading per attempt or per question across a class, with autosave, keyboard shortcuts, a comment bank, undo, and
   optional AI grade proposals that the teacher accepts or changes.
 - **Live mode:** the teacher projects a question, students answer from their phones, results appear as they come in
-  (Server-Sent Events).
+  (Server-Sent Events). A student can press "Nu am înțeles"; the projector shows how many did, and names only if the
+  teacher asks.
+- **Exit ticket:** three live questions on today's chapter in the last minutes of a lesson, picked from the teacher's own
+  tests. At the end the teacher sees who understood and who needs more work. Search, not AI.
 - Statistics per test, per requirement and per student, option analysis that flags a suspect answer key, a class gradebook exported
   to Excel, CSV or PDF, and printable progress reports.
 - **Typical mistakes:** a catalogue of the misconceptions behind wrong options. The teacher tags a wrong answer with
@@ -45,6 +51,15 @@ Everything the app does, with more screenshots. The short version is in the [REA
   statistics show it per option (a confident wrong answer is the one to talk about).
 - **"Test asemănător":** from a graded paper, a follow-up test for that one student with a similar unseen question for
   each one they lost points on, then a question-by-question comparison of the two papers. Search, not AI.
+- **Feedback on a paper:** the teacher writes on the student's photo in red or green and can record a spoken comment of up
+  to a minute. The student gets both with the final grade.
+- **Corrections for points:** where the teacher allows it, the student gets one more try at each wrong question, for half
+  of the points lost. The grade itself does not change; the teacher sees both values.
+- **"Întrebarea asta e greșită":** students can report a wrong key, statement or figure, and the teacher sees it on the
+  home page.
+- **Work groups:** a class split into mixed groups or by level, drawn again on request and ready to print.
+- **Monday summary for teachers:** what waits for a grade, who has handed in nothing and each class's weakest chapter.
+- **Demo class:** a new teacher can look around with made-up students and papers, then delete it all at once.
 
 ## For students
 - Practice mode, "practise only what you got wrong", a mistakes notebook, and a spaced-repetition daily review
@@ -58,20 +73,30 @@ Everything the app does, with more screenshots. The short version is in the [REA
 - An optional AI tutor ("Nu înțeleg…", "De ce am greșit?", "Dă-mi una asemănătoare") that answers from the
   teacher's lessons and textbooks, with daily limits. Explanations of wrong options are shown only once the teacher
   approves them.
+- **Calcul rapid:** one minute of sums on five levels, with a record only the student sees.
+- On a timed test the clock can be hidden; it comes back for the last ten minutes.
+- A daily reminder to review, at the hour the student picks.
+- **Reading offline:** the formula sheet and the EN chapters opened before stay readable without internet.
+- **"Anul tău în cifre":** the school year in numbers, for the student and the parent, with a diploma to print.
 
 ## Communication
 - Messages between teacher, student and parent, with pictures; class announcements.
 - An in-app notification bell, web push notifications, and a weekly email digest for parents.
+- **For parents:** "Ce poți face acasă" suggests a few things to do together, from the child's weakest chapters, and with
+  "Am văzut" a parent lets the teacher know they have read a grade or a report.
+- "Spune-ne ce nu merge": anyone can report a problem and read the admin's answer. "Ce e nou" shows what has changed.
 
 ## Accounts, security and privacy
 - Roles: admin, teacher, student, parent (linked to one or more children); a school can have a principal who sees
-  its classes in numbers.
+  its classes in numbers, with no average when fewer than five students have papers.
 - Email + password or Google sign-in, two-factor authentication (TOTP), invite links for classes and parents, and
   teacher approval for new accounts.
 - GDPR: data export and two-step account erasure from "Contul meu", including stored files; a public privacy page.
 - A student's account opens only with an agreement: a parent's under 16 (by email with no account needed, from their own
-  account, or on paper noted by the teacher), the student's own from 16. It can be taken back at any time.
+  account, or on paper noted by the teacher), the student's own from 16. When it rests only on the
+  student's word, a teacher confirms it first. It can be taken back at any time.
 - An audit journal of the teacher's changes, written in the same transaction as the change.
+- Usage counts by role (pages opened, tests handed in), never by person.
 
 ## Screenshots
 
