@@ -506,6 +506,23 @@ class LiveSessionIntegrationTest {
     }
 
     @Test
+    void aSessionThatFailsDoesNotHoldUpTheOthers() throws Exception {
+        long broken = start().get("sessionId").asLong();
+        JsonNode started = start();
+        long id = started.get("sessionId").asLong();
+        join(ana, started.get("code").asString());
+        teacher("next", id).andExpect(status().isOk());
+        redis.opsForHash().put("live:" + id, "deadline", String.valueOf(System.currentTimeMillis() - LiveSessionService.GRACE_MS - 1));
+        redis.opsForHash().put("live:" + broken, "phase", "NU_EXISTA"); // ticked first: the older one
+        try {
+            liveService.tick();
+            assertThat(state(ana, id).get("phase").asString()).isEqualTo("REVEAL");
+        } finally {
+            redis.delete("live:" + broken);
+        }
+    }
+
+    @Test
     void theResultsShowWhenEveryoneAnsweredOrTimeIsUpAndTheNextQuestionFollowsByItself() throws Exception {
         JsonNode started = start();
         long id = started.get("sessionId").asLong();

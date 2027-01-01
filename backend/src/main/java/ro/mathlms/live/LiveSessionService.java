@@ -66,6 +66,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
@@ -115,6 +116,8 @@ public class LiveSessionService {
     private final LiveEvents events;
     private final Clock clock;
     private final TransactionTemplate transactions;
+    /** The sessions whose last tick failed, so each failure is logged once. */
+    private final Set<Long> failing = ConcurrentHashMap.newKeySet();
 
     public LiveSessionService(TeacherScope scope, QuizRepository quizRepository, QuizItemRepository itemRepository,
                               QuizOptionRepository optionRepository, QuizAttemptRepository attemptRepository,
@@ -387,10 +390,17 @@ public class LiveSessionService {
     @Scheduled(fixedDelayString = "${app.live.tick-ms:1000}", initialDelayString = "${app.live.tick-initial-delay-ms:1000}")
     public void tick() {
         List<Long> running = jdbc.queryForList(
-                "select id from live_sessions where ended_at is null and started_at > :since",
+                "select id from live_sessions where ended_at is null and started_at > :since order by id",
                 new MapSqlParameterSource("since", oldestRunning()), Long.class);
         for (Long id : running) {
-            transactions.executeWithoutResult(status -> tick(id));
+            try {
+                transactions.executeWithoutResult(status -> tick(id));
+                failing.remove(id);
+            } catch (RuntimeException e) {
+                if (failing.add(id)) { // the other lessons go on; said once, not every second
+                    log.error("Live session {} could not be moved on", id, e);
+                }
+            }
         }
     }
 
