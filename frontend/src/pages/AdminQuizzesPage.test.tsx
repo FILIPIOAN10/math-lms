@@ -170,7 +170,7 @@ describe('AdminQuizzesPage', () => {
       await newBlankTest()
 
       const dialog = await screen.findByRole('dialog', { name: 'Adaugă test' })
-      expect(dialog).toHaveTextContent('vede răspunsurile corecte și baremul')
+      expect(dialog).toHaveTextContent('vede răspunsurile corecte și baremul abia după ultima încercare')
       expect(dialog).toHaveTextContent('contează cea mai mare notă')
     })
 

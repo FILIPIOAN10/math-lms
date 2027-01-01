@@ -3,6 +3,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { MathContent } from '@/components/MathContent'
 import { QuestionImage } from '@/components/QuestionImage'
 import { PartsView } from '@/components/PartsView'
+import { Solution } from '@/components/Solution'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
 import type { QuizItemDto } from '@/lib/api'
 import { hasVariantsInStatement } from '@/lib/importItems'
@@ -11,7 +12,7 @@ import { optionLetter } from '@/lib/format'
 
 /**
  * One question in the test editor: its number, type and points, the chapter chips, the statement with its picture,
- * the requirements and the options, and the warnings that block publishing. Moving and deleting sit in the ⋯ menu
+ * the requirements and the options, the worked solution (only the teacher opens this page), and the warnings that block publishing. Moving and deleting sit in the ⋯ menu
  * (`menu`, empty once students took the test).
  */
 export function ItemCard({ item, label, local, chapterTitle, enChapter, onEdit, onAdjustFigure, menu }: {
@@ -98,6 +99,11 @@ export function ItemCard({ item, label, local, chapterTitle, enChapter, onEdit, 
               <p data-testid="no-correct-answer" className="text-sm font-medium text-warning-foreground">
                 ⚠ Fără răspuns corect: îl pune baremul sau îl bifezi în „Editează”.
               </p>
+            )}
+            {item.solution && (
+              <div className="rounded-md bg-muted p-2 text-sm">
+                <Solution text={item.solution} />
+              </div>
             )}
           </CardContent>
         </Card>
