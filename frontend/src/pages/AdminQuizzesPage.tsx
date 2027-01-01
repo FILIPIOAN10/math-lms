@@ -84,7 +84,7 @@ export function AdminQuizzesPage() {
   const quizResult = useQuiz(quizId)
   const quiz = quizResult.data ?? null
   // The filters and the ticks live here, not in the list: they are still there on the way back from a test.
-  const view = useQuizListView(quizzes)
+  const view = useQuizListView(quizzes, summaries)
   const [printing, setPrinting] = useState<{ id: number; title: string; schoolClassId: number | null } | null>(null)
   // 7.5: which of the tests are shared with the school, and the colleagues' shared tests
   const [schoolOpen, setSchoolOpen] = useState(false)

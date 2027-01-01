@@ -15,6 +15,13 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2027-01-filtre-teste',
+    date: '2027-01-01',
+    roles: ['TEACHER', 'ADMIN'],
+    title: 'Filtre în lista de teste',
+    text: 'Pe pagina Teste alegi doar testele date ca temă, cu lucrări sau fără, și le ordonezi după nume, termen sau medie.',
+  },
+  {
     id: '2027-01-rezolvare-in-pasi',
     date: '2027-01-01',
     roles: ['STUDENT', 'PARENT'],

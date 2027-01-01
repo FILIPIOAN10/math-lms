@@ -3,7 +3,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { FilterBar, FilterSelect, NoMatches } from '@/components/FilterBar'
 import { ListCard } from '@/components/ListCard'
 import { QuizRow, type QuizRowActions } from '@/components/quiz/QuizRow'
-import type { QuizListView } from '@/components/quiz/useQuizListView'
+import type { QuizListView, QuizOrder } from '@/components/quiz/useQuizListView'
 import { SelectionBar } from '@/components/SelectionBar'
 import { Button } from '@/components/ui/button'
 import type { DifferentiatedHomework, QuizListSummary } from '@/lib/api'
@@ -29,7 +29,7 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
   /** "Se salvează… 10 din 100", null when nothing is being saved. */
   templatesProgress: string | null
 }) {
-  const { filters, listed, visible, classNames, archivedCount, selection, selected } = view
+  const { filters, order, setOrder, listed, visible, classNames, archivedCount, selection, selected } = view
   return (
     <>
       {loading && <ListCard label="Teste" loading />}
@@ -48,7 +48,20 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
             label="Stare"
             value={filters.status}
             onChange={filters.setStatus}
-            options={[{ value: '', label: 'Toate' }, { value: 'PUBLISHED', label: 'Publicate' }, { value: 'DRAFT', label: 'Ciorne' }]}
+            options={[{ value: '', label: 'Publicate și ciorne' }, { value: 'PUBLISHED', label: 'Publicate' }, { value: 'DRAFT', label: 'Ciorne' }]}
+          />
+          <FilterSelect
+            label="Teme și lucrări"
+            value={filters.use}
+            onChange={filters.setUse}
+            options={[
+              { value: '', label: 'Teme și lucrări: toate' },
+              { value: 'HOMEWORK', label: 'Date ca temă' },
+              { value: 'NO_HOMEWORK', label: 'Nedate ca temă' },
+              { value: 'PAPERS', label: 'Cu lucrări' },
+              { value: 'NO_PAPERS', label: 'Fără lucrări' },
+              { value: 'TO_CHECK', label: 'Cu răspunsuri de verificat' },
+            ]}
           />
           {classNames.length > 0 && (
             <FilterSelect
@@ -58,6 +71,17 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
               options={[{ value: '', label: 'Toate clasele' }, ...classNames.map((name) => ({ value: name, label: name }))]}
             />
           )}
+          <FilterSelect
+            label="Ordine"
+            value={order}
+            onChange={(value) => setOrder(value as QuizOrder)}
+            options={[
+              { value: 'NAME', label: 'Ordine: după nume' },
+              { value: 'NEWEST', label: 'Ordine: cele mai noi' },
+              { value: 'DUE', label: 'Ordine: termenul temei' },
+              { value: 'AVERAGE', label: 'Ordine: media cea mai mică' },
+            ]}
+          />
         </FilterBar>
       )}
       {listed.length > 0 && visible.length === 0 && <NoMatches onClear={filters.clear} />}

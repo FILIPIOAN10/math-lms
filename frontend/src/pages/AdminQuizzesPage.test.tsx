@@ -591,6 +591,39 @@ describe('AdminQuizzesPage', () => {
     expect(within(screen.getByTestId('filter-bar')).getByRole('status')).toHaveTextContent('1 din 5')
   })
 
+  it('filters by homework and papers, and puts the tests in the order asked for', async () => {
+    const user = userEvent.setup()
+    api.listQuizzes.mockResolvedValue([summary(1, 'Testul 10'), summary(2, 'Testul 2'), summary(3, 'Testul 1'), summary(4, 'Alt test'), summary(5, 'Testul 3')])
+    const numbers = (quizId: number, papers: number, average: number | null, dueAt: string | null, toCheck = 0) =>
+      ({ quizId, questions: 3, papers, average, dueAt, toCheck })
+    api.listQuizSummaries.mockResolvedValue([
+      numbers(1, 4, 6.5, '2099-03-01T10:00:00Z'), numbers(2, 2, 4, '2099-02-01T10:00:00Z', 1), numbers(3, 0, null, '2020-01-01T10:00:00Z'),
+      numbers(4, 0, null, null), numbers(5, 0, null, null),
+    ])
+    renderAt('/admin/quizzes')
+    await screen.findAllByTestId('quiz-numbers')
+    const titles = () => screen.getAllByTestId('quiz-row').map((r) => /Alt test|Testul \d+/.exec(r.textContent!)![0])
+    const choose = (name: string, option: string) => user.selectOptions(screen.getByRole('combobox', { name }), option)
+
+    expect(titles()).toEqual(['Alt test', 'Testul 1', 'Testul 2', 'Testul 3', 'Testul 10'])
+    await choose('Ordine', 'Ordine: cele mai noi')
+    expect(titles()).toEqual(['Testul 3', 'Alt test', 'Testul 1', 'Testul 2', 'Testul 10'])
+    await choose('Ordine', 'Ordine: termenul temei')
+    expect(titles()).toEqual(['Testul 2', 'Testul 10', 'Testul 1', 'Alt test', 'Testul 3'])
+    await choose('Ordine', 'Ordine: media cea mai mică')
+    expect(titles()).toEqual(['Testul 2', 'Testul 10', 'Alt test', 'Testul 1', 'Testul 3'])
+
+    await choose('Teme și lucrări', 'Date ca temă')
+    expect(titles()).toEqual(['Testul 2', 'Testul 10', 'Testul 1'])
+    await choose('Teme și lucrări', 'Fără lucrări')
+    expect(titles()).toEqual(['Alt test', 'Testul 1', 'Testul 3'])
+    await choose('Teme și lucrări', 'Cu răspunsuri de verificat')
+    expect(titles()).toEqual(['Testul 2'])
+    await user.click(screen.getByRole('button', { name: 'Șterge filtrele' }))
+    expect(titles()).toHaveLength(5)
+    expect(screen.getByRole('combobox', { name: 'Ordine' })).toHaveValue('AVERAGE') // the order is not a filter
+  })
+
   it('offers no search for a short list', async () => {
     renderAt('/admin/quizzes')
 
@@ -750,9 +783,9 @@ describe('AdminQuizzesPage', () => {
     expect(screen.getAllByTestId('quiz-row')).toHaveLength(2)
     expect(group).toHaveTextContent('Diferențiată · 3 elevi')
     expect(within(group).getByRole('link', { name: 'Rezultate pe niveluri' })).toHaveAttribute('href', '/admin/teme-diferentiate/5')
-    // where its first test stood: after Simulare EN, before Ciornă nouă
+    // one row in its place by name: after Ciornă nouă and Simulare EN
     const titles = screen.getAllByRole('listitem').map((r) => r.textContent ?? '')
-    expect(titles.findIndex((t) => t.includes('Temă pe A3'))).toBe(1)
+    expect(titles.findIndex((t) => t.includes('Temă pe A3'))).toBe(2)
 
     await userEvent.click(within(group).getByRole('checkbox', { name: 'Selectează testele temei Temă pe A3' }))
     expect(screen.getByText('3 teste selectate')).toBeInTheDocument()
