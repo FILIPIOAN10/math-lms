@@ -9,7 +9,7 @@
  * The file name never changes and nginx serves it with Cache-Control: no-cache, so the browser checks it on every visit.
  * Changing anything below? Bump VERSION so the old caches are dropped.
  */
-const VERSION = 'v3'
+const VERSION = 'v4'
 const SHELL_CACHE = `math-lms-shell-${VERSION}`
 const ASSET_CACHE = `math-lms-assets-${VERSION}`
 const OFFLINE_URL = '/offline.html'

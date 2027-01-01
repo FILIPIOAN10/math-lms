@@ -3,26 +3,36 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#171717" />
+    <meta name="theme-color" content="#fbf8f1" />
     <title>Ești offline · Math LMS</title>
     <link rel="icon" type="image/png" href="/favicon-32.png" />
     <!-- Shown by the service worker when a page cannot be loaded. No script: the CSP allows none inline. -->
     <style>
-      :root { color-scheme: light dark; }
+      /* The colours of src/index.css, written again: this page is kept on its own. */
+      :root {
+        color-scheme: light dark;
+        --paper: oklch(0.98 0.01 90); --line: oklch(0.55 0.08 250 / 9%); --card: oklch(0.995 0.005 92);
+        --border: oklch(0.885 0.018 88); --text: oklch(0.24 0.012 285); --muted: oklch(0.47 0.016 280);
+        --primary: oklch(0.379 0.138 265.5); --on-primary: oklch(0.985 0 0);
+      }
       body {
         margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px; box-sizing: border-box;
-        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f5f5f5; color: #171717;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text);
+        /* the notebook's squares, as `paper-grid` in src/index.css */
+        background-color: var(--paper); background-size: 24px 24px;
+        background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
       }
-      main { max-width: 26rem; background: #fff; border-radius: 16px; padding: 24px; text-align: center; }
+      main { max-width: 26rem; background: var(--card); border: 1px solid var(--border); border-radius: 17px; padding: 24px; text-align: center; }
       img { width: 64px; height: 64px; }
       h1 { font-size: 1.25rem; margin: 12px 0 8px; }
-      p { margin: 0 0 16px; color: #525252; line-height: 1.5; }
-      a { display: inline-block; padding: 10px 16px; border-radius: 10px; background: #171717; color: #fafafa; text-decoration: none; }
+      p { margin: 0 0 16px; color: var(--muted); line-height: 1.5; }
+      a { display: inline-block; padding: 10px 16px; border-radius: 12px; background: var(--primary); color: var(--on-primary); text-decoration: none; }
       @media (prefers-color-scheme: dark) {
-        body { background: #0a0a0a; color: #fafafa; }
-        main { background: #171717; }
-        p { color: #a3a3a3; }
-        a { background: #fafafa; color: #171717; }
+        :root {
+          --paper: oklch(0.165 0.024 265); --line: oklch(0.85 0.06 262 / 5%); --card: oklch(0.235 0.028 265);
+          --border: oklch(1 0 0 / 12%); --text: oklch(0.985 0 0); --muted: oklch(0.74 0.02 265);
+          --primary: oklch(0.77 0.105 262); --on-primary: oklch(0.19 0.04 265);
+        }
       }
     </style>
   </head>

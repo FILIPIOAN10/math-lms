@@ -99,7 +99,7 @@ describe('service worker (public/sw.js)', () => {
     network = () => Promise.reject(new TypeError('offline'))
     expect((await sw.request('/fisa-formule', { mode: 'navigate' }))!.body).toBe('<html>build 2</html>')
     // one page, not one per address: an address can carry a token
-    expect([...sw.stores.get('math-lms-shell-v3')!.keys()].filter((url) => !/offline|icon/.test(url))).toEqual([`${ORIGIN}/index.html`])
+    expect([...sw.stores.get('math-lms-shell-v4')!.keys()].filter((url) => !/offline|icon/.test(url))).toEqual([`${ORIGIN}/index.html`])
   })
 
   it('shows the offline page when no page was seen yet', async () => {
@@ -149,7 +149,7 @@ describe('service worker (public/sw.js)', () => {
 
     await sw.lifecycle('activate')
 
-    expect([...sw.stores.keys()].sort()).toEqual(['math-lms-assets-v3', 'math-lms-shell-v3'])
+    expect([...sw.stores.keys()].sort()).toEqual(['math-lms-assets-v4', 'math-lms-shell-v4'])
     expect(sw.self.clients.claim).toHaveBeenCalled()
   })
 })
