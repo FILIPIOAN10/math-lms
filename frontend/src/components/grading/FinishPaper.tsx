@@ -25,11 +25,11 @@ export function FinishPaper({ paper, allGraded, finalizing, othersWaiting, onFin
       )}
 
       {paper.status === 'SUBMITTED' && (
-        // Stays at the bottom of the screen while the paper scrolls; on a phone just above the tab bar, and only once
-        // it can be pressed: until then it would take a quarter of the screen from the paper.
+        // Once it can be pressed it stays at the bottom of the screen while the paper scrolls (on a phone just above the
+        // tab bar). Until then it waits under the paper: it would only cover the photo and the points still to give.
         <div data-testid="finish-bar" className={cn(
-          'z-10 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 rounded-xl border bg-background/95 px-4 py-3 backdrop-blur md:sticky md:bottom-3',
-          allGraded && 'sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))]',
+          'z-10 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 rounded-xl border bg-background/95 px-4 py-3 backdrop-blur',
+          allGraded && 'sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] md:bottom-3',
         )}>
           {!allGraded && (
             <p data-testid="grade-finalize-why" className="mr-auto text-sm text-muted-foreground">
