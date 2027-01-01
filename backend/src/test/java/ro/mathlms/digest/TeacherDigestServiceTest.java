@@ -28,6 +28,9 @@ import ro.mathlms.content.SchoolClass;
 import ro.mathlms.content.SchoolClassRepository;
 import ro.mathlms.digest.TeacherDigestDto.ClassWeek;
 import ro.mathlms.digest.TeacherDigestDto.StudentRef;
+import ro.mathlms.enchapter.EnChapter;
+import ro.mathlms.enchapter.EnChapterRepository;
+import ro.mathlms.mastery.EnMasteryService;
 import ro.mathlms.mastery.MasteryService;
 import ro.mathlms.notification.NotificationService;
 import ro.mathlms.outbox.OutboxEventPublisher;
@@ -53,6 +56,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
+import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -93,6 +98,8 @@ class TeacherDigestServiceTest {
     @Autowired private AssignmentRepository assignmentRepository;
     @Autowired private AssignmentService assignments;
     @Autowired private MasteryService mastery;
+    @Autowired private EnMasteryService enMastery;
+    @Autowired private EnChapterRepository enChapters;
     @Autowired private NotificationService notifications;
     @Autowired private OutboxEventPublisher outbox;
     @Autowired private OutboxPayloadCodec codec;
@@ -156,15 +163,19 @@ class TeacherDigestServiceTest {
 
     /** Three questions on the chapter; the student gets `right` of them. */
     private void answered(Chapter chapter, User student, int right) {
+        answered(chapter.getTitle(), item -> item.tagChapter(chapter), student, right);
+    }
+
+    private void answered(String title, Consumer<QuizItem> onChapter, User student, int right) {
         tx.executeWithoutResult(s -> {
-            Quiz quiz = new Quiz(chapter.getTitle() + " " + stamp, null);
+            Quiz quiz = new Quiz(title + " " + stamp, null);
             quiz.assignToClass(clasa);
             quiz.publish();
             Quiz saved = quizzes.save(quiz);
             QuizAttempt attempt = attempts.save(new QuizAttempt(saved, student, at(WEEK, 9), AttemptMode.TEST));
             for (int i = 0; i < 3; i++) {
                 QuizItem item = new QuizItem(saved, i, QuizItemType.SINGLE_CHOICE, "Î" + i, 2, null);
-                item.tagChapter(chapter);
+                onChapter.accept(item);
                 item = items.save(item);
                 QuizOption yes = options.save(new QuizOption(item, 0, "da", true));
                 QuizOption no = options.save(new QuizOption(item, 1, "nu", false));
@@ -234,6 +245,19 @@ class TeacherDigestServiceTest {
     }
 
     @Test
+    void aClassWithoutBooksHasItsWeakestChapterFromTheEnChapters() {
+        List<EnChapter> en = enChapters.findAllByOrderByPositionAscIdAsc();
+        EnChapter good = en.get(0);
+        EnChapter weak = en.get(1);
+        answered("Bun", item -> item.pointToEnChapter(good), ana, 3);
+        answered("Slab", item -> item.pointToEnChapter(weak), ana, 1);
+        answered("Slab 2", item -> item.pointToEnChapter(weak), ion, 2);
+
+        assertThat(service.publish(prof, WEEK)).isTrue();
+        assertThat(onlyClass().weakest()).isEqualTo(new TeacherDigestDto.WeakChapter(weak.getTitle(), 50));
+    }
+
+    @Test
     void aTeacherWithoutAClassOfThisYearGetsNone() {
         assertThat(service.publish(account("nou", Role.TEACHER), WEEK)).isFalse();
         archive.archive(clasa.getId());
@@ -257,7 +281,7 @@ class TeacherDigestServiceTest {
     void theEmailGoesOnlyToATeacherWhoWantsItAndHasOnlyNumbers() {
         homework("Tema", at(WEEK.plusDays(2), 20));
         TeacherDigestService withEmails = new TeacherDigestService(namedJdbc, users, classes, enrollments,
-                assignmentRepository, assignments, mastery, notifications, outbox, json, Clock.systemUTC(), true);
+                assignmentRepository, assignments, mastery, enMastery, notifications, outbox, json, Clock.systemUTC(), true);
         assertThat((Boolean) tx.execute(s -> withEmails.publish(prof, WEEK))).isTrue();
         String queued = "select count(*) from outbox_event where event_type = 'TEACHER_DIGEST_EMAIL' and payload like ?";
         assertThat(jdbc.queryForObject(queued, Integer.class, "%\"teacherId\":" + prof.getId() + ",%")).isEqualTo(1);

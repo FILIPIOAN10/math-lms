@@ -16,9 +16,13 @@ import ro.mathlms.content.SchoolClassRepository;
 import ro.mathlms.digest.TeacherDigestDto.ClassWeek;
 import ro.mathlms.digest.TeacherDigestDto.StudentRef;
 import ro.mathlms.digest.TeacherDigestDto.WeakChapter;
+import ro.mathlms.mastery.EnMasteryService;
+import ro.mathlms.mastery.EnMasteryService.EnChapterRefDto;
+import ro.mathlms.mastery.EnMasteryService.EnClassMasteryDto;
 import ro.mathlms.mastery.MasteryDtos.CellDto;
 import ro.mathlms.mastery.MasteryDtos.ChapterRefDto;
 import ro.mathlms.mastery.MasteryDtos.ClassMasteryDto;
+import ro.mathlms.mastery.MasteryDtos.StudentRowDto;
 import ro.mathlms.mastery.MasteryService;
 import ro.mathlms.notification.NotificationService;
 import ro.mathlms.notification.NotificationType;
@@ -58,6 +62,7 @@ public class TeacherDigestService {
     private final AssignmentRepository assignmentRepository;
     private final AssignmentService assignments;
     private final MasteryService mastery;
+    private final EnMasteryService enMastery;
     private final NotificationService notifications;
     private final OutboxEventPublisher outbox;
     private final ObjectMapper json;
@@ -66,8 +71,8 @@ public class TeacherDigestService {
 
     public TeacherDigestService(NamedParameterJdbcTemplate jdbc, UserRepository users, SchoolClassRepository classes,
                                 EnrollmentRepository enrollments, AssignmentRepository assignmentRepository,
-                                AssignmentService assignments, MasteryService mastery, NotificationService notifications,
-                                OutboxEventPublisher outbox, ObjectMapper json, Clock clock,
+                                AssignmentService assignments, MasteryService mastery, EnMasteryService enMastery,
+                                NotificationService notifications, OutboxEventPublisher outbox, ObjectMapper json, Clock clock,
                                 @Value("${app.notifications.weekly-digest.enabled:false}") boolean emails) {
         this.jdbc = jdbc;
         this.users = users;
@@ -76,6 +81,7 @@ public class TeacherDigestService {
         this.assignmentRepository = assignmentRepository;
         this.assignments = assignments;
         this.mastery = mastery;
+        this.enMastery = enMastery;
         this.notifications = notifications;
         this.outbox = outbox;
         this.json = json;
@@ -210,21 +216,30 @@ public class TeacherDigestService {
         return at != null && !at.isBefore(from) && at.isBefore(to);
     }
 
-    /** The class's lowest chapter: the mean of its students' levels there; null when no chapter has enough answers. */
+    /** The class's lowest chapter, of its own books; of the EN chapters when those say nothing (most classes have none). */
     private WeakChapter weakest(Long classId) {
-        ClassMasteryDto grid = mastery.forClass(classId);
+        ClassMasteryDto own = mastery.forClass(classId);
+        WeakChapter weakest = weakest(own.chapters().stream().map(ChapterRefDto::title).toList(), own.students());
+        if (weakest != null) {
+            return weakest;
+        }
+        EnClassMasteryDto en = enMastery.forClass(classId);
+        return weakest(en.chapters().stream().map(EnChapterRefDto::title).toList(), en.students());
+    }
+
+    /** The lowest mean of the students' levels; null when no chapter has enough answers. */
+    private static WeakChapter weakest(List<String> chapters, List<StudentRowDto> students) {
         WeakChapter weakest = null;
-        for (int i = 0; i < grid.chapters().size(); i++) {
+        for (int i = 0; i < chapters.size(); i++) {
             int column = i;
-            ChapterRefDto chapter = grid.chapters().get(i);
-            List<CellDto> cells = grid.students().stream().map(s -> s.cells().get(column))
+            List<CellDto> cells = students.stream().map(s -> s.cells().get(column))
                     .filter(c -> Objects.nonNull(c.percent())).toList();
             if (cells.stream().mapToInt(CellDto::questions).sum() < MIN_ANSWERS) {
                 continue;
             }
             int percent = (int) Math.round(cells.stream().mapToInt(CellDto::percent).average().orElse(0));
             if (weakest == null || percent < weakest.percent()) {
-                weakest = new WeakChapter(chapter.title(), percent);
+                weakest = new WeakChapter(chapters.get(i), percent);
             }
         }
         return weakest;
