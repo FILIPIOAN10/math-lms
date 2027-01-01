@@ -31,6 +31,7 @@ const PUSH_LABELS: Record<NotificationType, string> = {
   CONSENT: 'Acordul părintelui',
   STUDY_REMINDER: 'Ora mea de exersat',
   FEEDBACK_REPLY: 'Răspunsuri la mesajele mele',
+  FEEDBACK_NEW: 'Mesaje despre ce nu merge',
 }
 
 /** Every half hour a student may pick for the daily reminder, 06:00 to 23:30. */

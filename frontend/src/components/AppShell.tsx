@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { NotificationBell } from '@/components/NotificationBell'
 import { useAuth } from '@/context/AuthContext'
 import { completeTour, type Role } from '@/lib/api'
-import { useCountsFollowPages, useGradingQueue, useMessageUnreadCount, useMyAttempts, usePendingUsers } from '@/lib/queries'
+import { useCountsFollowPages, useFeedback, useGradingQueue, useMessageUnreadCount, useMyAttempts, usePendingUsers } from '@/lib/queries'
 import { queryKeys } from '@/lib/queryKeys'
 import { initials, roCount } from '@/lib/format'
 import {
@@ -45,6 +45,7 @@ const NAV_COUNT_KEYS = [
   queryKeys.users.pending(),
   queryKeys.student.attempts(),
   queryKeys.messages.unread(),
+  queryKeys.feedback.list('NEW'),
 ] as const
 
 /**
@@ -60,12 +61,14 @@ function useNavCounts(role: Role | null, pathname: string): Counts {
   const pending = usePendingUsers(role === 'ADMIN').data
   const attempts = useMyAttempts(role === 'STUDENT').data
   const messages = useMessageUnreadCount(role !== null).data
+  const feedback = useFeedback('NEW', role === 'ADMIN').data
   useCountsFollowPages(pathname, NAV_COUNT_KEYS)
   return {
     grading: staff ? (grading?.length ?? null) : null,
     pending: role === 'ADMIN' ? (pending?.length ?? null) : null,
     newResults: role === 'STUDENT' ? (attempts?.filter((a) => a.newResult).length ?? null) : null,
     messages: role ? (messages ?? null) : null,
+    feedback: role === 'ADMIN' ? (feedback?.length ?? null) : null,
   }
 }
 
@@ -74,6 +77,7 @@ const COUNT_WORDS: Record<NavCount, (n: number) => string> = {
   pending: (n) => `${roCount(n, 'cont', 'conturi')} de aprobat`,
   newResults: (n) => roCount(n, 'notă nouă', 'note noi'),
   messages: (n) => roCount(n, 'mesaj necitit', 'mesaje necitite'),
+  feedback: (n) => `${roCount(n, 'mesaj', 'mesaje')} despre ce nu merge`,
 }
 
 /** The number on a link: seen as a badge, heard as words ("Corectură, 3 lucrări de corectat"). */
@@ -542,6 +546,7 @@ export function AppShell() {
                   >
                     <item.icon aria-hidden="true" className={SIDE_ICON} />
                     <span className={SIDE_LABEL}>{item.label}</span>
+                    {item.count && <CountBadge kind={item.count} n={counts[item.count]} className={SIDE_COUNT} />}
                   </Link>
                 )
               })}

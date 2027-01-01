@@ -7,6 +7,8 @@ import ro.mathlms.feedback.FeedbackDtos.FeedbackDto;
 import ro.mathlms.feedback.FeedbackDtos.MyFeedbackDto;
 import ro.mathlms.notification.NotificationService;
 import ro.mathlms.notification.NotificationType;
+import ro.mathlms.user.AccountStatus;
+import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 
@@ -40,6 +42,11 @@ public class FeedbackService {
     public void send(String email, String message, String page, String userAgent) {
         User author = users.findByEmail(email).orElseThrow();
         repository.save(new Feedback(author, message, withoutQuery(page), userAgent, clock.instant()));
+        // Neither the name nor the words: the message goes with its author's account, the bell's copy would stay.
+        List<User> admins = users.findByRoleAndStatusAndErasedFalse(Role.ADMIN, AccountStatus.ACTIVE).stream()
+                .filter(admin -> !admin.getId().equals(author.getId())).toList();
+        notifications.notifyMany(admins, NotificationType.FEEDBACK_NEW, "Mesaj nou: ceva nu merge",
+                "Cineva a scris din aplicație. Citește mesajul și răspunde-i.", "/admin/feedback");
     }
 
     /** Newest first; {@code status} null = all. */

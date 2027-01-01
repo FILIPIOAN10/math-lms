@@ -34,5 +34,7 @@ public enum NotificationType {
     /** The daily reminder to review, at the time the student chose (V133): that student. */
     STUDY_REMINDER,
     /** The admin answered a „Spune-ne ce nu merge” message (V134): its author. */
-    FEEDBACK_REPLY
+    FEEDBACK_REPLY,
+    /** Somebody wrote with „Spune-ne ce nu merge”: the admins. */
+    FEEDBACK_NEW
 }

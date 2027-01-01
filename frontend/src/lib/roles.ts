@@ -13,8 +13,8 @@ export function roleLabel(role: Role | null): string {
   return role ? LABELS[role] : ''
 }
 
-/** Which count a link carries: the teacher's work queue, or the student's new grades (S3). */
-export type NavCount = 'grading' | 'pending' | 'newResults' | 'messages'
+/** Which count a link carries: the teacher's work queue, the student's new grades (S3), or what people say does not work. */
+export type NavCount = 'grading' | 'pending' | 'newResults' | 'messages' | 'feedback'
 
 /** Fired after something that changes a count (the student opened a new result), so the links re-read them now. */
 export const NAV_COUNTS_CHANGED = 'mathlms:nav-counts-changed'
@@ -87,7 +87,7 @@ const MORE: Record<Role, NavItem[]> = {
     { to: '/admin/en-chapters', label: 'Capitole EN', icon: BookOpen, also: ['/dictionar'] },
     { to: '/admin/question-bank', label: 'Banca de întrebări', icon: Library },
     { to: '/admin/greseli-tipice', label: 'Greșeli tipice', icon: Tags },
-    { to: '/admin/journal', label: 'Jurnal', icon: History, also: ['/admin/usage', '/admin/feedback'] },
+    { to: '/admin/journal', label: 'Jurnal', icon: History, count: 'feedback', also: ['/admin/usage', '/admin/feedback'] },
     { to: '/admin/scoli', label: 'Școli', icon: Building2 },
   ],
   // The chapter pages as the students see them (editing them is an admin's job). The photo import is under Teste → Test

@@ -18,6 +18,7 @@ vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth.value }))
 
 const api = vi.hoisted(() => ({
   listPendingUsers: vi.fn(),
+  listFeedback: vi.fn(() => Promise.resolve([] as unknown[])),
   listAttemptsForGrading: vi.fn(),
   getMyAttempts: vi.fn(),
   getStudentTutor: vi.fn(() => Promise.resolve({ enabled: false, dailyLimit: 0, remainingToday: 0, openTest: null })),
@@ -355,6 +356,20 @@ describe('AppShell', () => {
       expect(within(more).getAllByRole('link').map((l) => l.textContent)).toEqual(['Capitole EN', 'Banca de întrebări', 'Greșeli tipice', 'Jurnal', 'Școli'])
       expect(within(more).getByRole('link', { name: 'Capitole EN' })).toHaveAttribute('aria-current', 'page')
       expect(within(nav()).getByRole('link', { name: 'Clase' })).not.toHaveAttribute('aria-current')
+    })
+
+    it("shows an admin how many messages about what does not work wait, on Jurnal; a teacher's are not asked for", async () => {
+      api.listFeedback.mockClear()
+      api.listFeedback.mockResolvedValue([{ id: 1 }, { id: 2 }])
+      auth.value = { ...auth.value, user: user({ role: 'TEACHER', fullName: 'Ion Profesor' }) }
+      renderShell().unmount()
+      expect(api.listFeedback).not.toHaveBeenCalled()
+
+      auth.value = { ...auth.value, user: user({ role: 'ADMIN', fullName: 'Ion Profesor' }) }
+      renderShell()
+      expect(await screen.findByRole('link', { name: 'Jurnal, 2 mesaje despre ce nu merge' })).toBeInTheDocument()
+      expect(api.listFeedback).toHaveBeenCalledWith('NEW')
+      api.listFeedback.mockResolvedValue([])
     })
 
     it('reaches the photo import from Teste → Test nou, not from the side menu, and marks Teste while in it', () => {

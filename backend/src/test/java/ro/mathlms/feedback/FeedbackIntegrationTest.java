@@ -22,6 +22,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipInputStream;
 
@@ -97,6 +98,27 @@ class FeedbackIntegrationTest {
         mvc.perform(get("/api/admin/feedback").with(as(admin))).andExpect(jsonPath("$", hasSize(1)));
         mark(admin, id, "LOST").andExpect(status().isBadRequest());
         mark(admin, id + 1000, "RESOLVED").andExpect(status().isNotFound());
+    }
+
+    private List<String> newMessageBells(User who) {
+        return jdbc.queryForList("select title || ' ' || body || ' ' || link from notifications where user_id = ? and type = 'FEEDBACK_NEW'",
+                String.class, who.getId());
+    }
+
+    @Test
+    void aNewMessageRingsTheAdminsWithoutItsWordsOrItsAuthor() throws Exception {
+        admin.verifyEmail();
+        admin.approve(Role.ADMIN);
+        users.save(admin);
+        User prof = account("prof", Role.TEACHER);
+
+        send(ana, "Nu merge poza.", "/quizzes").andExpect(status().isCreated());
+        assertThat(newMessageBells(admin)).singleElement().asString()
+                .endsWith("/admin/feedback").doesNotContain("Nu merge poza").doesNotContain("ana Pop");
+        assertThat(newMessageBells(prof)).isEmpty();
+
+        send(admin, "Notă pentru mine.", "/").andExpect(status().isCreated());
+        assertThat(newMessageBells(admin)).as("nobody is told about their own message").hasSize(1);
     }
 
     @Test

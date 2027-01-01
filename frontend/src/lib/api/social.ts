@@ -18,6 +18,7 @@ export type NotificationType =
   | 'CONSENT'
   | 'STUDY_REMINDER'
   | 'FEEDBACK_REPLY'
+  | 'FEEDBACK_NEW'
 
 export interface AppNotification {
   id: number

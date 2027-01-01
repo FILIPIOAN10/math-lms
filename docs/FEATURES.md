@@ -84,7 +84,7 @@ Everything the app does, with more screenshots. The short version is in the [REA
 - An in-app notification bell, web push notifications, and a weekly email digest for parents.
 - **For parents:** "Ce poți face acasă" suggests a few things to do together, from the child's weakest chapters, and with
   "Am văzut" a parent lets the teacher know they have read a grade or a report.
-- "Spune-ne ce nu merge": anyone can report a problem and read the admin's answer. "Ce e nou" shows what has changed.
+- "Spune-ne ce nu merge": anyone can report a problem and read the admin's answer; a new message rings the admins. "Ce e nou" shows what has changed.
 
 ## Accounts, security and privacy
 - Roles: admin, teacher, student, parent (linked to one or more children); a school can have a principal who sees

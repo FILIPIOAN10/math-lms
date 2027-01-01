@@ -724,8 +724,9 @@ export const useAuditLog = (query: AuditQuery, limit: number) =>
 export const useMyFeedback = () =>
   useQuery({ queryKey: queryKeys.feedback.mine(), queryFn: listMyFeedback }, useAppQueryClient())
 
-export const useFeedback = (status: FeedbackStatus | undefined) =>
-  useQuery({ queryKey: queryKeys.feedback.list(status), queryFn: () => listFeedback(status) }, useAppQueryClient())
+/** Only an admin may ask, so nothing is asked for otherwise. */
+export const useFeedback = (status: FeedbackStatus | undefined, enabled = true) =>
+  useQuery({ queryKey: queryKeys.feedback.list(status), queryFn: () => listFeedback(status), enabled }, useAppQueryClient())
 export const useUsage = (days: number) =>
   useQuery({ queryKey: queryKeys.usage.days(days), queryFn: () => getUsage(days) }, useAppQueryClient())
 
