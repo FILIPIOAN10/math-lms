@@ -1,6 +1,7 @@
 package ro.mathlms.e2e;
 
 import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.Keys;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
@@ -51,7 +52,10 @@ class GradingPage extends Page {
         if ("input".equals(picker.getTagName())) {
             picker.sendKeys(Keys.chord(Keys.CONTROL, "a"), String.valueOf(points), Keys.TAB);
         } else {
-            wait.until(ExpectedConditions.elementToBeClickable(testId("grade-points-" + points))).click();
+            WebElement button = wait.until(ExpectedConditions.elementToBeClickable(testId("grade-points-" + points)));
+            // Centred first: once every answer has points, the finishing bar covers the bottom of the screen
+            ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'})", button);
+            button.click();
         }
         wait.until(ExpectedConditions.textToBePresentInElementLocated(testId("grade-status"), "Salvat"));
     }
