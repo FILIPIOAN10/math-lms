@@ -270,6 +270,17 @@ export async function setQuizPublished(id: number, published: boolean): Promise<
   return response.json()
 }
 
+export interface PublishSeveralResult {
+  published: number
+  notPublished: { id: number; title: string; reason: string }[]
+}
+
+/** `attemptsIfUnlimited`: the limit given to the tests without one; null = they stay without. */
+export async function publishQuizzes(ids: number[], attemptsIfUnlimited: number | null): Promise<PublishSeveralResult> {
+  const response = await postJson('/admin/quizzes/publish', { ids, attemptsIfUnlimited })
+  return response.json()
+}
+
 /** Where a question's picture is served from; the version token changes with every new picture (no stale cache). */
 export function questionImageUrl(itemId: number, version: string): string {
   return `/api/quiz/items/${itemId}/image?v=${encodeURIComponent(version)}`

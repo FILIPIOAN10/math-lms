@@ -19,7 +19,7 @@ import {
   type QuizSummary,
 } from '@/lib/api'
 import { SchoolQuizzesDialog } from '@/components/SchoolQuizzesDialog'
-import { formatDate } from '@/lib/format'
+import { formatDate, roCount } from '@/lib/format'
 import { earlierNote } from '@/lib/earlierQuestions'
 import { errorMessage } from '@/lib/errors'
 import { undoToast } from '@/lib/undo'
@@ -44,6 +44,7 @@ import { useAppQueryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
 import { ATTEMPT_CHOICES, QuizDialog } from '@/components/quiz/QuizDialog'
 import { NewTestDialog } from '@/components/quiz/NewTestDialog'
+import { PublishSeveralDialog } from '@/components/quiz/PublishSeveralDialog'
 import { QuizBuilder } from '@/components/quiz/QuizBuilder'
 import { QuizList } from '@/components/quiz/QuizList'
 import type { QuizRowActions } from '@/components/quiz/QuizRow'
@@ -99,6 +100,8 @@ export function AdminQuizzesPage() {
   const [details, setDetails] = useState<{ quiz?: QuizSummary } | null>(null)
   // "Publică" opens a dialog that can give the quiz as homework in the same step (T3).
   const [publishing, setPublishing] = useState<{ id: number; title: string; classId: number | null } | null>(null)
+  // The ticked drafts, in one step.
+  const [publishingSeveral, setPublishingSeveral] = useState<QuizSummary[] | null>(null)
   // What just happened, said in words: "published and given as homework to Clasa a 8-a, due …".
   // It can also come with the page: "Creează și dă ca temă" on the AI import lands here with what it did.
   const location = useLocation()
@@ -195,6 +198,7 @@ export function AdminQuizzesPage() {
               sharedIds={sharedIds}
               actions={rowActions}
               onDeleteSelected={() => void removeSeveral(view.selected)}
+              onPublishSelected={() => { setError(null); setPublishingSeveral(view.selected.filter((q) => q.status === 'DRAFT')) }}
             />
           </>
         )}
@@ -246,6 +250,20 @@ export function AdminQuizzesPage() {
               await reloadList()
               openBuilder(created.id) // a new quiz has no items yet: go straight to adding them
             }
+          }}
+        />
+      )}
+
+      {publishingSeveral && (
+        <PublishSeveralDialog
+          drafts={publishingSeveral}
+          onClose={() => setPublishingSeveral(null)}
+          onPublished={async ({ published, notPublished }) => {
+            // the ones that stayed drafts remain ticked, with the reason of each
+            view.selection.replace(notPublished.map((q) => q.id))
+            setNotice(published === 0 ? null : { text: `${roCount(published, 'test publicat', 'teste publicate')}.`, homework: false })
+            if (notPublished.length > 0) setError(notPublished.map((q) => `„${q.title}” a rămas ciornă: ${q.reason}`).join(' · '))
+            await reloadList()
           }}
         />
       )}

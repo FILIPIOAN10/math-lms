@@ -15,6 +15,13 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2027-01-publicare-in-grup',
+    date: '2027-01-01',
+    roles: ['ADMIN', 'TEACHER'],
+    title: 'Publici mai multe teste odată',
+    text: 'La „Teste” bifezi ciornele și apeși „Publică selectate”. Alegi tot acolo câte încercări au elevii.',
+  },
+  {
     id: '2027-01-anul-in-cifre',
     date: '2027-01-01',
     roles: ['STUDENT', 'PARENT'],

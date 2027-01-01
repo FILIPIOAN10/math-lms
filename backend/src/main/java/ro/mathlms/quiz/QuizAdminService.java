@@ -459,6 +459,21 @@ public class QuizAdminService {
         return saved;
     }
 
+    /**
+     * One of several published at once. {@code attemptsIfUnlimited}: the limit for a test without one, since only after
+     * the last attempt may a student see the answers ({@link AnswerKeys}); a limit the test has stays. null = leave it.
+     */
+    @Transactional
+    public Quiz publishWithLimit(Long id, Integer attemptsIfUnlimited) {
+        Quiz quiz = getQuiz(id);
+        if (attemptsIfUnlimited != null && quiz.getMaxAttempts() == null && quiz.getStatus() != QuizStatus.PUBLISHED) {
+            quiz.limitAttempts(attemptsIfUnlimited);
+            auditLog.record(AuditEvent.of(AuditAction.QUIZ_UPDATED, id, quiz.getTitle())
+                    .details("încercări " + attempts(null) + " → " + attempts(attemptsIfUnlimited)));
+        }
+        return setPublished(id, true);
+    }
+
     /** Students would be marked against nothing: a grilă without its right answer keeps the test from being published. */
     private void requireEveryGrilaAnswered(Quiz quiz) {
         List<QuizItem> items = itemRepository.findByQuizIdOrderByPosition(quiz.getId());

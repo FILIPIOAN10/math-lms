@@ -34,7 +34,7 @@ export function useQuizListView(quizzes: QuizSummary[]) {
     classNames: [...new Set(listed.map((q) => q.schoolClassName).filter((n): n is string => n !== null))]
       .sort((a, b) => a.localeCompare(b, 'ro', { numeric: true })),
     selection,
-    /** Only the ticked tests the filters still show: a hidden one is never deleted unseen. */
+    /** Only the ticked tests the filters still show: a hidden one is never deleted or published unseen. */
     selected: visible.filter((q) => selection.has(q.id)),
   }
 }

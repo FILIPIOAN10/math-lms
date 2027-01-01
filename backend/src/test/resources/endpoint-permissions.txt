@@ -194,6 +194,7 @@
 /api/admin/quizzes POST | TEACHER ADMIN
 /api/admin/quizzes/from-preset/{key} POST | TEACHER ADMIN
 /api/admin/quizzes/from-template/{id} POST | TEACHER ADMIN
+/api/admin/quizzes/publish POST | TEACHER ADMIN
 /api/admin/quizzes/school GET | TEACHER ADMIN
 /api/admin/quizzes/shared-ids GET | TEACHER ADMIN
 /api/admin/quizzes/summary GET | TEACHER ADMIN

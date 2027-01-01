@@ -1,6 +1,11 @@
 package ro.mathlms.quiz;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -12,11 +17,13 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import ro.mathlms.common.DomainException;
 import ro.mathlms.quiz.QuizDtos.ItemDto;
 import ro.mathlms.quiz.QuizDtos.QuizDetailDto;
 import ro.mathlms.quiz.QuizDtos.QuizSummaryDto;
 import ro.mathlms.teaching.TeacherScope;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Admin quiz-builder API. All routes are under {@code /api/admin/...} (ADMIN). */
@@ -144,7 +151,7 @@ public class QuizAdminController {
 
     @GetMapping("/api/admin/quizzes/templates")
     public List<TemplateDto> templates() {
-        List<TemplateDto> list = new java.util.ArrayList<>();
+        List<TemplateDto> list = new ArrayList<>();
         for (QuizAdminService.BuiltInTemplate preset : QuizAdminService.BuiltInTemplate.values()) {
             list.add(new TemplateDto(null, preset.name(), preset.title, preset.description, 0, preset.timeLimitMinutes, true));
         }
@@ -211,6 +218,35 @@ public class QuizAdminController {
     public QuizSummaryDto publish(@PathVariable Long id) {
         scope.requireQuiz(id);
         return QuizSummaryDto.from(service.setPublished(id, true));
+    }
+
+    /** {@code attemptsIfUnlimited}: see {@link QuizAdminService#publishWithLimit}. */
+    public record PublishSeveralRequest(@NotEmpty @Size(max = 200) List<@NotNull Long> ids,
+                                        @Min(1) @Max(Quiz.MAX_ATTEMPTS) Integer attemptsIfUnlimited) {
+    }
+
+    /** A test that stayed a draft, and why. */
+    public record NotPublishedDto(Long id, String title, String reason) {
+    }
+
+    public record PublishSeveralDto(int published, List<NotPublishedDto> notPublished) {
+    }
+
+    /** The ticked drafts, each on its own: one that cannot be published does not hold back the others. */
+    @PostMapping("/api/admin/quizzes/publish")
+    public PublishSeveralDto publishSeveral(@Valid @RequestBody PublishSeveralRequest request) {
+        List<Long> ids = request.ids().stream().distinct().toList();
+        ids.forEach(scope::requireQuiz); // all of them before the first change
+        List<Quiz> chosen = ids.stream().map(service::getQuiz).toList();
+        List<NotPublishedDto> refused = new ArrayList<>();
+        for (Quiz quiz : chosen) {
+            try {
+                service.publishWithLimit(quiz.getId(), request.attemptsIfUnlimited());
+            } catch (DomainException e) {
+                refused.add(new NotPublishedDto(quiz.getId(), quiz.getTitle(), e.getMessage()));
+            }
+        }
+        return new PublishSeveralDto(chosen.size() - refused.size(), refused);
     }
 
     /** Who is writing the test now and the classes it is homework for: asked just before unpublishing it. */

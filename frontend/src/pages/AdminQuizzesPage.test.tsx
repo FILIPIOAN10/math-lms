@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
   setQuizSharing: vi.fn(),
   getQuiz: vi.fn(),
   setQuizPublished: vi.fn(),
+  publishQuizzes: vi.fn(),
   publishAndAssign: vi.fn(),
   getEarlierQuestions: vi.fn(),
   getQuizActivity: vi.fn(),
@@ -662,6 +663,42 @@ describe('AdminQuizzesPage', () => {
     await waitFor(() => expect(api.deleteQuiz).toHaveBeenCalledWith(8))
     expect(api.deleteQuiz).toHaveBeenCalledWith(7)
     await waitFor(() => expect(screen.queryByText(/selectat/)).not.toBeInTheDocument())
+  })
+
+  it('publishes the ticked drafts at once, and keeps ticked the ones that stayed drafts, with the reason', async () => {
+    api.listQuizzes.mockResolvedValue([summary(7, 'Simulare EN'), summary(8, 'Testul 1', 'DRAFT'),
+      { ...summary(9, 'Testul 2', 'DRAFT'), maxAttempts: 3, schoolClassId: 8, schoolClassName: 'Clasa a 8-a' }])
+    api.publishQuizzes.mockResolvedValue({ published: 1, notPublished: [{ id: 9, title: 'Testul 2', reason: 'Grila 3 nu are răspunsul corect.' }] })
+    renderAt('/admin/quizzes')
+    await row('Simulare EN')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează Simulare EN' }))
+    expect(screen.queryByRole('button', { name: 'Publică selectate' })).not.toBeInTheDocument() // published already
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează toate' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Publică selectate' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Publici 2 ciorne?' })
+    expect(dialog).toHaveTextContent('1 test e pentru toți elevii')
+    expect(within(dialog).getByLabelText('Încercări la testele fără limită (1)')).toHaveValue('1')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Publică' }))
+
+    expect(api.publishQuizzes).toHaveBeenCalledWith([8, 9], 1)
+    expect(await screen.findByText(/1 test publicat\./)).toBeInTheDocument()
+    expect(screen.getByText('„Testul 2” a rămas ciornă: Grila 3 nu are răspunsul corect.')).toBeInTheDocument()
+    expect(screen.getByText('1 test selectat')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Selectează Testul 2' })).toBeChecked()
+  })
+
+  it('says what no limit on attempts means, and leaves it when asked', async () => {
+    api.publishQuizzes.mockResolvedValue({ published: 1, notPublished: [] })
+    renderAt('/admin/quizzes')
+    await row('Ciornă nouă')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează Ciornă nouă' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Publică selectate' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Publici 1 ciornă?' })
+    await userEvent.selectOptions(within(dialog).getByLabelText(/Încercări/), 'încercări nelimitate')
+    expect(dialog).toHaveTextContent('elevul nu vede niciodată răspunsurile corecte')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Publică' }))
+    await waitFor(() => expect(api.publishQuizzes).toHaveBeenCalledWith([8], null))
   })
 
   it("shows a differentiated homework's tests (one per student) as one row, whose box ticks them all", async () => {

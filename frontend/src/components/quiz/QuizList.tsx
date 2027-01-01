@@ -13,7 +13,7 @@ import { roCount } from '@/lib/format'
 import { FILTER_FROM } from '@/lib/search'
 
 /** The teacher's tests: the filters, the ticks for deleting several, the rows and the way to the archived classes' tests. */
-export function QuizList({ view, loading, failed, differentiated, summaries, sharedIds, actions, onDeleteSelected }: {
+export function QuizList({ view, loading, failed, differentiated, summaries, sharedIds, actions, onDeleteSelected, onPublishSelected }: {
   view: QuizListView
   loading: boolean
   /** The tests or the classes could not be loaded (the page says so): "you have no tests" would be wrong. */
@@ -23,8 +23,9 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
   sharedIds: ReadonlySet<number>
   actions: QuizRowActions
   onDeleteSelected: () => void
+  onPublishSelected: () => void
 }) {
-  const { filters, listed, visible, classNames, archivedCount, selection } = view
+  const { filters, listed, visible, classNames, archivedCount, selection, selected } = view
   return (
     <>
       {loading && <ListCard label="Teste" loading />}
@@ -62,7 +63,11 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
           selection={selection}
           counted={(n) => roCount(n, 'test selectat', 'teste selectate')}
           onDelete={onDeleteSelected}
-        />
+        >
+          {selected.some((q) => q.status === 'DRAFT') && (
+            <Button size="sm" onClick={onPublishSelected}>Publică selectate</Button>
+          )}
+        </SelectionBar>
       )}
       {!loading && visible.length > 0 && (
         <ListCard label="Teste">
