@@ -4,7 +4,7 @@ import { useMisconceptionCatalogue } from '@/lib/queries'
 import { useAppQueryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
 
-/** The catalogue, the tags of some wrong options and how to change them: on a test's statistics or a paper. */
+/** The catalogue, the tags of some wrong options and how to change them, on a test's statistics. */
 export interface MisconceptionTagging {
   catalogue: Misconception[]
   tags: Record<number, number>

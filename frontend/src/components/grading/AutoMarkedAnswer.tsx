@@ -6,7 +6,7 @@ import { ResultMark } from '@/components/VerdictPanel'
 import { cn } from '@/lib/utils'
 
 /** An answer the server marked (a grilă or a number): what the student gave, the right one, the solution and „De ce e greșit”. */
-export function AutoMarkedAnswer({ item, aiOn, tutorOn, onSaved, onTagged }: ComponentProps<typeof GradingMistake>) {
+export function AutoMarkedAnswer({ item, aiOn, tutorOn, onSaved }: ComponentProps<typeof GradingMistake>) {
   return (
     <div className="space-y-1 text-sm">
       <p className={cn('flex flex-wrap items-center gap-x-1.5', item.correct ? 'text-success-foreground' : 'text-destructive')}>
@@ -37,7 +37,6 @@ export function AutoMarkedAnswer({ item, aiOn, tutorOn, onSaved, onTagged }: Com
         aiOn={aiOn}
         tutorOn={tutorOn}
         onSaved={onSaved}
-        onTagged={onTagged}
       />
     </div>
   )

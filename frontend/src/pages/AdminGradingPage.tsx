@@ -379,13 +379,6 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
     })
     window.dispatchEvent(new Event(NAV_COUNTS_CHANGED))
   }
-  /** A typical mistake set on an option from the paper (V118): the paper shows it at once. */
-  function optionTagged(optionId: number, misconceptionId: number | null) {
-    setDetail((d) => d && {
-      ...d,
-      items: d.items.map((i) => (i.selectedOptionId === optionId ? { ...i, misconceptionId } : i)),
-    })
-  }
   const paperId = detail?.attemptId ?? null
   // The test of the open paper (the detail itself does not name it; the list it was opened from does).
   const detailQuizId = attempts.find((a) => a.attemptId === paperId)?.quizId ?? null
@@ -510,7 +503,6 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
                       aiOn={mistakeAiOn}
                       tutorOn={tutorOn}
                       onSaved={(mistake, lesson) => mistakeSaved(item.selectedOptionId!, mistake, lesson)}
-                      onTagged={(misconceptionId) => optionTagged(item.selectedOptionId!, misconceptionId)}
                     />
                   ) : (
                     <OpenItemGrader
