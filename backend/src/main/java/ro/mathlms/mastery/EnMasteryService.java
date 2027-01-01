@@ -63,7 +63,7 @@ public class EnMasteryService {
     }
 
     /**
-     * „La ce stau prost?": one of the student's weakest EN chapters. {@code lessonChapterId} is the page to open (a
+     * „Ce merită exersat": one of the student's weakest EN chapters. {@code lessonChapterId} is the page to open (a
      * section opens its chapter, scrolled to {@code lessonSectionId}); {@code ready} = that page has content to read.
      */
     public record WeakSpotDto(Long chapterId, String code, String title, int percent, int questions, int recentWrong,
@@ -93,7 +93,7 @@ public class EnMasteryService {
     private EnChapterSlotRepository slotRepository;
     private Clock clock = Clock.systemUTC();
 
-    /** „La ce stau prost?": set by Spring (setter, so the existing constructor and its callers stay as they are). */
+    /** „Ce merită exersat": set by Spring (setter, so the existing constructor and its callers stay as they are). */
     @Autowired
     void useForWeakSpots(LessonLinks lessonLinks, EnChapterSlotRepository slotRepository, Clock clock) {
         this.lessonLinks = lessonLinks;
@@ -201,7 +201,7 @@ public class EnMasteryService {
     }
 
     /**
-     * „La ce stau prost?": the student's weak EN chapters ({@link WeakSpots}) in the app's one "start here" order - the
+     * „Ce merită exersat": the student's weak EN chapters ({@link WeakSpots}) in the app's one "start here" order - the
      * biggest rise of the estimated EN grade first - with their lessons.
      */
     @Transactional(readOnly = true)

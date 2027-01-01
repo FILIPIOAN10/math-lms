@@ -104,7 +104,7 @@ Ce scriu testele: `backend/target/test-logs/`. Pozele paginilor la care a picat 
 - 57. „Nu înțeleg…” — asistentul AI al elevului (V69) — ca elev, apoi ca profesor
 - 58. „De ce am greșit?” pe pagina de rezultat (V70) — ca elev, apoi ca profesor, apoi din nou ca elev
 - 59. „Dă-mi una asemănătoare” pe pagina de rezultat (V71) — ca elev
-- 60. „La ce stau prost?” pe pagina principală a elevului — ca elev
+- 60. „Ce merită exersat” pe pagina principală a elevului — ca elev
 - 61. Rezultatul final la Subiectul III, verificat fără AI (V72) — ca profesor, ca elev, apoi din nou ca profesor
 - 62. Lecții din poze pe capitolele EN, pentru „Propune din lecții” — ca profesor, apoi din terminal
 - 63. Ținta la EN și planul pe săptămâni (V84) — ca administrator, ca elev, ca profesor, apoi ca părinte

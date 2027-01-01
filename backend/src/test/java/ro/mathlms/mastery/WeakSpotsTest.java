@@ -11,7 +11,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** „La ce stau prost?": which EN chapters come first, and the numbers each one is explained with. */
+/** „Ce merită exersat": which EN chapters come first, and the numbers each one is explained with. */
 class WeakSpotsTest {
 
     private static final Instant NOW = Instant.parse("2026-11-14T10:00:00Z");

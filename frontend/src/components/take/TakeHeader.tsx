@@ -152,7 +152,7 @@ export function TakeHeader({
           <Button
             variant="outline"
             size="sm"
-            className="mt-2 ml-2"
+            className={cn('mt-2', onePerScreen !== null && 'ml-2')}
             data-testid="fullscreen"
             onClick={() => {
               if (document.fullscreenElement) void document.exitFullscreen?.()

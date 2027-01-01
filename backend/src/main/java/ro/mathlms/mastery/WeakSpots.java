@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * „La ce stau prost?": the student's weakest EN chapters, from their own answers only - no model is asked. A chapter is
+ * „Ce merită exersat": the student's weakest EN chapters, from their own answers only - no model is asked. A chapter is
  * weak below {@value #WEAK_BELOW}% of its points (the latest answer to each question, as on the map), and only once it
  * rests on at least {@value #MIN_QUESTIONS} questions (one slip says nothing). This is the one "start here" order of the
  * app: first the chapter that would raise the estimated EN grade most (its weight on the paper times what is still

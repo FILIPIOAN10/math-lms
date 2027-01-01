@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import type { AdminAttemptDetail } from '@/lib/api'
 
 /** The end of an open paper: the final grade, alone or on to the next paper - or the way back from one already given. */
@@ -24,8 +25,12 @@ export function FinishPaper({ paper, allGraded, finalizing, othersWaiting, onFin
       )}
 
       {paper.status === 'SUBMITTED' && (
-        // Stays at the bottom of the screen while the paper scrolls; on a phone just above the tab bar.
-        <div data-testid="finish-bar" className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 rounded-xl border bg-background/95 px-4 py-3 backdrop-blur md:bottom-3">
+        // Stays at the bottom of the screen while the paper scrolls; on a phone just above the tab bar, and only once
+        // it can be pressed: until then it would take a quarter of the screen from the paper.
+        <div data-testid="finish-bar" className={cn(
+          'z-10 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 rounded-xl border bg-background/95 px-4 py-3 backdrop-blur md:sticky md:bottom-3',
+          allGraded && 'sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))]',
+        )}>
           {!allGraded && (
             <p data-testid="grade-finalize-why" className="mr-auto text-sm text-muted-foreground">
               Notează toate întrebările cu rezolvare ca să poți finaliza.

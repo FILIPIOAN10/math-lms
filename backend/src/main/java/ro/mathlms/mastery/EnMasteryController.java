@@ -46,7 +46,7 @@ public class EnMasteryController {
         return service.forStudent(student);
     }
 
-    /** „La ce stau prost?": the student's weakest EN chapters, from their own answers only. */
+    /** „Ce merită exersat": the student's weakest EN chapters, from their own answers only. */
     @GetMapping("/api/quiz/weak-spots")
     @PreAuthorize("hasRole('STUDENT')")
     public List<EnMasteryService.WeakSpotDto> weakSpots(Authentication auth) {
@@ -66,7 +66,7 @@ public class EnMasteryController {
         return service.forStudent(child);
     }
 
-    /** The same „La ce stau prost?" list, for a parent's own child: the app's one "start here" order. */
+    /** The same „Ce merită exersat" list, for a parent's own child: the app's one "start here" order. */
     @GetMapping("/api/parent/children/{studentId}/weak-spots")
     @PreAuthorize("hasRole('PARENT')")
     public List<EnMasteryService.WeakSpotDto> childWeakSpots(@PathVariable Long studentId, Authentication auth) {

@@ -14,7 +14,7 @@ import java.util.Map;
 
 /**
  * „Pe elevi": per student of one test, what to work on - pure arithmetic over the papers that count, no model is asked.
- * A chapter is to work on below {@value #WEAK_BELOW}% of its points in this test (the bar of „La ce stau prost?"), the
+ * A chapter is to work on below {@value #WEAK_BELOW}% of its points in this test (the bar of „Ce merită exersat"), the
  * chapters where most points were lost first, at most {@value #MAX_TOPICS}. A question with no answer earns 0. A problem
  * with requirements a), b) counts requirement by requirement, each for its own chapter. The class line lists the chapters
  * where most students are under the bar, at most {@value #MAX_CLASS_TOPICS}.

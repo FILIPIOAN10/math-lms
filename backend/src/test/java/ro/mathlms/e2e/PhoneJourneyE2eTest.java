@@ -57,6 +57,10 @@ class PhoneJourneyE2eTest extends E2eBase {
         wait.until(ExpectedConditions.elementSelectionStateToBe(answer, true));
         fitsThePhone("a grilă");
 
+        // A phone starts with one question on the screen: "Înainte" goes to the one to solve on paper
+        assertThat(driver.findElements(By.cssSelector("[data-testid='item-photo']"))).as("the second question").isEmpty();
+        press(byTestId("one-per-screen-steps").findElement(By.xpath(".//button[normalize-space()='Înainte']")));
+
         // The phone's own camera or gallery cannot be driven from here: the file is handed to the field behind the button
         new TakeQuizPage(driver, wait).uploadPhoto(samplePng());
         fitsThePhone("the question with a photo");

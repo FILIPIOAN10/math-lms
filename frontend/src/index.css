@@ -185,6 +185,11 @@
   html[data-text-size='xlarge'] {
     font-size: 125%;
   }
+  /* The bar that ends a paper stays at the bottom of the screen: a field reached by keyboard, by a key that moves on or
+     by a link stops above it, never under it. On a phone the tab bar is below it too. */
+  html:has([data-testid='finish-bar']) {
+    scroll-padding-bottom: calc(12rem + env(safe-area-inset-bottom));
+  }
   /* The grile and the builder's checkboxes in the theme's colour, not the browser's default blue. */
   input[type='radio'], input[type='checkbox'] {
     accent-color: var(--primary);

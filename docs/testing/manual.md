@@ -113,7 +113,8 @@ Din bara de sus: **Testele mele**.
 - pagina de start (nu creează nimic): numele testului, descrierea, „3 subiecte · 10 puncte · ⏱ 10 minute” (sau „Fără limită de timp”),
   la teme „Temă — termen: … (peste 2 ore)”. Textul de sub ele e aliniat la stânga, cu cronometrul primul; la un test cu subiecte
   rezolvate pe hârtie: „📷 Pregătește foi și telefonul: la 3 probleme scrii rezolvarea pe hârtie și o fotografiezi.” (fără ele nu apare)
-- în timpul testului: bara de jos numerotează subiectele (umplute = cu răspuns), click = sari la subiect;
+- în timpul testului: bara de sus arată ceasul, „Salvat” și câte răspunsuri ai dat; bara de jos numerotează subiectele
+  (umplute = cu răspuns), click = sari la subiect; pe telefon testul pornește cu o întrebare pe ecran (**O întrebare pe ecran**, apăsat din nou, le arată pe toate);
   „Trimite lucrarea” deschide dialogul: cu subiecte goale → „Ai 2 întrebări fără răspuns — Întrebările 2, 3…” + **Mergi la întrebarea 2**
   (butonul plin, cel sigur) / **Trimite oricum** (doar conturat); la ultima încercare dialogul adaugă „Ai o singură încercare: după ce
   trimiți, nu mai poți da testul din nou.” (sau „E ultima ta încercare…”)
@@ -170,7 +171,8 @@ test → `204` fără corp.
 **Ca admin:** în dialogul unui subiect (grilă sau deschis): **Indicii progresive** — până la 5 casete, „Adaugă indiciu”, × ca să ștergi; ordinea e cea afișată
 (de la vag la concret, LaTeX între `$…$`). Casetele goale se ignoră. Câmpul **Rezolvare explicată / Barem** există acum și pe grile (înainte doar pe cele deschise).
 **Ca elev, în practică** (`/quizzes/:id/take?mode=practice`, quiz cu „Permite exersarea”):
-- sub subiect: butonul **Vrei un indiciu? (0/3)** → apare „Indiciul 1 din 3”; apoi **Încă un indiciu (1/3)**…; la ultimul butonul dispare
+- sub subiect: butonul **Vrei un indiciu? (0/3)** → apare „Indiciul 1 din 3”; apoi **Încă un indiciu (1/3)**…; la ultimul butonul dispare.
+  Deschis rămâne doar ultimul indiciu; cele dinainte se deschid la un click pe titlul lor
 - indiciile vin **pe rând** (serverul refuză sărirea peste: `PUT …/items/{item}/hints/{n}` cu n > folosite+1 → 400 „Indiciile se dezvăluie pe rând”), nu costă puncte
 - reîncarci pagina → indiciile deja dezvăluite revin; **nu** apare niciun „răspuns” sau rezolvare doar pentru că ai cerut un indiciu
 - după ce răspunzi, apare rezolvarea explicată (ca la 11b); în rezultat: „Indicii folosite: 2 din 3” pe subiect și în total
@@ -267,6 +269,7 @@ Când o lucrare devine `GRADED` (finalizare de profesor SAU auto-corectare la su
 ### 12b. Profesor — statistici pe quiz (`/admin/quizzes/:id/stats`, ca admin)
 Buton **Statistici** pe fiecare quiz din `/admin/quizzes`. Doar lucrările **notate** (`GRADED`) contează.
 - **Lucrări notate**, **Media** (`13.0 / 15 p (87%)`), **Distribuția notelor** pe 5 intervale de câte 20% (bare), apoi **Pe întrebări**
+- Sus, când sunt cel puțin 2 întrebări de comparat: „Întrebarea N a fost cea mai grea.”, cu **Vezi întrebarea**, care duce la ea
 - La grile: % de elevi care au răspuns corect (o grilă lăsată necompletată contează greșit); la subiectele deschise: punctajul mediu și cum a mers fiecare cerință a), b) (secțiunea 84). Grila sau cerința la care clasa a luat cea mai mică parte din puncte e marcată „cel mai greu” (când sunt cel puțin 2 de comparat și s-au pierdut puncte)
 - Fără nicio lucrare notată → „Niciun elev nu a fost notat încă…”; elev/părinte pe `GET /api/admin/quizzes/{id}/stats` → 403; quiz inexistent → 404
 - Calcul: două query-uri agregate pe tot quiz-ul (`findGradedScoresByQuizId`, `findItemStatsByQuizId`), nu câte unul per lucrare
@@ -294,7 +297,7 @@ Prerechizit: adminul a legat elevul de părinte la **Elevi** (`/admin/students`)
   **Profesor** Acasă · Clase · Teste · Corectură · Elevi (T6) — pagina curentă e evidențiată; **Teste** rămâne evidențiat și pe Teme
   (filele „Teste | Teme” sus), **Elevi** și pe pagina unui elev, **Clase** și pe harta pe capitole
 - la profesor: număr roșu pe **Corectură** (lucrări de corectat) și **Elevi** (conturi de aprobat), recitit la fiecare schimbare de pagină
-- dreapta: numele, rolul în română (Profesor/Elev/Părinte — niciodată `ADMIN`), butonul **Ieșire**
+- dreapta: numele, rolul în română (Profesor/Elev/Părinte — niciodată `ADMIN`), butonul **Ieșire**; pe telefon **Ieșire** e în **Contul meu**
 - pe telefon linkurile trec pe un rând separat și se derulează orizontal
 - titlul tab-ului se schimbă pe fiecare pagină („Corectură · Math LMS”, „Rezultat · Simulare EN · Math LMS”)
 - **Acasă — elev:** cardul mare (un singur pas următor), „De făcut” (celelalte teme și teste începute, recapitularea de azi),
@@ -453,6 +456,8 @@ de oprire/expirare își termină intrarea. Linkurile vechi „pe rol” (§4a) 
 - un **comentariu nou** al profesorului pe toată lucrarea, după notare, o face din nou „Nou”; ștergerea comentariului nu
 - nu contează: un rezultat deschis cât încă aștepta corectura (rămâne „Nou” când e notat), practica, notele date înainte de V27
   (migrarea le consideră văzute)
+- pe rezultat elevul vede întâi greșelile și răspunsurile comentate de profesor; **Arată și răspunsurile corecte (n)** le aduce pe toate.
+  Părintele le vede pe toate de la început
 - **S4:** pe rezultatul unui test notat, cardul cu greșelile: câte întrebări n-au ieșit complet (grilă greșită sau goală,
   subiect deschis sub punctajul maxim), cele 3 capitole care au costat cele mai multe puncte („Vezi toate capitolele” le arată pe
   toate; fiecare deschide exersarea capitolului); câte grile greșite **revin în recapitularea zilnică** de mâine
@@ -1079,7 +1084,7 @@ vedea elevul, fără copii, neindexat, verificarea răspunsului), `SimilarIndexJ
 (pytest: un embedding pe enunț, a doua rulare doar ce s-a schimbat, alt model → reindexare, simulare, ruta HTTP),
 `SimilarPractice.test.tsx` (Vitest).
 
-### 60. „La ce stau prost?” pe Progresul meu — ca elev
+### 60. „Ce merită exersat” pe Progresul meu — ca elev
 Un card cu cel mult 3 capitole EN la care elevul stă cel mai prost, calculate doar din răspunsurile lui (fără AI, nimic
 trimis la Google). Un capitol intră sub 70% din puncte (ultimul răspuns la fiecare întrebare, ca pe hartă) și doar dacă
 are cel puțin 2 întrebări. Cel mai slab primul; la egalitate, cel cu mai multe greșeli date cu „Știu sigur”. Pentru
@@ -1087,7 +1092,7 @@ fiecare: de ce, în cifre, plus **Deschide lecția** (doar dacă pagina are con�
 
 | # | Ce faci | Ce trebuie să vezi |
 |---|---|---|
-| 1 | Elev nou, fără niciun răspuns → **Progresul meu** | „La ce stau prost?” cu „Nu ai niciun capitol sub 70%…” |
+| 1 | Elev nou, fără niciun răspuns → **Progresul meu** | „Ce merită exersat” cu „Nu ai niciun capitol sub 70%…” |
 | 2 | Predă un test cu grile legate de capitole EN, greșind 2 din 3 la un capitol | Capitolul apare: „Ai 33% din puncte, din 3 întrebări. În ultimele 2 săptămâni ai greșit 2 din 3.” |
 | 3 | Greșește o singură întrebare la alt capitol | Nu apare (o singură întrebare nu spune nimic) |
 | 4 | La recapitulare, răspunde greșit cu **Știu sigur** la o întrebare din capitol | Apare „O dată ai zis „Știu sigur” și era greșit.” |
@@ -1416,12 +1421,13 @@ rezumatul săptămânii se găsesc în Exersez și Progresul meu.
 | 7 | Turul ghidat (elev nou) | Testele mele → Exersez → Progresul meu → Notificări, la fel pe telefon |
 | 8 | Acasă, elev nou | Cardul mare; „Primii pași · 1 din 4 · <pasul următor>” pe un rând, cu **Vezi toți** (lista întreagă + Ascunde) și **Începe** |
 | 9 | Acasă, elev cu multe teme | Un singur buton mare; sub el cel mult 3 rânduri, recapitularea de azi și **Încă N de făcut**, care le arată pe toate |
+| 9a | Acasă, lângă cardul mare | „Evaluarea Națională”: ținta și zilele rămase, sau „Alege-ți ținta”; duce la planul EN |
 | 10 | Acasă, „Pe scurt” | Ultima notă (sau notele noi, cu **Nou**), obiectivul zilnic dacă e ales, **Calendar** cu numărul de evenimente din 7 zile |
 | 11 | Elev fără notă și fără lucrări în corectare | „Pe scurt” are doar calendarul (și obiectivul, dacă e ales) |
 | 12 | Elev cu o lucrare predată, necorectată | Sub „Pe scurt”: „1 lucrare e la profesor, în corectare.” |
 | 13 | Fără teme și teste începute | Cardul mare: recapitularea de azi → nota nouă → „Totul e la zi”, cu pasul următor din planul EN dacă are plan |
-| 14 | **Progresul meu** | Butonul **Săptămâna trecută** (rezumatul săptămânii); apoi „Nota estimată la EN”, „La ce stau prost?”, „Testele notate”, „Obiectivul zilnic” (cu **Schimbă**) |
-| 15 | Tot acolo, jos: **Toate capitolele** și **Insigne și clasament** | Închise la început; un click le deschide. Fără clasament pornit de profesor, al doilea se cheamă **Insigne** |
+| 14 | **Progresul meu** | Butonul **Săptămâna trecută** (rezumatul săptămânii); apoi „Nota estimată la EN”, „Ce merită exersat”, „Harta materiei” (o căsuță pe capitol EN, după primele răspunsuri), „Testele notate”, „Obiectivul zilnic” (cu **Schimbă**) |
+| 15 | Tot acolo, jos: **Capitolele în detaliu** și **Insigne și clasament** | Închise la început; un click le deschide. Fără clasament pornit de profesor, al doilea se cheamă **Insigne** |
 | 16 | Profesor: **Clase** → **Deschide** pe o clasă | Pagina clasei, cu patru taburi: **Elevi**, **Rezultate**, **Cărți**, **Rapoarte** |
 | 17 | Tabul **Elevi** | Cel mult 3 teme în curs ale clasei, tabelul elevilor (ultima notă, recapitularea de azi, seria), anunțurile și clasamentul; sus **Adaugă sau scoate elevi** și **Invită elevi** |
 | 18 | Tabul **Rezultate** | Fosta pagină „Pe capitole”: capitolele EN, nota estimată și ținta, greșelile tipice, capitolele clasei, **Descarcă notele** |

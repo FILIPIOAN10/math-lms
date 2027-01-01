@@ -43,7 +43,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * „La ce stau prost?" on real Postgres: the student's weakest EN chapters from their own answers - the latest answer to
+ * „Ce merită exersat" on real Postgres: the student's weakest EN chapters from their own answers - the latest answer to
  * each question for the level, recent answers and "Știu sigur" mistakes for the reasons - with where to read and
  * practise each one. Computed from data only: no model is asked anything.
  */

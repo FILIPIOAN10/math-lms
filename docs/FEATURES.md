@@ -69,7 +69,7 @@ Everything the app does, with more screenshots. The short version is in the [REA
   answers (chapters that raise the estimate most, then lesson → practice → mini test, then mock papers near the exam).
   The estimate is tracked day by day against the target. A plan step is ticked only on answers the server checked.
   No AI involved.
-- "La ce stau prost?": the three weakest chapters from their data. Badges, a daily goal and a class leaderboard.
+- "Ce merită exersat": the three weakest chapters from their data. Badges, a daily goal and a class leaderboard.
 - An optional AI tutor ("Nu înțeleg…", "De ce am greșit?", "Dă-mi una asemănătoare") that answers from the
   teacher's lessons and textbooks, with daily limits. Explanations of wrong options are shown only once the teacher
   approves them.

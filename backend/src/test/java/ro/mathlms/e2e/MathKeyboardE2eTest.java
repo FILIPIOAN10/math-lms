@@ -47,6 +47,8 @@ class MathKeyboardE2eTest extends E2eBase {
 
         login(email, PASS);
         useTouchPhone();
+        // The whole test on one page, which a student may choose on a phone: from one box straight to the next
+        script("localStorage.setItem('mathlms-one-per-screen', '0')");
         open("/quizzes/" + quizId + "/take");
         TakeQuizPage take = new TakeQuizPage(driver, wait);
         take.start();
