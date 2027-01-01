@@ -316,8 +316,8 @@ public final class StudentQuizDtos {
             String teacherComment, // on the whole paper
             Long quizId,
             boolean practiceAllowed, // S4: whether "Exersează greșelile" can open a practice of this quiz
-            // A retake is still left: right or wrong only - no right option, numeric answer, barem nor note on a wrong
-            // option until the last attempt (see AnswerKeys)
+            // The result is not final yet: right or wrong only - no right option, numeric answer, barem nor note on a wrong
+            // option until the grade (see AnswerKeys)
             boolean answerKeyHidden,
             Instant parentSeenAt, // „Am văzut”, only in the parent's view; null = not pressed yet
             Integer correctedScore, // the score with what the corrections earned (V142); null = nothing earned

@@ -172,7 +172,7 @@ describe('AdminQuizzesPage', () => {
       await newBlankTest()
 
       const dialog = await screen.findByRole('dialog', { name: 'Adaugă test' })
-      expect(dialog).toHaveTextContent('vede răspunsurile corecte și baremul abia după ultima încercare')
+      expect(dialog).toHaveTextContent('vede răspunsurile corecte și rezolvarea după ce primește nota')
       expect(dialog).toHaveTextContent('contează cea mai mare notă')
     })
 
@@ -698,7 +698,7 @@ describe('AdminQuizzesPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Publică selectate' }))
     const dialog = await screen.findByRole('dialog', { name: 'Publici 1 ciornă?' })
     await userEvent.selectOptions(within(dialog).getByLabelText(/Încercări/), 'încercări nelimitate')
-    expect(dialog).toHaveTextContent('elevul nu vede niciodată răspunsurile corecte')
+    expect(dialog).toHaveTextContent('poate da testul din nou, știind răspunsurile')
     await userEvent.selectOptions(within(dialog).getByLabelText(/^Clasa testelor/), 'Toți elevii')
     expect(dialog).toHaveTextContent('Le vede orice elev activ, din orice clasă.')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Publică' }))

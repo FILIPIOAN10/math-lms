@@ -28,6 +28,7 @@ import { QuizIntro } from '@/components/take/QuizIntro'
 import { ResponsePhotos } from '@/components/take/ResponsePhotos'
 import { QuestionNav } from '@/components/take/QuestionNav'
 import { QuestionCard } from '@/components/take/QuestionCard'
+import { QuestionStatement } from '@/components/take/QuestionStatement'
 import { TakeHeader, TopBanner } from '@/components/take/TakeHeader'
 import { HandInDialog, LeaveDialogs, SessionLostDialog, UnsentDialog } from '@/components/take/TakeDialogs'
 import { usePageTitle } from '@/lib/usePageTitle'
@@ -295,6 +296,7 @@ export function TakeQuizPage() {
   // Numbered over the whole quiz, so a filtered practice keeps the numbers of the test ("I.3"), headings re-shown
   // above the first visible question of each section.
   const numberedAll = numberItems(attempt.quiz.items)
+  const inkQuestion = numberedAll.find((n) => n.item.id === inkItem)
   const focused = only ? numberedAll.filter((n) => only.has(n.item.id)) : []
   const filtered = focused.length > 0
   const numbered = filtered
@@ -481,6 +483,7 @@ export function TakeQuizPage() {
           open
           draftKey={inkDraftKey(attempt.attemptId, inkItem)}
           maxPages={Math.max(1, MAX_PHOTOS - pagesOf(inkItem).length)}
+          statement={inkQuestion && <QuestionStatement item={inkQuestion.item} label={inkQuestion.label} />}
           onDone={async (pages) => {
             for (const [index, page] of pages.entries()) await upload(inkItem, await inkPageToFile(page, index), { drawn: true })
           }}

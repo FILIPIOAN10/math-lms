@@ -174,8 +174,8 @@ export function QuizDialog({
                 <option value="">Oricâte</option>
               </select>
               <p className="text-xs text-muted-foreground">
-                Elevul vede răspunsurile corecte și baremul abia după ultima încercare; cu „Oricâte” nu le vede, decât
-                dacă permiți exersarea. Dacă dai mai multe, contează cea mai mare notă. Exersarea nu se numără, iar când dai testul ca temă încercările pornesc din nou.
+                Elevul vede răspunsurile corecte și rezolvarea după ce primește nota. Dacă dai mai multe încercări, poate da
+                testul din nou știind răspunsurile și contează cea mai mare notă. Exersarea nu se numără, iar când dai testul ca temă încercările pornesc din nou.
               </p>
             </div>
             <div className="flex flex-col gap-1">

@@ -188,15 +188,16 @@ class ChapterPracticeIntegrationTest {
     }
 
     @Test
-    void aHandedInTestWithARetakeLeftStaysOutUntilTheLastAttempt() {
+    void aTestBeingWrittenAgainStaysOutUntilItIsHandedIn() {
         Quiz twice = test("Două încercări", false, 2);
         QuizItem right = grila(twice, 1, fractii);
         QuizItem wrong = grila(twice, 2, fractii);
         handIn(twice, right, wrong);
+        Long again = attemptService.startAttempt(twice.getId(), ana.getEmail(), AttemptMode.TEST).attemptId();
 
         assertThat(service.practice(ana.getEmail(), fractii.getId(), 0).available()).isZero();
 
-        handIn(twice, right, wrong); // the second and last attempt: now the answers are hers to see
+        attemptService.submit(again, ana.getEmail()); // handed in and graded: the answers are hers to see
 
         assertThat(ids(service.practice(ana.getEmail(), fractii.getId(), 0))).containsExactly(wrong.getId(), right.getId());
     }

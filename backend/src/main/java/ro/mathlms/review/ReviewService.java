@@ -59,7 +59,7 @@ import java.util.stream.Collectors;
  * <ul>
  *   <li>the pool is every MULTIPLE-CHOICE question the student answered in a practice or in a handed-in test (its
  *       answers are on their result page anyway) - never one of a test still being written, never an open item, and
- *       one of a test they may still hand in again only after their last attempt ({@link AnswerKeys});</li>
+ *       one of a test they may still hand in again only once its grade is in ({@link AnswerKeys});</li>
  *   <li>Leitner boxes of 1, 3, 7, 14 and 30 days ({@link LeitnerEngine}); the reviews themselves move the boxes too;</li>
  *   <li>at most {@value #DAILY_LIMIT} a day, the longest-waiting first; a quiz the teacher unpublished leaves the queue;</li>
  *   <li>before "Verifică" the student may say how sure they are ({@link Confidence}, V68): never graded, but a right
@@ -282,7 +282,7 @@ public class ReviewService {
 
         // 1. Multiple-choice answers from practices (any state) and handed-in tests.
         List<QuizAttempt> allAttempts = attemptRepository.findByStudentIdsFetchQuiz(studentIds);
-        // A test the student may still hand in again keeps its key: its grile wait in the queue for the last attempt.
+        // A test the student still waits for the result of keeps its key: its grile wait in the queue for the grade.
         Map<Long, Set<Long>> keyHidden = answerKeys.hiddenQuizzes(allAttempts);
         List<QuizAttempt> attempts = allAttempts.stream()
                 .filter(a -> a.getMode() == AttemptMode.PRACTICE || a.getStatus() != QuizAttemptStatus.IN_PROGRESS)

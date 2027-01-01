@@ -18,6 +18,15 @@ describe('InkEditorDialog', () => {
     expect(onClose).toHaveBeenCalled()
   })
 
+  it('keeps the statement beside the sheet, and folds it away', async () => {
+    render(<InkEditorDialog open draftKey="ink:1:2" maxPages={5} initialDoc={{ pages: [emptyPage()], current: 0 }}
+      statement={<p>Calculează suma vârstelor.</p>} onDone={vi.fn()} onClose={vi.fn()} />)
+    const statement = await screen.findByTestId('ink-statement')
+    expect(statement).toHaveTextContent('Calculează suma vârstelor.')
+    await userEvent.click(screen.getByText('Enunțul'))
+    expect(statement.querySelector('details')).not.toHaveAttribute('open')
+  })
+
   it('an empty sheet cannot be sent', async () => {
     render(<InkEditorDialog open draftKey="ink:1:2" maxPages={5} initialDoc={{ pages: [emptyPage()], current: 0 }}
       onDone={vi.fn()} onClose={vi.fn()} />)

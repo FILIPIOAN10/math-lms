@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MessagesPage } from '@/pages/MessagesPage'
 import { ApiError, type ConversationSummary, type ThreadMessage } from '@/lib/api'
 import { axeAfterEach } from '@/test/axe'
+import { renderWithQuery } from '@/test/query'
 
 axeAfterEach()
 
@@ -17,6 +18,8 @@ const api = vi.hoisted(() => ({
   deleteConversation: vi.fn(),
   deleteConversationMessage: vi.fn(),
   resolveConversation: vi.fn(),
+  getAttemptForGrading: vi.fn(),
+  getAttemptResult: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 const who = vi.hoisted(() => ({ role: 'STUDENT' }))
@@ -48,6 +51,51 @@ describe('MessagesPage', () => {
     api.listMessageContacts.mockResolvedValue([])
     api.getConversation.mockResolvedValue(conversation)
     api.markConversationRead.mockResolvedValue(undefined)
+    api.getAttemptForGrading.mockResolvedValue({ items: [] })
+    api.getAttemptResult.mockResolvedValue({ items: [] })
+  })
+
+  describe('the question of the paper', () => {
+    const onPaper = { ...conversation, id: 9, attemptId: 30, itemId: 40, questionText: 'Trei copii se joacă.', questionPoints: 5 }
+    const paper = (barem: string | null) => ({
+      items: [
+        { itemId: 39, barem: 'Altă întrebare.' },
+        { itemId: 40, image: null, barem: null, parts: [{ id: 1, label: 'a', statement: 'Află suma.', points: 2, barem }] },
+      ],
+    })
+    const show = () => renderWithQuery(
+      <MemoryRouter initialEntries={['/mesaje/9']}>
+        <Routes><Route path="/mesaje/:id" element={<MessagesPage />} /></Routes>
+      </MemoryRouter>,
+    )
+    beforeEach(() => {
+      api.getConversation.mockResolvedValue(onPaper)
+      api.getConversationMessages.mockResolvedValue([])
+    })
+
+    it('shows the teacher the solution in steps, which one tap puts in the message', async () => {
+      who.role = 'TEACHER'
+      api.getAttemptForGrading.mockResolvedValue(paper('Suma este 36.'))
+      show()
+
+      const question = await screen.findByTestId('conversation-question')
+      expect(await within(question).findByText('Suma este 36.')).toBeInTheDocument()
+      expect(question).not.toHaveTextContent('Altă întrebare.')
+      expect(within(question).getByRole('link', { name: 'Deschide lucrarea' })).toHaveAttribute('href', '/admin/grading?attempt=30')
+      await userEvent.click(within(question).getByRole('button', { name: 'Pune rezolvarea în mesaj' }))
+      expect(screen.getByLabelText('Scrie un mesaj')).toHaveValue('a) Suma este 36.')
+    })
+
+    it('shows the student what their own result shows: no solution while it is hidden', async () => {
+      api.getAttemptResult.mockResolvedValue(paper(null))
+      show()
+
+      const question = await screen.findByTestId('conversation-question')
+      expect(await within(question).findByText('Află suma.')).toBeInTheDocument()
+      expect(question).not.toHaveTextContent('Rezolvare')
+      expect(within(question).queryByRole('button')).not.toBeInTheDocument()
+      expect(api.getAttemptForGrading).not.toHaveBeenCalled()
+    })
   })
 
   it('marks the conversation read only when a new message arrived, not on every poll', async () => {

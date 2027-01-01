@@ -32,7 +32,7 @@ const SOURCES: { value: MistakeSourceName | ''; label: string }[] = [
 
 /**
  * Caietul meu de greșeli (6.1): every question the student got wrong, by EN chapter, with their answer, the solution
- * (once the test has no retake left), the teacher's comment and „Reîncearcă”. Two right answers on different days and
+ * (once the test's grade is in), the teacher's comment and „Reîncearcă”. Two right answers on different days and
  * a mistake moves to „Învățate”.
  */
 export function MistakeNotebookPage() {

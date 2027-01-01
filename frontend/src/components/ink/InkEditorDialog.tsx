@@ -1,6 +1,6 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { Eraser, Pencil, Plus, Redo2, Trash2, Undo2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { InkCanvas, type InkTool } from '@/components/ink/InkCanvas'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,12 +14,15 @@ import { cn } from '@/lib/utils'
  * „Scrie pe ecran” (6.2): a full-screen sheet with a grid, pen (3 sizes, 3 colours), eraser, undo/redo and up to
  * `maxPages` pages. „Gata” hands over the drawn pages (empty ones are dropped) to be uploaded like photos; the draft
  * stays on this device until then, so closing the editor or a refresh loses nothing.
+ *
+ * `statement` is the question being solved: beside the sheet on a wide screen, above it (and foldable) on a narrow one.
  */
-export function InkEditorDialog({ open, draftKey, maxPages, initialDoc, onDone, onClose }: {
+export function InkEditorDialog({ open, draftKey, maxPages, initialDoc, statement, onDone, onClose }: {
   open: boolean
   draftKey: string
   maxPages: number
   initialDoc?: InkDoc
+  statement?: ReactNode
   onDone: (pages: InkPage[]) => Promise<void>
   onClose: () => void
 }) {
@@ -104,8 +107,19 @@ export function InkEditorDialog({ open, draftKey, maxPages, initialDoc, onDone, 
             <ToolButton label="Golește pagina" disabled={page.strokes.length === 0} onClick={() => change(clearPage)}><Trash2 /></ToolButton>
           </div>
 
-          <div className="flex-1 overflow-auto bg-muted p-2 sm:p-4">
-            <InkCanvas page={page} tool={tool} color={color} size={size} onChange={(p) => change(() => p)} />
+          <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+            {statement && (
+              <section aria-label="Enunțul" data-testid="ink-statement"
+                className="max-h-[38%] shrink-0 overflow-y-auto border-b p-3 lg:max-h-none lg:w-[min(26rem,38%)] lg:border-r lg:border-b-0 lg:p-4">
+                <details open>
+                  <summary className="cursor-pointer text-sm font-medium">Enunțul</summary>
+                  <div className="mt-2 space-y-3">{statement}</div>
+                </details>
+              </section>
+            )}
+            <div className="min-h-0 min-w-0 flex-1 overflow-auto bg-muted p-2 sm:p-4">
+              <InkCanvas page={page} tool={tool} color={color} size={size} onChange={(p) => change(() => p)} />
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2">

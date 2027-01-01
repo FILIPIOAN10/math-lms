@@ -15,6 +15,20 @@ export interface NewsItem {
 
 export const NEWS: readonly NewsItem[] = [
   {
+    id: '2027-01-rezolvare-in-pasi',
+    date: '2027-01-01',
+    roles: ['STUDENT', 'PARENT'],
+    title: 'Rezolvarea în pași, după notă',
+    text: 'Când primești nota, vezi la fiecare întrebare răspunsul corect și rezolvarea. La „Scrie pe ecran”, enunțul stă lângă foaie.',
+  },
+  {
+    id: '2027-01-rezolvare-in-pasi-profesor',
+    date: '2027-01-01',
+    roles: ['ADMIN', 'TEACHER'],
+    title: 'Rezolvarea în pași, la corectură și la mesaje',
+    text: 'O vezi la fiecare întrebare din lucrare, iar într-un mesaj despre o întrebare o pui cu un buton. Elevul o vede după ce primește nota, chiar dacă mai are încercări.',
+  },
+  {
     id: '2027-01-publicare-in-grup',
     date: '2027-01-01',
     roles: ['ADMIN', 'TEACHER'],

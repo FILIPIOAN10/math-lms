@@ -13,8 +13,8 @@ import { roCount } from '@/lib/format'
 const EVERYONE = 'all'
 
 /**
- * „Publică selectate”: the ticked drafts in one step. A test without a limit on attempts never shows its answers to a
- * student (they come after the last attempt), so those get a limit here. A test without a class would reach every
+ * „Publică selectate”: the ticked drafts in one step. After the grade a student sees the answers, so a test without a
+ * limit on attempts could be written again knowing them: those get a limit here. A test without a class would reach every
  * student, so the teacher has to say whose it is. What a test has of its own stays.
  */
 export function PublishSeveralDialog({ drafts, classes, onClose, onPublished }: {
@@ -70,9 +70,9 @@ export function PublishSeveralDialog({ drafts, classes, onClose, onPublished }: 
               <option value="">{attemptsLabel(null)}</option>
             </select>
             <p className="text-xs text-muted-foreground">
-              {attempts === ''
-                ? 'Fără limită, elevul nu vede niciodată răspunsurile corecte și rezolvarea.'
-                : 'Elevul vede răspunsurile corecte și rezolvarea abia după ultima încercare. Testele cu o limită a lor și-o păstrează.'}
+              Elevul vede răspunsurile corecte și rezolvarea după ce primește nota.
+              {attempts !== '1' && ' Apoi poate da testul din nou, știind răspunsurile; contează cea mai mare notă.'}
+              {attempts !== '' && ' Testele cu o limită a lor și-o păstrează.'}
             </p>
           </div>
         )}

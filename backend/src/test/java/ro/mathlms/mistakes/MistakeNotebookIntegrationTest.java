@@ -240,10 +240,12 @@ class MistakeNotebookIntegrationTest {
     }
 
     @Test
-    void whileARetakeIsLeftTheSolutionStaysHiddenAndRetryIsRefused() throws Exception {
+    void whileANewAttemptIsOpenTheSolutionStaysHiddenAndRetryIsRefused() throws Exception {
         Quiz quiz = test(2);
         QuizItem item = grila(quiz, 1);
         handIn(quiz, item, false);
+        assertThat(entries(all()).get(0).keyHidden()).isFalse(); // graded: the key shows, attempts left or not
+        attemptService.startAttempt(quiz.getId(), ana.getEmail(), AttemptMode.TEST);
 
         MistakeDto entry = entries(all()).get(0);
         assertThat(entry.keyHidden()).isTrue();

@@ -44,9 +44,9 @@ import java.util.stream.Stream;
  * chapter (or to one of its sub-chapters), the ones the student got wrong last time first, then the ones they never
  * answered, then the rest. Each answer is checked at once, with the solution.
  * <p>
- * The pool is only questions whose answers the student may already see: a test they handed in and cannot hand in again
+ * The pool is only questions whose answers the student may already see: a test they have their result at
  * (its result page shows them, see {@link AnswerKeys}) or a test the teacher opened for practice. So it never gives away
- * a test still to be written - nor one with a retake left. Nothing is
+ * a test still to be written - nor one whose result they still wait for. Nothing is
  * stored: the answers do not move the daily review's boxes nor the grades, they only tell the student how they stand.
  */
 @Service

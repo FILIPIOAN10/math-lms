@@ -20,11 +20,13 @@ import { MAX_MISTAKE } from '@/lib/quizStats'
  * greșit?” about it. The AI only fills the box ("Propune cu AI"; "Propune din lecții" also names the lesson it comes
  * from): nothing reaches a student until the teacher presses "Salvează".
  */
-export function MistakeEditor({ option, aiOn, tutorOn = false, onSaved }: {
+export function MistakeEditor({ option, aiOn, tutorOn = false, writeLabel = 'Ce greșeală ascunde?', onSaved }: {
   option: OptionStat
   aiOn: boolean
   /** The tutor service is on: drafts come from the EN lessons, with the page. */
   tutorOn?: boolean
+  /** The button that opens the empty box. */
+  writeLabel?: string
   /** Called with what was saved (an empty text = the explanation was removed). */
   onSaved: (mistake: string, lesson: TutorLessonLink | null) => void
 }) {
@@ -114,7 +116,7 @@ export function MistakeEditor({ option, aiOn, tutorOn = false, onSaved }: {
       <>
         {asked}
         <Button type="button" size="xs" variant="outline" onClick={() => setEditing(true)}>
-          Ce greșeală ascunde?
+          {writeLabel}
         </Button>
       </>
     )

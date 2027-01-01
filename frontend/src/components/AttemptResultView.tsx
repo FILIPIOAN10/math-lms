@@ -11,6 +11,7 @@ import { MathContent } from '@/components/MathContent'
 import { PhotoPages } from '@/components/PhotoPages'
 import { QuestionImage } from '@/components/QuestionImage'
 import { PartsView } from '@/components/PartsView'
+import { Solution } from '@/components/Solution'
 import { SectionHeadingView } from '@/components/SectionHeadingView'
 import { inkOf } from '@/lib/photoInk'
 import { numberItems } from '@/lib/sections'
@@ -139,8 +140,8 @@ function PracticeMistakes({ result }: { result: AttemptResultViewDto }) {
   if (count === 0) return null
   const chapters = missedChaptersByLoss(result.items)
   const shown = allChapters ? chapters : chapters.slice(0, CHAPTERS_SHOWN)
-  // While a retake is left nothing here may show an answer: a practice would, so the chapters lead to their lessons
-  // and the mistake notebook waits for the last attempt.
+  // While the key is hidden (a retake is open) nothing here may show an answer: a practice would, so the chapters lead
+  // to their lessons and the mistake notebook waits for the grade.
   const correcting = result.items.some((i) => i.correctionOpen)
   const keyHidden = (result.answerKeyHidden ?? false) || correcting
   const practice = result.practiceAllowed
@@ -158,7 +159,7 @@ function PracticeMistakes({ result }: { result: AttemptResultViewDto }) {
               <p className="text-muted-foreground">
                 {roCount(mistakes.wrongChoices, 'grilă greșită revine', 'grile greșite revin')} în{' '}
                 <Link to="/review" className="text-primary hover:underline">recapitularea zilnică</Link>
-                {correcting ? ' după ce îți corectezi greșelile.' : keyHidden ? ' după ultima ta încercare.' : ', începând de mâine.'}
+                {correcting ? ' după ce îți corectezi greșelile.' : keyHidden ? ' după ce termini testul și primești nota.' : ', începând de mâine.'}
               </p>
             )}
           </div>
@@ -228,10 +229,9 @@ function ItemResult({
   audience: ResultAudience
   attemptId: number
   canAsk: boolean
-  /** Retakes are left: no answer key yet, so nothing to ask about either. */
+  /** The grade is not in yet (or a retake is open): no answer key, so nothing to ask about either. */
   keyHidden?: boolean
 }) {
-  const [showBarem, setShowBarem] = useState(false)
   const [asking, setAsking] = useState(false)
   const [askError, setAskError] = useState<string | null>(null)
   const navigate = useNavigate()
@@ -265,7 +265,7 @@ function ItemResult({
             statement: p.statement,
             points: p.points,
             awardedPoints: p.awardedPoints,
-            barem: showBarem ? p.barem : null,
+            barem: p.barem,
             typedResult: p.typedResult,
             expectedResult: p.expectedResult,
             resultCheck: p.resultCheck,
@@ -333,6 +333,12 @@ function ItemResult({
           </div>
         )}
 
+        {item.barem && (
+          <div className="rounded-lg bg-muted p-3" data-testid="item-solution">
+            <Solution text={item.barem} />
+          </div>
+        )}
+
         {item.teacherComment && (
           <TeacherNote text={item.teacherComment} testId="item-teacher-comment" title="Comentariul profesorului" />
         )}
@@ -386,18 +392,6 @@ function ItemResult({
           </div>
         )}
 
-        {(item.barem || (item.parts ?? []).some((p) => p.barem)) && (
-          <div className="space-y-2">
-            <Button size="xs" variant="outline" onClick={() => setShowBarem((v) => !v)}>
-              {showBarem ? 'Ascunde baremul' : 'Arată baremul'}
-            </Button>
-            {showBarem && item.barem && (
-              <div className="rounded-lg bg-muted p-3 text-sm">
-                <MathContent>{item.barem}</MathContent>
-              </div>
-            )}
-          </div>
-        )}
         <VideoLink videoId={item.videoId} />
         {own && <FlagItemButton itemId={item.itemId} label={label} flagged={item.flagged ?? false} />}
       </CardContent>
@@ -471,8 +465,8 @@ export function AttemptResultView({ result, audience = 'student' }: { result: At
           {result.answerKeyHidden && (
             <p data-testid="answer-key-hidden" className="text-sm text-muted-foreground">
               {audience === 'student'
-                ? 'Răspunsurile corecte și baremul apar după ultima ta încercare la acest test. Până atunci vezi ce ai făcut bine și ce nu.'
-                : 'Răspunsurile corecte și baremul apar după ultima încercare a elevului la acest test.'}
+                ? 'Răspunsurile corecte și rezolvarea apar după ce termini testul și primești nota. Până atunci vezi ce ai făcut bine și ce nu.'
+                : 'Răspunsurile corecte și rezolvarea apar după ce elevul termină testul și primește nota.'}
             </p>
           )}
           {result.teacherComment && (

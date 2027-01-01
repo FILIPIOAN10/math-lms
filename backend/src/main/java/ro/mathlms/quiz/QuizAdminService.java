@@ -482,7 +482,7 @@ public class QuizAdminService {
 
     /**
      * One of several published at once; what the test has of its own stays. {@code attemptsIfUnlimited}: the limit for a
-     * test without one, since only after the last attempt may a student see the answers ({@link AnswerKeys}); null =
+     * test without one, since after the grade the student sees the answers and could write it again ({@link AnswerKeys}); null =
      * leave it. {@code classIfNone}: the class for a test without one; null = every student, which only an ADMIN may choose.
      */
     @Transactional

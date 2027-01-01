@@ -37,7 +37,7 @@ import java.util.stream.Collectors;
  * wrong or left blank, and a right answer earns half of the points lost, rounded down. The grade itself never moves: the
  * points are kept next to the answer ({@link ItemResponse#getCorrectedPoints()}) and shown as a second value.
  * <p>
- * Only the paper that counts (the highest grade), once it has its final grade and no retake is left. {@link AnswerKeys}
+ * Only the paper that counts (the highest grade), once it has its final grade and no new attempt is open. {@link AnswerKeys}
  * decides that, and keeps the answers of these questions hidden everywhere until the try is spent.
  */
 @Service

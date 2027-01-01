@@ -23,7 +23,7 @@ import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
 
 /**
- * One mistake: the question, the student's answer, the key (only once no retake of the test is left), the teacher's
+ * One mistake: the question, the student's answer, the key (only once the test's grade is in), the teacher's
  * comment, the note on the wrong option, the student's own note and „Reîncearcă”. {@code readOnly}: the teacher's view
  * and the printed notebook (no buttons).
  */
@@ -111,7 +111,7 @@ export function MistakeCard({
 
         {entry.keyHidden ? (
           <p className="rounded bg-muted p-2 text-sm text-muted-foreground" data-testid="key-hidden">
-            Rezolvarea apare după ultima încercare a testului.
+            Rezolvarea apare după ce termini testul și primești nota.
           </p>
         ) : (
           <>

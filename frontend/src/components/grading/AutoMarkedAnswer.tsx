@@ -1,10 +1,11 @@
 import type { ComponentProps } from 'react'
 import { GradingMistake } from '@/components/grading/GradingMistake'
 import { MathContent } from '@/components/MathContent'
+import { Solution } from '@/components/Solution'
 import { ResultMark } from '@/components/VerdictPanel'
 import { cn } from '@/lib/utils'
 
-/** An answer the server marked (a grilă or a number): what the student gave, the right one and „De ce e greșit”. */
+/** An answer the server marked (a grilă or a number): what the student gave, the right one, the solution and „De ce e greșit”. */
 export function AutoMarkedAnswer({ item, aiOn, tutorOn, onSaved, onTagged }: ComponentProps<typeof GradingMistake>) {
   return (
     <div className="space-y-1 text-sm">
@@ -25,6 +26,11 @@ export function AutoMarkedAnswer({ item, aiOn, tutorOn, onSaved, onTagged }: Com
           Corect: {item.correctOptionLetter && `${item.correctOptionLetter}) `}
           <MathContent inline>{item.correctOptionText}</MathContent>
         </p>
+      )}
+      {item.barem && (
+        <div className="rounded-lg bg-muted p-3" data-testid="item-solution">
+          <Solution text={item.barem} />
+        </div>
       )}
       <GradingMistake
         item={item}

@@ -50,9 +50,9 @@ export function PartsView({ parts, className }: { parts: PartLike[]; className?:
             className="ml-14 text-xs"
           />
           {part.barem && (
-            <div className="ml-14 rounded-md bg-muted p-2 text-xs">
-              <span className="font-medium">Barem {part.label}): </span>
-              <MathContent inline>{part.barem}</MathContent>
+            <div className="ml-5 rounded-md bg-muted p-2 text-sm sm:ml-14">
+              <p className="text-xs font-medium text-muted-foreground">Rezolvare {part.label})</p>
+              <MathContent>{part.barem}</MathContent>
             </div>
           )}
         </li>

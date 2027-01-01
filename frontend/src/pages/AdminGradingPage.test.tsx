@@ -118,7 +118,7 @@ describe('AdminGradingPage', () => {
       const box = screen.getByTestId('grading-mistake-201')
       expect(box).toHaveTextContent('De ce e greșit „c)”')
       expect(within(box).getByTestId('option-requests')).toHaveTextContent('2 elevi au întrebat „De ce am greșit?”')
-      await userEvent.click(within(box).getByRole('button', { name: 'Ce greșeală ascunde?' }))
+      await userEvent.click(within(box).getByRole('button', { name: 'Scrie explicația' }))
       await userEvent.type(within(box).getByRole('textbox'), 'Ai luat 10% din 2000.')
       await userEvent.click(within(box).getByRole('button', { name: 'Salvează' }))
 
@@ -126,6 +126,13 @@ describe('AdminGradingPage', () => {
       await waitFor(() => expect(box).toHaveTextContent('elevii care l-au ales văd:'))
       expect(box).toHaveTextContent('Ai luat 10% din 2000.')
       expect(within(box).queryByTestId('option-requests')).not.toBeInTheDocument()
+    })
+
+    it('shows the solution in steps, and nothing to write when no student asked', async () => {
+      await openAttempt(detail({ items: [grila({ barem: 'Scădem 50.\nRezultă 150.', explanationRequests: 0 })] }))
+
+      expect(screen.getByTestId('item-solution')).toHaveTextContent('Rezultă 150.')
+      expect(screen.queryByRole('button', { name: /Ce greșeală ascunde|Scrie explicația/ })).not.toBeInTheDocument()
     })
 
     it('shows the explanation the student already reads, and nothing under a right answer', async () => {

@@ -14,16 +14,17 @@ import java.util.stream.Collectors;
 /**
  * Whether a student may see a test's answer key - the right option of each grilă, the numeric answers, the barem of each
  * question and requirement, the note on a wrong option - on their result (and their parent's), in the daily review and
- * in a chapter's practice. Only once they cannot hand the test in again (decided 2026-11-10): while a retake is left the
- * key would be copied into it, and the highest grade counts. A test open for practice shows it anyway - each practice
- * answer gives it away.
+ * in a chapter's practice. Once they have their result: a final grade at it, or the last attempt handed in. A student who still has
+ * attempts learns from the solution first and may then write the test again (decided 2027-01-01; before, the key waited
+ * for the last attempt, so a test without a limit never showed it). It hides again while a new attempt is being written,
+ * and when the test is given again as homework, until that one is graded. A test open for practice shows it anyway - each
+ * practice answer gives it away.
  * <p>
  * On a test with corrections (V142) the key also stays hidden while the student has wrong answers they have not tried to
  * correct ({@link #openCorrections}): their result hides only those questions, the other places the whole test.
  * <p>
- * "A retake left" is the rule the start button follows ({@link AttemptAllowance#retakeLeft()}): the test's limit plus the
- * student's "+1 încercare", counted from the last homework that gave the test to them; no limit = always one left. So a
- * "+1 încercare" or a catch-up redo hides the key again until that attempt is handed in.
+ * "The last attempt" is the rule the start button follows ({@link AttemptAllowance#retakeLeft()}): the test's limit plus
+ * the student's "+1 încercare", counted from the last homework that gave the test to them; no limit = always one left.
  * <p>
  * Two queries for any number of students (their grants, their homework), a third when one of the tests has corrections;
  * the attempts are the caller's.
@@ -42,14 +43,14 @@ public class AnswerKeys {
      * quiz without attempts here is not in the answer: nothing of theirs to hide.
      */
     public Map<Long, Set<Long>> hiddenQuizzes(Collection<QuizAttempt> attempts) {
-        Map<Long, Set<Long>> hidden = new HashMap<>(retakesLeft(attempts));
+        Map<Long, Set<Long>> hidden = new HashMap<>(resultsAwaited(attempts));
         openCorrections(attempts).forEach((studentId, byQuiz) ->
                 hidden.computeIfAbsent(studentId, id -> new HashSet<>()).addAll(byQuiz.keySet()));
         return hidden;
     }
 
-    /** ...those they may still hand in again. */
-    private Map<Long, Set<Long>> retakesLeft(Collection<QuizAttempt> attempts) {
+    /** ...those whose result they still wait for: attempts left, and no final grade yet (or a new attempt is open). */
+    private Map<Long, Set<Long>> resultsAwaited(Collection<QuizAttempt> attempts) {
         Map<Long, Map<Long, List<QuizAttempt>>> byStudent = attempts.stream()
                 .filter(a -> !a.getQuiz().isPracticeAllowed()) // a practice gives the key away anyway
                 .collect(Collectors.groupingBy(a -> a.getStudent().getId(),
@@ -75,7 +76,7 @@ public class AnswerKeys {
                 Integer allowed = AttemptGrant.allowed(quiz.getMaxAttempts(),
                         extra.getOrDefault(studentId, Map.of()).getOrDefault(quizId, 0));
                 Instant givenAt = homework.getOrDefault(studentId, Map.of()).get(quizId);
-                if (AttemptAllowance.of(allowed, atQuiz, givenAt).retakeLeft()) {
+                if (AttemptAllowance.of(allowed, atQuiz, givenAt).retakeLeft() && !resultIn(atQuiz, givenAt)) {
                     quizzes.add(quizId);
                 }
             });
@@ -84,14 +85,22 @@ public class AnswerKeys {
         return hidden;
     }
 
+    /** A final grade since the test was last given as homework, and no new attempt being written. */
+    private static boolean resultIn(List<QuizAttempt> atQuiz, Instant homeworkGivenAt) {
+        List<QuizAttempt> tests = atQuiz.stream().filter(a -> a.getMode() == AttemptMode.TEST).toList();
+        return tests.stream().noneMatch(a -> a.getStatus() == QuizAttemptStatus.IN_PROGRESS)
+                && tests.stream().anyMatch(a -> a.getStatus() == QuizAttemptStatus.GRADED
+                        && (homeworkGivenAt == null || !a.getStartedAt().isBefore(homeworkGivenAt)));
+    }
+
     /** Whether the student of {@code attemptsAtQuiz} may not see the key of {@code quiz} yet. */
     public boolean hidden(Quiz quiz, List<QuizAttempt> attemptsAtQuiz) {
         return contains(hiddenQuizzes(attemptsAtQuiz), quiz);
     }
 
-    /** Whether they may still hand it in again: then nothing of the key shows, whatever the question. */
-    public boolean retakeLeft(Quiz quiz, List<QuizAttempt> attemptsAtQuiz) {
-        return contains(retakesLeft(attemptsAtQuiz), quiz);
+    /** Whether they still wait for their result: then nothing of the key shows, whatever the question. */
+    public boolean resultAwaited(Quiz quiz, List<QuizAttempt> attemptsAtQuiz) {
+        return contains(resultsAwaited(attemptsAtQuiz), quiz);
     }
 
     private static boolean contains(Map<Long, Set<Long>> byStudent, Quiz quiz) {
@@ -107,11 +116,11 @@ public class AnswerKeys {
 
     /**
      * The questions the student may correct on this paper now; empty unless it is the one that counts, finally graded,
-     * with no retake left. {@code attemptsAtQuiz}: all of the student's at this test.
+     * with no new attempt being written. {@code attemptsAtQuiz}: all of the student's at this test.
      */
     public Set<Long> correctable(QuizAttempt attempt, List<QuizAttempt> attemptsAtQuiz) {
         boolean counts = counted(attemptsAtQuiz).map(QuizAttempt::getId).filter(attempt.getId()::equals).isPresent();
-        if (!counts || !attempt.getQuiz().offersCorrections() || retakeLeft(attempt.getQuiz(), attemptsAtQuiz)) {
+        if (!counts || !attempt.getQuiz().offersCorrections() || resultAwaited(attempt.getQuiz(), attemptsAtQuiz)) {
             return Set.of();
         }
         return quizRepository.findOpenCorrections(List.of(attempt.getId())).stream().map(OpenCorrection::itemId)

@@ -92,7 +92,7 @@ Ce scriu testele: `backend/target/test-logs/`. Pozele paginilor la care a picat 
 - 45. Temă de recuperare din harta pe capitole — ca profesor
 - 46. Consumul AI al lunii — ca administrator
 - 47. Propuneri AI automate, pe test — ca profesor (cu AI_GRADING_ENABLED=true)
-- 48. Răspunsurile corecte doar după ultima încercare — ca elev, apoi ca părinte
+- 48. Răspunsurile corecte și rezolvarea vin cu nota — ca elev, apoi ca părinte
 - 49. Temă programată („Programează”) — ca profesor, apoi ca elev
 - 50. Ordine diferită la fiecare elev — ca profesor, apoi ca 2 elevi
 - 51. A doua încercare și indicii la exersare — ca elev (Recapitulare și Exersează capitolul)

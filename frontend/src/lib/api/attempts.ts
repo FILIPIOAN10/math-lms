@@ -215,8 +215,8 @@ export interface AttemptResultViewDto {
   /** S4: the quiz is published and open for practice, so "Exersează greșelile" can start one. */
   practiceAllowed: boolean
   /**
-   * A retake is still left: the items say only right or wrong - no right option, numeric answer, barem nor note on a
-   * wrong option - until the last attempt. Absent = false.
+   * The result is not final yet (or a new attempt is open): the items say only right or wrong - no right option, numeric answer, barem nor note on a
+   * wrong option - until the grade is in. Absent = false.
    */
   answerKeyHidden?: boolean
   /** „Am văzut”, only when a parent reads it; null = not pressed yet. */

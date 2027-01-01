@@ -40,7 +40,7 @@ export function CorrectionsSwitch({ quizId }: { quizId: number }) {
       <p className="text-xs text-muted-foreground">
         {practiceAllowed
           ? 'Nu merge cât timp testul e deschis la exersare: acolo elevii văd răspunsurile.'
-          : `O singură încercare la fiecare grilă sau întrebare numerică greșită, după ultima încercare la test. Un răspuns
+          : `O singură încercare la fiecare grilă sau întrebare numerică greșită, după ce primește nota. Un răspuns
              bun aduce jumătate din punctele pierdute, scrise lângă notă; nota nu se schimbă. Până încearcă, elevul nu
              vede răspunsul corect. Pornește-le înainte de test: cine a văzut deja răspunsurile le știe.`}
       </p>

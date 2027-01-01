@@ -20,13 +20,14 @@ import ro.mathlms.user.UserRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The answer key of a handed-in test - the right option, the numeric answer, the barem (of the question and of each
- * requirement) and the note on the wrong option chosen - only once the student cannot hand the test in again: a retake
- * must not copy it. Until then the result says only right or wrong. A test open for practice shows it anyway (each
+ * requirement) and the note on the wrong option chosen - only once the student has their result: the final grade, or the last
+ * attempt handed in. Until then the result says only right or wrong. A test open for practice shows it anyway (each
  * practice answer gives it away). On real Postgres, through the result page every student and parent reads.
  */
 @Import(TestcontainersConfiguration.class)
@@ -43,12 +44,15 @@ class AnswerKeyIntegrationTest {
     @Autowired private QuizAttemptService attemptService;
     @Autowired private AssignmentService assignmentService;
     @Autowired private AttemptGrantService grantService;
+    @Autowired private AttemptGradingService gradingService;
 
     private SchoolClass schoolClass;
     private User ana;
     private Quiz quiz;
     private QuizItem grila;
     private QuizItem numeric;
+    private QuizItem problem;
+    private QuizItemPart part;
 
     @BeforeEach
     void setUp() {
@@ -78,9 +82,9 @@ class AnswerKeyIntegrationTest {
         n.expectNumber("0,75");
         numeric = itemRepository.save(n);
 
-        QuizItem problem = itemRepository.save(new QuizItem(quiz, 3, QuizItemType.OPEN, "Rezolvă ecuația.", 10,
+        problem = itemRepository.save(new QuizItem(quiz, 3, QuizItemType.OPEN, "Rezolvă ecuația.", 10,
                 "Barem problemă"));
-        partRepository.save(new QuizItemPart(problem, 0, "Află x.", 10, "Barem a)"));
+        part = partRepository.save(new QuizItemPart(problem, 0, "Află x.", 10, "Barem a)"));
     }
 
     private Long option(boolean right) {
@@ -95,6 +99,11 @@ class AnswerKeyIntegrationTest {
         attemptService.saveNumericResponse(attempt, numeric.getId(), "1", null, null, ana.getEmail());
         attemptService.submit(attempt, ana.getEmail());
         return attempt;
+    }
+
+    private void grade(Long attempt) {
+        gradingService.gradeOpenResponseParts(attempt, problem.getId(), Map.of(part.getId(), 4), null);
+        gradingService.finalizeGrading(attempt);
     }
 
     private AttemptResultViewDto result(Long attempt) {
@@ -158,10 +167,27 @@ class AnswerKeyIntegrationTest {
     }
 
     @Test
-    void aTestWithoutALimitKeepsItsKey() {
+    void theFinalGradeShowsTheKeyEvenWithAttemptsLeft() {
         test(null, false);
+        Long attempt = handIn();
+        assertKeyHidden(result(attempt)); // the problem waits for the teacher
 
-        assertKeyHidden(result(handIn()));
+        grade(attempt);
+
+        assertKeyShown(result(attempt));
+    }
+
+    @Test
+    void theKeyHidesWhileANewAttemptIsBeingWritten() {
+        test(null, false);
+        Long first = handIn();
+        grade(first);
+
+        Long second = attemptService.startAttempt(quiz.getId(), ana.getEmail()).attemptId();
+        assertKeyHidden(result(first));
+
+        attemptService.submit(second, ana.getEmail());
+        assertKeyShown(result(first));
     }
 
     @Test
@@ -186,6 +212,7 @@ class AnswerKeyIntegrationTest {
     void aCatchUpRedoHidesTheKeyUntilTheRedoIsHandedIn() {
         test(1, false);
         Long first = handIn();
+        grade(first);
         assertKeyShown(result(first));
 
         assignmentService.createForStudents(quiz.getId(), schoolClass.getId(), List.of(ana.getId()),

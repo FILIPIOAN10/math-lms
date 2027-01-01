@@ -3,7 +3,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { cacheGeneration, readStored, writeStored } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
 import { ArrowLeft, ImagePlus, MessageCircle, Send, X } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
+import { ConversationQuestion } from '@/components/ConversationQuestion'
 import { MathContent } from '@/components/MathContent'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -186,6 +187,11 @@ export function MessagesPage() {
     try { setContacts(await listMessageContacts()) } catch (e) { setError(errorMessage(e)) }
   }
 
+  function changeDraft(text: string) {
+    setDraft(text)
+    if (draftKey) { try { localStorage.setItem(draftKey, text) } catch { /* optional draft */ } }
+  }
+
   async function submitMessage(event?: React.FormEvent) {
     event?.preventDefault()
     if (!conversationId || !draft.trim() || busy) return
@@ -359,11 +365,8 @@ export function MessagesPage() {
                 {conversation.resolved && <span className="text-xs text-success-foreground">Rezolvat</span>}
               </div>
               {conversation.questionText && (
-                <div className="border-b bg-muted/40 px-4 py-3 text-sm">
-                  <p className="mb-1 text-xs font-medium text-muted-foreground">Întrebarea din lucrare · {conversation.questionPoints ?? 0} p</p>
-                  <MathContent>{conversation.questionText}</MathContent>
-                  <Link className="mt-1 inline-block text-xs text-primary underline" to={user?.role === 'PARENT' ? `/parent/children/${conversation.studentId}/attempts/${conversation.attemptId}` : `/quizzes/attempts/${conversation.attemptId}/result`}>Deschide lucrarea</Link>
-                </div>
+                <ConversationQuestion key={conversation.id} conversation={conversation} reader={staff ? 'staff' : user?.role === 'PARENT' ? 'parent' : 'student'}
+                  onUse={(text) => changeDraft(draft.trim() ? `${draft}\n${text}` : text)} />
               )}
               <div className="flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-live="polite" aria-label="Mesaje">
                 {messages.map((message) => (
@@ -387,10 +390,7 @@ export function MessagesPage() {
               <form ref={form} onSubmit={(event) => void submitMessage(event)} className="space-y-2 border-t p-3">
                 {staff && <QuickReplies onPick={(text) => setDraft((old) => old ? `${old}\n${text}` : text)} />}
                 <Textarea aria-label="Scrie un mesaj" placeholder="Scrie un mesaj… Folosește $…$ pentru formule." value={draft} maxLength={4000}
-                  onChange={(event) => {
-                    setDraft(event.target.value)
-                    if (draftKey) { try { localStorage.setItem(draftKey, event.target.value) } catch { /* optional draft */ } }
-                  }}
+                  onChange={(event) => changeDraft(event.target.value)}
                   onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); form.current?.requestSubmit() } }} />
                 {draft.trim() && <MathContent className="rounded bg-muted/50 px-2 py-1 text-sm">{draft}</MathContent>}
                 {images.length > 0 && <div className="flex flex-wrap gap-2">{images.map((image, index) => <span key={`${image.name}:${index}`} className="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-xs">{image.name}<button type="button" aria-label={`Elimină ${image.name}`} onClick={() => setImages((old) => old.filter((_, i) => i !== index))}><X className="size-3" /></button></span>)}</div>}

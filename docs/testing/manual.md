@@ -124,7 +124,7 @@ Din bara de sus: **Testele mele**.
 - bifează o variantă → „x / n răspunsuri salvate” crește; **reîncarcă pagina** → Continuă → variantele și poza revin
 - subiect deschis → alege o poză (una mare de pe telefon e micșorată automat la ≤2000 px înainte de upload)
 - **Trimite lucrarea** (avertizează dacă ai subiecte fără răspuns) → pagina de rezultat: grile ✓/✗ cu răspunsul
-  corect, subiectul deschis „în corectare”, **Arată baremul**
+  corect, subiectul deschis „în corectare”, **Rezolvare** sub întrebare
 - ca admin sau părinte, `/quizzes` te trimite acasă (RoleRoute)
 
 ### 11a. Quiz cronometrat — timer pe server (`/admin/quizzes`, apoi `/quizzes`)
@@ -855,21 +855,22 @@ testele vechi). Oprit: predarea nu mai cere nimic singură; „Cere propunere AI
 imediat pentru lucrările acelui test care așteaptă nota („Cerute acum pentru n răspunsuri…”), apoi pentru fiecare lucrare
 predată. Propunerile se gândesc acum pe nivel LOW (`GEMINI_GRADING_THINKING`, înainte MEDIUM): compară câteva cu notele tale.
 
-### 48. Răspunsurile corecte doar după ultima încercare — ca elev, apoi ca părinte
-Cât elevul mai poate preda testul încă o dată, rezultatul spune doar ✓/✗: fără răspunsul corect, răspunsul numeric, barem
-(nici la cerințe) și „De ce e greșit” — altfel le-ar copia la reîncercare, iar nota cea mai mare contează. Un test deschis
-pentru exersare le arată oricum (exersarea le dă la fiecare răspuns).
+### 48. Răspunsurile corecte și rezolvarea vin cu nota — ca elev, apoi ca părinte
+După nota finală elevul vede răspunsul corect, rezolvarea în pași (și la cerințe) și „De ce e greșit”, chiar dacă mai are
+încercări. Până atunci rezultatul spune doar ✓/✗. La ultima încercare le vede imediat ce predă. Un test deschis pentru
+exersare le arată oricum (exersarea le dă la fiecare răspuns).
 
 | # | Ce faci | Ce trebuie să vezi |
 |---|---|---|
-| 1 | Profesor: test cu **Încercări: 2**, fără exersare. Elev: dă testul, greșește o grilă, predă | ✓/✗ la fiecare întrebare; nici „Răspuns corect”, nici **Arată baremul**, nici „De ce e greșit”; sus: „Răspunsurile corecte și baremul apar după ultima ta încercare la acest test.” |
-| 2 | Cardul cu greșelile pe același rezultat | „1 întrebare nu a ieșit complet”, fără butonul „Exersează greșelile”; capitolele duc la lecții; „1 grilă greșită revine în recapitularea zilnică după ultima ta încercare.” |
-| 3 | Dă testul a doua oară (ultima încercare) | Ambele rezultate arată acum răspunsul corect, baremul și „De ce e greșit” |
-| 4 | Profesor: **+1 încercare** din lucrare (sau o temă de recuperare cu același test) | Cheia dispare din nou până se predă și încercarea în plus |
-| 5 | Test fără limită de încercări | Cheia nu apare niciodată; pune o limită ca să apară |
+| 1 | Profesor: test cu o problemă cu rezolvare și **Încercări: Oricâte**, fără exersare. Elev: dă testul, greșește o grilă, predă | ✓/✗ la fiecare grilă; nici „Răspuns corect”, nici **Rezolvare**, nici „De ce e greșit”; sus: „Răspunsurile corecte și rezolvarea apar după ce termini testul și primești nota.” |
+| 2 | Profesor: notează problema, **Finalizează** | La elev: răspunsul corect, **Rezolvare** în pași la fiecare întrebare și la a), b), „De ce e greșit” |
+| 3 | Elevul începe testul din nou și deschide rezultatul vechi | Cheia dispare până predă |
+| 4 | Profesor: o temă de recuperare cu același test | Cheia dispare până când e notată și lucrarea nouă |
+| 5 | Test cu o singură încercare și o problemă | Cheia apare imediat ce predă, înainte de notă |
 | 6 | Test deschis pentru exersare, 2 încercări | Cheia apare de la prima predare |
-| 7 | **Recapitulare** a doua zi și **Exersează capitolul** EN | Grilele unui test cu încercări rămase nu apar până după ultima încercare |
-| 8 | Ca părinte: rezultatul copilului de la pasul 1 | Aceeași regulă: „…după ultima încercare a elevului la acest test.” |
+| 7 | **Recapitulare** a doua zi și **Exersează capitolul** EN | Grilele unui test fără notă finală nu apar |
+| 8 | Ca părinte: rezultatul copilului de la pasul 1 | Aceeași regulă: „…după ce elevul termină testul și primește nota.” |
+| 9 | Elev: **Întreabă profesorul despre această întrebare**. Profesor: **Mesaje** | Deasupra mesajelor: enunțul, figura, cerințele și rezolvarea; **Pune rezolvarea în mesaj** o scrie în casetă. Elevul vede acolo rezolvarea doar dacă o vede și pe rezultat |
 
 ### 49. Temă programată („Programează”) — ca profesor, apoi ca elev
 La **Dă o temă** (și la **Publică → Dă-l și ca temă**) bifează **Programează: apare elevilor mai târziu** → **Apare elevilor la**
@@ -1521,7 +1522,7 @@ QR și la importul din poze.
 | 5 | Cinci pagini, una neclară → **Refă poza** | Merge, deși alte pagini nu mai poți adăuga |
 | 6 | **Las-o așa** | Avertismentul dispare, poza rămâne |
 | 7 | Cu avertismentul pe ecran → **Trimite lucrarea** | „Poza de la întrebarea 3 pare greu de citit.” și, la **Poze de verificat**, un buton care te duce la ea; poți trimite și așa |
-| 8 | **Scrie pe ecran** → **Gata** | Niciun avertisment: pagina desenată nu se verifică |
+| 8 | **Scrie pe ecran** → **Gata** | Enunțul stă lângă foaie (pe telefon, deasupra ei). Niciun avertisment: pagina desenată nu se verifică |
 | 9 | Profesor: corectează lucrarea de la 4 | Trei pagini, în ordine, fără poza neclară |
 
 **Teste automate:** `photoCheck.test.ts`, `useQuizPhotos.test.ts`, `ResponsePhotos.test.tsx`, `TakeQuizPage.test.tsx`; backend:

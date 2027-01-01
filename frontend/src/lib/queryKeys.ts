@@ -187,6 +187,8 @@ export const queryKeys = {
     unread: () => ['messages', 'unread'] as const,
     /** Mesaje: the conversation list per filter (the page keeps its own state and polls; lib/queryClient readStored). */
     conversations: (filter: string) => ['messages', 'conversations', filter] as const,
+    /** The question a conversation is about, from the paper as its reader may see it. */
+    question: (conversationId: number) => ['messages', 'question', conversationId] as const,
   },
   users: {
     all: ['users'] as const,

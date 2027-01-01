@@ -98,7 +98,7 @@ public final class PartDtos {
 
         /**
          * The same requirement without its barem, its expected result and the verdict on the typed one - each gives the
-         * answer away, and the student may still hand the test in again (see AnswerKeys). What they typed stays.
+         * answer away, and the student still waits for the result (see AnswerKeys). What they typed stays.
          */
         GradedPartDto withoutBarem() {
             return new GradedPartDto(id, label, statement, points, null, awardedPoints, enChapter, typedResult, null,

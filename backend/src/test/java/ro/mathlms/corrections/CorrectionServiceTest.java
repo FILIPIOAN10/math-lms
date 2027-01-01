@@ -194,13 +194,14 @@ class CorrectionServiceTest {
     }
 
     @Test
-    void nothingToCorrectWhileARetakeIsLeftAndThenOnlyOnThePaperThatCounts() {
+    void nothingToCorrectWhileANewAttemptIsOpenAndThenOnlyOnThePaperThatCounts() {
         test(2);
         Long first = handIn();
-        assertThat(corrections.open(first, ana.getEmail()).items()).isEmpty();
-        assertThatThrownBy(() -> correct(first, wrong, option(wrong, true), null)).isInstanceOf(CorrectionException.class);
+        assertThat(corrections.open(first, ana.getEmail()).items()).hasSize(3);
 
         Long second = attemptService.startAttempt(quiz.getId(), ana.getEmail(), AttemptMode.TEST).attemptId();
+        assertThat(corrections.open(first, ana.getEmail()).items()).isEmpty();
+        assertThatThrownBy(() -> correct(first, wrong, option(wrong, true), null)).isInstanceOf(CorrectionException.class);
         attemptService.submit(second, ana.getEmail()); // 0 points: the first one counts
 
         assertThat(corrections.open(first, ana.getEmail()).items()).hasSize(3);

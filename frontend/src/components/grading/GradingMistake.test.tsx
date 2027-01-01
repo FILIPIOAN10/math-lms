@@ -32,12 +32,12 @@ describe('GradingMistake', () => {
     expect(api.listMisconceptions).not.toHaveBeenCalled()
   })
 
-  it('a wrong option without explanation says so; the tag select comes with the catalogue', async () => {
+  it('a wrong option nobody asked about has nothing to write; the tag select comes with the catalogue', async () => {
     api.listMisconceptions.mockResolvedValue([{ id: 4, name: 'Adună numitorii', explanation: null, chapter: null, options: 1, editable: true } as Misconception])
     renderMistake(grila())
-    expect(screen.getByTestId('grading-mistake-5')).toHaveTextContent('De ce e greșit „b)” — încă fără explicație')
-    expect(screen.getByRole('button', { name: 'Ce greșeală ascunde?' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('Greșeala tipică')).toBeInTheDocument())
+    expect(screen.queryByText(/De ce e greșit/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ce greșeală ascunde|Scrie explicația/ })).not.toBeInTheDocument()
   })
 
   it('an explanation already written is what the students see', () => {
@@ -52,5 +52,6 @@ describe('GradingMistake', () => {
     api.listMisconceptions.mockReturnValue(new Promise(() => undefined))
     renderMistake(grila({ explanationRequests: 3 }))
     expect(screen.getByTestId('grading-mistake-5')).toHaveClass('border-warning/50')
+    expect(screen.getByRole('button', { name: 'Scrie explicația' })).toBeInTheDocument()
   })
 })

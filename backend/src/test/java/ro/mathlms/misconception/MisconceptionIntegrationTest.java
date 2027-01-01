@@ -118,7 +118,7 @@ class MisconceptionIntegrationTest {
         moreFractionsTrap = explained(new QuizOption(moreFractions, 1, "$\\frac{3}{7}$", false),
                 "  a adunat numărătorii și   numitorii (" + stamp + ").");
 
-        retakeQuiz = quiz("Cu reluare " + stamp, null); // no limit: the key stays hidden after a paper
+        retakeQuiz = quiz("Cu reluare " + stamp, null); // no limit: it can be written again
         retakeItem = itemRepository.save(new QuizItem(retakeQuiz, 0, QuizItemType.SINGLE_CHOICE,
                 "$\\frac{1}{4}+\\frac{1}{4}$ (" + stamp + ")", 5, null));
         optionRepository.save(new QuizOption(retakeItem, 0, "$\\frac{1}{2}$", true));
@@ -273,7 +273,8 @@ class MisconceptionIntegrationTest {
         tag(retakeTrap, id);
 
         handIn(ana, quiz, fractionsTrap, Confidence.SURE, moreFractionsRight, Confidence.THINK);
-        handIn(ana, retakeQuiz, retakeTrap, Confidence.SURE); // a retake left: this one must not show
+        handIn(ana, retakeQuiz, retakeTrap, Confidence.SURE);
+        attemptService.startAttempt(retakeQuiz.getId(), ana.getEmail()); // writing it again: this one must not show
 
         JsonNode mine = json("/api/student/misconceptions", ana);
         assertThat(mine).hasSize(1);

@@ -128,7 +128,7 @@ final class StudentQuizViews {
         }
         List<QuizAttempt> atQuiz = attempt.getMode() == AttemptMode.PRACTICE ? List.of()
                 : attemptRepository.findByStudentIdAndQuizIdIn(attempt.getStudent().getId(), List.of(attempt.getQuiz().getId()));
-        boolean retakeLeft = answerKeys.retakeLeft(attempt.getQuiz(), atQuiz);
+        boolean resultAwaited = answerKeys.resultAwaited(attempt.getQuiz(), atQuiz);
         Set<Long> toCorrect = answerKeys.openItems(attempt.getQuiz(), atQuiz);
 
         List<QuizItem> items = itemRepository.findByQuizIdOrderByPosition(attempt.getQuiz().getId());
@@ -152,7 +152,7 @@ final class StudentQuizViews {
         for (QuizItem item : resultItems) {
             maxScore += item.getPoints();
             ItemResponse response = byItem.get(item.getId());
-            boolean keyHidden = retakeLeft || toCorrect.contains(item.getId());
+            boolean keyHidden = resultAwaited || toCorrect.contains(item.getId());
             String selectedText = null;
             String correctText = null;
             String selectedLetter = null;
@@ -176,7 +176,7 @@ final class StudentQuizViews {
             } else {
                 photoUploaded = response != null && response.hasPhotos();
             }
-            if (keyHidden) { // right or wrong only: the student may still hand it in again, or correct it
+            if (keyHidden) { // right or wrong only: the student still waits for the result, or may correct it
                 correctText = null;
                 correctLetter = null;
             }
@@ -205,13 +205,13 @@ final class StudentQuizViews {
                     response != null && response.teacherAudioForStudent() != null,
                     flagged.contains(item.getId()),
                     response == null ? null : response.getCorrectedPoints(),
-                    !retakeLeft && toCorrect.contains(item.getId())));
+                    !resultAwaited && toCorrect.contains(item.getId())));
         }
         return new AttemptResultViewDto(attempt.getId(), attempt.getQuiz().getTitle(),
                 attempt.getStatus(), attempt.getScore(), maxScore, itemResults, attempt.getMode(),
                 attempt.getTeacherComment(), attempt.getQuiz().getId(),
                 attempt.getQuiz().isPracticeAllowed() && attempt.getQuiz().getStatus() == QuizStatus.PUBLISHED,
-                retakeLeft, null, ItemResponse.correctedScore(attempt.getScore(), byItem.values()),
+                resultAwaited, null, ItemResponse.correctedScore(attempt.getScore(), byItem.values()),
                 toCorrect.isEmpty() ? 0 : answerKeys.correctable(attempt, atQuiz).size());
     }
 

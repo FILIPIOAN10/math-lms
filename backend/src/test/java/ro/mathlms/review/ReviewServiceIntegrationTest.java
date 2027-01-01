@@ -312,27 +312,30 @@ class ReviewServiceIntegrationTest {
         assertThat(ids(at(D1.plusDays(1)).today(ana.getEmail()))).containsExactly(handedIn.getId());
     }
 
-    /** A test the student may still hand in again keeps its key: its grile wait for the last attempt (or practice). */
+    /** A test being written again keeps its key: its grile wait until that attempt is handed in. */
     @Test
-    void aHandedInTestWithARetakeLeftWaitsForItsLastAttempt() {
+    void aTestBeingWrittenAgainWaitsUntilItIsHandedIn() {
         User ana = student("r-retake");
         Quiz twice = testWithAttempts("Teza r-retake 2", 2);
         QuizItem hidden = grila(twice, 0);
         handIn(twice, ana, hidden, false);
+        QuizAttempt again = attemptRepository.save(new QuizAttempt(twice, ana, morning(D1), AttemptMode.TEST));
         Quiz unlimited = testWithAttempts("Teza r-retake nelimitat", null);
-        QuizItem alsoHidden = grila(unlimited, 0);
-        handIn(unlimited, ana, alsoHidden, false);
+        QuizItem graded = grila(unlimited, 0);
+        handIn(unlimited, ana, graded, false); // its grade is in: the key shows, attempts left or not
         Quiz once = testWithAttempts("Teza r-retake 1", 1);
         QuizItem shown = grila(once, 0);
         handIn(once, ana, shown, false);
 
-        assertThat(ids(at(D1.plusDays(1)).today(ana.getEmail()))).containsExactly(shown.getId());
+        assertThat(ids(at(D1.plusDays(1)).today(ana.getEmail()))).containsExactlyInAnyOrder(shown.getId(), graded.getId());
         assertThatThrownBy(() -> at(D1.plusDays(1)).answer(ana.getEmail(), hidden.getId(), option(hidden, true).getId()))
                 .isInstanceOf(InvalidReviewException.class);
 
-        handIn(twice, ana, hidden, false); // the last attempt
+        attemptRepository.delete(again);
+        handIn(twice, ana, hidden, false); // handed in and graded
 
-        assertThat(ids(at(D1.plusDays(1)).today(ana.getEmail()))).containsExactlyInAnyOrder(shown.getId(), hidden.getId());
+        assertThat(ids(at(D1.plusDays(1)).today(ana.getEmail())))
+                .containsExactlyInAnyOrder(shown.getId(), graded.getId(), hidden.getId());
     }
 
     @Test

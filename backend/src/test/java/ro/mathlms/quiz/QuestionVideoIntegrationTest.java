@@ -71,13 +71,14 @@ class QuestionVideoIntegrationTest {
     }
 
     @Test
-    void whileAnotherAttemptIsLeftTheResultHidesTheClipWithTheKey() {
+    void whileANewAttemptIsOpenTheResultHidesTheClipWithTheKey() {
         Quiz twice = quizRepository.findById(quiz.getId()).orElseThrow();
         twice.allowPractice(false); // a practice gives the key away anyway
         twice.limitAttempts(2);
         quizRepository.save(twice);
         StartedAttemptDto first = service.startAttempt(quiz.getId(), ana, AttemptMode.TEST);
         service.submit(first.attemptId(), ana);
+        service.startAttempt(quiz.getId(), ana, AttemptMode.TEST);
 
         assertThat(service.getResult(first.attemptId(), ana).answerKeyHidden()).isTrue();
         assertThat(json.writeValueAsString(service.getResult(first.attemptId(), ana))).doesNotContain(CLIP);

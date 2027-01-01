@@ -111,11 +111,11 @@ describe('MistakeNotebookPage', () => {
     expect(screen.getByText('Învățată deja')).toBeInTheDocument()
   })
 
-  it('hides the solution and the retry while the test has a retake left', async () => {
+  it('hides the solution and the retry while the result is awaited', async () => {
     api.getMistakeNotebook.mockResolvedValue(notebook([entry({ keyHidden: true, solution: null })]))
     renderPage()
 
-    expect(await screen.findByTestId('key-hidden')).toHaveTextContent('Rezolvarea apare după ultima încercare')
+    expect(await screen.findByTestId('key-hidden')).toHaveTextContent('Rezolvarea apare după ce termini testul')
     expect(screen.queryByTestId('mistake-retry')).not.toBeInTheDocument()
   })
 

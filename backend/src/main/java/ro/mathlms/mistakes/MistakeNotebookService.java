@@ -67,7 +67,7 @@ import java.util.stream.Collectors;
  * </ul>
  * A question asked again in a later homework (V124) is one mistake, whichever copy was answered.
  * The key of a question (right option, number, barem) shows only when the student may see the test's key
- * ({@link AnswerKeys}: no retake left); until then "Reîncearcă" is refused too, since checking an answer gives it away.
+ * ({@link AnswerKeys}: the grade is in); until then "Reîncearcă" is refused too, since checking an answer gives it away.
  */
 @Service
 public class MistakeNotebookService {
@@ -500,8 +500,8 @@ public class MistakeNotebookService {
                 List.of(item.getQuiz().getId()));
         if (answerKeys.hidden(item.getQuiz(), attempts)) {
             throw new MistakeNotebookException(item.getQuiz().offersCorrections()
-                    ? "Rezolvarea apare după ultima încercare a testului și după ce îți corectezi greșelile."
-                    : "Rezolvarea apare după ultima încercare a testului.");
+                    ? "Rezolvarea apare după ce termini testul, primești nota și îți corectezi greșelile."
+                    : "Rezolvarea apare după ce termini testul și primești nota.");
         }
         return item;
     }

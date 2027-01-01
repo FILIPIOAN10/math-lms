@@ -10,6 +10,7 @@ import {
   getAiGradingSettings,
   getAiImportSettings,
   getAssignmentStatus,
+  getAttemptForGrading,
   getAttemptResult,
   getChildAttemptResult,
   getChildStudyPlan,
@@ -20,7 +21,9 @@ import {
   getUsage,
   listFeedback,
   listMyFeedback,
+  type ConversationSummary,
   type FeedbackStatus,
+  type ItemResultDto,
   getCalendarEvents,
   getCalendarSubscription,
   getChapterPractice,
@@ -519,6 +522,21 @@ export const useStudentQuizList = () =>
 /** The student's own result; `load` lets the page add what follows from opening it (see AttemptResultPage). */
 export const useAttemptResult = (attemptId: number, load = getAttemptResult) =>
   useQuery({ queryKey: queryKeys.student.result(attemptId), queryFn: () => load(attemptId) }, useAppQueryClient())
+export type ConversationReader = 'staff' | 'parent' | 'student'
+export type ConversationItem = Pick<ItemResultDto, 'itemId' | 'image' | 'barem' | 'parts'>
+/** The question a conversation is about, read from the paper as `reader` may see it: the server leaves out a hidden key. */
+export const useConversationItem = (conversation: ConversationSummary, reader: ConversationReader) =>
+  useQuery({
+    queryKey: queryKeys.messages.question(conversation.id),
+    queryFn: async (): Promise<ConversationItem | null> => {
+      const attemptId = conversation.attemptId!
+      const paper = await (reader === 'staff' ? getAttemptForGrading(attemptId)
+        : reader === 'parent' ? getChildAttemptResult(conversation.studentId, attemptId) : getAttemptResult(attemptId))
+      const items: ConversationItem[] = paper.items
+      return items.find((i) => i.itemId === conversation.itemId) ?? null
+    },
+    enabled: conversation.attemptId !== null,
+  }, useAppQueryClient())
 /** The questions still to correct, read once: one answered since stays in the list, with its verdict on the page. */
 export const useCorrections = (attemptId: number, load = getCorrections) =>
   useQuery({

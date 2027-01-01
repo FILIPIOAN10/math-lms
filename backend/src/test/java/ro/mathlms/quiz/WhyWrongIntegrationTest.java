@@ -250,15 +250,16 @@ class WhyWrongIntegrationTest {
     }
 
     @Test
-    void notWhileTheTestCanStillBeTakenAgain() throws Exception {
-        Quiz quiz = test(3); // the answer key stays hidden while attempts are left
+    void notWhileTheTestIsBeingWrittenAgain() throws Exception {
+        Quiz quiz = test(3);
         QuizItem item = grila(quiz);
         Long attempt = handIn(ana, quiz, item, false);
+        attemptService.startAttempt(quiz.getId(), ana.getEmail(), AttemptMode.TEST); // the answer key hides again
 
         String message = ask(attempt, item.getId(), ana).andExpect(status().isConflict())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(message).contains("ultima încercare");
+        assertThat(message).contains("primești nota");
     }
 
     @Test

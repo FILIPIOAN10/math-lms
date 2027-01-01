@@ -64,8 +64,8 @@ public class WhyWrongService {
         if (attempt.getMode() == AttemptMode.TEST) {
             List<QuizAttempt> atQuiz = attemptRepository.findByStudentIdAndQuizIdIn(attempt.getStudent().getId(),
                     List.of(attempt.getQuiz().getId()));
-            if (answerKeys.retakeLeft(attempt.getQuiz(), atQuiz)) {
-                throw new RefusedException("Explicațiile apar după ultima încercare la acest test.");
+            if (answerKeys.resultAwaited(attempt.getQuiz(), atQuiz)) {
+                throw new RefusedException("Explicațiile apar după ce termini testul și primești nota.");
             }
             if (answerKeys.openItems(attempt.getQuiz(), atQuiz).contains(itemId)) {
                 throw new RefusedException("Încearcă întâi să-ți corectezi răspunsul.");

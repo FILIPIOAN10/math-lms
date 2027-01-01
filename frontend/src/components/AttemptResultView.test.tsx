@@ -198,14 +198,23 @@ describe('AttemptResultView', () => {
     expect(screen.queryByText(/Răspunsul tău:/)).not.toBeInTheDocument()
   })
 
-  it('reveals the barem only when asked', async () => {
+  it('shows the worked solution under the question, nothing to press', () => {
     render(<AttemptResultView result={graded} />, { wrapper: MemoryRouter })
-    expect(screen.queryByText('x1 = 2')).not.toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Arată baremul' }))
 
     expect(screen.getByText('x1 = 2')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ascunde baremul' })).toBeInTheDocument()
+    expect(screen.getAllByTestId('item-solution')[0]).toHaveTextContent('Rezolvare')
+  })
+
+  it('shows the steps of each requirement under it', () => {
+    render(<AttemptResultView result={{
+      ...graded,
+      items: [{
+        ...graded.items[1], barem: null,
+        parts: [{ id: 1, label: 'a', statement: 'Află suma.', points: 2, awardedPoints: 1, barem: 'Suma este 36.' }],
+      }],
+    }} />, { wrapper: MemoryRouter })
+
+    expect(screen.getByTestId('item-parts')).toHaveTextContent('Rezolvare a)Suma este 36.')
   })
 
   it('shows the correct answer next to a wrong one', () => {
@@ -338,7 +347,7 @@ describe('AttemptResultView', () => {
     expect(screen.queryByRole('button', { name: /Doar greșelile/ })).not.toBeInTheDocument()
   })
 
-  describe('while a retake is left (the answer key stays hidden)', () => {
+  describe('while the result is awaited (the answer key stays hidden)', () => {
     const keyHidden: AttemptResultViewDto = {
       ...withMistakes,
       practiceAllowed: false,
@@ -349,14 +358,14 @@ describe('AttemptResultView', () => {
       ],
     }
 
-    it('tells the student the right answers come after their last attempt, and shows no key', () => {
+    it('tells the student the right answers come with the grade, and shows no key', () => {
       render(<AttemptResultView result={keyHidden} />, { wrapper: MemoryRouter })
 
       expect(screen.getByTestId('answer-key-hidden')).toHaveTextContent(
-        'Răspunsurile corecte și baremul apar după ultima ta încercare la acest test.')
+        'Răspunsurile corecte și rezolvarea apar după ce termini testul și primești nota.')
       expect(screen.getByText(/Răspunsul tău:/)).toHaveTextContent('(greșit)')
       expect(screen.queryByText(/Răspuns corect:/)).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Arată baremul' })).not.toBeInTheDocument()
+      expect(screen.queryByTestId('item-solution')).not.toBeInTheDocument()
     })
 
     it('offers no practice that would show the answers, and says when the grile come to the review', () => {
@@ -365,14 +374,14 @@ describe('AttemptResultView', () => {
       const card = screen.getByTestId('practice-mistakes')
       expect(card).toHaveTextContent('2 întrebări nu au ieșit complet')
       expect(screen.queryByTestId('practice-mistakes-link')).not.toBeInTheDocument()
-      expect(card).toHaveTextContent('1 grilă greșită revine în recapitularea zilnică după ultima ta încercare.')
+      expect(card).toHaveTextContent('1 grilă greșită revine în recapitularea zilnică după ce termini testul și primești nota.')
     })
 
     it('words the note about the student for a parent', () => {
       render(<AttemptResultView result={keyHidden} audience="parent" />, { wrapper: MemoryRouter })
 
       expect(screen.getByTestId('answer-key-hidden')).toHaveTextContent(
-        'Răspunsurile corecte și baremul apar după ultima încercare a elevului la acest test.')
+        'Răspunsurile corecte și rezolvarea apar după ce elevul termină testul și primește nota.')
     })
 
     it('says nothing when the key is shown', () => {
@@ -421,7 +430,7 @@ describe('AttemptResultView', () => {
       expect(links()).toHaveLength(3)
     })
 
-    it('leads to the lessons while a retake is left: practice would show the answers before it', () => {
+    it('leads to the lessons while a new attempt is open: practice would show the answers before it', () => {
       render(<AttemptResultView result={{ ...missedTwo, answerKeyHidden: true }} />, { wrapper: MemoryRouter })
 
       expect(links()[0][1]).toMatch(/^\/capitole\/3\?test=/)

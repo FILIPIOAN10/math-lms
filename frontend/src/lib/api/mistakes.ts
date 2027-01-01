@@ -7,7 +7,7 @@ export interface MistakeOption {
   id: number
   position: number
   text: string
-  /** null while the test's key is still hidden (a retake is left). */
+  /** null while the test's key is still hidden (no grade yet, or a new attempt is open). */
   correct: boolean | null
 }
 

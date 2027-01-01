@@ -32,12 +32,12 @@ describe('WhyWrongButton', () => {
   })
 
   it('shows the server\'s reason when the request is refused', async () => {
-    api.askWhyWrong.mockImplementation(() => Promise.reject(new ApiError(409, 'Explicațiile apar după ultima încercare la acest test.')))
+    api.askWhyWrong.mockImplementation(() => Promise.reject(new ApiError(409, 'Explicațiile apar după ce termini testul și primești nota.')))
     render(<WhyWrongButton attemptId={5} itemId={9} requested={false} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'De ce am greșit?' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Explicațiile apar după ultima încercare')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Explicațiile apar după ce termini testul')
     expect(screen.getByRole('button', { name: 'De ce am greșit?' })).toBeInTheDocument()
   })
 })
