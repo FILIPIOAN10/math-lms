@@ -8,7 +8,7 @@ describe('GradeFigure', () => {
 
     expect(screen.getByTestId('g')).toHaveTextContent(/^Nota\s*7,84\s*19 \/ 25 puncte · 76%$/)
     expect(screen.getByTestId('g-grade')).toHaveTextContent('7,84')
-    expect(screen.getByTestId('g-grade').className).toMatch(/text-4xl/)
+    expect(screen.getByTestId('g-grade').className).toMatch(/text-6xl/)
   })
 
   it('is a little smaller where it shares a card', () => {

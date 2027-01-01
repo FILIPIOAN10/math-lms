@@ -1,12 +1,15 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/figtree";
+@import "@fontsource-variable/bricolage-grotesque";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-heading: 'Bricolage Grotesque Variable', sans-serif;
+    --font-sans: 'Figtree Variable', sans-serif;
+    --color-paper: var(--paper);
+    --color-ink: var(--ink);
     --color-warm: var(--warm);
     --color-warm-soft: var(--warm-soft);
     --color-warm-foreground: var(--warm-foreground);
@@ -50,31 +53,36 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    /* The brand: indigo (Tailwind indigo-600) - buttons, the current page in the menu, focus rings, picked answers. */
-    --primary: oklch(0.511 0.262 276.966);
+    --background: oklch(0.995 0.005 92);
+    --foreground: oklch(0.24 0.012 285);
+    --card: oklch(0.995 0.005 92);
+    --card-foreground: oklch(0.24 0.012 285);
+    --popover: oklch(0.998 0.003 92);
+    --popover-foreground: oklch(0.24 0.012 285);
+    /* The notebook: the page (paper), its squares (paper-line) and the ink card of the next task (ink). */
+    --paper: oklch(0.98 0.01 90);
+    --paper-line: oklch(0.55 0.08 250 / 9%);
+    --ink: oklch(0.34 0.13 265.5);
+    --ink-line: oklch(1 0 0 / 7%);
+    /* The brand: fountain-pen blue - buttons, the current page in the menu, focus rings, picked answers. */
+    --primary: oklch(0.379 0.138 265.5);
     --primary-foreground: oklch(0.985 0 0);
-    /* The grey is nudged toward the brand's hue (chroma 0.01): the page behind the white cards reads as a soft indigo mist, not dead grey. */
-    --secondary: oklch(0.965 0.01 277);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.965 0.01 277);
-    /* 0.5, not shadcn's 0.556: grey text sits on the grey page (bg-muted) too, where 0.556 gave 4.3:1 - under AA. */
-    --muted-foreground: oklch(0.5 0 0);
-    --accent: oklch(0.962 0.018 272.314);
-    --accent-foreground: oklch(0.457 0.24 277.023);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.915 0.008 277);
-    --input: oklch(0.915 0.008 277);
-    --ring: oklch(0.673 0.182 276.935);
-    /* The second colour: warm amber for what is rewarding or due soon (streak, deadline, a new grade). Never for errors. */
-    --warm: oklch(0.78 0.165 70);
-    --warm-soft: oklch(0.965 0.045 85);
-    --warm-foreground: oklch(0.42 0.1 55);
+    /* The neutrals are warm, like paper; pages use --paper, fills inside a card use --muted. */
+    --secondary: oklch(0.955 0.014 88);
+    --secondary-foreground: oklch(0.24 0.012 285);
+    --muted: oklch(0.955 0.014 88);
+    /* Dark enough for small text on the paper and on --muted too (AA). */
+    --muted-foreground: oklch(0.47 0.016 280);
+    --accent: oklch(0.945 0.025 265);
+    --accent-foreground: oklch(0.379 0.138 265.5);
+    --destructive: oklch(0.52 0.215 27.3);
+    --border: oklch(0.885 0.018 88);
+    --input: oklch(0.8 0.022 88);
+    --ring: oklch(0.55 0.14 265);
+    /* The second colour: marker yellow for what is rewarding or due soon (streak, deadline, a new grade). Never for errors. */
+    --warm: oklch(0.84 0.158 88);
+    --warm-soft: oklch(0.96 0.055 92);
+    --warm-foreground: oklch(0.4 0.08 75);
     /* The status colours, one place for each: `success` / `warning` tint a background, draw a border or an icon
        (bg-success/10, border-warning/40); their `-foreground` is text in that colour, dark enough to read on the page
        and on the tint (AA). Red is `destructive`. Never the warm amber above: that one is good news, not a warning. */
@@ -82,18 +90,18 @@
     --success-foreground: oklch(0.508 0.118 165.612);
     --warning: oklch(0.769 0.188 70.08);
     --warning-foreground: oklch(0.555 0.163 48.998);
-    /* Neutral information (a hint, "in grading", the AI's proposal): calm blue, apart from the indigo primary. */
+    /* Neutral information ("in grading", the AI's proposal): a lighter blue than the ink. */
     --info: oklch(0.685 0.169 237.323);
     --info-foreground: oklch(0.5 0.134 242.749);
-    --chart-1: oklch(0.55 0.24 277);
-    --chart-2: oklch(0.62 0.2 305);
-    --chart-3: oklch(0.78 0.165 70);
-    --chart-4: oklch(0.68 0.15 160);
-    --chart-5: oklch(0.66 0.2 12);
+    --chart-1: oklch(0.45 0.14 265);
+    --chart-2: oklch(0.58 0.12 230);
+    --chart-3: oklch(0.78 0.15 85);
+    --chart-4: oklch(0.62 0.12 160);
+    --chart-5: oklch(0.6 0.17 25);
     /* Softer corners than shadcn's 0.625: cards 1.05rem, buttons 0.75rem. */
     --radius: 0.75rem;
-    /* A card lifts off the misty page by a soft, wide shadow under its hairline ring. */
-    --card-shadow: 0 1px 2px oklch(0.3 0.05 277 / 6%), 0 4px 12px -4px oklch(0.3 0.05 277 / 8%);
+    /* A card is a sheet on the page: a hairline ring and one thin edge, no floating shadow. */
+    --card-shadow: 0 1px 0 oklch(0.3 0.03 80 / 8%);
     /* Motion, one rhythm for the whole app: things arrive decelerating (ease-out), a reward overshoots a hair (spring).
        Feedback is quick (fast), something entering the page a little slower (base). Leaving is always faster. */
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -103,27 +111,31 @@
 }
 
 .dark {
-    --background: oklch(0.16 0.012 277);
+    --paper: oklch(0.165 0.024 265);
+    --paper-line: oklch(0.85 0.06 262 / 5%);
+    --ink: oklch(0.32 0.1 265);
+    --ink-line: oklch(1 0 0 / 6%);
+    --background: oklch(0.19 0.025 265);
     --foreground: oklch(0.985 0 0);
-    --card: oklch(0.21 0.014 277);
+    --card: oklch(0.235 0.028 265);
     --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.24 0.016 277);
+    --popover: oklch(0.265 0.03 265);
     --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.673 0.182 276.935);
-    --primary-foreground: oklch(0.145 0 0);
-    --secondary: oklch(0.27 0.014 277);
+    --primary: oklch(0.77 0.105 262);
+    --primary-foreground: oklch(0.19 0.04 265);
+    --secondary: oklch(0.3 0.03 265);
     --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.27 0.014 277);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.257 0.09 281.288);
-    --accent-foreground: oklch(0.87 0.065 274.039);
+    --muted: oklch(0.3 0.03 265);
+    --muted-foreground: oklch(0.74 0.02 265);
+    --accent: oklch(0.32 0.065 265);
+    --accent-foreground: oklch(0.9 0.045 262);
     --destructive: oklch(0.704 0.191 22.216);
     --border: oklch(1 0 0 / 9%);
     --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.585 0.233 277.117);
-    --warm: oklch(0.8 0.15 75);
-    --warm-soft: oklch(0.32 0.05 65);
-    --warm-foreground: oklch(0.9 0.09 85);
+    --ring: oklch(0.7 0.12 262);
+    --warm: oklch(0.84 0.15 88);
+    --warm-soft: oklch(0.33 0.05 85);
+    --warm-foreground: oklch(0.9 0.1 90);
     --success: oklch(0.696 0.17 162.48);
     --success-foreground: oklch(0.845 0.143 164.978);
     --warning: oklch(0.769 0.188 70.08);
@@ -132,7 +144,7 @@
     --info-foreground: oklch(0.828 0.111 230.318);
     /* On the dark page a shadow is not seen: a hairline of light along the top edge lifts the card instead. */
     --card-shadow: inset 0 1px 0 oklch(1 0 0 / 5%);
-    --chart-1: oklch(0.7 0.18 277);
+    --chart-1: oklch(0.77 0.105 262);
     --chart-2: oklch(0.72 0.17 305);
     --chart-3: oklch(0.82 0.15 75);
     --chart-4: oklch(0.76 0.15 160);
@@ -149,6 +161,9 @@
     -moz-osx-font-smoothing: grayscale;
     }
   /* Headings a touch tighter, as display type is set; short titles wrap into balanced lines, never one lonely word. */
+  h1, h2, h3, .grade-number {
+    font-family: var(--font-heading);
+  }
   h1, h2 {
     letter-spacing: -0.02em;
     text-wrap: balance;
@@ -196,9 +211,29 @@
   }
 }
 
-/* The brand's gradient, indigo to violet: the next task's card, the logo mark, the strip over the header. Light text on it. */
+/* The next task's card, the logo mark: ink blue with the notebook's squares drawn faintly in it. Light text on it. */
 @utility hero-surface {
-  background-image: linear-gradient(135deg, oklch(0.5 0.26 277), oklch(0.46 0.24 303));
+  background-color: var(--ink);
+  background-image:
+    linear-gradient(var(--ink-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--ink-line) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* The page: squared paper, as in a maths notebook. Only behind the cards, never under a text being read. */
+@utility paper-grid {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--paper-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--paper-line) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* A marker drawn over the lower half of a few words. One per screen: it says "look here". */
+@utility marker {
+  background-image: linear-gradient(transparent 58%, color-mix(in oklab, var(--warm) 65%, transparent) 58%, color-mix(in oklab, var(--warm) 65%, transparent) 92%, transparent 92%);
+  box-decoration-break: clone;
+  padding-inline: 0.12em;
 }
 
 /* The grade arrives: the ring fills up to its share, the number settles. Played again when the grade changes. */

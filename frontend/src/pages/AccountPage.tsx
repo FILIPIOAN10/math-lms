@@ -18,6 +18,7 @@ import { LoadingCards } from '@/components/LoadingCards'
 import { PageHeader } from '@/components/PageHeader'
 import { SpeechSettingsSection } from '@/components/SpeechSettingsSection'
 import { TwoFactorSection } from '@/components/TwoFactorSection'
+import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/useConfirm'
 import { useAuth } from '@/context/AuthContext'
 import { logoutAll } from '@/lib/api'
@@ -64,7 +65,9 @@ export function AccountPage() {
 
   return (
     <Page width="read">
-      <PageHeader title="Contul meu" description="Datele contului, parola, dispozitivele conectate, aplicația pe telefon și datele tale." />
+      <PageHeader title="Contul meu" description="Datele contului, parola, dispozitivele conectate, aplicația pe telefon și datele tale."
+        // On a phone this is the only way out: the top bar has no room for it.
+        actions={<Button variant="outline" className="md:hidden" data-testid="logout" onClick={() => void logout()}>Ieșire</Button>} />
       {dialog}
       {error && <p className="text-sm text-destructive">{error}</p>}
       {!account && !error && <LoadingCards />}

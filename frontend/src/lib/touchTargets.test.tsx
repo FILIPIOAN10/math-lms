@@ -15,7 +15,7 @@ describe('touch targets on a phone', () => {
   })
 
   it('makes an answer row at least 44 px tall with 16 px text below 640 px', () => {
-    expect(optionRowClass).toMatch(/min-h-11/)
+    expect(optionRowClass).toMatch(/min-h-14/)
     expect(optionRowClass).toMatch(/max-sm:text-base/)
     expect(readingTextClass).toMatch(/max-sm:text-base/)
   })

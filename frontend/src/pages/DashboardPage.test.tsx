@@ -559,13 +559,13 @@ describe('DashboardPage — teacher', () => {
     expect(queue.compareDocumentPosition(deadlines) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('heads the side column with the counts, so it is never empty on a wide screen', async () => {
+  it('puts the counts first, in one row, with no side column left empty on a wide screen', async () => {
     auth.value = { user: user({ role: 'TEACHER' }), loading: false }
     api.listAttemptsForGrading.mockResolvedValue([])
     renderHome()
 
-    const stats = await screen.findByTestId('home-stats')
-    expect(within(stats).getByTestId('tile-grading')).toBeInTheDocument()
+    const tile = await screen.findByTestId('tile-grading')
+    expect(tile.compareDocumentPosition(screen.getByTestId('home-columns')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.queryByTestId('home-side')).not.toBeInTheDocument()
   })
 

@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 function GradeRing({ percent, band, size }: { percent: number; band: GradeBand; size: 'lg' | 'md' }) {
   // r = 100 / 2π, so the circle is 100 long and the dash is simply the percent.
   return (
-    <svg viewBox="0 0 36 36" aria-hidden="true" className={cn('shrink-0 -rotate-90', size === 'lg' ? 'size-14' : 'size-11')}>
+    <svg viewBox="0 0 36 36" aria-hidden="true" className={cn('shrink-0 -rotate-90', size === 'lg' ? 'size-20' : 'size-11')}>
       <circle cx="18" cy="18" r="15.9155" fill="none" strokeWidth="3.5" className="stroke-muted" />
       <circle
         cx="18" cy="18" r="15.9155" fill="none" strokeWidth="3.5" strokeLinecap="round"
@@ -51,7 +51,7 @@ export function GradeFigure({
             key={grade}
             data-testid={testId && `${testId}-grade`}
             data-band={band}
-            className={cn('grade-number font-semibold tabular-nums', GRADE_TEXT[band], size === 'lg' ? 'text-4xl' : 'text-3xl')}
+            className={cn('grade-number font-semibold tabular-nums', GRADE_TEXT[band], size === 'lg' ? 'text-6xl leading-none' : 'text-3xl')}
           >
             {formatGrade(grade)}
           </span>

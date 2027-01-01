@@ -3,6 +3,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { PageHeader } from '@/components/PageHeader'
 import { BuilderNotices } from '@/components/quiz/BuilderNotices'
 import { ItemCard } from '@/components/quiz/ItemCard'
+import { QuestionOutline } from '@/components/quiz/QuestionOutline'
 import { QuizBuilderDialogs, type BuilderDialog } from '@/components/quiz/QuizBuilderDialogs'
 import { QuizStatusBadge } from '@/components/quiz/QuizStatusBadge'
 import { useQuestionActions } from '@/components/quiz/useQuestionActions'
@@ -142,6 +143,8 @@ export function QuizBuilder({
       {quiz.items.length === 0 ? (
         <EmptyState text={EMPTY.teacher.noQuestions} />
       ) : (
+        <div className="lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <QuestionOutline items={quiz.items} />
         <div className="space-y-2">
           {numberItems(quiz.items).map(({ item, label, local, heading }, index) => (
             <Fragment key={item.id}>
@@ -169,6 +172,7 @@ export function QuizBuilder({
             </div>
             </Fragment>
           ))}
+        </div>
         </div>
       )}
 

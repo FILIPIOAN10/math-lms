@@ -35,7 +35,7 @@ function systemIsDark(): boolean {
 export function applyTheme(choice: ThemeChoice) {
   const dark = choice === 'dark' || (choice === 'system' && systemIsDark())
   document.documentElement.classList.toggle('dark', dark)
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0a0a0a' : '#171717')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0b1020' : '#fbf8f1')
 }
 
 /** With "system", follows the phone or computer when it switches between light and dark. Returns the unsubscribe. */

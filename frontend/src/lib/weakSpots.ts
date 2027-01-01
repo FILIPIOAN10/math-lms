@@ -16,7 +16,7 @@ export function weakSpotGain(spot: WeakSpot): string | null {
   return spot.gradeGain && spot.gradeGain > 0 ? `${formatGain(spot.gradeGain)} la nota estimată` : null
 }
 
-/** Why a chapter is on the „La ce stau prost?” list, in a sentence or a few, from the numbers only. */
+/** Why a chapter is on the „Ce merită exersat” list, in a sentence or a few, from the numbers only. */
 export function weakSpotReason(spot: WeakSpot, now: Date = new Date(), voice: ReasonVoice = 'student'): string {
   const you = voice === 'student'
   const parts = [`${you ? 'Ai' : 'Are'} ${spot.percent}% din puncte, din ${roCount(spot.questions, 'întrebare', 'întrebări')}.`]

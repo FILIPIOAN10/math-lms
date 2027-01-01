@@ -194,7 +194,7 @@ abstract class E2eBase {
 
     /**
      * Presses "Ieșire" wherever it is: on a computer-wide window it sits in the account menu at the bottom of the side
-     * menu (opened first), on a narrow one it is a button in the top bar. Both carry data-testid="logout".
+     * menu (opened first), on a tablet it is a button on the rail, on a phone it is on „Contul meu”. All carry data-testid="logout".
      */
     protected void clickLogout() {
         // The account menu sometimes misses a click made while the page is still settling (it renders, then the
@@ -210,6 +210,11 @@ abstract class E2eBase {
             d.findElements(By.cssSelector("[data-testid='account-menu']")).stream()
                     .filter(WebElement::isDisplayed)
                     .filter(menu -> !"true".equals(menu.getAttribute("aria-expanded")))
+                    .findFirst()
+                    .ifPresent(WebElement::click);
+            // On a phone "Ieșire" is on „Contul meu”: open it and look again.
+            d.findElements(By.cssSelector("header a[data-tour='account']")).stream()
+                    .filter(WebElement::isDisplayed)
                     .findFirst()
                     .ifPresent(WebElement::click);
             return null;

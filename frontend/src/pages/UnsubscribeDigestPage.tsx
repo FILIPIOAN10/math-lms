@@ -38,7 +38,7 @@ export function UnsubscribeDigestPage() {
       : ['Oprești emailul de luni?', 'Nu mai primești pe email rezumatul săptămânii. În aplicație îl vezi în continuare.']
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted p-4">
+    <div className="flex min-h-screen items-center justify-center paper-grid p-4">
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle className="text-2xl"><h1>{title}</h1></CardTitle>

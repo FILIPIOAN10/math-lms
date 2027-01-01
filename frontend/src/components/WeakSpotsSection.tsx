@@ -6,7 +6,7 @@ import { weakSpotGain, weakSpotReason } from '@/lib/weakSpots'
 import { useWeakSpots } from '@/lib/queries'
 
 /**
- * „La ce stau prost?” on the student's progress page: the app's one "start here" list - the (at most three) weak EN
+ * „Ce merită exersat” on the student's progress page: the app's one "start here" list - the (at most three) weak EN
  * chapters, the one that raises the EN estimate most first, from their own answers only - each with why, in numbers,
  * and what to do: read the lesson, practise the chapter. No AI involved. The other "where to begin" boxes (EN map,
  * chapters page, parent and teacher views) show this same list rather than ranking on their own.
@@ -18,7 +18,7 @@ export function WeakSpotsSection() {
 
   if (spots === undefined) return null
   return (
-    <HomeSection title="La ce stau prost?">
+    <HomeSection title="Ce merită exersat">
       <Card>
         <CardContent className="space-y-3 py-4 text-sm">
           {spots.length === 0 ? (

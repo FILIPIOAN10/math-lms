@@ -252,6 +252,7 @@ export function AdminQuizStatsPage() {
   const hardest = stats ? findHardest(stats.items) : null
   const averageGrade = stats?.averageScore != null ? romanianGrade(stats.averageScore, stats.maxScore) : null
   const numbered = stats ? numberItems(stats.items) : []
+  const hardestShown = hardest && stats && stats.gradedAttempts > 0 ? numbered.find(({ item }) => item.itemId === hardest.itemId) ?? null : null
   const suspects = numbered.filter(({ item }) => item.suspect !== null)
   const common = stats ? commonMistakes(numbered, stats.gradedAttempts) : []
   const lost = stats ? lostPoints(numbered, stats.gradedAttempts) : []
@@ -296,6 +297,18 @@ export function AdminQuizStatsPage() {
                 ))}
                 : elevii cei mai buni au ales altă variantă decât cea marcată corectă.
               </p>
+            )}
+
+            {hardestShown && (
+              <div data-testid="stats-conclusion" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-warm-soft px-4 py-3">
+                <p>
+                  <span className="font-heading text-lg font-semibold">Întrebarea {hardestShown.label} a fost cea mai grea.</span>
+                  {hardestShown.item.correctRate !== null && (
+                    <span className="block text-sm">{Math.round(hardestShown.item.correctRate * 100)}% dintre elevi au răspuns corect.</span>
+                  )}
+                </p>
+                <Button size="sm" variant="outline" onClick={() => openItem(hardestShown.item.itemId)}>Vezi întrebarea</Button>
+              </div>
             )}
 
             {stats.gradedAttempts === 0 ? (

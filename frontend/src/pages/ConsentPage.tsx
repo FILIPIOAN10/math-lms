@@ -267,7 +267,7 @@ export function ConsentPage() {
   const { title, description } = TITLES[consent?.state ?? 'NOT_ASKED']
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted p-4">
+    <main className="flex min-h-screen items-center justify-center paper-grid p-4">
       <Card className="w-full max-w-lg">
         <CardHeader>
           <CardTitle className="text-2xl"><h1>{title}</h1></CardTitle>

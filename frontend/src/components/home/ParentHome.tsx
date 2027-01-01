@@ -163,7 +163,6 @@ export function ParentHome() {
       {stale && <StaleNote onRetry={retry} />}
       <ChildConsentCards />
       <AnnouncementsStrip role="PARENT" />
-      <UpcomingCalendarCard />
       {checklist}
       {failedChildren.map((child) => (
         <Card key={child.id} data-testid="child-card-failed">
@@ -181,6 +180,27 @@ export function ParentHome() {
               <Link to={`/parent/children/${child.id}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
                 Vezi detalii
               </Link>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">Ultima notă</p>
+                {latest ? (
+                  <>
+                    <GradeFigure score={latest.score} maxScore={latest.maxScore} size="md" />
+                    <p className="truncate text-sm text-muted-foreground">
+                      {latest.quizTitle} · {formatDate(latest.submittedAt)}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Nicio notă încă.</p>
+                )}
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">În corectare</p>
+                <p className="text-sm">
+                  {awaiting === 0 ? 'Nimic nu așteaptă.' : `${roCount(awaiting, 'test', 'teste')} în corectare`}
+                </p>
+              </div>
             </div>
             <p data-testid="child-homework" className="text-sm">
               {homeworkToDo === 0 ? (
@@ -209,30 +229,10 @@ export function ParentHome() {
               </Link>
             )}
             <EnPredictionCard childId={child.id} planTo={`/parent/children/${child.id}/plan`} />
-            <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Ultima notă</p>
-                {latest ? (
-                  <>
-                    <GradeFigure score={latest.score} maxScore={latest.maxScore} size="md" />
-                    <p className="truncate text-sm text-muted-foreground">
-                      {latest.quizTitle} · {formatDate(latest.submittedAt)}
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-sm text-muted-foreground">Nicio notă încă.</p>
-                )}
-              </div>
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">În corectare</p>
-                <p className="text-sm">
-                  {awaiting === 0 ? 'Nimic nu așteaptă.' : `${roCount(awaiting, 'test', 'teste')} în corectare`}
-                </p>
-              </div>
-            </div>
           </CardContent>
         </Card>
       ))}
+      <UpcomingCalendarCard />
     </div>
   )
 }

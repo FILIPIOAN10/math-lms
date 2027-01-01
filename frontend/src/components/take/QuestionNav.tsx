@@ -1,11 +1,11 @@
-import { Check, CloudOff, Flag, LoaderCircle } from 'lucide-react'
-import { Progress } from '@/components/ui/progress'
+import { Flag } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 /**
  * The bar at the bottom of a test: one button per question (answered filled, the current one ringed, "Revin la ea"
- * flagged, a yellow dot while unsent) that jumps to it, the count and save state, "Salvează și ieși" and the hand-in.
+ * flagged, a yellow dot while unsent) that jumps to it, "Salvează și ieși" and the hand-in. The clock, the count and the
+ * save state are all in the strip at the top (TopBanner).
  */
 export function QuestionNav({
   questions,
@@ -15,10 +15,6 @@ export function QuestionNav({
   buttons,
   onGo,
   practice,
-  online,
-  waiting,
-  pendingCount,
-  sending,
   leaving,
   submitting,
   leaveDisabled,
@@ -34,10 +30,6 @@ export function QuestionNav({
   buttons: Map<number, HTMLButtonElement>
   onGo: (itemId: number) => void
   practice: boolean
-  online: boolean
-  waiting: boolean
-  pendingCount: number
-  sending: boolean
   leaving: boolean
   submitting: boolean
   leaveDisabled: boolean
@@ -45,14 +37,12 @@ export function QuestionNav({
   onLeave: () => void
   onSubmit: () => void
 }) {
-  const answered = questions.filter((q) => q.answered).length
   // Stays out of the way of the iPhone's home bar: viewport-fit=cover lets the page run under it.
   return (
     // Full width, centred over the question: the test page has no side menu, so nothing to leave room for on the left.
     <div data-testid="quiz-bar" className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/90 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_-8px_oklch(0.3_0.05_277/12%)] backdrop-blur-md">
-      <div className="mx-auto max-w-3xl space-y-1.5">
-        <Progress value={answered} max={questions.length} label="Cât ai răspuns" valueText={`${answered} din ${questions.length}`} />
-        <nav aria-label="Întrebări" className="flex gap-1.5 overflow-x-auto p-1">
+      <div className="mx-auto flex max-w-3xl flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+        <nav aria-label="Întrebări" className="flex min-w-0 gap-1.5 overflow-x-auto p-1">
           {questions.map(({ id, label, answered: done }) => {
             const unsentYet = statusOf(id) !== undefined
             const here = id === currentId
@@ -86,17 +76,7 @@ export function QuestionNav({
             )
           })}
         </nav>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="flex items-center gap-2">
-          <p data-testid="quiz-answered" className="text-sm text-muted-foreground">
-            {answered} / {questions.length}
-            {/* On a phone the words would push the two buttons onto a row of their own: a screen reader still has them. */}
-            <span className="max-sm:sr-only"> {practice ? 'întrebări rezolvate' : 'răspunsuri'}</span>
-            {pendingCount > 0 && <span className="max-sm:sr-only"> · {pendingCount} netrimise încă</span>}
-          </p>
-          <SaveStatus online={online} waiting={waiting} sending={sending} answered={answered} />
-          </div>
-          <div className="ml-auto flex gap-2">
+          <div className="flex shrink-0 gap-2 max-sm:[&>*]:flex-1">
             {/* The only way out of the test: the app header is hidden here, and an installed app may have no Back. */}
             <Button
               variant="outline"
@@ -104,7 +84,7 @@ export function QuestionNav({
               disabled={leaveDisabled}
               title={uploading ? 'Așteaptă să se încarce poza' : undefined}
               data-testid="quiz-leave"
-              className="h-11 sm:h-8"
+              className="h-11 sm:h-9"
             >
               {leaving ? 'Se salvează...' : 'Salvează și ieși'}
             </Button>
@@ -113,35 +93,12 @@ export function QuestionNav({
               disabled={submitting || leaving || uploading}
               title={uploading ? 'Așteaptă să se încarce poza' : undefined}
               data-testid="quiz-submit"
-              className="h-11 sm:h-8"
+              className="h-11 sm:h-9"
             >
               {submitting ? 'Se trimite...' : practice ? 'Termină exersarea' : 'Trimite lucrarea'}
             </Button>
           </div>
-        </div>
       </div>
     </div>
   )
 }
-
-/**
- * The whole paper's state in one word next to the count, so the student never wonders whether their work is kept:
- * "Offline" (sent once the connection is back), "Se salvează…" while something is on its way, "Salvat" otherwise.
- * Only seen: the connection banner and each question's own line already tell a screen reader.
- */
-function SaveStatus({ online, waiting, sending, answered }: { online: boolean; waiting: boolean; sending: boolean; answered: number }) {
-  const [Icon, text, className] = !online || waiting
-    ? [CloudOff, online ? 'Se reîncearcă' : 'Offline', 'text-warning-foreground']
-    : sending
-      ? [LoaderCircle, 'Se salvează…', 'text-muted-foreground']
-      : answered > 0 ? [Check, 'Salvat', 'text-success-foreground'] : [null, '', '']
-  if (!Icon) return null
-  return (
-    <p data-testid="save-status" aria-hidden="true" title={text} className={cn('flex items-center gap-1 text-xs font-medium', className)}>
-      <Icon className={cn('size-3.5', Icon === LoaderCircle && 'animate-spin motion-reduce:animate-none')} />
-      {/* On a phone the icon alone: with the words the two buttons no longer fit beside the count. */}
-      <span className="max-sm:hidden">{text}</span>
-    </p>
-  )
-}
-

@@ -39,7 +39,7 @@ describe('WeakSpotsSection', () => {
 
     renderSection()
 
-    expect(await screen.findByRole('heading', { name: 'La ce stau prost?' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Ce merită exersat' })).toBeInTheDocument()
     const items = screen.getAllByTestId('weak-spot')
     expect(items).toHaveLength(2)
     expect(items[0]).toHaveTextContent('A3P2 Puteri')

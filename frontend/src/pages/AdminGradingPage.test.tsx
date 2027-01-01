@@ -1086,7 +1086,7 @@ describe('AdminGradingPage', () => {
     expect(within(photoColumn as HTMLElement).getByTestId('photo-pages')).toBeInTheDocument()
     expect(within(gradeColumn as HTMLElement).getByText('Barem')).toBeInTheDocument()
     expect(within(gradeColumn as HTMLElement).getByRole('radiogroup', { name: 'Puncte acordate' })).toBeInTheDocument()
-    expect(split.className).toMatch(/lg:grid-cols-2/)
+    expect(split.className).toMatch(/lg:grid-cols-/)
   })
 
   it('gives the student one more attempt at a test with a limit, and says so', async () => {

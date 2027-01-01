@@ -318,14 +318,17 @@ export function TakeQuizPage() {
   }
 
   return (
-    <div className="min-h-screen bg-muted p-4 pb-40">
-      <TopBanner timeLeft={timeLeft} timeUp={timeUp} tone={tone} practice={practice} />
-      <div className={`mx-auto max-w-3xl space-y-4 ${timeLeft !== null || practice ? 'pt-10' : ''}`}>
+    <div className="min-h-screen paper-grid p-4 pb-40">
+      <TopBanner timeLeft={timeLeft} timeUp={timeUp} tone={tone} practice={practice}
+        status={{
+          answered: items.filter(isAnswered).length, total: items.length, pendingCount: sync.pendingCount,
+          online: sync.online, waiting: sync.waiting, sending,
+        }} />
+      <div className="mx-auto max-w-3xl space-y-4 pt-12">
         <TakeHeader
           title={attempt.quiz.title}
           description={attempt.quiz.description}
           practice={practice}
-          timed={timeLeft !== null}
           onePerScreen={numbered.length > 1 ? onePerScreen : null}
           onSwitchOnePerScreen={() => switchOnePerScreen(numbered[0]?.item.id ?? null)}
           timesLeft={testRunning ? timesLeft : 0}
@@ -422,10 +425,6 @@ export function TakeQuizPage() {
         buttons={navButtons.current}
         onGo={goToItem}
         practice={practice}
-        online={sync.online}
-        waiting={sync.waiting}
-        pendingCount={sync.pendingCount}
-        sending={sending}
         leaving={leaving}
         submitting={submitting}
         leaveDisabled={submitting || leaving || timeUp || uploading}

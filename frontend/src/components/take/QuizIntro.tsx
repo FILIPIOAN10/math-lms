@@ -57,7 +57,7 @@ export function QuizIntro({
   // The minutes already include the student's extra time (CES): say it, so a 180 on a 120-minute simulation is no surprise.
   const extraTime = (preview?.extraTimePercent ?? 0) > 0
   return (
-    <div className="min-h-screen bg-muted p-4">
+    <div className="min-h-screen paper-grid p-4">
       <div className="mx-auto max-w-xl space-y-4 pt-12">
         <Card>
           <CardContent className="space-y-5 py-6">

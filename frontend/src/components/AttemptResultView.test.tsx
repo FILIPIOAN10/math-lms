@@ -83,7 +83,7 @@ describe('AttemptResultView', () => {
     render(<AttemptResultView result={graded} />, { wrapper: MemoryRouter })
 
     expect(screen.getByTestId('result-score')).toHaveTextContent(/Nota\s*8,80\s*13 \/ 15 puncte · 87%/)
-    expect(screen.getByTestId('result-score-grade').className).toMatch(/text-4xl/)
+    expect(screen.getByTestId('result-score-grade').className).toMatch(/text-6xl/)
   })
 
   it('throws confetti on the first 10 of a student, once, and not for a parent or a lower grade', () => {
@@ -158,13 +158,17 @@ describe('AttemptResultView', () => {
     expect(screen.queryByTestId('item-teacher-comment')).not.toBeInTheDocument()
   })
 
-  it('maps the paper under the grade: a tile per question with its verdict, the counts in words', () => {
+  it('maps the paper under the grade: a tile per question with its verdict, the counts in words', async () => {
     render(<AttemptResultView result={graded} />, { wrapper: MemoryRouter })
     const map = screen.getByTestId('result-map')
     expect(within(map).getByRole('button', { name: 'Întrebarea 1: Corect' })).toHaveAttribute('data-verdict', 'right')
     expect(within(map).getByRole('button', { name: 'Întrebarea 2: Parțial' })).toHaveAttribute('data-verdict', 'partial')
     expect(screen.getByTestId('result-counts')).toHaveTextContent('1 corectă · 1 parțială')
+    expect(screen.getAllByTestId('item-verdict').map((v) => v.textContent)).toEqual(['Parțial'])
+    // a tile of a question folded away shows it
+    await userEvent.click(within(map).getByRole('button', { name: 'Întrebarea 1: Corect' }))
     expect(screen.getAllByTestId('item-verdict').map((v) => v.textContent)).toEqual(['Corect', 'Parțial'])
+    expect(document.activeElement).toHaveTextContent('Întrebarea 1')
   })
 
   it('says it is waiting for the teacher while the open item is not graded', () => {
@@ -182,8 +186,9 @@ describe('AttemptResultView', () => {
     expect(screen.getAllByTestId('item-verdict').map((v) => v.textContent)).toContain('În corectare')
   })
 
-  it('words the student view in the second person and the parent view about the student', () => {
+  it('words the student view in the second person and the parent view about the student', async () => {
     const { rerender } = render(<AttemptResultView result={graded} audience="student" />, { wrapper: MemoryRouter })
+    await userEvent.click(screen.getByTestId('result-filter'))
     expect(screen.getByText(/Răspunsul tău:/)).toBeInTheDocument()
     expect(screen.getByText('Ai trimis 2 pagini cu rezolvarea.')).toBeInTheDocument()
 
@@ -292,32 +297,35 @@ describe('AttemptResultView', () => {
     expect(document.activeElement).toHaveTextContent('Întrebarea 2')
   })
 
-  it('shows only the questions not fully right on "Doar greșelile", and all again on a second press', async () => {
+  it('starts with the questions not fully right, and shows the right ones on request', async () => {
     const third = { ...graded.items[0], itemId: 102, position: 3, statement: 'Alege C' }
     render(<AttemptResultView result={{ ...withMistakes, items: [...withMistakes.items, third] }} />, { wrapper: MemoryRouter })
-    const toggle = screen.getByRole('button', { name: 'Doar greșelile (2)' })
-    expect(toggle).toHaveAttribute('aria-pressed', 'false')
-
-    await userEvent.click(toggle)
-
-    expect(toggle).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('Alege B')).toBeInTheDocument()
     expect(screen.getByText('Rezolvă')).toBeInTheDocument()
     expect(screen.queryByText('Alege C')).not.toBeInTheDocument()
 
-    await userEvent.click(toggle)
+    await userEvent.click(screen.getByRole('button', { name: 'Arată și răspunsurile corecte (1)' }))
     expect(screen.getByText('Alege C')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Doar greșelile (2)' }))
+    expect(screen.queryByText('Alege C')).not.toBeInTheDocument()
   })
 
-  it('keeps the SUBIECTUL heading over the first mistake shown under it', async () => {
+  it('never folds away a right answer the teacher commented on, and shows a parent everything', () => {
+    const praised = { ...graded, items: [{ ...graded.items[0], teacherComment: 'Foarte frumos!' }, graded.items[1]] }
+    const { unmount } = render(<AttemptResultView result={praised} />, { wrapper: MemoryRouter })
+    expect(screen.getByText('Foarte frumos!')).toBeInTheDocument()
+    unmount()
+    render(<AttemptResultView result={graded} audience="parent" />, { wrapper: MemoryRouter })
+    expect(screen.getByText('Alege B')).toBeInTheDocument()
+  })
+
+  it('keeps the SUBIECTUL heading over the first mistake shown under it', () => {
     const items = [
       { ...graded.items[0], section: 'SUBIECTUL I' },
       { ...graded.items[0], itemId: 102, position: 2, statement: 'A doua grilă', correct: false, awardedPoints: 0, section: 'SUBIECTUL I' },
       { ...graded.items[1], position: 3, section: 'SUBIECTUL al II-lea' },
     ]
     render(<AttemptResultView result={{ ...graded, items }} />, { wrapper: MemoryRouter })
-
-    await userEvent.click(screen.getByRole('button', { name: 'Doar greșelile (2)' }))
 
     expect(screen.queryByText('Alege B')).not.toBeInTheDocument()
     expect(screen.getByText('SUBIECTUL I')).toBeInTheDocument()

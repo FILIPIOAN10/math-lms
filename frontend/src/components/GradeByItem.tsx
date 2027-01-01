@@ -431,7 +431,7 @@ function AnswerGrader({
         </div>
 
         {/* On a wide screen the photo stays in view beside the points, so no scrolling between looking and grading. */}
-        <div data-testid="grade-split" className={cn('space-y-3', hasPhotos && 'lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0')}>
+        <div data-testid="grade-split" className={cn('space-y-3', hasPhotos && 'lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(20rem,2fr)] lg:items-start lg:gap-6 lg:space-y-0')}>
           <div className={cn(hasPhotos && 'lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto')}>
             {hasPhotos ? (
               <PhotoPages

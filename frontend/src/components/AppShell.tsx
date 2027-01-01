@@ -477,7 +477,7 @@ export function AppShell() {
   const moreActive = more.some((item) => isNavActive(item, pathname))
 
   return (
-    <div className="min-h-screen bg-muted">
+    <div className="min-h-screen paper-grid">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:outline-none focus:ring-3 focus:ring-ring/50"
@@ -491,7 +491,7 @@ export function AppShell() {
       <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70 md:fixed md:inset-y-0 md:left-0 md:w-16 md:border-r md:border-b-0 lg:w-60">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 sm:gap-x-3 md:h-full md:min-h-0 md:max-w-none md:flex-col md:flex-nowrap md:items-stretch md:gap-1 md:px-2 md:py-3 lg:px-4 lg:py-4">
           <Link to="/" title="Math LMS" className="flex items-center gap-2 text-base font-semibold md:justify-center md:pb-2 lg:justify-start lg:px-3 lg:pt-1 lg:pb-3">
-            <span aria-hidden="true" className="hero-surface flex size-7 items-center justify-center rounded-lg bg-primary text-xs font-bold text-white">
+            <span aria-hidden="true" className="hero-surface flex size-7 items-center justify-center rounded-lg text-xs font-bold text-white">
               x²
             </span>
             <span className={SIDE_LABEL}>Math LMS</span>
@@ -552,7 +552,7 @@ export function AppShell() {
             <div className="hidden lg:block">
               <AccountMenu fullName={user.fullName} role={user.role} onNews={openNews} onFeedback={openFeedback} onLogout={logout} />
             </div>
-            {/* Tablet and phone: the account link, the theme and "Ieșire" - in the top bar, or one under another on the rail. */}
+            {/* Tablet: the account link, the theme and "Ieșire" one under another on the rail. Phone: only the account link. */}
             <Link
               to="/account"
               title="Contul meu"
@@ -570,9 +570,9 @@ export function AppShell() {
                 <span className="block text-xs text-muted-foreground">{roleLabel(user.role)}</span>
               </span>
             </Link>
-            <div className="flex items-center gap-1 md:flex-col lg:hidden">
-              {/* On a phone the theme is in Contul meu: the top bar keeps room for the search and "Ieșire". */}
-              <ThemeToggle className="max-sm:hidden" />
+            <div className="flex items-center gap-1 max-md:hidden md:flex-col lg:hidden">
+              {/* On a phone both the theme and "Ieșire" are in Contul meu: the top bar keeps room for the page. */}
+              <ThemeToggle />
               <Button variant="outline" size="sm" onClick={logout} data-testid="logout" title="Ieșire" className="md:size-9 md:px-0">
                 <LogOut aria-hidden="true" className="hidden md:block" />
                 <span className="md:sr-only">Ieșire</span>

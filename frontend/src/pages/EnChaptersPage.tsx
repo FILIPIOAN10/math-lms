@@ -43,7 +43,7 @@ export function EnChaptersPage() {
     [marks],
   )
 
-  // The box at the top is the app's one "start here" list („La ce stau prost?”, same cache entry), in its order.
+  // The box at the top is the app's one "start here" list („Ce merită exersat”, same cache entry), in its order.
   const spots = useWeakSpots(isStudent).data ?? []
 
   const roots = chapters ? rootsOf(chapters) : []
@@ -70,7 +70,7 @@ export function EnChaptersPage() {
           className="space-y-2 rounded-xl border border-primary/25 bg-primary/5 p-4"
         >
           <h2 id="en-to-revise-title" className="text-sm font-semibold">De recapitulat acum:</h2>
-          {/* The same chapters as „La ce stau prost?”, each with its next step; the rest are marked on their rows. */}
+          {/* The same chapters as „Ce merită exersat”, each with its next step; the rest are marked on their rows. */}
           <ul className="space-y-3">
             {spots.map((spot) => {
               const gain = weakSpotGain(spot)

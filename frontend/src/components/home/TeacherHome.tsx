@@ -185,23 +185,21 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
       {stale && <StaleNote onRetry={retry} />}
       {classes?.length === 0 && newHere && <TryDemoClass />}
       {firstRun && <FirstRunChecklist steps={firstRun} />}
+      {/* The counts first, in one row: what waits, before the lists that say who and when. */}
+      <div className={cn('grid gap-3', data.pending === null ? 'grid-cols-2' : 'grid-cols-3')}>
+        <StatTile
+          to="/admin/grading" value={data.toGrade.length} label="Lucrări de corectat" icon={PenLine}
+          urgent doneLabel="Totul corectat" testId="tile-grading"
+        />
+        {data.pending !== null && (
+          <StatTile
+            to="/admin/students" value={data.pending} label="Conturi de aprobat" icon={UserCheck}
+            urgent doneLabel="Niciun cont în așteptare" testId="tile-pending"
+          />
+        )}
+        <StatTile to="/admin/assignments" value={open} label="Teme deschise" icon={ClipboardList} testId="tile-assignments" />
+      </div>
       <HomeColumns
-        // On a computer the counts head the side column, so it is never empty; on a phone they come first.
-        stats={
-          <div className={cn('grid gap-3 lg:grid-cols-1', data.pending === null ? 'grid-cols-2' : 'grid-cols-3')}>
-            <StatTile
-              to="/admin/grading" value={data.toGrade.length} label="Lucrări de corectat" icon={PenLine}
-              urgent doneLabel="Totul corectat" testId="tile-grading"
-            />
-            {data.pending !== null && (
-              <StatTile
-                to="/admin/students" value={data.pending} label="Conturi de aprobat" icon={UserCheck}
-                urgent doneLabel="Niciun cont în așteptare" testId="tile-pending"
-              />
-            )}
-            <StatTile to="/admin/assignments" value={open} label="Teme deschise" icon={ClipboardList} testId="tile-assignments" />
-          </div>
-        }
         main={
           <>
             <RunningLiveSection />
@@ -293,18 +291,19 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
                   Nicio temă cu termen apropiat. Dă o temă și vezi aici cine a predat.
                 </HomeEmpty>
               ) : (
-                deadlines.map((a) => {
+                <Card className="gap-0 divide-y py-0">
+                {deadlines.map((a) => {
                   // "mâine" only where papers are still missing: on homework everybody handed in it would only alarm.
                   const soon = a.overdue || allHandedIn(a) ? null : dueSoonLabel(a.dueAt, loadedAt)
                   // Offered on the deadlines of today and tomorrow, where a nudge still helps.
                   const reminder = soon ? reminderState(a, loadedAt) : ({ kind: 'hidden' } as const)
                   return (
-                    // The title's link stretches over the whole card (after:inset-0): the card still opens the hand-in
+                    // The title's link stretches over the whole row (after:inset-0): the row still opens the hand-in
                     // list, and "Trimite reminder" stays a button of its own, above that link.
-                    <Card
+                    <div
                       key={a.id}
                       data-testid="deadline-row"
-                      className="hover-lift relative has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50"
+                      className="relative transition-colors hover:bg-muted/50 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50"
                     >
                       <CardContent className="space-y-2 py-3">
                         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -313,7 +312,7 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
                             <Link
                               // A differentiated homework opens its results by level, where each student's set is
                               to={a.differentiatedId !== undefined ? `/admin/teme-diferentiate/${a.differentiatedId}` : `/admin/assignments?open=${a.id}`}
-                              className="outline-none after:absolute after:inset-0 after:rounded-xl"
+                              className="outline-none after:absolute after:inset-0"
                             >
                               {a.quizTitle}
                             </Link>
@@ -377,32 +376,26 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
                           </p>
                         )}
                       </CardContent>
-                    </Card>
+                    </div>
                   )
-                })
+                })}
+                </Card>
               )}
             </HomeSection>
           </>
         }
-        side={
-          canApprove ? (
-            <>
-                {/* Both pages are the admins': a TEACHER would only bounce back here. On a computer they are in the side
-                    menu under "Mai mult" already. */}
-                {canApprove && (
-                  <div className="lg:hidden">
-                  <HomeSection title="Scurtături">
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <HomeShortcut to="/admin/en-chapters" icon={BookOpen} title="Capitole EN" text="Materia și modelele rezolvate" />
-                      <HomeShortcut to="/admin/journal" icon={History} title="Jurnal" text="Cine a schimbat ce și când" />
-                    </div>
-                  </HomeSection>
-                  </div>
-                )}
-            </>
-          ) : undefined
-        }
       />
+      {/* Both pages are the admins': a TEACHER would only bounce back here. On a computer they are in the side menu. */}
+      {canApprove && (
+        <div className="lg:hidden">
+          <HomeSection title="Scurtături">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <HomeShortcut to="/admin/en-chapters" icon={BookOpen} title="Capitole EN" text="Materia și modelele rezolvate" />
+              <HomeShortcut to="/admin/journal" icon={History} title="Jurnal" text="Cine a schimbat ce și când" />
+            </div>
+          </HomeSection>
+        </div>
+      )}
     </div>
   )
 }

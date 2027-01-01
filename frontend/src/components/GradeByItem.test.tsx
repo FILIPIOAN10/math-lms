@@ -114,7 +114,7 @@ describe('GradeByItem', () => {
     setup([paper(50, 'Ana'), paper(51, 'Radu')])
 
     const split = await screen.findByTestId('grade-split')
-    expect(split.className).toMatch(/lg:grid-cols-2/)
+    expect(split.className).toMatch(/lg:grid-cols-/)
     expect(within(split).getByTestId('photo-pages')).toBeInTheDocument()
   })
 

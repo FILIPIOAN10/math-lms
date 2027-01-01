@@ -34,6 +34,7 @@ import {
   useStudentHome,
 } from '@/lib/queries'
 import { StaleNote } from '@/components/StaleNote'
+import { EnGoalCard } from '@/components/home/EnGoalCard'
 import { HeroCard } from '@/components/HeroCard'
 import { ClockLine, ClockPill } from '@/components/TestClock'
 import { clockNote, elapsedClock, runningClock } from '@/lib/countdown'
@@ -73,7 +74,7 @@ function TodoHero({ item, now }: { item: TodoItem; now: number }) {
         {clock !== null ? <ClockPill seconds={clock} />
           : homework?.excused ? <span>Scutită</span>
             : homework ? (
-              <span className="rounded-full bg-warm px-2 py-0.5 text-xs font-semibold text-neutral-900">
+              <span className="rounded-md bg-white/15 px-2 py-0.5 font-medium text-white">
                 Termen: {formatDate(homework.dueAt)} ({dueCountdown(homework.dueAt, now)})
               </span>
             ) : item.startedAt && <span>Început: {formatDate(item.startedAt)}</span>}
@@ -111,7 +112,7 @@ function TodoRow({ item, now }: { item: TodoItem; now: number }) {
 /** What the big card shows when no test or homework is waiting. */
 type NextStep = 'review' | 'grade' | 'clear'
 
-const HERO_BUTTON = cn(buttonVariants({ size: 'lg' }), 'bg-white px-5 text-primary hover:bg-white/90')
+const HERO_BUTTON = cn(buttonVariants({ size: 'lg' }), 'h-11 bg-warm px-6 text-base font-semibold text-neutral-900 hover:bg-warm/90')
 
 function ReviewHero({ review }: { review: ReviewToday }) {
   return (
@@ -275,7 +276,7 @@ export function StudentHome() {
       main={
         <>
           {stale && <StaleNote onRetry={() => void home.refetch()} />}
-          <AnnouncementsStrip role="STUDENT" />
+          <AnnouncementsStrip role="STUDENT" compact />
           {hero === 'review' && review && <ReviewHero review={review} />}
           {hero === 'grade' && <NewGradesHero results={newResults} />}
           {hero === 'clear' && <AllClearHero review={review} planStep={planStep} />}
@@ -317,7 +318,8 @@ export function StudentHome() {
           )}
         </>
       }
-      side={
+      side={<>
+        {enGoal && <EnGoalCard goal={enGoal} />}
         <HomeSection title="Pe scurt">
           <Card className="gap-0 py-0">
             <ul className="divide-y divide-border">
@@ -355,7 +357,7 @@ export function StudentHome() {
             </p>
           )}
         </HomeSection>
-      }
+      </>}
     />
   )
 }

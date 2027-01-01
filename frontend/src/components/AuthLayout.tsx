@@ -1,37 +1,39 @@
 import { type ReactNode } from 'react'
 
-const TAGLINE = 'Teste, teme și pregătire pentru Evaluarea Națională'
-
-/** Plain text, not KaTeX: this page stays light, and the formulas are only a picture of what the app is about. */
-const FORMULAS = [
-  { text: 'a² + b² = c²', place: 'left-[8%] top-[14%] text-3xl -rotate-6' },
-  { text: 'Δ = b² − 4ac', place: 'right-[10%] top-[24%] text-2xl rotate-3' },
-  { text: 'x = (−b ± √Δ) / 2a', place: 'left-[12%] bottom-[26%] text-2xl rotate-2' },
-  { text: 'π ≈ 3,14', place: 'right-[14%] bottom-[34%] text-xl -rotate-3' },
-  { text: 'A = πr²', place: 'left-[40%] top-[8%] text-xl rotate-6' },
-  { text: '√2 ∉ ℚ', place: 'right-[8%] bottom-[12%] text-3xl -rotate-2' },
-]
+/** Pythagoras as drawn in a notebook: the triangle, the squares on its sides, the marker on the one that matters. */
+function NotebookDrawing() {
+  return (
+    <svg viewBox="90 4 350 376" aria-hidden="true" className="w-full max-w-sm text-primary" fill="none" stroke="currentColor"
+         strokeWidth="2.5" strokeLinejoin="round">
+      <path d="M200 144 L328 240 L424 112 L296 16 Z" className="fill-warm/60" />
+      <path d="M104 144 H200 V240 H104 Z M200 240 H328 V368 H200 Z" className="fill-primary/5" />
+      <path d="M200 144 V240 H328 Z" className="fill-card" />
+      <path d="M200 226 h14 v14" strokeWidth="1.5" />
+      <g fill="currentColor" stroke="none" className="font-heading" fontSize="26" fontWeight="600" textAnchor="middle">
+        <text x="152" y="201">a²</text>
+        <text x="264" y="313">b²</text>
+        <text x="312" y="137">c²</text>
+      </g>
+    </svg>
+  )
+}
 
 /**
- * The frame of the pages before signing in: on a wide screen a panel in the brand colour says what the app is, next to
- * the card; on a phone the card comes first and only the sentence stays above it.
+ * The frame of the pages before signing in: on a wide screen a page of the notebook says what the app is, next to the
+ * card; on a phone the card comes first and only the sentence stays above it.
  */
 export function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen bg-muted">
-      <aside className="relative hidden flex-1 flex-col justify-center overflow-hidden bg-primary p-12 text-primary-foreground lg:flex">
-        <div aria-hidden="true">
-          {FORMULAS.map((f) => (
-            <span key={f.text} className={`absolute font-medium whitespace-nowrap opacity-20 ${f.place}`}>{f.text}</span>
-          ))}
+    <div className="flex min-h-screen paper-grid">
+      <aside className="hidden flex-1 flex-col justify-center gap-8 p-12 lg:flex xl:p-20">
+        <div className="max-w-lg space-y-3">
+          <p className="font-heading text-6xl font-semibold tracking-tight">Math LMS</p>
+          <p className="text-xl">Teste, teme și pregătire pentru <span className="marker">Evaluarea Națională</span></p>
         </div>
-        <div className="relative max-w-md space-y-3">
-          <p className="text-4xl font-semibold">Math LMS</p>
-          <p className="text-lg">{TAGLINE}</p>
-        </div>
+        <NotebookDrawing />
       </aside>
       <main className="flex flex-1 flex-col items-center justify-center gap-4 p-4">
-        <p className="text-center text-sm text-muted-foreground lg:hidden">{TAGLINE}</p>
+        <p className="text-center text-muted-foreground lg:hidden">Teste, teme și pregătire pentru Evaluarea Națională</p>
         {children}
       </main>
     </div>

@@ -40,7 +40,7 @@ export function PrivacyPage() {
     : 'profesorul care ți-a dat contul'
 
   return (
-    <main className="min-h-screen bg-muted px-4 py-6 sm:py-10">
+    <main className="min-h-screen paper-grid px-4 py-6 sm:py-10">
       <Card className="mx-auto w-full max-w-3xl">
         <CardContent className="space-y-6 py-6 text-sm leading-relaxed sm:px-8">
           <header className="space-y-1">

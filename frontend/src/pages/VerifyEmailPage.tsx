@@ -89,7 +89,7 @@ export function VerifyEmailPage() {
   const token = searchParams.get('token')
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted p-4">
+    <div className="min-h-screen flex items-center justify-center paper-grid p-4">
       {token ? <VerifyResult token={token} /> : <InvalidLink />}
     </div>
   )

@@ -1,15 +1,25 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ONE_PER_SCREEN_KEY, readOnePerScreen, saveOnePerScreen, startsInSideScroller, swipeDirection } from '@/lib/onePerScreen'
 
 describe('onePerScreen', () => {
-  afterEach(() => localStorage.removeItem(ONE_PER_SCREEN_KEY))
+  afterEach(() => {
+    localStorage.removeItem(ONE_PER_SCREEN_KEY)
+    vi.unstubAllGlobals()
+  })
 
-  it('is off until the student turns it on, and remembers it on this device', () => {
+  it('starts with one question on a phone, until the student chooses the whole test', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    expect(readOnePerScreen()).toBe(true)
+    saveOnePerScreen(false)
+    expect(readOnePerScreen()).toBe(false)
+  })
+
+  it('on a wide screen is off until the student turns it on, and remembers it on this device', () => {
     expect(readOnePerScreen()).toBe(false)
     saveOnePerScreen(true)
     expect(readOnePerScreen()).toBe(true)
     saveOnePerScreen(false)
-    expect(localStorage.getItem(ONE_PER_SCREEN_KEY)).toBeNull()
+    expect(readOnePerScreen()).toBe(false)
   })
 
   it('reads a long sideways move as a swipe, left = next', () => {

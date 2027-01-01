@@ -52,8 +52,9 @@ describe('accessibility (axe)', () => {
     const { container } = render(
       <MemoryRouter>
         <main>
-          <TopBanner timeLeft={540} timeUp={false} tone="warning" practice={false} />
-          <TakeHeader title="Teză" description={null} practice={false} timed onePerScreen={false} onSwitchOnePerScreen={vi.fn()}
+          <TopBanner timeLeft={540} timeUp={false} tone="warning" practice={false}
+            status={{ answered: 2, total: 3, pendingCount: 1, online: false, waiting: false, sending: false }} />
+          <TakeHeader title="Teză" description={null} practice={false} onePerScreen={false} onSwitchOnePerScreen={vi.fn()}
             timesLeft={1} focusTracked={false} practiceOnly={null} storageFailed={false} online={false} waiting={false} pendingCount={1} />
           {card(grila, '1')}
           {card(numeric, '2')}
@@ -62,7 +63,7 @@ describe('accessibility (axe)', () => {
             onView={vi.fn()} onInk={vi.fn()} />)}
           <QuestionNav questions={[{ id: 1, label: '1', answered: true }, { id: 2, label: '2', answered: false }, { id: 3, label: '3', answered: true }]}
             currentId={2} flagged={new Set([2])} statusOf={() => undefined} buttons={new Map()} onGo={vi.fn()} practice={false}
-            online={false} waiting={false} pendingCount={1} sending={false} leaving={false} submitting={false} leaveDisabled={false}
+            leaving={false} submitting={false} leaveDisabled={false}
             uploading={false} onLeave={vi.fn()} onSubmit={vi.fn()} />
         </main>
       </MemoryRouter>,

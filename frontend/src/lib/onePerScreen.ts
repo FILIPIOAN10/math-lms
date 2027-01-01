@@ -4,18 +4,23 @@
  */
 export const ONE_PER_SCREEN_KEY = 'mathlms-one-per-screen'
 
+/** Until the student chooses, a phone starts with one question and a wider screen with the whole test. */
+function isPhone(): boolean {
+  return window.matchMedia?.('(max-width: 639px)')?.matches ?? false
+}
+
 export function readOnePerScreen(): boolean {
   try {
-    return localStorage.getItem(ONE_PER_SCREEN_KEY) === '1'
+    const saved = localStorage.getItem(ONE_PER_SCREEN_KEY)
+    return saved === null ? isPhone() : saved === '1'
   } catch {
-    return false
+    return isPhone()
   }
 }
 
 export function saveOnePerScreen(on: boolean): void {
   try {
-    if (on) localStorage.setItem(ONE_PER_SCREEN_KEY, '1')
-    else localStorage.removeItem(ONE_PER_SCREEN_KEY)
+    localStorage.setItem(ONE_PER_SCREEN_KEY, on ? '1' : '0')
   } catch {
     // blocked storage: the choice lasts until the page closes
   }

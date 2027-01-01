@@ -230,7 +230,7 @@ export const queryKeys = {
     leaderboard: () => ['student', 'leaderboard'] as const,
     mastery: () => ['student', 'mastery'] as const,
     enMastery: () => ['student', 'enMastery'] as const,
-    /** „La ce stau prost?”: the same list on the progress page and on the EN chapters. */
+    /** „Ce merită exersat”: the same list on the progress page and on the EN chapters. */
     weakSpots: () => ['student', 'weakSpots'] as const,
     enPrediction: () => ['student', 'enPrediction'] as const,
     /** The student's own result of one paper. */

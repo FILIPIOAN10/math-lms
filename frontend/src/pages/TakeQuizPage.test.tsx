@@ -1530,7 +1530,7 @@ describe('TakeQuizPage', () => {
 
       await userEvent.click(toggle)
       expect(screen.getByText('Primul subiect')).toBeInTheDocument() // back to the long page
-      expect(localStorage.getItem(ONE_PER_SCREEN_KEY)).toBeNull()
+      expect(localStorage.getItem(ONE_PER_SCREEN_KEY)).toBe('0')
     })
   })
 

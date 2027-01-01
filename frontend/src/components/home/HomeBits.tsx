@@ -12,8 +12,7 @@ export function HomeSection({ title, action, children }: { title: string; action
   return (
     <section aria-labelledby={headingId} className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        {/* A small caps label: the cards under it carry the weight, the label only says what the group is. */}
-        <h2 id={headingId} className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{title}</h2>
+        <h2 id={headingId} className="text-lg font-semibold">{title}</h2>
         {action}
       </div>
       {children}

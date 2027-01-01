@@ -82,7 +82,7 @@ describe('EnChaptersPage', () => {
     expect(within(algebra).queryByTestId('en-level-3')).not.toBeInTheDocument() // no answers there yet: no label
   })
 
-  it('names the same three chapters as „La ce stau prost?”, in its order, each with a way to practise, and counts the rest', async () => {
+  it('names the same three chapters as „Ce merită exersat”, in its order, each with a way to practise, and counts the rest', async () => {
     api.listEnChapters.mockResolvedValue([1, 2, 3, 4, 5].map((id) => chapter(id, { exampleCount: 1 })))
     api.getMyEnMastery.mockResolvedValue([
       mastered(1, 'A1', 40), mastered(2, 'A2', 10), { ...mastered(3, 'A3', 20), ready: false }, mastered(4, 'A4', 30), mastered(5, 'A5', 45),

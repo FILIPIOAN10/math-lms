@@ -1,6 +1,6 @@
 import { apiFetch } from './client'
 
-// ---------- „La ce stau prost?": the student's weakest EN chapters, from their own answers (no AI) ----------
+// ---------- „Ce merită exersat": the student's weakest EN chapters, from their own answers (no AI) ----------
 
 /** `lessonChapterId` is the page to open (a section opens its chapter at `lessonSectionId`); `ready` = it has content. */
 export interface WeakSpot {

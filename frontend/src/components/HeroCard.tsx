@@ -14,15 +14,15 @@ export function HeroCard({ kicker, title, meta, note, action, testId }: {
   testId: string
 }) {
   return (
-    <Card className="hero-surface relative bg-primary text-white ring-0">
-      {/* A big pale π behind the text: a maths textbook's margin, not an illustration to be read. */}
+    <Card className="hero-surface relative bg-ink text-white ring-0">
+      {/* A big pale π behind the text: a maths notebook's margin, not an illustration to be read. */}
       <span aria-hidden="true" className="pointer-events-none absolute -right-3 -bottom-8 text-9xl leading-none font-bold text-white/10 select-none">
         π
       </span>
-      <CardContent data-testid={testId} className="relative flex flex-wrap items-center justify-between gap-4 py-3">
+      <CardContent data-testid={testId} className="relative flex flex-wrap items-center justify-between gap-4 py-5">
         <div className="min-w-0 flex-1 basis-56 space-y-2">
-          <p className="text-xs font-medium tracking-wide text-white/80 uppercase">{kicker}</p>
-          <p className="text-xl leading-snug font-semibold break-words">{title}</p>
+          <p className="text-sm font-medium text-white/80">{kicker}</p>
+          <p className="font-heading text-2xl leading-snug font-semibold lg:text-3xl break-words">{title}</p>
           <p className="flex flex-wrap items-center gap-2 text-sm text-white/90">{meta}</p>
           {note && <p className="text-sm text-white/90">{note}</p>}
         </div>

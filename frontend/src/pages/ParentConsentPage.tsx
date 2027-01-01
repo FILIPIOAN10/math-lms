@@ -72,7 +72,7 @@ export function ParentConsentPage() {
   const classes = request && request.classes.length > 0 ? ` din ${request.classes.join(', ')}` : ''
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted p-4">
+    <main className="flex min-h-screen items-center justify-center paper-grid p-4">
       <Card className="w-full max-w-lg">
         <CardHeader>
           <CardTitle className="text-2xl">

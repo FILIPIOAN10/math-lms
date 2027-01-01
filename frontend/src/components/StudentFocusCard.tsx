@@ -19,7 +19,7 @@ const DIRECTION = {
 /**
  * „Ce are de îmbunătățit” at the top of the teacher's page of one student: the average and where the grades are going,
  * then the (at most three) EN chapters where the student stands worst, said about the student, with the lesson to open.
- * The same numbers as the student's „La ce stau prost?”; no model is asked. Without the list the grade line still shows.
+ * The same numbers as the student's „Ce merită exersat”; no model is asked. Without the list the grade line still shows.
  */
 export function StudentFocusCard({ studentId, progress }: { studentId: number; progress: ProgressPointDto[] }) {
   const spotsQuery = useStudentWeakSpots(studentId)

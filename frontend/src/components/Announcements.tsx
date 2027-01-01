@@ -61,6 +61,25 @@ export function AnnouncementCard({
   )
 }
 
+/** The same announcement as a low band: two lines of it at most, the whole text one tap away on /anunturi. */
+function AnnouncementBand({ announcement: a, onRead }: { announcement: Announcement; onRead: () => void }) {
+  return (
+    <div data-testid="announcement" data-read={a.read} className="flex items-center gap-3 rounded-lg bg-warm-soft px-3 py-2 text-sm">
+      {a.pinned ? <Pin aria-hidden="true" className="size-4 shrink-0 text-warm-foreground" /> : <Megaphone aria-hidden="true" className="size-4 shrink-0 text-warm-foreground" />}
+      <div className="min-w-0 flex-1">
+        <MathContent className="line-clamp-2">{a.body}</MathContent>
+        <p className="text-xs text-muted-foreground">
+          {[a.className, a.authorName].filter(Boolean).join(' · ')}
+          {a.eventAt && <> · În calendar: {formatDate(a.eventAt)}</>}
+          {' · '}<Link to="/anunturi" className="text-primary hover:underline">Citește tot</Link>
+          {a.pinned && <span className="sr-only"> (fixat)</span>}
+        </p>
+      </div>
+      {!a.read && <Button size="sm" variant="ghost" onClick={onRead}>Am citit</Button>}
+    </div>
+  )
+}
+
 /**
  * Loads the reader's announcements and lets them mark one read. The mark goes into the stored copy too, so coming
  * back to Acasă before the server answers does not show it unread again; a failed mark is undone.
@@ -88,8 +107,9 @@ function useAnnouncements(role: Reader) {
 /**
  * Acasă: the announcements that still need the reader - not read yet, or pinned by the teacher - at most three, above
  * everything else. Nothing at all when there are none (the home page has enough without an empty card).
+ * `compact` (the student's home): each is a low band, so the next task stays in the first screen of a phone.
  */
-export function AnnouncementsStrip({ role }: { role: Reader }) {
+export function AnnouncementsStrip({ role, compact = false }: { role: Reader; compact?: boolean }) {
   const { list, error, read, retry } = useAnnouncements(role)
   if (error && !list) return <LoadFailed message="Anunțurile nu s-au încărcat." onRetry={retry} />
   if (!list) return null
@@ -97,7 +117,9 @@ export function AnnouncementsStrip({ role }: { role: Reader }) {
   if (shown.length === 0) return null
   return (
     <section aria-label="Anunțuri" data-testid="announcements-strip" className="space-y-2">
-      {shown.map((a) => <AnnouncementCard key={a.id} announcement={a} onRead={() => read(a.id)} />)}
+      {shown.map((a) => compact
+        ? <AnnouncementBand key={a.id} announcement={a} onRead={() => read(a.id)} />
+        : <AnnouncementCard key={a.id} announcement={a} onRead={() => read(a.id)} />)}
       {list.length > shown.length && (
         <Link to="/anunturi" className="text-sm text-primary hover:underline">Toate anunțurile ({list.length})</Link>
       )}

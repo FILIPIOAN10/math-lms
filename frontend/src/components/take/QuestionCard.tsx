@@ -225,16 +225,18 @@ export function QuestionCard({
         {practice && item.hintCount > 0 && (
           <div data-testid="item-hints" className="space-y-2">
             {hints.map((text, i) => (
-              <div
-                key={i}
+              // Only the newest hint is open; the ones before it fold to their title, one tap away.
+              <details
+                key={`${i}-${i === hints.length - 1}`}
                 data-testid="hint"
-                className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm"
+                open={i === hints.length - 1}
+                className="rounded-lg bg-warm-soft px-3 py-2 text-sm"
               >
-                <p className="text-xs font-medium text-warning-foreground">
+                <summary className="cursor-pointer font-medium text-warm-foreground">
                   Indiciul {i + 1} din {item.hintCount}
-                </p>
+                </summary>
                 <MathContent>{text}</MathContent>
-              </div>
+              </details>
             ))}
             {hints.length < item.hintCount && (
               <Button

@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { MessageCircle } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -87,7 +88,7 @@ const VERDICT_COUNTS: { verdict: ItemVerdict; one: string; many: string }[] = [
  * The whole paper at a glance, under the grade: one tile per question in its verdict's colour (the verdict is in each
  * tile's name and in the count line, never only in the colour); a tile jumps to its question.
  */
-function ResultMap({ items }: { items: ItemResultDto[] }) {
+function ResultMap({ items, onGo }: { items: ItemResultDto[]; onGo: (itemId: number) => void }) {
   const numbered = numberItems(items)
   const verdicts = numbered.map((n) => itemVerdict(n.item))
   const counts = VERDICT_COUNTS.map((c) => ({ ...c, n: verdicts.filter((v) => v === c.verdict).length })).filter((c) => c.n > 0)
@@ -100,7 +101,7 @@ function ResultMap({ items }: { items: ItemResultDto[] }) {
             type="button"
             data-verdict={verdicts[i]}
             aria-label={`Întrebarea ${n.label}: ${VERDICT_LABELS[verdicts[i]]}`}
-            onClick={() => goToQuestion(n.item.itemId)}
+            onClick={() => onGo(n.item.itemId)}
             className={cn(
               'h-9 min-w-9 rounded-lg border px-1.5 text-sm font-semibold tabular-nums outline-none transition-transform',
               'hover:-translate-y-px focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none max-sm:h-11 max-sm:min-w-11',
@@ -415,12 +416,22 @@ export function AttemptResultView({ result, audience = 'student' }: { result: At
   const choiceCorrect = choiceItems.filter((i) => i.correct).length
   const hintsUsed = result.items.reduce((sum, i) => sum + i.hintsUsed, 0)
   const hintsAvailable = result.items.reduce((sum, i) => sum + i.hintsAvailable, 0)
-  // "Doar greșelile": only the questions not fully right, when there are some right ones to hide. A section heading
-  // goes with the first question shown under it, so the filtered list still says SUBIECTUL I / II.
-  const [onlyMistakes, setOnlyMistakes] = useState(false)
+  // The student starts with the questions not fully right, when there are some right ones to hide; a parent with all of
+  // them. A section heading goes with the first question shown under it, so the filtered list still says SUBIECTUL I / II.
+  const [onlyMistakes, setOnlyMistakes] = useState(audience === 'student')
   const mistakeIds = new Set(result.status === 'GRADED' && !practice ? mistakesOf(result.items).itemIds : [])
-  const offerFilter = mistakeIds.size > 0 && mistakeIds.size < result.items.length
-  const shown = withHeadings(numberItems(result.items), (n) => !onlyMistakes || mistakeIds.has(n.item.itemId))
+  // A right answer the teacher said something about, or the student acted on, is never folded away.
+  const keptIds = new Set([...mistakeIds, ...result.items
+    .filter((i) => i.teacherComment || i.teacherAudio || i.flagged || i.correctedPoints != null || inkOf(i).some((lines) => lines.length > 0))
+    .map((i) => i.itemId)])
+  const offerFilter = mistakeIds.size > 0 && keptIds.size < result.items.length
+  const shown = withHeadings(numberItems(result.items), (n) => !offerFilter || !onlyMistakes || keptIds.has(n.item.itemId))
+  const hiddenCount = result.items.length - keptIds.size
+  /** A tile of the map: a question folded away is shown first, then focused. */
+  function openQuestion(itemId: number) {
+    if (offerFilter && onlyMistakes && !keptIds.has(itemId)) flushSync(() => setOnlyMistakes(false))
+    goToQuestion(itemId)
+  }
   // The student's first 10, on their own result; read once, so a later render does not ask again.
   const [celebrate] = useState(() =>
     audience === 'student' && !practice && result.status === 'GRADED' && result.maxScore > 0
@@ -456,7 +467,7 @@ export function AttemptResultView({ result, audience = 'student' }: { result: At
               așteaptă corectura profesorului — revino mai târziu pentru nota finală.
             </p>
           )}
-          {result.items.length > 1 && <ResultMap items={result.items} />}
+          {result.items.length > 1 && <ResultMap items={result.items} onGo={openQuestion} />}
           {result.answerKeyHidden && (
             <p data-testid="answer-key-hidden" className="text-sm text-muted-foreground">
               {audience === 'student'
@@ -477,11 +488,11 @@ export function AttemptResultView({ result, audience = 'student' }: { result: At
         <div className="flex justify-end">
           <Button
             size="sm"
-            variant={onlyMistakes ? 'default' : 'outline'}
-            aria-pressed={onlyMistakes}
+            variant="outline"
+            data-testid="result-filter"
             onClick={() => setOnlyMistakes((v) => !v)}
           >
-            Doar greșelile ({mistakeIds.size})
+            {onlyMistakes ? `Arată și răspunsurile corecte (${hiddenCount})` : `Doar greșelile (${mistakeIds.size})`}
           </Button>
         </div>
       )}

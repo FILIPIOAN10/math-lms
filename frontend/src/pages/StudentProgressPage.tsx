@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { StudentProgressTabs } from '@/components/StudentTabs'
 import { Fold, HomeSection } from '@/components/home/HomeBits'
 import { MasteryList } from '@/components/MasteryList'
+import { EnChapterMap } from '@/components/EnChapterMap'
 import { EnMasteryList } from '@/components/EnMasteryList'
 import { LoadingCards } from '@/components/LoadingCards'
 import { EnPredictionCard } from '@/components/EnPredictionCard'
@@ -57,6 +58,15 @@ export function StudentProgressPage() {
       {/* What to do next, then how it went; the whole map and the prizes wait behind a click. */}
       <EnPredictionCard />
       <WeakSpotsSection />
+      {enSeen && enMastery && (
+        <HomeSection title="Harta materiei">
+          <Card>
+            <CardContent>
+              <EnChapterMap rows={enMastery} />
+            </CardContent>
+          </Card>
+        </HomeSection>
+      )}
 
       {error && <ErrorState message={error} />}
       {stale && <StaleNote onRetry={() => void progress.refetch()} />}
@@ -80,7 +90,7 @@ export function StudentProgressPage() {
 
       {extrasFailed && <LoadFailed message="Statisticile pe capitole nu s-au încărcat." onRetry={() => { void masteryQ.refetch(); void enMasteryQ.refetch() }} />}
       {(mastery || enSeen) && (
-        <Fold testId="progress-chapters" title="Toate capitolele" hint="cât stăpânești din fiecare">
+        <Fold testId="progress-chapters" title="Capitolele în detaliu" hint="puncte și întrebări la fiecare">
           {enSeen && enMastery && (
             <HomeSection title="Pe capitolele EN">
               <EnMasteryList rows={enMastery} audience="student" />

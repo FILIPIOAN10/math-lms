@@ -37,7 +37,7 @@ function MasterySummary({ rows }: { rows: EnChapterMastery[] }) {
       ) : (
         <p className="text-sm">
           <span className="font-semibold">Ai început {roCount(counts.total, 'capitol', 'capitole')}.</span>{' '}
-          <span className="text-muted-foreground">Primul stăpânit vine din exersare — pornește de la „La ce stau prost?”.</span>
+          <span className="text-muted-foreground">Primul stăpânit vine din exersare — pornește de la „Ce merită exersat”.</span>
         </p>
       )}
       <div aria-hidden="true" className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-muted">
