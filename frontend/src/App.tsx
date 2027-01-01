@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react'
+import { FormulasNotice } from '@/components/FormulasNotice'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from '@/context/AuthContext'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
@@ -112,6 +113,7 @@ function App() {
       <AuthProvider>
         <ReturnAfterSignIn />
         <IdleSessionGuard />
+        <FormulasNotice />
         <Suspense fallback={<LoadingPage />}>
           <Routes>
           <Route path="/login" element={<LoginRoute />} />

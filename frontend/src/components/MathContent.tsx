@@ -200,7 +200,7 @@ function MathText({ children, className, inline = false, large = false }: {
       .then((load) => {
         if (current) load(el, options)
       })
-      .catch(() => undefined) // the formula stays readable as its $…$ text
+      .catch(() => undefined) // the formula stays readable as its $…$ text; FormulasNotice says why
     return () => {
       current = false
     }
