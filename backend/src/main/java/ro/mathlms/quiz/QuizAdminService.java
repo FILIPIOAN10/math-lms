@@ -459,6 +459,11 @@ public class QuizAdminService {
             if (quiz.getSchoolClass() != null && quiz.getSchoolClass().isArchived()) {
                 throw ofArchivedClass(quiz, quizRepository.countAttempts(id) > 0);
             }
+            // A copy of a colleague's test, or of a template, has no class: published, every teacher's students would see it.
+            if (before != QuizStatus.PUBLISHED && quiz.getSchoolClass() == null && scope.restricted()) {
+                throw new InvalidQuizException("Alege întâi clasa testului, din „Editează detaliile”: un test pentru toți "
+                        + "elevii îl poate publica doar un administrator.");
+            }
             if (itemRepository.countByQuizId(id) == 0) {
                 throw new InvalidQuizException("Adaugă cel puțin o întrebare înainte să publici testul.");
             }
@@ -486,12 +491,7 @@ public class QuizAdminService {
         if (quiz.getStatus() != QuizStatus.PUBLISHED) {
             AuditText.Changes changes = new AuditText.Changes();
             if (quiz.getSchoolClass() == null) {
-                SchoolClass target = findClass(classIfNone);
-                requireNoHomeworkElsewhere(id, classIfNone, quiz, target);
-                Long chapterId = quiz.getChapter() == null ? null : quiz.getChapter().getId();
-                chapterFitting(chapterId, target, quiz.getChapter()); // refuses a chapter of another class
-                changes.addIf(target != null, "elevi: " + audience(target));
-                quiz.assignToClass(target);
+                reserve(id, quiz, classIfNone, changes);
             }
             if (attemptsIfUnlimited != null && quiz.getMaxAttempts() == null) {
                 changes.addIf(true, "încercări " + attempts(null) + " → " + attempts(attemptsIfUnlimited));
@@ -502,6 +502,30 @@ public class QuizAdminService {
             }
         }
         return setPublished(id, true);
+    }
+
+    /**
+     * Before a draft is published as a class's homework: a TEACHER's test without a class becomes that class's, since
+     * {@link #setPublished} would refuse it. An ADMIN's stays for every student.
+     */
+    @Transactional
+    public void reserveForHomework(Long id, Long schoolClassId) {
+        Quiz quiz = getQuiz(id);
+        if (quiz.getStatus() != QuizStatus.PUBLISHED && quiz.getSchoolClass() == null && scope.restricted()) {
+            AuditText.Changes changes = new AuditText.Changes();
+            reserve(id, quiz, schoolClassId, changes);
+            auditLog.record(AuditEvent.of(AuditAction.QUIZ_UPDATED, id, quiz.getTitle()).details(changes.joined()));
+        }
+    }
+
+    /** Gives a test without a class the one asked for; null = every student, which {@link #findClass} leaves to an ADMIN. */
+    private void reserve(Long id, Quiz quiz, Long schoolClassId, AuditText.Changes changes) {
+        SchoolClass target = findClass(schoolClassId);
+        requireNoHomeworkElsewhere(id, schoolClassId, quiz, target);
+        Long chapterId = quiz.getChapter() == null ? null : quiz.getChapter().getId();
+        chapterFitting(chapterId, target, quiz.getChapter()); // refuses a chapter of another class
+        changes.addIf(target != null, "elevi: " + audience(target));
+        quiz.assignToClass(target);
     }
 
     /** Students would be marked against nothing: a grilă without its right answer keeps the test from being published. */

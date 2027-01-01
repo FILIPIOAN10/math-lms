@@ -43,6 +43,7 @@ public class PublishAndAssignService {
                                        List<Long> earlierItemIds) {
         boolean wasDraft = quizAdminService.getQuiz(quizId).getStatus() != QuizStatus.PUBLISHED;
         earlierQuestions.addTo(quizId, earlierItemIds);
+        quizAdminService.reserveForHomework(quizId, schoolClassId);
         quizAdminService.setPublished(quizId, true); // refuses a quiz without questions
         return assignmentService.create(quizId, schoolClassId, dueAt, availableFrom, wasDraft);
     }

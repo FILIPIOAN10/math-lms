@@ -16,6 +16,8 @@ import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
 import ro.mathlms.user.UserRepository;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,6 +26,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -148,6 +151,25 @@ class PublishSeveralIntegrationTest {
         send("publish", "{\"ids\":[%d],\"classIfNone\":%d}".formatted(quiz.getId(), theirs.getId()))
                 .andExpect(status().isNotFound());
         assertThat(now(quiz).getStatus()).isEqualTo(QuizStatus.DRAFT);
+    }
+
+    @Test
+    void onItsOwnATestWithoutAClassIsPublishedOnlyByAnAdminUnlessItIsAClassHomework() throws Exception {
+        Quiz quiz = draft(prof, "Copie fără clasă", 1, true);
+        send(quiz.getId() + "/publish", "{}").andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("Alege întâi clasa testului")));
+        assertThat(now(quiz).getStatus()).isEqualTo(QuizStatus.DRAFT);
+
+        send(quiz.getId() + "/publish-and-assign", "{\"schoolClassId\":%d,\"dueAt\":\"%s\"}"
+                .formatted(eighth.getId(), Instant.now().plus(Duration.ofDays(3)))).andExpect(status().isCreated());
+        assertThat(now(quiz).getStatus()).isEqualTo(QuizStatus.PUBLISHED);
+        assertThat(quizzes.findByStatusAndSchoolClassIsNullOrderByTitle(QuizStatus.PUBLISHED)).extracting(Quiz::getId)
+                .as("the class's, not every student's").doesNotContain(quiz.getId());
+
+        Quiz forAll = draft(prof, "Pentru toți", 1, true);
+        mvc.perform(post("/api/admin/quizzes/" + forAll.getId() + "/publish").with(csrf())
+                .with(user("admin@scoala.ro").authorities(() -> "ROLE_ADMIN", () -> "STATUS_ACTIVE"))).andExpect(status().isOk());
+        assertThat(now(forAll).getStatus()).isEqualTo(QuizStatus.PUBLISHED);
     }
 
     @Test
