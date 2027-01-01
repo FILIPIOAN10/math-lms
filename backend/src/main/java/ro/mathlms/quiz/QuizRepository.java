@@ -101,6 +101,8 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
             + " and q.simulation = false and q.exitTicket = false")
     List<Long> findSimulationBankIds(@Param("teacherId") Long teacherId);
 
+    boolean existsByTeacherIdAndTemplateTrueAndTitle(Long teacherId, String title);
+
     /** A teacher's own tests (the list a TEACHER who is not an ADMIN sees), without loading everyone else's. */
     @EntityGraph(attributePaths = "schoolClass")
     List<Quiz> findByTeacherId(Long teacherId);

@@ -13,7 +13,8 @@ import { roCount } from '@/lib/format'
 import { FILTER_FROM } from '@/lib/search'
 
 /** The teacher's tests: the filters, the ticks for deleting several, the rows and the way to the archived classes' tests. */
-export function QuizList({ view, loading, failed, differentiated, summaries, sharedIds, actions, onDeleteSelected, onPublishSelected }: {
+export function QuizList({ view, loading, failed, differentiated, summaries, sharedIds, actions, onDeleteSelected, onPublishSelected,
+  onTemplatesSelected, templatesProgress }: {
   view: QuizListView
   loading: boolean
   /** The tests or the classes could not be loaded (the page says so): "you have no tests" would be wrong. */
@@ -24,6 +25,9 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
   actions: QuizRowActions
   onDeleteSelected: () => void
   onPublishSelected: () => void
+  onTemplatesSelected: () => void
+  /** "Se salvează… 10 din 100", null when nothing is being saved. */
+  templatesProgress: string | null
 }) {
   const { filters, listed, visible, classNames, archivedCount, selection, selected } = view
   return (
@@ -67,6 +71,9 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
           {selected.some((q) => q.status === 'DRAFT') && (
             <Button size="sm" onClick={onPublishSelected}>Publică selectate</Button>
           )}
+          <Button size="sm" variant="outline" disabled={templatesProgress !== null} onClick={onTemplatesSelected}>
+            {templatesProgress ?? 'Salvează ca șabloane'}
+          </Button>
         </SelectionBar>
       )}
       {!loading && visible.length > 0 && (

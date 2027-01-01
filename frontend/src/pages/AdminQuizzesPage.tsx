@@ -126,7 +126,7 @@ export function AdminQuizzesPage() {
   /** Asks the server for the test again; throws its refusal, like any save. */
   const reloadQuiz = (id: number) => client.fetchQuery({ ...quizQuery(id), staleTime: 0 }).then(() => undefined)
   const openBuilder = (id: number) => navigate(`/admin/quizzes/${id}`)
-  const { unpublish, duplicate, keepAsTemplate, toggleSharing, removeQuiz, removeSeveral } = useQuizActions({
+  const { unpublish, duplicate, keepAsTemplate, keepSeveralAsTemplates, templatesProgress, toggleSharing, removeQuiz, removeSeveral } = useQuizActions({
     openQuizId: quiz?.id ?? null, sharedIds, confirm, onError: setError, onDeleted: view.selection.clear, reloadList, reloadQuiz, openBuilder,
   })
   const rowActions: QuizRowActions = {
@@ -199,6 +199,11 @@ export function AdminQuizzesPage() {
               actions={rowActions}
               onDeleteSelected={() => void removeSeveral(view.selected)}
               onPublishSelected={() => { setError(null); setPublishingSeveral(view.selected.filter((q) => q.status === 'DRAFT')) }}
+              onTemplatesSelected={async () => {
+                const notSaved = await keepSeveralAsTemplates(view.selected)
+                if (notSaved !== null) view.selection.replace(notSaved)
+              }}
+              templatesProgress={templatesProgress}
             />
           </>
         )}
@@ -257,6 +262,7 @@ export function AdminQuizzesPage() {
       {publishingSeveral && (
         <PublishSeveralDialog
           drafts={publishingSeveral}
+          classes={classes}
           onClose={() => setPublishingSeveral(null)}
           onPublished={async ({ published, notPublished }) => {
             // the ones that stayed drafts remain ticked, with the reason of each

@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
   getQuiz: vi.fn(),
   setQuizPublished: vi.fn(),
   publishQuizzes: vi.fn(),
+  saveQuizzesAsTemplates: vi.fn(),
   publishAndAssign: vi.fn(),
   getEarlierQuestions: vi.fn(),
   getQuizActivity: vi.fn(),
@@ -677,11 +678,12 @@ describe('AdminQuizzesPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Publică selectate' }))
     const dialog = await screen.findByRole('dialog', { name: 'Publici 2 ciorne?' })
-    expect(dialog).toHaveTextContent('1 test e pentru toți elevii')
+    expect(within(dialog).getByLabelText('Clasa testelor care nu au una (1)')).toBeRequired()
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Clasa testelor/), 'Clasa a 8-a')
     expect(within(dialog).getByLabelText('Încercări la testele fără limită (1)')).toHaveValue('1')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Publică' }))
 
-    expect(api.publishQuizzes).toHaveBeenCalledWith([8, 9], 1)
+    expect(api.publishQuizzes).toHaveBeenCalledWith([8, 9], 1, 8)
     expect(await screen.findByText(/1 test publicat\./)).toBeInTheDocument()
     expect(screen.getByText('„Testul 2” a rămas ciornă: Grila 3 nu are răspunsul corect.')).toBeInTheDocument()
     expect(screen.getByText('1 test selectat')).toBeInTheDocument()
@@ -697,8 +699,43 @@ describe('AdminQuizzesPage', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Publici 1 ciornă?' })
     await userEvent.selectOptions(within(dialog).getByLabelText(/Încercări/), 'încercări nelimitate')
     expect(dialog).toHaveTextContent('elevul nu vede niciodată răspunsurile corecte')
+    await userEvent.selectOptions(within(dialog).getByLabelText(/^Clasa testelor/), 'Toți elevii')
+    expect(dialog).toHaveTextContent('Le vede orice elev activ, din orice clasă.')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Publică' }))
-    await waitFor(() => expect(api.publishQuizzes).toHaveBeenCalledWith([8], null))
+    await waitFor(() => expect(api.publishQuizzes).toHaveBeenCalledWith([8], null, null))
+  })
+
+  it('saves the ticked tests as templates, ten at a time; a refused one stays ticked, with the reason', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => summary(20 + i, `Testul ${i + 1}`, 'DRAFT'))
+    api.listQuizzes.mockResolvedValue(many)
+    api.saveQuizzesAsTemplates.mockReset()
+      .mockResolvedValueOnce({ saved: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110], refused: [] })
+      .mockResolvedValueOnce({ saved: [111], refused: [{ id: 31, title: 'Testul 12', reason: 'Testul nu are nicio întrebare.' }] })
+    renderAt('/admin/quizzes')
+    await row('Testul 1')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează toate' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvează ca șabloane' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Salvezi 12 teste ca șabloane?' })
+    expect(dialog).toHaveTextContent('salvează doar teste pe care le-ai verificat')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Salvează' }))
+
+    expect(await screen.findByText('„Testul 12” nu s-a salvat: Testul nu are nicio întrebare.')).toBeInTheDocument()
+    expect(api.saveQuizzesAsTemplates.mock.calls.map(([ids]) => ids.length)).toEqual([10, 2])
+    expect(screen.getByText('1 test selectat')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Selectează Testul 12' })).toBeChecked()
+  })
+
+  it('a break while saving templates says how many are left, and keeps those ticked', async () => {
+    api.listQuizzes.mockResolvedValue(Array.from({ length: 12 }, (_, i) => summary(20 + i, `Testul ${i + 1}`, 'DRAFT')))
+    api.saveQuizzesAsTemplates.mockReset()
+      .mockResolvedValueOnce({ saved: [101], refused: [] }).mockRejectedValueOnce(new Error('Nu ai internet.'))
+    renderAt('/admin/quizzes')
+    await row('Testul 1')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează toate' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvează ca șabloane' }))
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Salvează' }))
+    expect(await screen.findByText('Nu ai internet. 2 teste au rămas nesalvate.')).toBeInTheDocument()
+    expect(screen.getByText('2 teste selectate')).toBeInTheDocument()
   })
 
   it("shows a differentiated homework's tests (one per student) as one row, whose box ticks them all", async () => {

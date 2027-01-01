@@ -199,6 +199,7 @@
 /api/admin/quizzes/shared-ids GET | TEACHER ADMIN
 /api/admin/quizzes/summary GET | TEACHER ADMIN
 /api/admin/quizzes/templates GET | TEACHER ADMIN
+/api/admin/quizzes/templates POST | TEACHER ADMIN
 /api/admin/quizzes/templates/{id} DELETE | TEACHER ADMIN
 /api/admin/quizzes/{id} DELETE | TEACHER ADMIN
 /api/admin/quizzes/{id} GET | TEACHER ADMIN

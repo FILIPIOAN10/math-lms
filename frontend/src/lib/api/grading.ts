@@ -251,6 +251,15 @@ export async function saveQuizAsTemplate(id: number): Promise<QuizSummary> {
   return response.json()
 }
 
+/** The server copies at most 20 whole tests in one answer; the page asks for fewer, so it can say how far it got. */
+export const TEMPLATES_AT_ONCE = 10
+
+/** The same for several; `saved` = the ids of the new templates. */
+export async function saveQuizzesAsTemplates(ids: number[]): Promise<{ saved: number[]; refused: RefusedQuiz[] }> {
+  const response = await postJson('/admin/quizzes/templates', { ids })
+  return response.json()
+}
+
 /** A draft test from a template: the teacher's own keeps its questions and class; a built-in one needs the class. */
 export async function createQuizFromTemplate(
   template: QuizTemplate,
@@ -270,14 +279,20 @@ export async function setQuizPublished(id: number, published: boolean): Promise<
   return response.json()
 }
 
+/** A test left as it was, and why. */
+export interface RefusedQuiz { id: number; title: string; reason: string }
+
 export interface PublishSeveralResult {
   published: number
-  notPublished: { id: number; title: string; reason: string }[]
+  notPublished: RefusedQuiz[]
 }
 
-/** `attemptsIfUnlimited`: the limit given to the tests without one; null = they stay without. */
-export async function publishQuizzes(ids: number[], attemptsIfUnlimited: number | null): Promise<PublishSeveralResult> {
-  const response = await postJson('/admin/quizzes/publish', { ids, attemptsIfUnlimited })
+/**
+ * `attemptsIfUnlimited`: the limit given to the tests without one; null = they stay without. `classIfNone`: the class
+ * of the tests without one; null = every student.
+ */
+export async function publishQuizzes(ids: number[], attemptsIfUnlimited: number | null, classIfNone: number | null): Promise<PublishSeveralResult> {
+  const response = await postJson('/admin/quizzes/publish', { ids, attemptsIfUnlimited, classIfNone })
   return response.json()
 }
 

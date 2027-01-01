@@ -19,7 +19,7 @@ export const NEWS: readonly NewsItem[] = [
     date: '2027-01-01',
     roles: ['ADMIN', 'TEACHER'],
     title: 'Publici mai multe teste odată',
-    text: 'La „Teste” bifezi ciornele și apeși „Publică selectate”. Alegi tot acolo câte încercări au elevii.',
+    text: 'La „Teste” bifezi ciornele și apeși „Publică selectate”: alegi clasa și câte încercări au elevii. Cu „Salvează ca șabloane”, testele dau întrebări la „Simulare EN” fără să apară la elevi.',
   },
   {
     id: '2027-01-anul-in-cifre',

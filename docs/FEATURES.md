@@ -49,6 +49,8 @@ Everything the app does, with more screenshots. The short version is in the [REA
   papers count, never practice.
 - **„Cât de bine o știi?”:** on untimed tests the student taps how sure they are of each answer, and the teacher's
   statistics show it per option (a confident wrong answer is the one to talk about).
+- **Many tests at once:** ticked drafts are published together, for a class and with a limit on attempts, or kept as
+  templates: "Simulare EN" may use their questions, while no student sees them as tests.
 - **"Test asemănător":** from a graded paper, a follow-up test for that one student with a similar unseen question for
   each one they lost points on, then a question-by-question comparison of the two papers. Search, not AI.
 - **Feedback on a paper:** the teacher writes on the student's photo in red or green and can record a spoken comment of up

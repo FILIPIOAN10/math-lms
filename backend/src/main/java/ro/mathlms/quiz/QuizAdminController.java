@@ -25,6 +25,7 @@ import ro.mathlms.teaching.TeacherScope;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** Admin quiz-builder API. All routes are under {@code /api/admin/...} (ADMIN). */
 @RestController
@@ -171,6 +172,39 @@ public class QuizAdminController {
         return ResponseEntity.status(HttpStatus.CREATED).body(QuizSummaryDto.from(service.saveAsTemplate(id)));
     }
 
+    /** At most this many at once: each is a copy of a whole test, pictures too, so the page asks in turns. */
+    static final int MAX_TEMPLATES = 20;
+
+    public record SaveTemplatesRequest(@NotEmpty @Size(max = MAX_TEMPLATES) List<@NotNull Long> ids) {
+    }
+
+    /** {@code saved}: the ids of the new templates, so the page can take them back. */
+    public record SavedTemplatesDto(List<Long> saved, List<RefusedQuizDto> refused) {
+    }
+
+    /** The ticked tests kept as templates: an EN simulation may use their questions, no student sees them as tests. */
+    @PostMapping("/api/admin/quizzes/templates")
+    public SavedTemplatesDto saveSeveralAsTemplates(@Valid @RequestBody SaveTemplatesRequest request) {
+        List<Long> saved = new ArrayList<>();
+        List<RefusedQuizDto> refused = eachOnItsOwn(request.ids(), id -> saved.add(service.saveAsTemplateOnce(id).getId()));
+        return new SavedTemplatesDto(saved, refused);
+    }
+
+    /** Runs {@code action} on each test, apart from the others; the answer has the refused ones, with the reason. */
+    private List<RefusedQuizDto> eachOnItsOwn(List<Long> ids, Consumer<Long> action) {
+        List<Long> distinct = ids.stream().distinct().toList();
+        distinct.forEach(scope::requireQuiz); // all of them before the first change
+        List<RefusedQuizDto> refused = new ArrayList<>();
+        for (Quiz quiz : distinct.stream().map(service::getQuiz).toList()) {
+            try {
+                action.accept(quiz.getId());
+            } catch (DomainException e) {
+                refused.add(new RefusedQuizDto(quiz.getId(), quiz.getTitle(), e.getMessage()));
+            }
+        }
+        return refused;
+    }
+
     @PostMapping("/api/admin/quizzes/from-template/{id}")
     public ResponseEntity<QuizSummaryDto> fromTemplate(@PathVariable Long id,
                                                        @Valid @RequestBody(required = false) FromTemplateRequest request) {
@@ -220,33 +254,27 @@ public class QuizAdminController {
         return QuizSummaryDto.from(service.setPublished(id, true));
     }
 
-    /** {@code attemptsIfUnlimited}: see {@link QuizAdminService#publishWithLimit}. */
+    /** The last two: see {@link QuizAdminService#publishOneOfSeveral}. */
     public record PublishSeveralRequest(@NotEmpty @Size(max = 200) List<@NotNull Long> ids,
-                                        @Min(1) @Max(Quiz.MAX_ATTEMPTS) Integer attemptsIfUnlimited) {
+                                        @Min(1) @Max(Quiz.MAX_ATTEMPTS) Integer attemptsIfUnlimited, Long classIfNone) {
     }
 
-    /** A test that stayed a draft, and why. */
-    public record NotPublishedDto(Long id, String title, String reason) {
+    /** A test left as it was, and why. */
+    public record RefusedQuizDto(Long id, String title, String reason) {
     }
 
-    public record PublishSeveralDto(int published, List<NotPublishedDto> notPublished) {
+    public record PublishSeveralDto(int published, List<RefusedQuizDto> notPublished) {
     }
 
     /** The ticked drafts, each on its own: one that cannot be published does not hold back the others. */
     @PostMapping("/api/admin/quizzes/publish")
     public PublishSeveralDto publishSeveral(@Valid @RequestBody PublishSeveralRequest request) {
-        List<Long> ids = request.ids().stream().distinct().toList();
-        ids.forEach(scope::requireQuiz); // all of them before the first change
-        List<Quiz> chosen = ids.stream().map(service::getQuiz).toList();
-        List<NotPublishedDto> refused = new ArrayList<>();
-        for (Quiz quiz : chosen) {
-            try {
-                service.publishWithLimit(quiz.getId(), request.attemptsIfUnlimited());
-            } catch (DomainException e) {
-                refused.add(new NotPublishedDto(quiz.getId(), quiz.getTitle(), e.getMessage()));
-            }
+        if (request.classIfNone() != null) {
+            scope.requireClass(request.classIfNone());
         }
-        return new PublishSeveralDto(chosen.size() - refused.size(), refused);
+        List<RefusedQuizDto> refused = eachOnItsOwn(request.ids(),
+                id -> service.publishOneOfSeveral(id, request.attemptsIfUnlimited(), request.classIfNone()));
+        return new PublishSeveralDto((int) request.ids().stream().distinct().count() - refused.size(), refused);
     }
 
     /** Who is writing the test now and the classes it is homework for: asked just before unpublishing it. */

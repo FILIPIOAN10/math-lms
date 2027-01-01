@@ -15,6 +15,7 @@ import { errorMessage } from '@/lib/errors'
 import { selectClass } from '@/lib/formClasses'
 import { roCount } from '@/lib/format'
 import { useQuizTemplates } from '@/lib/queries'
+import { FILTER_FROM, matchesQuery } from '@/lib/search'
 import { useAppQueryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
 import { cn } from '@/lib/utils'
@@ -45,6 +46,7 @@ export function TemplatePickerDialog({ open, onClose, classes, onCreated, listQu
   const templates = query.isError ? [] : (query.data ?? null)
   const [picked, setPicked] = useState<string | null>(null)
   const [title, setTitle] = useState('')
+  const [search, setSearch] = useState('')
   const [classId, setClassId] = useState(classes.length === 1 ? String(classes[0].id) : '')
   const [busy, setBusy] = useState(false)
   const [actionError, setError] = useState<string | null>(null)
@@ -83,6 +85,7 @@ export function TemplatePickerDialog({ open, onClose, classes, onCreated, listQu
   }
 
   const own = templates?.filter((t) => !t.builtIn) ?? []
+  const shownOwn = own.filter((t) => matchesQuery(search, t.title))
   const builtIn = templates?.filter((t) => t.builtIn) ?? []
 
   function option(t: QuizTemplate) {
@@ -121,7 +124,16 @@ export function TemplatePickerDialog({ open, onClose, classes, onCreated, listQu
               <h3 className="text-sm font-medium">Șabloanele tale</h3>
               {own.length === 0
                 ? <p className="text-sm text-muted-foreground">Niciun șablon încă. Din meniul unui test: „Salvează ca șablon”.</p>
-                : <ul className="space-y-2" data-testid="own-templates">{own.map(option)}</ul>}
+                : (
+                  <>
+                    {own.length >= FILTER_FROM && (
+                      <Input type="search" aria-label="Caută șablon" placeholder="Caută șablon" value={search}
+                        onChange={(e) => setSearch(e.target.value)} />
+                    )}
+                    {shownOwn.length === 0 && <p className="text-sm text-muted-foreground">Niciun șablon cu titlul acesta.</p>}
+                    <ul className="max-h-80 space-y-2 overflow-y-auto" data-testid="own-templates">{shownOwn.map(option)}</ul>
+                  </>
+                )}
             </section>
             <section className="space-y-2">
               <h3 className="text-sm font-medium">Gata făcute</h3>

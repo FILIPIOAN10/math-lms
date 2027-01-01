@@ -42,6 +42,16 @@ describe('TemplatePickerDialog', () => {
     expect(list).toHaveBeenCalledTimes(1)
   })
 
+  it('from five templates on they can be searched', async () => {
+    const many = Array.from({ length: 6 }, (_, i) => ({ ...own, id: 50 + i, title: `Testul ${i + 1}` }))
+    renderWithQuery(<TemplatePickerDialog open onClose={vi.fn()} classes={classes} onCreated={vi.fn()}
+      listQuizTemplates={() => Promise.resolve([mock, ...many])} createQuizFromTemplate={vi.fn()} deleteQuizTemplate={vi.fn()} />)
+    await userEvent.type(await screen.findByRole('searchbox', { name: 'Caută șablon' }), 'testul 4')
+    expect(screen.getByRole('radio', { name: /Testul 4/ })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Testul 1/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /Simulare EN/ })).toBeInTheDocument()
+  })
+
   it('a built-in template asks for the class; an own template can be deleted', async () => {
     const create = vi.fn().mockResolvedValue({ id: 5 })
     const remove = vi.fn().mockResolvedValue(undefined)

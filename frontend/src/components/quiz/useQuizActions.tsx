@@ -1,14 +1,19 @@
+import { useState } from 'react'
 import type { ConfirmOptions } from '@/components/useConfirm'
 import {
   copyQuiz,
   deleteQuiz,
+  deleteQuizTemplate,
   getQuizActivity,
   handedInAttempts,
   saveQuizAsTemplate,
+  saveQuizzesAsTemplates,
   setQuizPublished,
   setQuizSharing,
+  TEMPLATES_AT_ONCE,
   type QuizDetail,
   type QuizSummary,
+  type RefusedQuiz,
 } from '@/lib/api'
 import { deleteQuizzesAsking } from '@/lib/deleteQuizzes'
 import { errorMessage } from '@/lib/errors'
@@ -17,6 +22,7 @@ import { useSave } from '@/lib/queries'
 import { useAppQueryClient } from '@/lib/queryClient'
 import { queryKeys } from '@/lib/queryKeys'
 import { toast } from '@/lib/toast'
+import { undoToast } from '@/lib/undo'
 
 /** What can be done to a whole test, from its row or from its own page; a refusal goes to `onError`. */
 export function useQuizActions({ openQuizId, sharedIds, confirm, onError, onDeleted, reloadList, reloadQuiz, openBuilder }: {
@@ -32,6 +38,8 @@ export function useQuizActions({ openQuizId, sharedIds, confirm, onError, onDele
   openBuilder: (id: number) => void
 }) {
   const client = useAppQueryClient()
+  /** How many of the ticked tests are templates already; null = nothing is being saved. */
+  const [templatesProgress, setTemplatesProgress] = useState<string | null>(null)
   const sharing = useSave(({ id, shared }: { id: number; shared: boolean }) => setQuizSharing(id, shared))
 
   /** 7.5: only the author can share; anyone else gets the server's 404, shown as a plain sentence. */
@@ -105,6 +113,48 @@ export function useQuizActions({ openQuizId, sharedIds, confirm, onError, onDele
     }
   }
 
+  /**
+   * The ticked tests kept as templates, a few at a time. Resolves to the ids that were refused (they stay ticked), or
+   * null when the teacher said no. An answer that fails stops it: what was saved stays, and pressing again skips it.
+   */
+  async function keepSeveralAsTemplates(chosen: QuizSummary[]): Promise<number[] | null> {
+    const yes = await confirm({
+      title: `Salvezi ${roCount(chosen.length, 'test ca șablon', 'teste ca șabloane')}?`,
+      body: 'Elevii nu văd șabloanele, dar „Simulare EN” își ia întrebări din ele: salvează doar teste pe care le-ai '
+        + 'verificat. Testele rămân în listă; ce corectezi la ele mai târziu nu ajunge și în șabloane.',
+      confirmLabel: 'Salvează',
+    })
+    if (!yes) return null
+    onError(null)
+    const saved: number[] = []
+    const refused: RefusedQuiz[] = []
+    let left = chosen.map((q) => q.id)
+    let failure: string | null = null
+    try {
+      while (left.length > 0) {
+        setTemplatesProgress(`Se salvează… ${chosen.length - left.length} din ${chosen.length}`)
+        const answer = await saveQuizzesAsTemplates(left.slice(0, TEMPLATES_AT_ONCE))
+        saved.push(...answer.saved)
+        refused.push(...answer.refused)
+        left = left.slice(TEMPLATES_AT_ONCE)
+      }
+    } catch (e) {
+      failure = `${errorMessage(e)} ${roCount(left.length, 'test a rămas nesalvat', 'teste au rămas nesalvate')}.`
+    }
+    setTemplatesProgress(null)
+    const refreshTemplates = () => client.invalidateQueries({ queryKey: queryKeys.quizzes.templates() })
+    await refreshTemplates()
+    if (saved.length > 0) {
+      undoToast(`${roCount(saved.length, 'test salvat ca șablon', 'teste salvate ca șabloane')}.`, async () => {
+        for (const id of saved) await deleteQuizTemplate(id)
+        await refreshTemplates()
+      })
+    }
+    const reasons = refused.map((q) => `„${q.title}” nu s-a salvat: ${q.reason}`)
+    if (failure !== null || reasons.length > 0) onError([...(failure === null ? [] : [failure]), ...reasons].join(' · '))
+    return [...refused.map((q) => q.id), ...left]
+  }
+
   async function removeQuiz(q: QuizSummary) {
     const yes = await confirm({
       title: `Ștergi testul „${q.title}”?`,
@@ -159,5 +209,5 @@ export function useQuizActions({ openQuizId, sharedIds, confirm, onError, onDele
     }
   }
 
-  return { unpublish, duplicate, keepAsTemplate, toggleSharing, removeQuiz, removeSeveral }
+  return { unpublish, duplicate, keepAsTemplate, keepSeveralAsTemplates, templatesProgress, toggleSharing, removeQuiz, removeSeveral }
 }

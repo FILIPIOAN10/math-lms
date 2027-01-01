@@ -159,6 +159,18 @@ public class QuizAdminService {
         return template;
     }
 
+    /** One of several saved at once: pressed again, it does not save a second template of the same test. */
+    @Transactional
+    public Quiz saveAsTemplateOnce(Long id) {
+        if (itemRepository.countByQuizId(id) == 0) {
+            throw new InvalidQuizException("Testul nu are nicio întrebare.");
+        }
+        if (quizRepository.existsByTeacherIdAndTemplateTrueAndTitle(scope.currentUserId(), getQuiz(id).getTitle())) {
+            throw new InvalidQuizException("Ai deja un șablon cu titlul acesta.");
+        }
+        return saveAsTemplate(id);
+    }
+
     /** "Test nou → Din șablon": a draft test with the template's questions and settings. */
     @Transactional
     public Quiz createFromTemplate(Long templateId, String title) {
@@ -310,14 +322,7 @@ public class QuizAdminService {
         Quiz quiz = getQuiz(id);
         SchoolClass target = keptOrNewClass(quiz, schoolClassId);
         Chapter chapter = chapterFitting(chapterId, target, quiz.getChapter());
-        if (target != null) {
-            List<String> stranded = quizRepository.findAssignedClassNamesOtherThan(id, schoolClassId);
-            if (!stranded.isEmpty()) {
-                throw new QuizInUseException("Testul „" + quiz.getTitle() + "” e temă pentru " + String.join(", ", stranded)
-                        + ": dacă îl rezervi pentru " + target.getName() + ", elevii de acolo nu-l mai pot deschide. "
-                        + "Șterge întâi tema din pagina Teme sau lasă testul la „Toți elevii”.");
-            }
-        }
+        requireNoHomeworkElsewhere(id, schoolClassId, quiz, target);
         String oldTitle = quiz.getTitle();
         AuditText.Changes changes = new AuditText.Changes()
                 .addIfDifferent(quiz.getDescription(), settings.description(), "descriere")
@@ -340,6 +345,17 @@ public class QuizAdminService {
                 : changes.isEmpty() ? renamed : renamed + "; " + changes.joined();
         auditLog.record(AuditEvent.of(AuditAction.QUIZ_UPDATED, id, quiz.getTitle()).details(details));
         return saved;
+    }
+
+    /** A test reserved for one class can no longer be opened by the other classes it is homework for. */
+    private void requireNoHomeworkElsewhere(Long id, Long schoolClassId, Quiz quiz, SchoolClass target) {
+        List<String> stranded = target == null ? List.of()
+                : quizRepository.findAssignedClassNamesOtherThan(id, schoolClassId);
+        if (!stranded.isEmpty()) {
+            throw new QuizInUseException("Testul „" + quiz.getTitle() + "” e temă pentru " + String.join(", ", stranded)
+                    + ": dacă îl rezervi pentru " + target.getName() + ", elevii de acolo nu-l mai pot deschide. "
+                    + "Șterge întâi tema din pagina Teme sau lasă testul la „Toți elevii”.");
+        }
     }
 
     private static String audience(SchoolClass target) {
@@ -460,16 +476,30 @@ public class QuizAdminService {
     }
 
     /**
-     * One of several published at once. {@code attemptsIfUnlimited}: the limit for a test without one, since only after
-     * the last attempt may a student see the answers ({@link AnswerKeys}); a limit the test has stays. null = leave it.
+     * One of several published at once; what the test has of its own stays. {@code attemptsIfUnlimited}: the limit for a
+     * test without one, since only after the last attempt may a student see the answers ({@link AnswerKeys}); null =
+     * leave it. {@code classIfNone}: the class for a test without one; null = every student, which only an ADMIN may choose.
      */
     @Transactional
-    public Quiz publishWithLimit(Long id, Integer attemptsIfUnlimited) {
+    public Quiz publishOneOfSeveral(Long id, Integer attemptsIfUnlimited, Long classIfNone) {
         Quiz quiz = getQuiz(id);
-        if (attemptsIfUnlimited != null && quiz.getMaxAttempts() == null && quiz.getStatus() != QuizStatus.PUBLISHED) {
-            quiz.limitAttempts(attemptsIfUnlimited);
-            auditLog.record(AuditEvent.of(AuditAction.QUIZ_UPDATED, id, quiz.getTitle())
-                    .details("încercări " + attempts(null) + " → " + attempts(attemptsIfUnlimited)));
+        if (quiz.getStatus() != QuizStatus.PUBLISHED) {
+            AuditText.Changes changes = new AuditText.Changes();
+            if (quiz.getSchoolClass() == null) {
+                SchoolClass target = findClass(classIfNone);
+                requireNoHomeworkElsewhere(id, classIfNone, quiz, target);
+                Long chapterId = quiz.getChapter() == null ? null : quiz.getChapter().getId();
+                chapterFitting(chapterId, target, quiz.getChapter()); // refuses a chapter of another class
+                changes.addIf(target != null, "elevi: " + audience(target));
+                quiz.assignToClass(target);
+            }
+            if (attemptsIfUnlimited != null && quiz.getMaxAttempts() == null) {
+                changes.addIf(true, "încercări " + attempts(null) + " → " + attempts(attemptsIfUnlimited));
+                quiz.limitAttempts(attemptsIfUnlimited);
+            }
+            if (!changes.isEmpty()) {
+                auditLog.record(AuditEvent.of(AuditAction.QUIZ_UPDATED, id, quiz.getTitle()).details(changes.joined()));
+            }
         }
         return setPublished(id, true);
     }
