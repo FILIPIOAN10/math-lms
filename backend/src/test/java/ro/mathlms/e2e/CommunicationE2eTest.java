@@ -242,15 +242,19 @@ class CommunicationE2eTest extends E2eBase {
         long quizId = teacherApi.createQuiz(title, classId, null, false, 1);
         teacherApi.addChoice(quizId, 0, "Cât face $2+2$?", "patru", "cinci", null);
         teacherApi.publish(quizId);
-        long attemptId = signedIn(studentEmail, STUDENT_PASSWORD).takeAndSubmit(quizId, "cinci");
+        ApiSeeder student = signedIn(studentEmail, STUDENT_PASSWORD);
+        long attemptId = student.takeAndSubmit(quizId, "cinci");
         pastTheTour(studentEmail, STUDENT_PASSWORD);
         String explanation = "Ai adunat 2 cu 3 în loc de 2 cu 2. " + stamp;
 
         login(studentEmail, STUDENT_PASSWORD);
         open("/quizzes/attempts/" + attemptId + "/result");
-        clickText("De ce am greșit?");
-        assertThat(byTestId("why-wrong-requested").getText())
-                .isEqualTo("Ai întrebat „De ce am greșit?”. Profesorul scrie explicația, iar ea apare aici.");
+        // The button is off the page for now (frontend lib/inWork), so the question goes through the API
+        wait.until(ExpectedConditions.textToBePresentInElementLocated(By.tagName("body"), "Răspunsul tău:"));
+        assertThat(bodyText()).doesNotContain("De ce am greșit?");
+        long itemId = student.send("GET", "/api/quiz/attempts/" + attemptId + "/result", null)
+                .get("items").get(0).get("itemId").asLong();
+        student.send("POST", "/api/quiz/attempts/" + attemptId + "/items/" + itemId + "/why-wrong", null);
         logout();
 
         // The teacher: the test on Acasă, then Statistici, where the asked-about option says so

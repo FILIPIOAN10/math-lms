@@ -1,6 +1,7 @@
 package ro.mathlms.e2e;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebElement;
@@ -15,6 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * link to its lesson - and never a question of a test the student has not written yet, however close it is. No AI: the
  * nearest ones come from vectors the tutor computes at night, written here into the test database. Needs Mailpit too.
  */
+@Disabled("The button is off the page for now: see frontend/src/lib/inWork.ts")
 class SimilarPracticeE2eTest extends E2eBase {
 
     private static final String PASS = "TestAsemanator12!";

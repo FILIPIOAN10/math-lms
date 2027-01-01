@@ -91,7 +91,7 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   primește acum mesaje de la părinți.”; bifat la loc, mesajul pleacă. Anunț cu „Data evenimentului” azi la 12:00: la
   profesor „în calendar: …” și „citit de 0 din 2”; elevul și părintele îl văd pe Acasă cu data, „Am citit” îl scoate de pe
   Acasă și în Anunțuri e „Citit ✓”, iar în Calendar apare „Anunț: …” (la părinte „<copil> · Anunț: …”); apoi profesorul
-  vede „citit de 2 din 2”. „De ce am greșit?” pe rezultat → la profesor pe Acasă „Elevii întreabă „De ce am greșit?””
+  vede „citit de 2 din 2”. „De ce am greșit?” e scos deocamdată din rezultat (cererea trece prin API) → la profesor pe Acasă „Elevii întreabă „De ce am greșit?””
   → Statistici, tabul „Pe întrebări” → „1 elev a întrebat …” → „Ce greșeală ascunde?” → elevul vede explicația sub „De ce
   e greșit”. Un părinte cu doi copii îi vede pe amândoi pe Acasă, iar `/parent/children/<id-ul altui copil>` arată eroarea,
   nu datele lui. Testul se numește „E2E comunicare …”. Rămân de mână termenele temelor și pașii planului în Calendar.
@@ -217,7 +217,7 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
     rămâne de ascultat de un om.
 - „Redeschide lucrarea”: `ReopenGradeE2eTest`: nota dată din greșeală dispare la elev după redeschidere, lucrarea revine la „De
   corectat” cu punctele ei, iar după noua finalizare elevul vede nota nouă.
-- „Dă-mi una asemănătoare”: `SimilarPracticeE2eTest` (cere `-De2e.dbUrl`): o grilă verificată pe loc, apoi un exemplu rezolvat cu
+- „Dă-mi una asemănătoare” (scos deocamdată, testul e oprit): `SimilarPracticeE2eTest` (cere `-De2e.dbUrl`): o grilă verificată pe loc, apoi un exemplu rezolvat cu
   linkul lecției; o întrebare dintr-un test încă nedat nu apare, oricât de apropiată ar fi.
 - „Nu înțeleg…”: `StudentTutorE2eTest` (4 teste, **cere** `-De2e.tutor=true` și un backend cu `TUTOR_ENABLED=true`,
   `TUTOR_STUDENT_ENABLED=true` și `TUTOR_BASE_URL` spre portul 54331; `test.ps1` și `docker-compose.e2e.yml` le pun singure). Răspunsul vine

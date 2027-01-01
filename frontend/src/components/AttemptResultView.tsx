@@ -28,6 +28,7 @@ import { MistakeNote } from '@/components/MistakeNote'
 import { CorrectionsPanel } from '@/components/CorrectionsPanel'
 import { FlagItemButton } from '@/components/FlagItemButton'
 import { WhyWrongButton } from '@/components/WhyWrongButton'
+import { READY } from '@/lib/inWork'
 import { SimilarPractice } from '@/components/SimilarPractice'
 import { RevisionNote } from '@/components/RevisionNote'
 import { scoreLine } from '@/lib/grades'
@@ -239,6 +240,9 @@ function ItemResult({
   // A grilă or a number answered right has nothing left to explain: no solution, no question to the teacher.
   const settled = item.type !== 'OPEN' && item.correct === true
   const asks = canAsk && !settled
+  const whyWrong = READY.whyWrong && own && !keyHidden && item.type === 'SINGLE_CHOICE' && item.correct === false
+    && item.selectedOptionText !== null && !item.mistake
+  const similar = READY.similarPractice && own && missed(item)
   const exercises = missed(item) ? item.chapter ?? null : null
   // An unanswered grilă has no response row at all, so null there means 0 — only OPEN waits for the teacher.
   const points =
@@ -355,14 +359,13 @@ function ItemResult({
         )}
 
         {item.mistake && <MistakeNote text={item.mistake} lesson={item.mistakeLesson ?? null} />}
-        {own && !keyHidden && item.type === 'SINGLE_CHOICE' && item.correct === false && item.selectedOptionText !== null
-          && !item.mistake && (
+        {/* The question's own actions side by side, not stacked (a found exercise opens below them, full width). */}
+        {(whyWrong || similar || asks) && (
+          <div className="flex flex-wrap items-start gap-2">
+        {whyWrong && (
           <WhyWrongButton attemptId={attemptId} itemId={item.itemId} requested={item.explanationRequested ?? false} />
         )}
-        {/* The question's own actions side by side, not stacked (a found exercise opens below them, full width). */}
-        {((own && missed(item)) || asks) && (
-          <div className="flex flex-wrap items-start gap-2">
-        {own && missed(item) && <SimilarPractice itemId={item.itemId} />}
+        {similar && <SimilarPractice itemId={item.itemId} />}
 
         {asks && (
           <div className="space-y-1">

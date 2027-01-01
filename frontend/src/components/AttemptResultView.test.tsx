@@ -219,6 +219,14 @@ describe('AttemptResultView', () => {
     expect(ask()).toBeInTheDocument()
   })
 
+  it('„De ce am greșit?” and „Dă-mi una asemănătoare” are not offered for now, even if asked before', () => {
+    const wrong = { ...graded.items[0], correct: false, awardedPoints: 0, selectedOptionText: 'Varianta A', explanationRequested: true }
+    render(<AttemptResultView result={{ ...graded, items: [wrong] }} />, { wrapper: MemoryRouter })
+
+    expect(screen.queryByText(/De ce am greșit|Dă-mi una asemănătoare/)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('why-wrong-requested')).not.toBeInTheDocument()
+  })
+
   it('shows the steps of each requirement under it', () => {
     render(<AttemptResultView result={{
       ...graded,

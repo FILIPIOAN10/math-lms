@@ -1025,6 +1025,9 @@ limita → 429, eroare tutor → nu se consumă, GDPR), `StudentTutorServiceTest
 prompt), `StudentTutorBox.test.tsx` și `TutorQuestionsSection.test.tsx` (Vitest), `StudentTutorE2eTest` (în browser, cu un tutor de probă).
 
 ### 58. „De ce am greșit?” pe pagina de rezultat (V70) — ca elev, apoi ca profesor, apoi din nou ca elev
+**Deocamdată scos:** elevul nu vede butonul „De ce am greșit?” (`frontend/src/lib/inWork.ts`). Pașii de mai jos sunt pentru când e
+pornit la loc.
+
 Sub o grilă greșită, elevul apasă **De ce am greșit?** dacă profesorul n-a scris încă explicația variantei alese. Cererea
 ajunge la profesor: pe **Statistici**, lângă variantă, apare câți elevi au întrebat. Profesorul scrie explicația sau apasă
 **Propune din lecții** (tutorul o scrie doar din lecțiile EN și arată lecția citată), o corectează și o salvează. De
@@ -1058,6 +1061,9 @@ elevii o văd, reguli 409/404, propunerea din lecții, GDPR), `MistakeDraftServi
 `test_api.py` (pytest), `WhyWrong.test.tsx`, `MistakeEditor.test.tsx`, `ExplanationRequestsSection.test.tsx` (Vitest).
 
 ### 59. „Dă-mi una asemănătoare” pe pagina de rezultat (V71) — ca elev
+**Deocamdată scos:** elevul nu vede butonul „Dă-mi una asemănătoare” (`frontend/src/lib/inWork.ts`). Pașii de mai jos sunt pentru când e
+pornit la loc.
+
 Sub o întrebare greșită, butonul **Dă-mi una asemănătoare** aduce până la 3 grile și exemple rezolvate apropiate ca sens,
 cele mai apropiate primele: grilele doar din testele pe care elevul are voie să le exerseze (predate fără încercări
 rămase sau deschise pentru exersare, niciodată unul nescris încă), exemplele din lecțiile EN. E doar căutare prin

@@ -74,7 +74,7 @@ Everything the app does, with more screenshots. The short version is in the [REA
 - "Ce merită exersat": the three weakest chapters from their data. Badges, a daily goal and a class leaderboard.
 - An optional AI tutor ("Nu înțeleg…", "De ce am greșit?", "Dă-mi una asemănătoare") that answers from the
   teacher's lessons and textbooks, with daily limits. Explanations of wrong options are shown only once the teacher
-  approves them.
+  approves them. The last two are off for now (`frontend/src/lib/inWork.ts`).
 - **Calcul rapid:** one minute of sums on five levels, with a record only the student sees.
 - On a timed test the clock can be hidden; it comes back for the last ten minutes.
 - A daily reminder to review, at the hour the student picks.
