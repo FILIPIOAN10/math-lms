@@ -333,6 +333,23 @@ describe('StudentQuizListPage', () => {
     expect(notice).not.toHaveTextContent('oricând')
   })
 
+  it('puts Testul 2 before Testul 10 among the tests to do, and searches them from five on', async () => {
+    const user = (await import('@testing-library/user-event')).default.setup()
+    api.getStudentQuizzes.mockResolvedValue([1, 10, 11, 2, 3].map((n) => quiz(n, `Testul ${n}`)))
+    api.getMyAttempts.mockResolvedValue([])
+    renderPage()
+    const section = await screen.findByTestId('quizzes-todo')
+    const titles = () => within(section).queryAllByTestId('quiz-card').map((c) => c.querySelector('p')!.textContent)
+    await waitFor(() => expect(titles()).toEqual(['Testul 1', 'Testul 2', 'Testul 3', 'Testul 10', 'Testul 11']))
+
+    const search = within(section).getByRole('searchbox', { name: 'Caută în „De făcut”' })
+    await user.type(search, 'testul 10')
+    expect(titles()).toEqual(['Testul 10'])
+    await user.type(search, 'x')
+    await user.click(within(within(section).getByTestId('no-matches')).getByRole('button', { name: 'Șterge filtrele' }))
+    expect(titles()).toHaveLength(5)
+  })
+
   describe('the tests already taken, once there are five', () => {
     const titles = ['Fracții', 'Ecuații', 'Procente', 'Geometrie', 'Funcții', 'Radicali']
     beforeEach(() => {

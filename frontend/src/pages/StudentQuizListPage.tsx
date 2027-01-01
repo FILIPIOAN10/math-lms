@@ -207,6 +207,7 @@ export function StudentQuizListPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const [saved] = useState(() => (location.state as SavedState | null) ?? null)
+  const [todoQuery, setTodoQuery] = useState('')
   const [doneQuery, setDoneQuery] = useState('')
   const [doneState, setDoneState] = useState('')
   const savedQuizTitle = saved?.savedQuizTitle ?? null
@@ -220,6 +221,8 @@ export function StudentQuizListPage() {
   const filtering = doneQuery.trim() !== '' || doneState !== ''
   const shownDone = done.filter((card) =>
     matchesQuery(doneQuery, card.title) && (doneState === '' || card.state === doneState))
+  const searchesTodo = todo.length >= FILTER_FROM
+  const shownTodo = searchesTodo ? todo.filter((card) => matchesQuery(todoQuery, card.title, card.description)) : todo
   const clearDoneFilters = () => {
     setDoneQuery('')
     setDoneState('')
@@ -267,14 +270,25 @@ export function StudentQuizListPage() {
         <>
           <section className="space-y-2" data-testid="quizzes-todo">
             <h2 className="font-medium">De făcut</h2>
+            {searchesTodo && (
+              <FilterBar
+                label="Caută în „De făcut”"
+                search={todoQuery}
+                onSearch={setTodoQuery}
+                active={todoQuery.trim() !== ''}
+                onClear={() => setTodoQuery('')}
+                shown={shownTodo.length}
+                total={todo.length}
+              />
+            )}
             {todo.length === 0 ? (
               <EmptyState
                 text={EMPTY.student.noTests}
                 title={done.length === 0 ? undefined : 'Nimic de făcut acum.'}
               />
-            ) : (
+            ) : shownTodo.length === 0 ? <NoMatches onClear={() => setTodoQuery('')} /> : (
               <ListCard label="De făcut">
-                {todo.map((card) => (
+                {shownTodo.map((card) => (
                   <QuizCardView key={card.quizId} card={card} now={loadedAt} showClass={showClass} clock={openTestClock(card)} />
                 ))}
               </ListCard>

@@ -48,7 +48,11 @@ function stateOf(
 }
 
 /** Most urgent first: what is open, then homework (in the server's order, soonest first), then the free tests. */
-const urgency = (card: QuizCard) => (card.state === 'in-progress' ? 0 : card.assignment ? 1 : 2)
+const FREE_TEST = 2
+const urgency = (card: QuizCard) => (card.state === 'in-progress' ? 0 : card.assignment ? 1 : FREE_TEST)
+
+/** "Testul 2" before "Testul 10", which the server's order by title puts first. */
+const byTitle = new Intl.Collator('ro', { numeric: true }).compare
 
 const handedInAt = (card: QuizCard) => Date.parse(card.shown?.submittedAt ?? card.attempts[0]?.startedAt ?? '') || 0
 
@@ -97,7 +101,8 @@ export function buildQuizCards(
 
   const isTodo = (card: QuizCard) => card.state === 'in-progress' || card.state === 'todo'
   return {
-    todo: cards.filter(isTodo).sort((a, b) => urgency(a) - urgency(b)),
+    todo: cards.filter(isTodo).sort((a, b) =>
+      urgency(a) - urgency(b) || (urgency(a) === FREE_TEST ? byTitle(a.title, b.title) : 0)),
     done: cards
       .filter((card) => !isTodo(card))
       .sort((a, b) => Number(b.newResult) - Number(a.newResult) || handedInAt(b) - handedInAt(a)),
