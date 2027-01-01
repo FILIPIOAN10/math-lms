@@ -121,9 +121,9 @@ Everything the app does, with more screenshots. The short version is in the [REA
 | ![Student dashboard](screenshots/06-student-dashboard.png) | ![Taking the timed mock exam](screenshots/07-take-exam.png) |
 | **Home.** The next thing to do, homework, today's review, the latest grade and the daily goal. | **Taking a test.** The server owns the deadline, answers save as you go and are queued offline. |
 | ![Practice mode with hints](screenshots/08-practice-hints.png) | ![Result with teacher feedback](screenshots/09-result-feedback.png) |
-| **Practice.** Answers are checked on the spot with no grade, and hints appear one at a time. | **Result.** Points per question, the teacher's comment, and "practise what you got wrong". |
+| **Practice.** Answers are checked on the spot with no grade, and hints appear one at a time. | **Result.** The grade, then the mistakes first, the teacher's comment, and "practise what you got wrong". |
 | ![Progress over time](screenshots/10-progress.png) | ![EN chapter page](screenshots/11-en-chapter.png) |
-| **Progress.** The target grade and the days left, the weak chapters to practise, and a chart of every graded test. | **EN chapters.** Theory and worked examples for each of the 25 chapters; a wrong answer links to its chapter. |
+| **Progress.** The target grade and the days left, the weak chapters to practise, a map of all the chapters, and a chart of every graded test. | **EN chapters.** Theory and worked examples for each of the 25 chapters; a wrong answer links to its chapter. |
 
 ### Parent and phone
 
