@@ -37,6 +37,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
@@ -186,6 +188,9 @@ public class CalendarService {
         String recipientFilter = filterStudents ? " AND (NOT EXISTS (SELECT 1 FROM assignment_students target"
                 + " WHERE target.assignment_id = a.id) OR EXISTS (SELECT 1 FROM assignment_students target"
                 + " WHERE target.assignment_id = a.id AND target.student_id IN (:studentIds)))" : " AND NOT q.simulation";
+        // A deadline moved for one student may fall in the range when the class's does not
+        String ownDeadlineInRange = filterStudents ? " OR EXISTS (SELECT 1 FROM assignment_overrides o"
+                + " WHERE o.assignment_id = a.id AND o.student_id IN (:studentIds) AND o.due_at >= :from AND o.due_at < :until)" : "";
         String sql = """
                 SELECT a.id, a.school_class_id, q.title, c.name AS class_name, a.due_at, a.available_from, a.created_at,
                        (SELECT s.homework_id FROM assignment_student_quizzes s WHERE s.assignment_id = a.id LIMIT 1) AS homework_id,
@@ -197,7 +202,13 @@ public class CalendarService {
                                 AND qt.started_at >= COALESCE(a.available_from, a.created_at)
                                 AND qt.student_id IN (:studentIds)) AS handed_in_ids,
                        ARRAY(SELECT o.student_id FROM assignment_overrides o
-                              WHERE o.assignment_id = a.id AND o.excused AND o.student_id IN (:studentIds)) AS excused_ids,""" : "") + """
+                              WHERE o.assignment_id = a.id AND o.excused AND o.student_id IN (:studentIds)) AS excused_ids,
+                       ARRAY(SELECT o.student_id FROM assignment_overrides o
+                              WHERE o.assignment_id = a.id AND o.due_at IS NOT NULL AND o.student_id IN (:studentIds)
+                              ORDER BY o.student_id) AS own_due_ids,
+                       ARRAY(SELECT o.due_at FROM assignment_overrides o
+                              WHERE o.assignment_id = a.id AND o.due_at IS NOT NULL AND o.student_id IN (:studentIds)
+                              ORDER BY o.student_id) AS own_due_dates,""" : "") + """
                        (SELECT count(DISTINCT qt.student_id) FROM quiz_attempts qt
                          WHERE qt.quiz_id = a.quiz_id AND qt.mode = 'TEST' AND qt.status <> 'IN_PROGRESS'
                            AND qt.started_at >= COALESCE(a.available_from, a.created_at)
@@ -211,8 +222,8 @@ public class CalendarService {
                   LEFT JOIN assignment_students ast ON ast.assignment_id = a.id
                  WHERE a.school_class_id IN (:classIds) AND q.status = 'PUBLISHED'
                    AND ((a.due_at >= :from AND a.due_at < :until)
-                     OR (COALESCE(a.available_from, a.created_at) >= :from AND COALESCE(a.available_from, a.created_at) < :until))
-                """ + recipientFilter + " GROUP BY a.id, q.title, c.name, a.due_at, a.available_from, a.created_at";
+                     OR (COALESCE(a.available_from, a.created_at) >= :from AND COALESCE(a.available_from, a.created_at) < :until)
+                """ + ownDeadlineInRange + ")" + recipientFilter + " GROUP BY a.id, q.title, c.name, a.due_at, a.available_from, a.created_at";
         MapSqlParameterSource params = new MapSqlParameterSource("classIds", classIds)
                 .addValue("from", java.sql.Timestamp.from(fromInstant))
                 .addValue("until", java.sql.Timestamp.from(untilInstant));
@@ -238,7 +249,11 @@ public class CalendarService {
             // split into who still owes it and who already handed it in.
             List<Long> pending = List.of();
             List<Long> handedIn = List.of();
+            Map<Long, Instant> ownDue = new java.util.HashMap<>();
             if (filterStudents) {
+                Long[] ownIds = (Long[]) rs.getArray("own_due_ids").getArray();
+                java.sql.Timestamp[] ownDates = (java.sql.Timestamp[]) rs.getArray("own_due_dates").getArray();
+                for (int i = 0; i < ownIds.length; i++) ownDue.put(ownIds[i], ownDates[i].toInstant());
                 List<Long> excused = Arrays.asList((Long[]) rs.getArray("excused_ids").getArray());
                 List<Long> done = Arrays.asList((Long[]) rs.getArray("handed_in_ids").getArray());
                 List<Long> audience = (targets.length > 0 ? Arrays.stream(targets).filter(studentIds::contains).toList()
@@ -248,23 +263,33 @@ public class CalendarService {
                 pending = audience.stream().filter(studentId -> !done.contains(studentId)).toList();
                 handedIn = audience.stream().filter(done::contains).toList();
             }
-            String who = names(pending.isEmpty() ? handedIn : pending, studentNames);
-            String personPrefix = who.isEmpty() ? "" : who + " · ";
-            String details = personPrefix + "Clasa " + className;
-            if (!filterStudents) details += " · " + rs.getInt("submitted_count") + "/" + rs.getInt("audience_count") + " au predat";
-            else if (!pending.isEmpty() && !handedIn.isEmpty() && !studentNames.isEmpty()) {
-                details += " · " + names(handedIn, studentNames) + (handedIn.size() == 1 ? " a predat" : " au predat");
-            }
+            String submitted = filterStudents ? "" : " · " + rs.getInt("submitted_count") + "/" + rs.getInt("audience_count") + " au predat";
             if (open != null) {
                 Instant at = open.toInstant();
                 if (inside(at, from, to)) events.add(new CalendarEventDto("assignment-" + id + "-open",
-                        personPrefix + "Se deschide: " + title, details, "ASSIGNMENT_OPEN", at, null, "/quizzes", className));
+                        prefix(pending, handedIn, studentNames) + "Se deschide: " + title,
+                        details(pending, handedIn, studentNames, className) + submitted, "ASSIGNMENT_OPEN", at, null, "/quizzes", className));
             }
-            Instant dueAt = due.toInstant();
-            boolean allHandedIn = filterStudents && pending.isEmpty();
-            if (inside(dueAt, from, to)) events.add(new CalendarEventDto("assignment-" + id + "-due",
-                    personPrefix + (allHandedIn ? "Predat: " : "Predare: ") + title, details, allHandedIn ? "ASSIGNMENT_DONE" : "ASSIGNMENT_DUE",
-                    dueAt, null, "/quizzes", className));
+            Instant classDue = due.toInstant();
+            if (!filterStudents) {
+                if (inside(classDue, from, to)) events.add(new CalendarEventDto("assignment-" + id + "-due", "Predare: " + title,
+                        "Clasa " + className + submitted, "ASSIGNMENT_DUE", classDue, null, "/quizzes", className));
+                return;
+            }
+            // One deadline for the students who share it: the class's, or their own when the teacher moved it for them
+            Map<Instant, List<Long>> byDeadline = Stream.concat(pending.stream(), handedIn.stream()).collect(
+                    Collectors.groupingBy(studentId -> ownDue.getOrDefault(studentId, classDue), LinkedHashMap::new, Collectors.toList()));
+            List<Long> stillOwe = pending;
+            byDeadline.forEach((dueAt, group) -> {
+                if (!inside(dueAt, from, to)) return;
+                List<Long> owing = group.stream().filter(stillOwe::contains).toList();
+                List<Long> done = group.stream().filter(studentId -> !stillOwe.contains(studentId)).toList();
+                // The same id wherever the one deadline moves, so a subscribed calendar moves the event too
+                String eventId = "assignment-" + id + "-due" + (byDeadline.size() == 1 || dueAt.equals(classDue) ? "" : "-" + dueAt.getEpochSecond());
+                events.add(new CalendarEventDto(eventId, prefix(owing, done, studentNames) + (owing.isEmpty() ? "Predat: " : "Predare: ") + title,
+                        details(owing, done, studentNames, className), owing.isEmpty() ? "ASSIGNMENT_DONE" : "ASSIGNMENT_DUE",
+                        dueAt, null, "/quizzes", className));
+            });
         });
         differentiated.forEach((homeworkId, d) -> {
             if (inside(d.dueAt, from, to)) events.add(new CalendarEventDto("differentiated-" + homeworkId + "-due",
@@ -292,6 +317,18 @@ public class CalendarService {
             submitted += handedIn;
             audience += students;
         }
+    }
+
+    /** "Ana · ": who the event is about, those still owing the homework first; nothing in a student's own calendar. */
+    private static String prefix(List<Long> owing, List<Long> handedIn, Map<Long, String> studentNames) {
+        String who = names(owing.isEmpty() ? handedIn : owing, studentNames);
+        return who.isEmpty() ? "" : who + " · ";
+    }
+
+    private static String details(List<Long> owing, List<Long> handedIn, Map<Long, String> studentNames, String className) {
+        String details = prefix(owing, handedIn, studentNames) + "Clasa " + className;
+        if (owing.isEmpty() || handedIn.isEmpty() || studentNames.isEmpty()) return details;
+        return details + " · " + names(handedIn, studentNames) + (handedIn.size() == 1 ? " a predat" : " au predat");
     }
 
     /** "Ana, Ion" for a parent's children; empty for a student's own calendar (no names map). */

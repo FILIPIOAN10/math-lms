@@ -34,6 +34,7 @@ import ro.mathlms.user.UserRepository;
 import tools.jackson.databind.ObjectMapper;
 
 import java.sql.Date;
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -42,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeSet;
 
 /**
@@ -193,8 +195,14 @@ public class TeacherDigestService {
         Instant to = weekStart.plusDays(7).atStartOfDay(WeeklyDigestBuilder.ZONE).toInstant();
         TreeSet<Long> had = new TreeSet<>();
         TreeSet<Long> handedIn = new TreeSet<>();
+        // A deadline moved for one student may fall in this week when the class's was in another
+        Set<Long> movedHere = Set.copyOf(jdbc.queryForList("""
+                SELECT DISTINCT o.assignment_id FROM assignment_overrides o JOIN assignments a ON a.id = o.assignment_id
+                 WHERE a.school_class_id = :c AND NOT o.excused AND o.due_at >= :from AND o.due_at < :to
+                """, new MapSqlParameterSource("c", classId).addValue("from", Timestamp.from(from))
+                .addValue("to", Timestamp.from(to)), Long.class));
         for (Assignment homework : assignmentRepository.findAdminListByClassIdsFetched(List.of(classId))) {
-            if (!within(homework.getDueAt(), from, to) || homework.getQuiz().getStatus() != QuizStatus.PUBLISHED) {
+            if (!within(homework.getDueAt(), from, to) && !movedHere.contains(homework.getId()) || homework.getQuiz().getStatus() != QuizStatus.PUBLISHED) {
                 continue;
             }
             for (StudentStatusDto student : assignments.status(homework.getId())) {

@@ -227,6 +227,11 @@ class TeacherDigestServiceTest {
 
         assertThat(service.publish(prof, WEEK)).isTrue();
         assertThat(onlyClass().noHomework()).isEmpty();
+
+        // the week their own deadline falls in, when the class's has passed
+        assertThat(service.publish(prof, WEEK.plusWeeks(1))).isTrue();
+        assertThat(service.of(prof.getId(), WEEK.plusWeeks(1)).orElseThrow().classes().getFirst().noHomework())
+                .extracting(StudentRef::studentId).containsExactly(ion.getId());
     }
 
     @Test

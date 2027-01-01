@@ -129,6 +129,44 @@ class CalendarIntegrationTest {
     }
 
     @Test
+    void aDeadlineMovedForOneStudentShowsOnTheirOwnDay() throws Exception {
+        User sibling = new User("sibling-" + stamp + "@school.test", "Sibling", Role.STUDENT);
+        sibling.linkParent(parent);
+        sibling = users.save(sibling);
+        enrollments.save(new Enrollment(sibling, klass));
+        LocalDate classDay = LocalDate.now(ZONE).plusDays(5);
+        LocalDate ownDay = classDay.plusDays(7);
+        Quiz quiz = new Quiz("Rapoarte " + stamp, null);
+        quiz.assignToClass(klass);
+        quiz.publish();
+        quiz = quizzes.save(quiz);
+        Assignment homework = assignments.save(new Assignment(quiz, klass, classDay.atTime(12, 0).atZone(ZONE).toInstant(),
+                Instant.now().minus(1, ChronoUnit.HOURS)));
+        jdbc.update("INSERT INTO assignment_overrides (assignment_id, student_id, due_at, excused, created_at) VALUES (?, ?, ?, FALSE, now())",
+                homework.getId(), student.getId(), java.sql.Timestamp.from(ownDay.atTime(18, 0).atZone(ZONE).toInstant()));
+        String onClassDay = "/api/calendar/events?from=" + classDay + "&to=" + classDay;
+        String onOwnDay = "/api/calendar/events?from=" + ownDay + "&to=" + ownDay;
+
+        assertThat(events(onClassDay, student).toString()).doesNotContain("Rapoarte " + stamp);
+        assertThat(events(onOwnDay, student).toString()).contains("ASSIGNMENT_DUE", "Predare: Rapoarte " + stamp,
+                "\"assignment-" + homework.getId() + "-due\"");
+        assertThat(events(onClassDay, sibling).toString()).contains("Predare: Rapoarte " + stamp);
+        assertThat(events(onOwnDay, sibling).toString()).doesNotContain("Rapoarte " + stamp);
+        // the parent of both: each child on their own day, as two events
+        assertThat(events(onClassDay, parent).toString()).contains("Sibling · Predare: Rapoarte " + stamp).doesNotContain("Student ·");
+        assertThat(events(onOwnDay, parent).toString()).contains("Student · Predare: Rapoarte " + stamp).doesNotContain("Sibling ·");
+        JsonNode both = events("/api/calendar/events?from=" + classDay + "&to=" + ownDay, parent);
+        assertThat(both.findValuesAsString("id").stream().filter(i -> i.startsWith("assignment-" + homework.getId()))).hasSize(2).doesNotHaveDuplicates();
+        // the teacher sees the class's date
+        assertThat(events(onClassDay, teacher).toString()).contains("0/2 au predat");
+
+        String feed = mockMvc.perform(get(path(issueFeedUrl()))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(feed).contains("DTSTART:" + java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
+                        .withZone(java.time.ZoneOffset.UTC).format(ownDay.atTime(18, 0).atZone(ZONE)))
+                .containsOnlyOnce("UID:assignment-" + homework.getId() + "-due@");
+    }
+
+    @Test
     void parentCannotSelectAnotherParentsChildAndRangeIsLimitedToNinetyTwoDays() throws Exception {
         User otherParent = users.save(new User("other-parent-" + stamp + "@school.test", "Other", Role.PARENT));
         User otherStudent = new User("other-student-" + stamp + "@school.test", "Other Child", Role.STUDENT);
