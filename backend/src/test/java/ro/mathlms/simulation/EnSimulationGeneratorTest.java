@@ -113,6 +113,56 @@ class EnSimulationGeneratorTest {
         assertThat(paper.all()).hasSize(18);
     }
 
+    /** {@code n} grile written under a section's heading, each on its own chapter. */
+    private static List<Candidate> grile(Section section, long firstId, int n) {
+        List<Candidate> list = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            list.add(new Candidate(firstId + i, section, firstId + i, false, false, true));
+        }
+        return list;
+    }
+
+    @Test
+    void grileStayInTheSectionTheyWereWrittenFor() {
+        List<Candidate> bank = new ArrayList<>(grile(Section.I, 1, 8));
+        bank.addAll(grile(Section.II, 101, 8));
+        bank.addAll(many(Section.III, 201, 6, false));
+        for (long seed = 0; seed < 20; seed++) {
+            Paper paper = EnSimulationGenerator.generate(bank, seed);
+            assertThat(paper.missing()).isEmpty();
+            assertThat(paper.items(Section.I)).hasSize(6).allMatch(id -> id < 100);
+            assertThat(paper.items(Section.II)).hasSize(6).allMatch(id -> id > 100 && id < 200);
+        }
+    }
+
+    @Test
+    void grileLeftOverInOneSectionStandInOnlyForWhatTheOtherLacks() {
+        List<Candidate> shortOfII = new ArrayList<>(grile(Section.I, 1, 12));
+        shortOfII.addAll(many(Section.II, 101, 2, false)); // two numbers
+        shortOfII.addAll(many(Section.III, 201, 6, false));
+        Paper paper = EnSimulationGenerator.generate(shortOfII, 5L);
+        assertThat(paper.missing()).isEmpty();
+        assertThat(paper.items(Section.II)).hasSize(6).contains(101L, 102L); // its own first, then four grile
+        assertThat(paper.all()).doesNotHaveDuplicates().hasSize(18);
+
+        List<Candidate> shortOfI = new ArrayList<>(grile(Section.I, 1, 3));
+        shortOfI.addAll(grile(Section.II, 101, 12));
+        shortOfI.addAll(many(Section.III, 201, 6, false));
+        Paper other = EnSimulationGenerator.generate(shortOfI, 5L);
+        assertThat(other.missing()).isEmpty();
+        assertThat(other.items(Section.I)).hasSize(6).contains(1L, 2L, 3L);
+        assertThat(other.all()).doesNotHaveDuplicates().hasSize(18);
+    }
+
+    @Test
+    void anAnswerTypedAsANumberNeverStandsInForAGrila() {
+        List<Candidate> bank = new ArrayList<>(grile(Section.I, 1, 3));
+        bank.addAll(many(Section.II, 101, 20, false));
+        bank.addAll(many(Section.III, 201, 6, false));
+
+        assertThat(EnSimulationGenerator.generate(bank, 1L).missing()).containsExactly(Section.I);
+    }
+
     @Test
     void aBankShortOfProblemsSaysWhichSectionIsMissing() {
         List<Candidate> bank = new ArrayList<>(many(Section.I, 1, 10, false));

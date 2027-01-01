@@ -112,9 +112,10 @@ class EnSimulationIntegrationTest {
     }
 
     /** The teacher's bank: {@code problems} problems with two requirements each, eight grile, eight numbers. */
-    private void bank(int problems) {
+    private Quiz bank(int problems) {
         Quiz quiz = new Quiz("Banca " + stamp, null);
         quiz.ownedBy(prof.getId());
+        quiz.publish();
         quiz = quizRepository.save(quiz);
         int position = 0;
         for (int i = 0; i < 8; i++) {
@@ -135,6 +136,7 @@ class EnSimulationIntegrationTest {
             partRepository.save(new QuizItemPart(p, 0, "a)", 2, "2p"));
             partRepository.save(new QuizItemPart(p, 1, "b)", 3, "3p"));
         }
+        return quiz;
     }
 
     /** The test a simulation was drawn into, read whole: the attempt's own quiz is a lazy proxy outside a session. */
@@ -223,6 +225,54 @@ class EnSimulationIntegrationTest {
                 "SELECT count(*) FROM notifications WHERE user_id = ? AND type = 'SIMULATION_BANK_SHORT'",
                 Integer.class, prof.getId());
         assertThat(told).isEqualTo(1);
+    }
+
+    @Test
+    void aDraftIsNotDrawnFromUntilItIsPublished() throws Exception {
+        Quiz quiz = bank(6);
+        quiz.unpublish();
+        quizRepository.save(quiz);
+        mockMvc.perform(post("/api/student/simulations").with(csrf()).with(as(ana))).andExpect(status().isConflict());
+
+        quiz.publish();
+        quizRepository.save(quiz);
+        start(ana);
+    }
+
+    private void geometry(Quiz quiz, int firstPosition, String section) {
+        for (int i = 0; i < 8; i++) {
+            QuizItem g = new QuizItem(quiz, firstPosition + i, QuizItemType.SINGLE_CHOICE, "Geometrie " + i + " " + stamp, 5, "r");
+            g.placeInSection(section);
+            g.pointToEnChapter(chapters.get(i));
+            g = itemRepository.save(g);
+            optionRepository.save(new QuizOption(g, 0, "da", true));
+            optionRepository.save(new QuizOption(g, 1, "nu", false));
+        }
+    }
+
+    /** A printed EN test: SUBIECTUL al II-lea is made of grile too, and they must not end up under SUBIECTUL I. */
+    @Test
+    void aGrilaKeepsTheSubjectItWasWrittenUnder() throws Exception {
+        Quiz homework = new Quiz("Tema " + stamp, null); // older, with copies that have no heading
+        homework.ownedBy(prof.getId());
+        homework.publish();
+        geometry(quizRepository.save(homework), 0, null);
+        Quiz quiz = bank(6);
+        for (QuizItem item : itemRepository.findByQuizIdOrderByPosition(quiz.getId())) {
+            if (item.getType() == QuizItemType.SINGLE_CHOICE) {
+                item.placeInSection("SUBIECTUL I");
+                itemRepository.save(item);
+            } else if (item.getType() == QuizItemType.NUMERIC) {
+                itemRepository.delete(item);
+            }
+        }
+        geometry(quiz, 100, "SUBIECTUL al II-lea");
+
+        List<QuizItem> paper = itemRepository.findByQuizIdOrderByPosition(paperOf(start(ana)).getId());
+        assertThat(paper.stream().filter(i -> "SUBIECTUL I".equals(i.getSection()))).hasSize(6)
+                .allMatch(i -> i.getStatement().startsWith("Grila"));
+        assertThat(paper.stream().filter(i -> "SUBIECTUL al II-lea".equals(i.getSection()))).hasSize(6)
+                .allMatch(i -> i.getStatement().startsWith("Geometrie"));
     }
 
     @Test

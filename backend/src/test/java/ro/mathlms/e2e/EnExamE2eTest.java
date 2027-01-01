@@ -238,8 +238,8 @@ class EnExamE2eTest extends E2eBase {
 
     /**
      * The teacher's bank for a simulation: six grile (SUBIECTUL I), six questions answered with a number (II) and six
-     * problems with a barem (III), each worth 5 points - 90 in all, as at the exam. A draft: the bank is every test of
-     * the class teacher.
+     * problems with a barem (III), each worth 5 points - 90 in all, as at the exam. Kept as a template, so the
+     * student sees no such test: the bank is the class teacher's published tests and templates.
      */
     private static void bank(ApiSeeder teacher, long classId, long stamp) {
         long quizId = teacher.createQuiz("E2E examen " + stamp, classId, null, false, null);
@@ -259,6 +259,7 @@ class EnExamE2eTest extends E2eBase {
         for (int k = 1; k <= 6; k++) {
             teacher.addOpen(quizId, position++, "Problema " + k + " din bancă " + stamp, 5);
         }
+        teacher.send("POST", "/api/admin/quizzes/" + quizId + "/template", Map.of());
     }
 
     // --- the pages ---

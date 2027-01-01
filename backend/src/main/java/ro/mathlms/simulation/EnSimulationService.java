@@ -191,17 +191,6 @@ public class EnSimulationService {
         Map<Long, EnChapter> chapterOf = new HashMap<>();
         List<Candidate> bank = candidates(student, schoolClass, byId, chapterOf);
         Paper paper = EnSimulationGenerator.generate(bank, seed);
-        if (paper.missing().contains(Section.II)) {
-            // Few short answers in the bank: grile not used in SUBIECTUL I stand in for them.
-            Set<Long> inI = new HashSet<>(paper.items(Section.I));
-            List<Candidate> widened = new ArrayList<>(bank);
-            bank.stream().filter(c -> c.section() == Section.I && !inI.contains(c.itemId()))
-                    .forEach(c -> widened.add(new Candidate(c.itemId(), Section.II, c.chapterId(), c.seen(), c.weak())));
-            Paper second = EnSimulationGenerator.generate(widened, seed);
-            if (second.items(Section.I).equals(paper.items(Section.I))) {
-                paper = second;
-            }
-        }
         if (!paper.missing().isEmpty()) {
             tellTeacher(student, schoolClass, paper.missing());
             throw new SimulationException("Banca nu are încă destule întrebări pentru "
@@ -234,10 +223,13 @@ public class EnSimulationService {
         return new StartedSimulationDto(attempt.getId(), quiz.getId(), false);
     }
 
-    /** Every answerable question of the bank (the class teacher's tests and templates), by section. */
+    /**
+     * Every answerable question of the bank (the class teacher's published tests and templates), by section: a grila
+     * where its test has it (SUBIECTUL II is made of grile at the exam too), SUBIECTUL I when its test does not say.
+     */
     private List<Candidate> candidates(User student, SchoolClass schoolClass, Map<Long, QuizItem> byId,
                                        Map<Long, EnChapter> chapterOf) {
-        // the class teacher's own tests and templates (a class without a teacher: the tests nobody owns)
+        // the class teacher's own, no drafts (a class without a teacher: the tests nobody owns)
         List<Long> quizIds = quizRepository.findSimulationBankIds(schoolClass.getTeacherId());
         if (quizIds.isEmpty()) {
             return List.of();
@@ -256,13 +248,20 @@ public class EnSimulationService {
         EnChapterLinks.Snapshot links = enChapterLinks.snapshot();
         Set<String> taken = new HashSet<>();
         List<Candidate> bank = new ArrayList<>();
-        for (List<QuizItem> quizItems : items.stream().collect(Collectors.groupingBy(i -> i.getQuiz().getId())).values()) {
+        // EN papers first: a homework's copy of their question has lost the heading, and only the first copy counts
+        List<List<QuizItem>> tests = items.stream().collect(Collectors.groupingBy(i -> i.getQuiz().getId())).values()
+                .stream().sorted(Comparator.<List<QuizItem>, Boolean>comparing(
+                                t -> t.stream().noneMatch(i -> QuestionNumbers.isEnSubject(i.getSection())))
+                        .thenComparing(t -> t.get(0).getQuiz().getId())).toList();
+        for (List<QuizItem> quizItems : tests) {
             List<QuizItem> ordered = quizItems.stream().sorted(Comparator.comparingInt(QuizItem::getPosition)).toList();
             EnChapterLinks.Resolved resolved = links.resolve(ordered);
+            Map<Long, String> numbers = QuestionNumbers.of(ordered); // "II.3" under SUBIECTUL al II-lea
             for (QuizItem item : ordered) {
                 Section section = switch (item.getType()) {
                     case SINGLE_CHOICE -> options.getOrDefault(item.getId(), List.of()).stream()
-                            .anyMatch(QuizOption::isCorrect) ? Section.I : null;
+                            .noneMatch(QuizOption::isCorrect) ? null
+                            : numbers.get(item.getId()).startsWith("II.") ? Section.II : Section.I;
                     case NUMERIC -> item.getNumericAnswer() != null ? Section.II : null;
                     case OPEN -> withParts.contains(item.getId()) || item.getSolution() != null ? Section.III : null;
                 };
@@ -275,7 +274,7 @@ public class EnSimulationService {
                 chapterOf.put(item.getId(), chapter);
                 Long chapterId = chapter == null ? null : chapter.getId();
                 bank.add(new Candidate(item.getId(), section, chapterId, seen.contains(normalized(item.getStatement())),
-                        chapterId != null && weak.contains(chapterId)));
+                        chapterId != null && weak.contains(chapterId), item.getType() == QuizItemType.SINGLE_CHOICE));
             }
         }
         return bank;
@@ -311,7 +310,8 @@ public class EnSimulationService {
             notifications.notify(teacher, NotificationType.SIMULATION_BANK_SHORT,
                     "Banca nu ajunge pentru o simulare EN",
                     student.getFullName() + " a cerut o simulare, dar lipsesc întrebări pentru " + sections
-                            + " (câte 6 pe subiect, pe capitole diferite).", "/admin/question-bank");
+                            + " (câte 6 pe subiect, pe capitole diferite). Se iau din testele publicate și din șabloane, nu din ciorne.",
+                    "/admin/question-bank");
         }
     }
 

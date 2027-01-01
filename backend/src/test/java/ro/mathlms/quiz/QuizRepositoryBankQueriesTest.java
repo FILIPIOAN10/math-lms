@@ -42,6 +42,12 @@ class QuizRepositoryBankQueriesTest {
         return quizzes.save(quiz);
     }
 
+    private Quiz published(String title, Long teacherId) {
+        Quiz quiz = quiz(title, teacherId, false);
+        quiz.publish();
+        return quizzes.save(quiz);
+    }
+
     @Test
     void testsTemplatesAndSimulationsAreSplitInTheDatabase() {
         User prof = users.save(new User("prof@scoala.ro", "Prof", Role.TEACHER));
@@ -68,16 +74,17 @@ class QuizRepositoryBankQueriesTest {
     }
 
     @Test
-    void simulationBankIsTheOwnersTestsThatAreNoSimulationsPaper() {
+    void simulationBankIsTheOwnersPublishedTestsAndTemplatesThatAreNoSimulationsPaper() {
         User prof = users.save(new User("prof@scoala.ro", "Prof", Role.TEACHER));
         User student = users.save(new User("elev@scoala.ro", "Elev", Role.STUDENT));
-        Quiz own = quiz("Al profesorului", prof.getId(), false);
+        Quiz own = published("Al profesorului", prof.getId());
+        quiz("Ciorna profesorului", prof.getId(), false); // not checked yet: no student may meet its questions
         Quiz ownTemplate = quiz("Șablonul profesorului", prof.getId(), true);
-        Quiz usedAsSimulation = quiz("Simularea 1", prof.getId(), false);
+        Quiz usedAsSimulation = published("Simularea 1", prof.getId());
         usedAsSimulation.markSimulation(); // as the simulation marks the paper it draws (V120 marked the earlier ones)
         quizzes.save(usedAsSimulation);
-        Quiz ownerless = quiz("Al nimănui", null, false);
-        quiz("Al altcuiva", users.save(new User("alt@scoala.ro", "Alt", Role.TEACHER)).getId(), false);
+        Quiz ownerless = published("Al nimănui", null);
+        published("Al altcuiva", users.save(new User("alt@scoala.ro", "Alt", Role.TEACHER)).getId());
 
         QuizAttempt simulation = new QuizAttempt(usedAsSimulation, student);
         simulation.markSimulation(42L);

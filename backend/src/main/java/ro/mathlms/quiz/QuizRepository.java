@@ -92,10 +92,12 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
     List<Long> findIdsByTeacherId(@Param("teacherId") Long teacherId);
 
     /**
-     * The ids of the tests of one owner (null = the tests nobody owns), templates too, that are not themselves an EN
-     * simulation's paper (V120): the simulation's question bank.
+     * The ids of the published tests and of the templates of one owner (null = those nobody owns) that are not
+     * themselves an EN simulation's paper (V120): the simulation's question bank. Never a draft: its questions are not
+     * checked yet. A template is never published, and is where a teacher keeps questions ready without giving them.
      */
     @Query("select q.id from Quiz q where (q.teacherId = :teacherId or (:teacherId is null and q.teacherId is null))"
+            + " and (q.template = true or q.status = ro.mathlms.quiz.QuizStatus.PUBLISHED)"
             + " and q.simulation = false and q.exitTicket = false")
     List<Long> findSimulationBankIds(@Param("teacherId") Long teacherId);
 

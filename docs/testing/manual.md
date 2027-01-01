@@ -1274,8 +1274,8 @@ elevilor cu data lecției.
 `LivePlayerPage.test.tsx`, `LivePresenterPage.test.tsx`, `LivePages.test.tsx`, `TeacherHome.test.tsx`.
 
 ### 68. Simulare EN (`/simulare`) — ca elev, ca părinte, ca profesor, apoi ca alt profesor
-Subiectul se trage din banca profesorului clasei (6 întrebări pe subiect; răspunsurile scurte lipsă se completează din
-grile). Nota = 1 + 9 × puncte ÷ punctajul lucrării (62 din 90 → 7,20).
+Subiectul se trage din testele publicate și șabloanele profesorului clasei, niciodată din ciorne (6 întrebări pe
+subiect; fiecare rămâne la subiectul ei, iar ce lipsește la I sau II se completează cu grilele rămase de la celălalt). Nota = 1 + 9 × puncte ÷ punctajul lucrării (62 din 90 → 7,20).
 
 | # | Ce faci | Ce trebuie să vezi |
 |---|---|---|
