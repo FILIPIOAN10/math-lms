@@ -9,10 +9,12 @@ import { folderAddress } from '@/lib/quizFolders'
 export type FolderRowActions = Record<'rename' | 'move' | 'remove', (folder: QuizFolder) => void>
 
 /** One folder on „Teste”: a click opens it. */
-export function FolderRow({ folder, tests, folders, where, onOpen, actions }: {
+export function FolderRow({ folder, tests, fitting, folders, where, onOpen, actions }: {
   folder: QuizFolder
   /** How many tests are in it, in its own folders too. */
   tests: number
+  /** How many of them the filters leave; null = no filter is on. */
+  fitting: number | null
   /** How many folders lie directly in it. */
   folders: number
   /** The folder it lies in, said when a search found it elsewhere. */
@@ -28,7 +30,7 @@ export function FolderRow({ folder, tests, folders, where, onOpen, actions }: {
         <Link to={folderAddress(folder.id)} onClick={onOpen} className="block truncate font-medium hover:underline">{folder.name}</Link>
         <p className="truncate text-xs text-muted-foreground">
           {where && `în ${where} · `}
-          {roCount(tests, 'test', 'teste')}
+          {fitting !== null && `${fitting} din `}{roCount(tests, 'test', 'teste')}
           {folders > 0 && ` · ${roCount(folders, 'folder', 'foldere')}`}
         </p>
       </div>

@@ -1638,7 +1638,9 @@ Folderele așază doar lista ta: elevii și ceilalți profesori nu le văd. Un t
 |---|---|---|
 | 1 | **Teste** → bifezi câteva teste → **Mută în folder** → **Folder nou…** → numele → **Mută** | „… teste mutate în „…””, cu **Anulează**; folderul apare deasupra testelor, cu numărul lor |
 | 2 | Deschizi folderul → **Folder nou** | Folderul nou stă în cel deschis; sus, drumul „Teste / …”, din care te întorci |
-| 3 | Pe pagina **Teste**, cauți un test dintr-un folder | Testul, cu „în …” sub titlu. Căutarea și filtrele se uită în toate folderele de sub cel deschis |
+| 3 | Pe pagina **Teste**, cauți un test dintr-un folder | Testul, cu „în …” sub titlu. Căutarea se uită în toate folderele de sub cel deschis |
+| 3a | Alegi un filtru, de exemplu **Cu lucrări**, apoi deschizi un folder | Rămân doar folderele cu teste potrivite, cu „4 din 100 de teste”. În folder, filtrul e tot pornit |
+| 3b | Schimbi **Ordine** | Se așază și folderele: cele mai noi, apoi după primul termen sau cea mai mică medie dintre testele lor; cele goale, la urmă |
 | 4 | ⋯ la un folder → **Mută în alt folder** | Lista nu are folderul însuși și nici ce e în el |
 | 5 | ⋯ la un folder cu teste → **Șterge folderul** | Testele rămân și trec unde era folderul |
 | 6 | Într-un folder → **Test nou** → **Test gol** | Testul nou e în folderul deschis. Cel importat din poze ajunge pe pagina **Teste** |

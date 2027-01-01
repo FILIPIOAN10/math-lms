@@ -48,7 +48,7 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
           onSearch={filters.setQuery}
           active={filters.active}
           onClear={filters.clear}
-          shown={visible.length}
+          shown={view.found}
           total={listed.length}
         >
           <FilterSelect
@@ -93,7 +93,7 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
       )}
       {!loading && folders.length > 0 && (
         <ListCard label="Foldere">
-          {folders.map((row) => <FolderRow key={row.folder.id} {...row} onOpen={filters.clear} actions={folderActions} />)}
+          {folders.map((row) => <FolderRow key={row.folder.id} {...row} onOpen={() => filters.setQuery('')} actions={folderActions} />)}
         </ListCard>
       )}
       {filters.active && visible.length === 0 && folders.length === 0 && <NoMatches onClear={filters.clear} />}
@@ -134,7 +134,7 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
                 key={q.id}
                 quiz={q}
                 summary={summaries[q.id]}
-                where={filters.active ? view.whereIs(q) : null}
+                where={view.whereIs(q)}
                 shared={sharedIds.has(q.id)}
                 checked={selection.has(q.id)}
                 onToggle={() => selection.toggle(q.id)}

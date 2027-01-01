@@ -839,7 +839,7 @@ describe('AdminQuizzesPage', () => {
       expect(screen.getByText('Folderul e gol.')).toBeInTheDocument()
     })
 
-    it('searches and filters in all the folders, and says where each test was found', async () => {
+    it('searches in all the folders, and says where each test was found', async () => {
       renderAt('/admin/quizzes')
       await screen.findAllByTestId('folder-row')
       const search = screen.getByRole('searchbox', { name: 'Caută test sau clasă' })
@@ -854,8 +854,46 @@ describe('AdminQuizzesPage', () => {
       await userEvent.click(screen.getByRole('link', { name: '2026' })) // opened whole, without the search
       expect(rows()).toEqual(['Testul 2'])
       await userEvent.click(within(screen.getByRole('navigation', { name: 'Unde ești' })).getByRole('link', { name: 'Teste' }))
-      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Stare' }), 'PUBLISHED')
-      expect(rows()).toEqual(['Testul 1', 'Testul 2', 'Testul 3', 'Testul 4'])
+      expect(rows()).toEqual(['Testul 3', 'Testul 4', 'Testul 5'])
+    })
+
+    it('filters the folders too: one stays while it holds a test that fits, and opens with the filter on', async () => {
+      api.listQuizSummaries.mockResolvedValue([{ quizId: 2, questions: 3, papers: 1, average: 5, dueAt: null, toCheck: 0 }])
+      renderAt('/admin/quizzes')
+      await screen.findAllByTestId('folder-row')
+      const use = () => screen.getByRole('combobox', { name: 'Teme și lucrări' })
+      await userEvent.selectOptions(use(), 'PAPERS')
+      expect(folderRows()).toEqual([expect.stringContaining('Editura Art1 din 2 teste · 1 folder')])
+      expect(rows()).toEqual([])
+      expect(screen.getByText('1 din 5')).toBeInTheDocument()
+      expect(screen.queryByTestId('no-matches')).not.toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('link', { name: 'Editura Art' }))
+      expect(use()).toHaveValue('PAPERS')
+      expect(folderRows()).toEqual([expect.stringContaining('20261 din 1 test')])
+      expect(rows()).toEqual([])
+      await userEvent.selectOptions(use(), 'TO_CHECK')
+      expect(screen.getByTestId('no-matches')).toBeInTheDocument()
+      await userEvent.click(screen.getAllByRole('button', { name: 'Șterge filtrele' })[0])
+      expect(rows()).toEqual(['Testul 1'])
+    })
+
+    it('puts the folders in the order chosen for the tests', async () => {
+      const numbers = (quizId: number, average: number, dueAt: string) => ({ quizId, questions: 3, papers: 1, average, dueAt, toCheck: 0 })
+      api.listQuizFolders.mockResolvedValue({ folders: [BOOKLET, ART, YEAR, { id: 4, name: 'Zoe', parentId: null }],
+        tests: [{ quizId: 1, folderId: 3 }, { quizId: 2, folderId: 2 }] })
+      api.listQuizSummaries.mockResolvedValue([numbers(1, 3, '2099-03-01T10:00:00Z'), numbers(2, 6, '2099-02-01T10:00:00Z')])
+      renderAt('/admin/quizzes')
+      await screen.findAllByTestId('folder-row')
+      const names = () => screen.getAllByTestId('folder-row').map((r) => within(r).getByRole('link').textContent)
+      const choose = (order: string) => userEvent.selectOptions(screen.getByRole('combobox', { name: 'Ordine' }), order)
+      expect(names()).toEqual(['Booklet', 'Editura Art', 'Zoe'])
+      await choose('NEWEST')
+      expect(names()).toEqual(['Zoe', 'Booklet', 'Editura Art'])
+      await choose('DUE') // by the first deadline of a test in it, in its own folders too; an empty one last
+      expect(names()).toEqual(['Editura Art', 'Booklet', 'Zoe'])
+      await choose('AVERAGE')
+      expect(names()).toEqual(['Booklet', 'Editura Art', 'Zoe'])
     })
 
     it('moves the ticked tests into a folder made on the spot, and back with „Anulează”', async () => {
