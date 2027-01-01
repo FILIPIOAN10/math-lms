@@ -52,6 +52,8 @@ export function QuizIntro({
   const blocked = !practice ? preview?.blockedBy ?? null : null
   // "Începe" resumes what the student left: say so, and that the clock of a timed test did not wait for them.
   const open = (practice ? preview?.openPractice : preview?.openTest) ?? null
+  // Started on a printed sheet: nothing of the app's own test applies, it goes on at the sheet's page.
+  const paperPath = open?.paperPath ?? null
   const openSecondsLeft = open?.deadlineAt ? secondsLeft(open.deadlineAt, open.serverNow, 0, 0) : null
   const photoItems = preview?.photoItemCount ?? 0
   // The minutes already include the student's extra time (CES): say it, so a 180 on a 120-minute simulation is no surprise.
@@ -88,10 +90,17 @@ export function QuizIntro({
               {blocked && <p data-testid="quiz-blocked" className="text-sm font-medium">{RETAKE_BLOCK_TEXT[blocked]}</p>}
               {open && preview && (
                 <p data-testid="quiz-resume" className="rounded-lg bg-primary/10 px-3 py-2 text-sm font-medium">
-                  {resumeLine(practice, open.answered, preview.itemCount)}
+                  {paperPath
+                    ? 'Ai început acest test pe foaie. Îl continui de acolo: fotografiezi paginile, bifezi grilele și trimiți lucrarea.'
+                    : resumeLine(practice, open.answered, preview.itemCount)}
                 </p>
               )}
-              {!practice && limitMinutes !== null && (
+              {paperPath && open?.deadlineAt && (
+                <Note icon={Timer} testId="quiz-paper-deadline">
+                  Poți trimite lucrarea până la {formatDate(open.deadlineAt)}.
+                </Note>
+              )}
+              {!practice && !paperPath && limitMinutes !== null && (
                 <Note icon={Timer} testId="quiz-limit-note">
                   {openSecondsLeft !== null ? (
                     <>
@@ -107,13 +116,13 @@ export function QuizIntro({
                   )}
                 </Note>
               )}
-              {photoItems > 0 && (
+              {photoItems > 0 && !paperPath && (
                 <Note icon={Camera} testId="quiz-photo-note">
                   Pregătește foi și telefonul: la {photoItems === 1 ? 'o problemă' : roCount(photoItems, 'problemă', 'probleme')}{' '}
                   scrii rezolvarea pe hârtie și o fotografiezi.
                 </Note>
               )}
-              {preview && !practice && !blocked && (
+              {preview && !practice && !blocked && !paperPath && (
                 <Note icon={RotateCcw} testId="quiz-attempt-rule">
                   {attemptRule(preview.maxAttempts, preview.attemptsUsed)}
                 </Note>
@@ -129,17 +138,20 @@ export function QuizIntro({
                   cronometru și nu afectează progresul — poți relua cât vrei.
                 </p>
               )}
-              <Note icon={CloudUpload} testId="quiz-autosave-note" muted>
+              {!paperPath && <Note icon={CloudUpload} testId="quiz-autosave-note" muted>
                 Răspunsurile se salvează automat pe măsură ce lucrezi. Dacă închizi pagina, poți continua
                 de unde ai rămas din „Testele mele”. Dacă pică internetul, alegerile rămân pe dispozitiv și se trimit
                 singure când revine{!practice && limitMinutes !== null ? ' — dar după ce expiră timpul nu mai pot fi primite' : ''}.
-              </Note>
+              </Note>}
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
             {/* On a phone the start button is the wide one on top, where the thumb is; on a screen it sits right. */}
             <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end">
               <Link to="/quizzes" className={buttonVariants({ variant: 'ghost', size: 'lg' })}>Înapoi</Link>
-              {!blocked && (
+              {paperPath && (
+                <Link to={paperPath} className={buttonVariants({ size: 'lg' })} data-testid="quiz-paper">Continuă pe foaie</Link>
+              )}
+              {!blocked && !paperPath && (
                 <Button size="lg" onClick={onStart} disabled={starting} data-testid="quiz-start">
                   {starting ? 'Se pregătește...'
                     : open ? (practice ? 'Continuă exersarea' : 'Continuă testul')

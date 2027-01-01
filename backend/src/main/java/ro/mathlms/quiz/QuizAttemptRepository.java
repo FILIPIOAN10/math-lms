@@ -136,6 +136,11 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, Long> 
             @Param("studentId") Long studentId, @Param("status") QuizAttemptStatus status,
             @Param("mode") AttemptMode mode);
 
+    /** The graded test the student has open at this quiz, in the app or on a printed sheet: never more than one. */
+    @Query("select a from QuizAttempt a where a.quiz.id = :quizId and a.student.id = :studentId"
+            + " and a.status = ro.mathlms.quiz.QuizAttemptStatus.IN_PROGRESS and a.mode = ro.mathlms.quiz.AttemptMode.TEST")
+    Optional<QuizAttempt> findOpenTest(@Param("quizId") Long quizId, @Param("studentId") Long studentId);
+
     /** 7.3: the student's attempt behind one printing (one per student, V103). */
     Optional<QuizAttempt> findByPaperPrintIdAndStudentId(Long paperPrintId, Long studentId);
 

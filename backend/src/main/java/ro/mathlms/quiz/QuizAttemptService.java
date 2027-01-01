@@ -194,6 +194,9 @@ public class QuizAttemptService {
             open = Optional.empty();
         }
         if (open.isEmpty() && mode == AttemptMode.TEST) {
+            if (testStillOpen(quizId, student.getId())) { // not one of the app, or it would be resumed
+                throw new InvalidQuizException("Ai început acest test pe foaie. Continuă-l de acolo: scanează codul de pe foaie.");
+            }
             RetakeBlock blocked = allowanceFor(quiz, student).blockedBy();
             if (blocked != null) {
                 throw new AttemptLimitException(blocked);
@@ -217,6 +220,20 @@ public class QuizAttemptService {
                 : List.of();
         return new StartedAttemptDto(attempt.getId(), attempt.getStatus(), views.studentQuiz(quiz, attempt), answers,
                 attempt.getDeadlineAt(), Instant.now(clock), attempt.getMode(), revealedHints, focusTracked(attempt));
+    }
+
+    /**
+     * Whether the student has a graded test open at this quiz, in the app or on a printed sheet, so another cannot start.
+     * One whose time ran out is handed in on the way and is not open any more.
+     */
+    @Transactional
+    public boolean testStillOpen(Long quizId, Long studentId) {
+        Optional<QuizAttempt> open = attemptRepository.findOpenTest(quizId, studentId);
+        if (open.isPresent() && open.get().isOverdue(Instant.now(clock), SUBMIT_GRACE)) {
+            autoSubmitIfOverdue(open.get().getId());
+            return false;
+        }
+        return open.isPresent();
     }
 
     /** The student's own attempts, newest first — the "Încercările mele" list. */

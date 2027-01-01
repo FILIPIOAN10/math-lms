@@ -288,6 +288,8 @@ export interface OpenAttempt {
   /** null = untimed */
   deadlineAt: string | null
   serverNow: string
+  /** The test was started on a printed sheet: the page where it goes on, null or absent for one in the app. */
+  paperPath?: string | null
 }
 
 export async function getQuizPreview(quizId: number): Promise<QuizPreview> {

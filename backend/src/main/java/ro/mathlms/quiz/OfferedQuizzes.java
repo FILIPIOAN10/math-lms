@@ -150,7 +150,8 @@ final class OfferedQuizzes {
                 .findFirst()
                 .map(a -> new OpenAttemptDto(
                         (int) responseRepository.findByAttemptId(a.getId()).stream().filter(ItemResponse::isAnswered).count(),
-                        a.getDeadlineAt(), now))
+                        a.getDeadlineAt(), now,
+                        a.isOnPaper() ? "/p/" + a.getPaperPrint().getToken() + "/" + a.getPaperVariant() : null))
                 .orElse(null);
     }
 

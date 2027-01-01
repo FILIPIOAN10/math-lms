@@ -837,6 +837,20 @@ describe('TakeQuizPage', () => {
       expect(screen.getByTestId('quiz-resume')).toHaveTextContent('Ai început deja testul, încă fără răspunsuri.')
     })
 
+    it('sends a test started on a printed sheet back to the sheet, with no start of its own', async () => {
+      api.getQuizPreview.mockResolvedValue(preview({
+        timeLimitMinutes: 120,
+        openTest: { answered: 0, deadlineAt: '2026-10-05T12:00:00Z', serverNow: '2026-10-04T12:00:00Z', paperPath: '/p/tok/A' },
+      }))
+      renderPage('')
+
+      expect(await screen.findByTestId('quiz-paper')).toHaveAttribute('href', '/p/tok/A')
+      expect(screen.getByTestId('quiz-resume')).toHaveTextContent('Ai început acest test pe foaie.')
+      expect(screen.getByTestId('quiz-paper-deadline')).toHaveTextContent('Poți trimite lucrarea până la')
+      expect(screen.queryByTestId('quiz-start')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('quiz-limit-note')).not.toBeInTheDocument()
+    })
+
     it('resumes the practice or the test the page is for, never the other one', async () => {
       api.getQuizPreview.mockResolvedValue(preview({ openTest: { answered: 2, deadlineAt: null, serverNow: '2026-10-04T12:00:00Z' } }))
       renderPage('?mode=practice')

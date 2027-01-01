@@ -1352,6 +1352,8 @@ Culegerea nu cheamă AI și nu are stări „în lucru”/„gata”: exerciții
 | 3 | Bifezi ultimul răspuns și apeși imediat **Trimite lucrarea** | Butonul așteaptă „Se salvează…”, apoi „Lucrarea a intrat la corectare.” |
 | 4 | **Corectează** → notezi | Nota apare la elev în „Testele mele” |
 | 5 | Telefonul elevului scanează QR-ul (`/p/…`) → fotografiază paginile → **Trimite lucrarea** | Lucrarea trimisă; un QR al altei clase: „Codul nu se potrivește cu un test al clasei tale.” |
+| 6 | Elevul scanează QR-ul, nu trimite, apoi deschide testul din „Testele mele” | „Ai început acest test pe foaie.” și butonul **Continuă pe foaie**, care duce la lucrarea lui; fără „Continuă testul” |
+| 7 | Invers: elevul începe testul în aplicație, apoi scanează QR-ul | „La acest test e deja o lucrare începută și netrimisă…” |
 
 ### 75. Teme diferențiate — ca profesor, apoi ca elevi
 | # | Ce faci | Ce trebuie să vezi |

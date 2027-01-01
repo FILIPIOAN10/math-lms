@@ -268,6 +268,11 @@ public class PaperService {
         return attempts.findByPaperPrintIdAndStudentId(print.getId(), student.getId()).orElseGet(() -> {
             Quiz quiz = quizzes.findById(print.getQuizId())
                     .orElseThrow(() -> new QuizNotFoundException("Quiz", print.getQuizId()));
+            // read by the student with the QR code and by the teacher scanning for them
+            if (attemptService.testStillOpen(quiz.getId(), student.getId())) {
+                throw new InvalidQuizException("La acest test e deja o lucrare începută și netrimisă (în aplicație sau pe altă"
+                        + " foaie). Trimite-o pe aceea, apoi scanează din nou.");
+            }
             Instant now = Instant.now(clock);
             return attempts.saveAndFlush(QuizAttempt.onPaper(quiz, student, now, print, letter, now.plus(uploadWindow)));
         });

@@ -223,6 +223,43 @@ class PaperPrintIntegrationTest {
     }
 
     @Test
+    void aTestOpenOnASheetIsNotStartedAgainInTheAppButSentBackToTheSheet() throws Exception {
+        String token = printAB().get("token").asString();
+        long onPaper = json(mockMvc.perform(get("/api/paper/" + token + "/B").with(as(ana, "STUDENT")))
+                .andExpect(status().isOk())).get("attemptId").asLong();
+
+        JsonNode openTest = json(mockMvc.perform(get("/api/quiz/quizzes/" + test.getId()).with(as(ana, "STUDENT")))
+                .andExpect(status().isOk())).get("openTest");
+        assertThat(openTest.get("paperPath").asString()).isEqualTo("/p/" + token + "/B");
+        String refusal = startInTheApp().andExpect(status().isBadRequest()).andReturn().getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(refusal).contains("Ai început acest test pe foaie");
+
+        // Its time ran out: handed in on the way, so the app says what it says about any paper waiting for its grade.
+        jdbc.update("update quiz_attempts set deadline_at = now() - interval '1 day' where id = ?", onPaper);
+        startInTheApp().andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aTestOpenInTheAppIsNotStartedAgainOnASheet() throws Exception {
+        String token = printAB().get("token").asString();
+        startInTheApp().andExpect(status().is2xxSuccessful());
+
+        JsonNode openTest = json(mockMvc.perform(get("/api/quiz/quizzes/" + test.getId()).with(as(ana, "STUDENT")))
+                .andExpect(status().isOk())).get("openTest");
+        assertThat(openTest.get("paperPath").isNull()).isTrue();
+        String refusal = mockMvc.perform(get("/api/paper/" + token + "/A").with(as(ana, "STUDENT")))
+                .andExpect(status().isBadRequest()).andReturn().getResponse()
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(refusal).contains("deja o lucrare începută");
+    }
+
+    private ResultActions startInTheApp() throws Exception {
+        return mockMvc.perform(post("/api/quiz/quizzes/" + test.getId() + "/attempts?mode=TEST")
+                .with(as(ana, "STUDENT")).with(csrf()));
+    }
+
+    @Test
     void aStudentOfAnotherClassGets404() throws Exception {
         String token = printAB().get("token").asString();
         mockMvc.perform(get("/api/paper/" + token + "/A").with(as(mihai, "STUDENT"))).andExpect(status().isNotFound());

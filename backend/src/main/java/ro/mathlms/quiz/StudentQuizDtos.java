@@ -84,8 +84,9 @@ public final class StudentQuizDtos {
     /**
      * A test or practice the student started and did not hand in, as the screen before it tells it: how many questions
      * they answered and, when timed, when it closes ({@code serverNow} so the browser counts from the server's clock).
+     * {@code paperPath} is set for one written on a printed sheet: the page where it goes on (the sheet's QR code).
      */
-    public record OpenAttemptDto(int answered, Instant deadlineAt, Instant serverNow) {
+    public record OpenAttemptDto(int answered, Instant deadlineAt, Instant serverNow, String paperPath) {
     }
 
     /** A quiz on the student's list, with what they may still do with it (see {@link AttemptAllowance}). */
