@@ -26,7 +26,7 @@ import { StudentTestTabs } from '@/components/StudentTabs'
 import { ListCard, ListRow } from '@/components/ListCard'
 import { ClockLine } from '@/components/TestClock'
 import { FilterBar, FilterSelect, NoMatches } from '@/components/FilterBar'
-import { FILTER_FROM, matchesQuery } from '@/lib/search'
+import { FILTER_FROM, matchesQuery, wordsOnly } from '@/lib/search'
 
 /** What "Salvează și ieși" in a test hands this page: the test, its attempt, and whether a clock keeps running. */
 interface SavedState {
@@ -222,7 +222,7 @@ export function StudentQuizListPage() {
   const shownDone = done.filter((card) =>
     matchesQuery(doneQuery, card.title) && (doneState === '' || card.state === doneState))
   const searchesTodo = todo.length >= FILTER_FROM
-  const shownTodo = searchesTodo ? todo.filter((card) => matchesQuery(todoQuery, card.title, card.description)) : todo
+  const shownTodo = searchesTodo ? todo.filter((card) => matchesQuery(todoQuery, card.title, wordsOnly(card.description))) : todo
   const clearDoneFilters = () => {
     setDoneQuery('')
     setDoneState('')

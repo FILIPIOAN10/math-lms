@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { QuizListSummary, QuizSummary } from '@/lib/api'
-import { matchesQuery } from '@/lib/search'
+import { matchesQuery, wordsOnly } from '@/lib/search'
 import { useSelection } from '@/lib/useSelection'
 
 /** What was done with a test, as the second filter asks it; the numbers come from the list's summaries. */
@@ -51,7 +51,7 @@ export function useQuizListView(quizzes: QuizSummary[], summaries: Record<number
 
   const listed = showArchived ? quizzes : quizzes.filter((q) => !q.classArchived)
   const visible = inOrder(listed.filter((q) =>
-    matchesQuery(query, q.title, q.schoolClassName, q.description)
+    matchesQuery(query, q.title, q.schoolClassName, wordsOnly(q.description))
     && (status === '' || q.status === status)
     && (className === '' || q.schoolClassName === className)
     && (use === '' || USES[use](summaries[q.id]))), order, summaries, openedAt)
