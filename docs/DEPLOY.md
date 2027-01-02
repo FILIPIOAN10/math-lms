@@ -303,10 +303,10 @@ Butonul din editorul întrebării cere tutorului un indiciu, un indiciu mai mare
 capitolului EN, cu pagina din manual la fiecare. Profesorul adaugă ce păstrează și salvează; elevii nu declanșează niciun apel.
 Se trimite la Gemini doar textul întrebării și pasajele din manual — niciun nume, niciun cont. Cost: ~0,0006 $ o întrebare.
 
-**Cine scrie:** indiciile, „De ce am greșit?” și răspunsurile casetei elevului (dacă e pornită) le scrie backend-ul (`TUTOR_ANSWER_ENGINE=java`, implicit), cu aceleași
-pasaje și aceleași instrucțiuni ca serviciul Python. Cu `TUTOR_ANSWER_ENGINE=python` și repornirea backend-ului le scrie
-din nou serviciul `tutor`; așa trebuie pus când `TUTOR_LLM_PROVIDER=openai`. „Teme recapitulative” și
-construirea capitolelor folosesc în continuare serviciul.
+**Cine scrie:** indiciile, „De ce am greșit?” și răspunsurile casetei elevului (dacă e pornită) le scrie backend-ul
+(`TUTOR_ANSWER_ENGINE=java`, implicit), cu aceleași pasaje și aceleași instrucțiuni ca serviciul Python. Cu
+`TUTOR_ANSWER_ENGINE=python` și repornirea backend-ului le scrie din nou serviciul `tutor`; așa trebuie pus când
+`TUTOR_LLM_PROVIDER=openai`. Cu `java`, containerul mai e necesar doar pentru comenzile de mai jos (construirea capitolelor).
 
 Containerul `tutor` nu are port publicat: îl apelează doar backend-ul, pe rețeaua internă, cu un token comun.
 

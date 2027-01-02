@@ -48,7 +48,8 @@ cache with domain keys, invalidated after each change), Tailwind CSS 4 with Base
 `/api`. Server calls live in `src/lib/api/<domain>.ts`.
 
 **Tutor** (`tutor/`): a Python service (FastAPI, LangChain, Gemini) that indexes lessons and grades 5–8 textbooks into
-pgvector and answers `/help`, `/explain`, `/mistake`, `/solve`, `/similar-exercises` and `/recap` from them. SymPy
+pgvector and answers `/help`, `/explain`, `/mistake`, `/solve`, `/similar-exercises` and `/recap` from them. The first
+three are written by the backend itself unless `TUTOR_ANSWER_ENGINE=python`. SymPy
 checks the arithmetic. It has its own evaluation set (`tutor/eval`).
 
 **Observability:** Actuator + Micrometer → Prometheus, Grafana dashboards and Alertmanager rules (`monitoring/`),
