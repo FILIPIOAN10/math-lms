@@ -1,0 +1,56 @@
+{"id": "a01", "kind": "concept", "question": "În ce ordine fac operațiile dacă am paranteze, puteri și înmulțiri?", "gold": ["A1"], "slot": null}
+{"id": "a02", "kind": "concept", "question": "Care este proprietatea fundamentală a proporțiilor?", "gold": ["A2"], "slot": null}
+{"id": "a03", "kind": "concept", "question": "Cum aflu cât înseamnă 20% din 150?", "gold": ["A3"], "slot": null}
+{"id": "a04", "kind": "concept", "question": "Ce semn are produsul a două numere întregi negative?", "gold": ["A4"], "slot": null}
+{"id": "a05", "kind": "concept", "question": "Ce înseamnă reuniunea și intersecția a două mulțimi?", "gold": ["A5"], "slot": null}
+{"id": "a06", "kind": "concept", "question": "Cum știu dacă un număr se împarte exact la 9?", "gold": ["A5"], "slot": null}
+{"id": "a07", "kind": "concept", "question": "Cum scot un factor de sub radical?", "gold": ["A6"], "slot": null}
+{"id": "a08", "kind": "concept", "question": "Ce este modulul unui număr real?", "gold": ["A6", "A4"], "slot": null}
+{"id": "a09", "kind": "concept", "question": "Cum rezolv o ecuație de gradul întâi cu o necunoscută?", "gold": ["A7"], "slot": null}
+{"id": "a10", "kind": "concept", "question": "Cum citesc datele dintr-o diagramă circulară?", "gold": ["A8", "A15"], "slot": null}
+{"id": "a11", "kind": "concept", "question": "Cum transform o problemă cu text într-o ecuație?", "gold": ["A9", "A7"], "slot": null}
+{"id": "a12", "kind": "concept", "question": "Care este formula pentru pătratul unei sume de doi termeni?", "gold": ["A10"], "slot": null}
+{"id": "a13", "kind": "concept", "question": "Cum desenez graficul unei funcții liniare?", "gold": ["A11"], "slot": null}
+{"id": "a14", "kind": "concept", "question": "Cum aflu dacă un punct este pe graficul unei funcții?", "gold": ["A11"], "slot": null}
+{"id": "a15", "kind": "concept", "question": "Cum adun două fracții cu numitori diferiți?", "gold": ["A12"], "slot": null}
+{"id": "a16", "kind": "concept", "question": "Cum folosesc metoda figurativă la o problemă?", "gold": ["A13"], "slot": null}
+{"id": "a17", "kind": "concept", "question": "Cum rezolv o ecuație de gradul al doilea?", "gold": ["A14"], "slot": null}
+{"id": "a18", "kind": "concept", "question": "Cum calculez probabilitatea unui eveniment?", "gold": ["A15"], "slot": null}
+{"id": "a19", "kind": "concept", "question": "Cum calculez media aritmetică a trei numere?", "gold": ["A8", "A6", "A12", "A15"], "slot": null}
+{"id": "g01", "kind": "concept", "question": "Ce este mijlocul unui segment?", "gold": ["G1"], "slot": null}
+{"id": "g02", "kind": "concept", "question": "Ce sunt unghiurile complementare și cele suplementare?", "gold": ["G2"], "slot": null}
+{"id": "g03", "kind": "concept", "question": "Ce este un triunghi isoscel?", "gold": ["G3"], "slot": null}
+{"id": "g04", "kind": "concept", "question": "Care este teorema lui Pitagora?", "gold": ["G4"], "slot": null}
+{"id": "g05", "kind": "concept", "question": "Ce spune teorema înălțimii într-un triunghi dreptunghic?", "gold": ["G4"], "slot": null}
+{"id": "g06", "kind": "concept", "question": "Ce proprietăți au diagonalele unui romb?", "gold": ["G5"], "slot": null}
+{"id": "g07", "kind": "concept", "question": "Cum calculez aria unui cerc?", "gold": ["G6"], "slot": null}
+{"id": "g08", "kind": "concept", "question": "Când sunt asemenea două triunghiuri?", "gold": ["G7"], "slot": null}
+{"id": "g09", "kind": "concept", "question": "Cum aflu volumul unei piramide patrulatere regulate?", "gold": ["G8"], "slot": null}
+{"id": "g10", "kind": "concept", "question": "Cum aflu unghiul dintre o dreaptă și un plan?", "gold": ["G9"], "slot": null}
+{"id": "g11", "kind": "concept", "question": "Cum arată desfășurarea unui con?", "gold": ["G10", "G8"], "slot": null}
+{"id": "e01", "kind": "exam", "question": "Rezultatul calculului 20 − 2·(7 − 2) este egal cu:", "gold": ["A1"], "slot": "I.1"}
+{"id": "e02", "kind": "exam", "question": "Dacă x/6 = 10/15, atunci x este egal cu:", "gold": ["A2"], "slot": "I.2"}
+{"id": "e03", "kind": "exam", "question": "Dintre numerele −7, 3, −12 și 0, cel mai mic este:", "gold": ["A4"], "slot": "I.3"}
+{"id": "e04", "kind": "exam", "question": "Un tricou costă 80 de lei. După o reducere cu 25%, tricoul costă:", "gold": ["A3"], "slot": "I.4"}
+{"id": "e05", "kind": "exam", "question": "Se consideră expresia E(x) = (x + 3)^2 − (x − 1)(x + 1) − 6x, unde x este număr real. Arătați că E(x) = 10.", "gold": ["A10"], "slot": "III.2"}
+{"id": "e06", "kind": "exam", "question": "Se consideră funcția f: R → R, f(x) = 2x − 4. Calculați f(0) + f(2).", "gold": ["A11"], "slot": "III.3"}
+{"id": "e07", "kind": "exam", "question": "Punctele A, B și C sunt coliniare, în această ordine, AB = 6 cm și BC = 4 cm. Lungimea segmentului AC este:", "gold": ["G1"], "slot": "II.1"}
+{"id": "e08", "kind": "exam", "question": "Un cub are muchia de 5 cm. Volumul cubului este egal cu:", "gold": ["G8"], "slot": "II.6"}
+{"id": "e09", "kind": "exam", "question": "Triunghiul ABC este dreptunghic în A, AB = 6 cm și AC = 8 cm. Lungimea ipotenuzei BC este:", "gold": ["G4"], "slot": null}
+{"id": "e10", "kind": "exam", "question": "Suma a două numere este 48, iar unul dintre ele este de trei ori mai mare decât celălalt. Aflați numerele.", "gold": ["A9", "A7", "A13"], "slot": null}
+{"id": "n01", "kind": "negative", "question": "Cum calculez derivata unei funcții?", "gold": [], "slot": null}
+{"id": "n02", "kind": "negative", "question": "Ce este o integrală definită?", "gold": [], "slot": null}
+{"id": "n03", "kind": "negative", "question": "Cum calculez logaritmul unui produs?", "gold": [], "slot": null}
+{"id": "n04", "kind": "negative", "question": "Cum calculez determinantul unei matrice de ordinul trei?", "gold": [], "slot": null}
+{"id": "n05", "kind": "negative", "question": "Ce este un număr complex și cum îi aflu conjugatul?", "gold": [], "slot": null}
+{"id": "n06", "kind": "negative", "question": "Cum calculez limita unui șir?", "gold": [], "slot": null}
+{"id": "n07", "kind": "negative", "question": "Care este formula pentru combinări de n luate câte k?", "gold": [], "slot": null}
+{"id": "n08", "kind": "negative", "question": "Cum demonstrez o egalitate prin inducție matematică?", "gold": [], "slot": null}
+{"id": "n09", "kind": "negative", "question": "Cum calculez produsul scalar a doi vectori?", "gold": [], "slot": null}
+{"id": "n10", "kind": "negative", "question": "Ce spune teorema cosinusului într-un triunghi oarecare?", "gold": [], "slot": null}
+{"id": "n11", "kind": "negative", "question": "Cum aflu rația unei progresii geometrice?", "gold": [], "slot": null}
+{"id": "n12", "kind": "negative", "question": "Care este ecuația unei elipse?", "gold": [], "slot": null}
+{"id": "n13", "kind": "negative", "question": "Cum funcționează fotosinteza la plante?", "gold": [], "slot": null}
+{"id": "n14", "kind": "negative", "question": "Cine a scris poezia Luceafărul?", "gold": [], "slot": null}
+{"id": "n15", "kind": "negative", "question": "Cum se calculează forța de frecare pe un plan înclinat?", "gold": [], "slot": null}
+{"id": "n16", "kind": "negative", "question": "Cum scriu un program care sortează o listă?", "gold": [], "slot": null}

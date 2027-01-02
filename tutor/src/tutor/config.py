@@ -49,10 +49,10 @@ class Settings(BaseSettings):
     rules_max_output_tokens: int = 1_000
 
     # Help chain: how many textbook passages go into the prompt, and the nearest-passage distance above which the
-    # question is declared "not in the book". 0.48 sits in the gap between the farthest covered question (0.4646) and
-    # the second-nearest uncovered one (0.5057); the one uncovered question closer than that (0.4048) is stopped by the
-    # model's own `covered` flag (eval/help-report.md). Do not round the measured boundary down: 0.46 refused a covered one.
-    # Measured with text-embedding-3-small: another embedding model has other distances, so measure it again after a switch.
+    # question is declared "not in the book". With gemini-embedding-001 (eval/gemini-report.md, 2027-01-02) no distance
+    # separates the two: exercises of the bank reach 0.44, high-school topics start at 0.29. So 0.48 refuses only what is
+    # very far, and the model's own `covered` flag does the work (16 of 16 uncovered questions refused). A lower value would
+    # refuse covered exercises. Another embedding model has other distances: measure again after a switch.
     # 8, not 4, since whole textbooks are in the store (tutor.manual): with the grade-5 book, the rule an exercise needs
     # was often the 5th or 6th passage; drafts for the demo test went 21/36 with 4 passages, 32/36 with 8 (2026-11-23).
     retrieval_k: int = 8

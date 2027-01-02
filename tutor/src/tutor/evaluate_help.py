@@ -89,7 +89,7 @@ def render(verdicts: list[Verdict], max_distance: float, usd: float, model: str)
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Măsoară dacă lanțul răspunde când trebuie și refuză când trebuie.")
-    parser.add_argument("--golden", type=pathlib.Path, default=pathlib.Path("eval/golden.jsonl"))
+    parser.add_argument("--golden", type=pathlib.Path, default=pathlib.Path("eval/golden-en.jsonl"))
     parser.add_argument("--max-distance", type=float, help="pragul de distanță (implicit: din setări)")
     parser.add_argument("--write-report", type=pathlib.Path)
     args = parser.parse_args(argv)

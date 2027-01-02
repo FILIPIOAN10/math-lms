@@ -2,7 +2,7 @@
 
 Run:  uv run python -m tutor.evaluate [--write-report eval/report.md]
 
-The golden set (eval/golden.jsonl) lists, for each question, the section(s) that explain it. A chunk is a hit when
+The golden set (eval/golden-en.jsonl, the EN chapters; eval/golden.jsonl was for the first book) lists, for each question, the section(s) that explain it. A chunk is a hit when
 its section is a gold section or lies beneath one. Reported per strategy: hit rate at 1, 3 and 5, and MRR (how high
 the first right chunk is). The last table is about refusing: how far the nearest chunk is for questions the book
 answers, against questions it does not.
@@ -85,7 +85,8 @@ def best_threshold(positive: list[float], negative: list[float]) -> tuple[float,
 
 
 def evaluate(conn: psycopg.Connection, questions: list[Question], embeddings, k: int = 5) -> dict:
-    vectors = embeddings.embed_documents([q.question for q in questions])
+    # As the chain does: Gemini gives a question another vector than a passage with the same words.
+    vectors = [embeddings.embed_query(q.question) for q in questions]
     by_id = {q.id: v for q, v in zip(questions, vectors, strict=True)}
     answerable = [q for q in questions if q.kind != "negative"]
     exam = [q for q in questions if q.kind == "exam"]
@@ -149,7 +150,7 @@ def render(results: dict, questions: list[Question], model: str, chunks: int) ->
     lines = [
         f"# Evaluare retrieval — {date.today().isoformat()}",
         "",
-        f"Corpus: {chunks} de chunk-uri (capitolul I). Întrebări: {n_concept} de concept, {n_exam} în stil EN "
+        f"Corpus: {chunks} de chunk-uri. Întrebări: {n_concept} de concept, {n_exam} în stil EN "
         f"(cu locul din test), {n_neg} din afara manualului. Embeddings: {model}.",
         "",
         "Setul de aur e scris de un om după capitol (nu e măsurat pe elevi): cifrele sunt orientative.",
@@ -185,7 +186,7 @@ def render(results: dict, questions: list[Question], model: str, chunks: int) ->
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Compară strategiile de retrieval pe setul de aur.")
-    parser.add_argument("--golden", type=pathlib.Path, default=pathlib.Path("eval/golden.jsonl"))
+    parser.add_argument("--golden", type=pathlib.Path, default=pathlib.Path("eval/golden-en.jsonl"))
     parser.add_argument("--k", type=int, default=5)
     parser.add_argument("--write-report", type=pathlib.Path)
     args = parser.parse_args(argv)
