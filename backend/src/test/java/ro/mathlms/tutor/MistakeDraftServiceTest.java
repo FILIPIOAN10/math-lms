@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.server.ResponseStatusException;
-import ro.mathlms.aiusage.AiUsageRecorder;
 import ro.mathlms.enchapter.LessonLinks;
 import ro.mathlms.quiz.QuizOptionRepository;
 
@@ -20,16 +19,16 @@ class MistakeDraftServiceTest {
 
     @Test
     void switchedOffItIsNotFoundAndAsksNobody() {
-        TutorClient client = mock(TutorClient.class);
+        TutorAnswers answers = mock(TutorAnswers.class);
         QuizOptionRepository options = mock(QuizOptionRepository.class);
         MistakeDraftService service = new MistakeDraftService(
-                new TutorProperties(false, "http://localhost:8001", "t", Duration.ofSeconds(55), false, 20), client,
-                mock(TutorHintService.class), options, mock(LessonLinks.class), AiUsageRecorder.NONE,
+                new TutorProperties(false, "http://localhost:8001", "t", Duration.ofSeconds(55), false, 20), answers,
+                mock(TutorHintService.class), options, mock(LessonLinks.class),
                 mock(PlatformTransactionManager.class));
 
         assertThatThrownBy(() -> service.draft(7L)).isInstanceOfSatisfying(ResponseStatusException.class,
                 e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
-        verifyNoInteractions(client, options);
+        verifyNoInteractions(answers, options);
     }
 
     @Test

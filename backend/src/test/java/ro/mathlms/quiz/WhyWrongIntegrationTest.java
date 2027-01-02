@@ -54,7 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * cites; from then on every student who chose that option reads it on their result, with a link to the lesson.
  */
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(properties = {"app.tutor.enabled=true", "app.tutor.token=test-token",
+@SpringBootTest(properties = {"app.tutor.enabled=true", "app.tutor.token=test-token", "app.tutor.answer-engine=python",
         "app.quiz.expiry-job.initial-delay-ms=3600000", "app.quiz.expiry-job.interval-ms=3600000"})
 @AutoConfigureMockMvc
 class WhyWrongIntegrationTest {

@@ -1,0 +1,15 @@
+<theory>
+{passages}
+</theory>
+
+<exercise>
+{statement}
+</exercise>
+
+<chosen>
+{chosen}
+</chosen>
+
+<correct>
+{correct}
+</correct>

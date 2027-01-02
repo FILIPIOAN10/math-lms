@@ -1,0 +1,13 @@
+<theory>
+{passages}
+</theory>
+
+<already_given>
+{previous}
+</already_given>
+
+<exercise>
+{statement}
+</exercise>
+
+Write level {level}.

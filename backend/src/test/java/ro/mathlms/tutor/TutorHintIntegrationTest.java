@@ -50,7 +50,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * changes nothing in the question.
  */
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(properties = {"app.tutor.enabled=true", "app.tutor.token=test-token"})
+@SpringBootTest(properties = {"app.tutor.enabled=true", "app.tutor.token=test-token",
+        "app.tutor.answer-engine=python"})
 @AutoConfigureMockMvc
 class TutorHintIntegrationTest {
 

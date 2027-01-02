@@ -162,6 +162,9 @@ services:
       TUTOR_STUDENT_DAILY_LIMIT: ${TUTOR_STUDENT_DAILY_LIMIT:-20}
       # Who embeds the lessons and the statements: java (the backend) or python (the tutor service, as before).
       TUTOR_INDEX_ENGINE: ${TUTOR_INDEX_ENGINE:-java}
+      # Who writes the hints and „De ce am greșit?": java or python, as above.
+      TUTOR_ANSWER_ENGINE: ${TUTOR_ANSWER_ENGINE:-java}
+      TUTOR_CHAT_MODEL: ${TUTOR_CHAT_MODEL:-gemini-3.8-flash}
       TUTOR_EMBEDDING_MODEL: ${TUTOR_EMBEDDING_MODEL:-gemini-embedding-001}
       # F11 - files in a private S3 bucket instead of the uploads volume (docs/DEPLOY.md section 9). local = the volume.
       FILE_STORAGE_PROVIDER: ${FILE_STORAGE_PROVIDER:-local}

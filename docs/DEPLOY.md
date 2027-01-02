@@ -303,6 +303,11 @@ Butonul din editorul întrebării cere tutorului un indiciu, un indiciu mai mare
 capitolului EN, cu pagina din manual la fiecare. Profesorul adaugă ce păstrează și salvează; elevii nu declanșează niciun apel.
 Se trimite la Gemini doar textul întrebării și pasajele din manual — niciun nume, niciun cont. Cost: ~0,0006 $ o întrebare.
 
+**Cine scrie:** indiciile și „De ce am greșit?” le scrie backend-ul (`TUTOR_ANSWER_ENGINE=java`, implicit), cu aceleași
+pasaje și aceleași instrucțiuni ca serviciul Python. Cu `TUTOR_ANSWER_ENGINE=python` și repornirea backend-ului le scrie
+din nou serviciul `tutor`; așa trebuie pus când `TUTOR_LLM_PROVIDER=openai`. Caseta elevului, „Teme recapitulative” și
+construirea capitolelor folosesc în continuare serviciul.
+
 Containerul `tutor` nu are port publicat: îl apelează doar backend-ul, pe rețeaua internă, cu un token comun.
 
 **Pornire** (în `.env.prod`, apoi `docker compose -f docker-compose.prod.yml --env-file .env.prod up -d`):
@@ -347,7 +352,7 @@ tăcea, deși poza fusese citită și plătită).
 
 **Verificare:** `$COMPOSE exec tutor python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8001/health').read())"`
 → `{"status":"ok"}`; apoi în aplicație, pe o întrebare salvată din „SUBIECTUL I”, „Sugerează indicii (AI)”.
-„Tutorul nu răspunde acum” = containerul nu rulează; „Tutorul nu e configurat pe server” = tokenul lipsește sau diferă.
+Cu `TUTOR_ANSWER_ENGINE=python`: „Tutorul nu răspunde acum” = containerul nu rulează; „Tutorul nu e configurat pe server” = tokenul lipsește sau diferă.
 
 **Oprire:** `TUTOR_ENABLED=false` (butonul dispare) și scoți `tutor` din `COMPOSE_PROFILES`.
 

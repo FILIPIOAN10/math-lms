@@ -7,7 +7,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
-import ro.mathlms.aiusage.AiUsageRecorder;
 import ro.mathlms.enchapter.LessonLinks;
 import ro.mathlms.enchapter.LessonLinks.LessonLinkDto;
 import ro.mathlms.quiz.InvalidQuizException;
@@ -37,22 +36,20 @@ public class MistakeDraftService {
     }
 
     private final TutorProperties properties;
-    private final TutorClient client;
+    private final TutorAnswers answers;
     private final TutorHintService hints;
     private final QuizOptionRepository optionRepository;
     private final LessonLinks lessonLinks;
-    private final AiUsageRecorder usage;
     private final TransactionTemplate readOnly;
 
-    public MistakeDraftService(TutorProperties properties, TutorClient client, TutorHintService hints,
-                               QuizOptionRepository optionRepository, LessonLinks lessonLinks, AiUsageRecorder usage,
+    public MistakeDraftService(TutorProperties properties, TutorAnswers answers, TutorHintService hints,
+                               QuizOptionRepository optionRepository, LessonLinks lessonLinks,
                                PlatformTransactionManager transactionManager) {
         this.properties = properties;
-        this.client = client;
+        this.answers = answers;
         this.hints = hints;
         this.optionRepository = optionRepository;
         this.lessonLinks = lessonLinks;
-        this.usage = usage;
         this.readOnly = new TransactionTemplate(transactionManager);
         this.readOnly.setReadOnly(true);
     }
@@ -63,10 +60,7 @@ public class MistakeDraftService {
         }
         // Read in one short transaction, so none stays open while the model writes.
         Asked asked = readOnly.execute(status -> asked(optionId));
-        TutorClient.MistakeDraft answer = client.mistake(asked.statement(), asked.slot(), asked.chosen(), asked.correct());
-        if (answer.inputTokens() > 0 || answer.outputTokens() > 0) {
-            usage.record("tutor-mistake", "tutor", answer.inputTokens(), answer.outputTokens());
-        }
+        TutorClient.MistakeDraft answer = answers.mistake(asked.statement(), asked.slot(), asked.chosen(), asked.correct());
         LessonLinkDto lesson = !answer.answered() ? null : lessonPagesFirst(answer.sources()).stream()
                 .map(s -> lessonLinks.ofCode(s.code(), s.bookPage()).orElse(null))
                 .filter(java.util.Objects::nonNull).findFirst().orElse(null);

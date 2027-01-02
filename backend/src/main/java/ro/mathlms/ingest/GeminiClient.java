@@ -112,6 +112,17 @@ public class GeminiClient {
         this.model = model;
     }
 
+    /**
+     * The same client for a request with a person in front of the screen: a busy Google is asked again after 1 and 3
+     * seconds, not over two minutes. How long the whole answer may take is for the caller to decide.
+     */
+    GeminiClient whileSomeoneWaits() {
+        GeminiClient hurried = new GeminiClient(restClient, accessToken, project, location, model,
+                backoff.isEmpty() ? backoff : List.of(Duration.ofSeconds(1), Duration.ofSeconds(3)));
+        hurried.setUsageRecorder(usageRecorder);
+        return hurried;
+    }
+
     private static SimpleClientHttpRequestFactory timeouts() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(10));

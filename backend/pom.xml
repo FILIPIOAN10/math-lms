@@ -199,6 +199,14 @@
 			<scope>runtime</scope>
 		</dependency>
 
+		<!-- The tutor's prompts and answers (ro.mathlms.tutor) speak LangChain4j's ChatModel; only its core, because the
+		     model behind it is our own GeminiClient (ingest/GeminiChatModel), with its sign-in, retries and usage ledger. -->
+		<dependency>
+			<groupId>dev.langchain4j</groupId>
+			<artifactId>langchain4j-core</artifactId>
+			<version>1.26.0</version>
+		</dependency>
+
 		<!-- Testing: JUnit 5, Mockito, AssertJ. Boot 4 splits test slices per module: each *-test starter brings the
 		     @WebMvcTest / @DataJpaTest / @AutoConfigureMockMvc / @AutoConfigureMetrics support for that module. -->
 		<dependency>

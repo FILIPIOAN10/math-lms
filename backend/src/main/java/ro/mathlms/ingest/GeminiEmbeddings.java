@@ -31,6 +31,7 @@ public class GeminiEmbeddings implements TextEmbedder {
     static final int MAX_CHARS = 30_000;
 
     private final GeminiClient client;
+    private final GeminiClient questionClient;
     private final ObjectMapper objectMapper;
     private final AiUsageRecorder usage;
     private final String model;
@@ -38,6 +39,7 @@ public class GeminiEmbeddings implements TextEmbedder {
     public GeminiEmbeddings(GeminiClient client, ObjectMapper objectMapper, AiUsageRecorder usage,
                             @Value("${app.tutor.embedding-model:gemini-embedding-001}") String model) {
         this.client = client;
+        this.questionClient = client.whileSomeoneWaits();
         this.objectMapper = objectMapper;
         this.usage = usage;
         this.model = model;
@@ -52,14 +54,18 @@ public class GeminiEmbeddings implements TextEmbedder {
     public List<float[]> embedDocuments(List<String> texts) throws ExtractionException {
         List<float[]> vectors = new ArrayList<>(texts.size());
         for (List<String> batch : batches(texts)) {
-            vectors.addAll(embed(batch, "RETRIEVAL_DOCUMENT"));
+            vectors.addAll(embed(client, batch, "RETRIEVAL_DOCUMENT"));
         }
         return vectors;
     }
 
     @Override
     public float[] embedQuestion(String question) throws ExtractionException {
-        return embed(List.of(question), "RETRIEVAL_QUERY").getFirst();
+        try {
+            return embed(questionClient, List.of(question), "RETRIEVAL_QUERY").getFirst();
+        } catch (ExtractionException e) {
+            throw new ExtractionException(TextWording.of(e), e);
+        }
     }
 
     static List<List<String>> batches(List<String> texts) {
@@ -81,7 +87,7 @@ public class GeminiEmbeddings implements TextEmbedder {
         return batches;
     }
 
-    private List<float[]> embed(List<String> texts, String taskType) throws ExtractionException {
+    private List<float[]> embed(GeminiClient client, List<String> texts, String taskType) throws ExtractionException {
         ObjectNode body = objectMapper.createObjectNode();
         ArrayNode instances = body.putArray("instances");
         for (String text : texts) {

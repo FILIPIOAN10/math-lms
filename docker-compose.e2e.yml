@@ -10,6 +10,7 @@ services:
       WEEKLY_DIGEST_CRON: ${WEEKLY_DIGEST_CRON:-0 0 8 * * MON}
       TUTOR_BASE_URL: http://host.docker.internal:54331
       TUTOR_INDEX_ENGINE: python  # the make-believe tutor answers; java would ask Google
+      TUTOR_ANSWER_ENGINE: python
       SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_AUTHORIZATIONURI: http://localhost:54330/authorize
       SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_TOKENURI: http://host.docker.internal:54330/token
       SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_GOOGLE_JWKSETURI: http://host.docker.internal:54330/jwks
