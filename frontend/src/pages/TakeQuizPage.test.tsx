@@ -1115,7 +1115,11 @@ describe('TakeQuizPage', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Trimite lucrarea' }))
 
       const dialog = await screen.findByRole('dialog', { name: 'Ai 2 întrebări fără răspuns' })
-      expect(dialog).toHaveTextContent('Întrebările 2, 3')
+      // Named once, by the buttons: the sentence above does not list them again.
+      const left = within(dialog).getByRole('group', { name: 'Fără răspuns' })
+      expect(within(left).getAllByRole('button').map((b) => b.textContent)).toEqual(['2', '3'])
+      expect(dialog).toHaveTextContent('Le poți completa acum sau poți trimite lucrarea așa.')
+      expect(dialog).not.toHaveTextContent('2, 3')
       await userEvent.click(within(dialog).getByRole('button', { name: 'Mergi la întrebarea 2' }))
 
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

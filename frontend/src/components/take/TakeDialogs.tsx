@@ -74,9 +74,8 @@ export function HandInDialog({
     : timeUp
       ? 'Se trimit răspunsurile salvate la timp.'
       : askAboutUnanswered
-        ? `${unanswered.length === 1 ? 'Întrebarea' : 'Întrebările'} ${unanswered.map((u) => u.label).join(', ')} ${
-            unanswered.length === 1 ? 'nu are' : 'nu au'
-          } răspuns. Le poți completa acum sau poți trimite lucrarea așa. După trimitere nu mai poți modifica nimic.${lastTryLine}${flaggedLine}${unclearLine}`
+        // Which ones: the buttons right below name them.
+        ? `${unanswered.length === 1 ? 'O' : 'Le'} poți completa acum sau poți trimite lucrarea așa. După trimitere nu mai poți modifica nimic.${lastTryLine}${flaggedLine}${unclearLine}`
         : `După trimitere nu mai poți modifica răspunsurile.${flaggedLine}${unclearLine}`
 
   return (
