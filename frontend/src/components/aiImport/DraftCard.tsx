@@ -11,13 +11,14 @@ import { PhotoPages } from '@/components/PhotoPages'
 import { EnChapterSelect } from '@/components/EnChapterSelect'
 import { type EnChapterSummary, type QuizItemType } from '@/lib/api'
 import {
-  boxToPhoto, draftPoints, photoToBox, toBaremQuestion, withQuestionBarem, type DraftItem, type DraftPart,
+  boxToPhoto, draftPoints, openWarnings, photoToBox, toBaremQuestion, withQuestionBarem, type DraftItem, type DraftPart,
 } from '@/lib/aiImport'
 import { QuestionBaremReader } from '@/components/QuestionBaremReader'
 import { FigureCropEditor } from '@/components/FigureCropEditor'
 import { PhotoCrop } from '@/components/PhotoCrop'
 import { optionLetter } from '@/lib/format'
 import { selectClass } from '@/lib/formClasses'
+import { cn } from '@/lib/utils'
 
 /** What the read view cannot show sensibly: the form opens by itself for these. */
 const needsForm = (d: DraftItem) => d.statement.trim() === ''
@@ -50,6 +51,7 @@ export function DraftCard({ draft: d, place, enChapters, onChange, pageUrl, bare
   // What the AI proposed, to keep showing its reason only while the teacher has not picked something else.
   const [proposed] = useState(() => ({ item: d.enChapter, parts: d.parts.map((p) => p.enChapter) }))
   const id = `ai-item-${d.key}`
+  const warnings = openWarnings(d, pageUrl !== null)
   // A question turned into a grilă gets at least two (empty) variants to fill in.
   const setType = (type: QuizItemType) => onChange({
     type,
@@ -68,23 +70,24 @@ export function DraftCard({ draft: d, place, enChapters, onChange, pageUrl, bare
         {/* Which exercise of the paper this is, so it can be checked against the photo at a glance. */}
         <div className="flex flex-wrap items-center gap-3">
           {/* The subject is the group's heading above; here only the exercise's number in it. */}
-          <h3 data-testid="ai-draft-place" className="mr-auto text-base font-semibold">
+          <h3 data-testid="ai-draft-place" className={cn('mr-auto text-base font-semibold', pageUrl && 'max-sm:w-full')}>
             {place ? place.split(' · ').pop() : 'Nu intră în test'}
           </h3>
-          <span className="text-xs text-muted-foreground">pagina {d.page}</span>
+          <span className={cn('text-xs text-muted-foreground', pageUrl && 'max-lg:hidden')}>pagina {d.page}</span>
           {/* Narrow screens have no page beside the list: each question opens its own. */}
           {pageUrl && (
-            <Button type="button" variant="ghost" size="xs" className="lg:hidden" aria-expanded={showingPage}
+            <Button type="button" variant="ghost" size="xs" className="-ml-2 lg:hidden" aria-expanded={showingPage}
                     onClick={() => setShowingPage(!showingPage)}>
               {showingPage ? 'Ascunde pagina' : `Vezi pagina ${d.page}`}
             </Button>
           )}
-          <label className="flex items-center gap-2 text-sm font-medium">
+          <label className="flex items-center gap-2 text-sm font-medium touch:min-h-11">
             <input type="checkbox" checked={d.include} onChange={(e) => onChange({ include: e.target.checked })} />
             Îl includ
           </label>
           {d.include && (
-            <Button type="button" variant={editing ? 'default' : 'outline'} size="xs" onClick={() => setEditing(!editing)}
+            <Button type="button" variant={editing ? 'default' : 'outline'} size="xs" className={cn(pageUrl && 'max-sm:ml-auto')}
+                    onClick={() => setEditing(!editing)}
                     disabled={editing && needsForm(d)}>
               {editing ? 'Gata' : 'Editează'}
             </Button>
@@ -98,9 +101,9 @@ export function DraftCard({ draft: d, place, enChapters, onChange, pageUrl, bare
         )}
         {d.include && (
           <>
-            {d.warnings.length > 0 && (
+            {warnings.length > 0 && (
               <ul className="space-y-1 text-sm text-warning-foreground">
-                {d.warnings.map((w) => <li key={w}><InlineIcon icon={TriangleAlert} />{w}</li>)}
+                {warnings.map((w) => <li key={w}><InlineIcon icon={TriangleAlert} />{w}</li>)}
               </ul>
             )}
             {!editing && (
@@ -118,7 +121,7 @@ export function DraftCard({ draft: d, place, enChapters, onChange, pageUrl, bare
                                 onClick={() => onChange({ correct: d.correct === i ? null : i })}
                                 className={`flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-left text-sm ${
                                   d.correct === i
-                                    ? 'border-success bg-success/10 font-medium'
+                                    ? 'border-success bg-success-soft font-medium'
                                     : 'hover:bg-muted/60'}`}>
                           <span className="font-semibold">{optionLetter(i)})</span>
                           <MathContent inline>{option}</MathContent>
@@ -272,7 +275,7 @@ export function DraftCard({ draft: d, place, enChapters, onChange, pageUrl, bare
               </div>
             ) : (editing || d.imageRequired) && (
               // Read view: only for a question that has one (so it can be unticked); the form always offers it.
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex items-center gap-2 text-sm touch:min-h-11">
                 <input type="checkbox" checked={d.imageRequired} onChange={(e) => onChange({ imageRequired: e.target.checked })} />
                 Are desen (îl adaugi ca imagine după ce creezi testul)
               </label>

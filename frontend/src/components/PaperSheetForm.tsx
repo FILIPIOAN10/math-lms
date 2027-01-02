@@ -1,5 +1,6 @@
+import { Camera } from 'lucide-react'
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { type AnswerPhotos, type PaperAttempt } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { checkPhoto, PHOTO_PROBLEM_TEXT, type PhotoProblem } from '@/lib/photoCheck'
@@ -92,10 +93,11 @@ export function PaperSheetForm({ paper, uploadPage, choose, submit, photoUrl, on
       {paper.photoItemId !== null && (
         <section className="space-y-2">
           <h2 className="font-semibold">1. Fotografiază fiecare pagină, în ordine</h2>
-          <label className={cn('inline-flex cursor-pointer items-center rounded-lg border px-3 py-2 text-sm', busy && 'opacity-50')}>
+          <label className={cn(buttonVariants({ variant: 'outline' }),
+            'cursor-pointer has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50', busy && 'pointer-events-none opacity-50')}>
             <input type="file" accept="image/*" capture="environment" multiple className="sr-only" disabled={busy}
               data-testid="paper-photo-input" onChange={(e) => void addPages(e.target.files)} />
-            Fă o poză
+            <Camera aria-hidden="true" />Fă o poză
           </label>
           {doubtful.map(({ file, problem }, i) => (
             <div key={`${i}-${file.name}`} role="alert" data-testid="paper-photo-problem"
@@ -132,12 +134,12 @@ export function PaperSheetForm({ paper, uploadPage, choose, submit, photoUrl, on
             {paper.choices.map((choice) => (
               <li key={choice.itemId} className="flex items-center gap-3 text-sm" data-testid="paper-choice">
                 <span className="w-8 font-semibold">{choice.number}.</span>
-                <div className="flex gap-1" role="radiogroup" aria-label={`Întrebarea ${choice.number}`}>
+                <div className="flex flex-wrap gap-1 touch:gap-2" role="radiogroup" aria-label={`Întrebarea ${choice.number}`}>
                   {choice.options.map((o) => (
                     <button key={o.id} type="button" role="radio" aria-checked={picked[choice.itemId] === o.id}
                       onClick={() => void pick(choice.itemId, o.id)}
-                      className={cn('size-10 rounded-lg border font-semibold',
-                        picked[choice.itemId] === o.id && 'border-primary bg-primary text-primary-foreground')}>
+                      className={cn('size-10 touch:size-11 rounded-lg border font-semibold',
+                        picked[choice.itemId] === o.id ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted')}>
                       {o.letter}
                     </button>
                   ))}

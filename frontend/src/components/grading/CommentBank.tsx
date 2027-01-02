@@ -50,7 +50,7 @@ export function CommentBank({
             <li key={s.id} className="flex items-stretch overflow-hidden rounded-full border bg-background text-xs">
               <button
                 type="button"
-                className="max-w-64 truncate px-2.5 py-1 hover:bg-muted disabled:opacity-50"
+                className="max-w-64 truncate px-2.5 py-1 hover:bg-muted disabled:opacity-50 touch:h-11 touch:px-3 touch:text-sm"
                 title={s.text}
                 disabled={disabled}
                 onClick={() => {
@@ -62,7 +62,7 @@ export function CommentBank({
               </button>
               <button
                 type="button"
-                className="border-l px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="border-l px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground touch:w-11 touch:text-base"
                 aria-label={`Scoate „${s.text}” din comentariile frecvente`}
                 onClick={() => void remove(s.id, s.text)}
               >
@@ -75,7 +75,7 @@ export function CommentBank({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <button
           type="button"
-          className="font-medium text-foreground underline-offset-2 hover:underline disabled:no-underline disabled:opacity-50"
+          className="font-medium text-foreground underline-offset-2 hover:underline disabled:no-underline disabled:opacity-50 touch:h-11 touch:text-sm"
           disabled={disabled || comment.trim() === '' || known}
           onClick={() => void keep()}
         >
@@ -87,7 +87,7 @@ export function CommentBank({
       {removed !== null && (
         <p role="status" className="text-xs">
           Scos din comentariile frecvente.{' '}
-          <button type="button" className="font-medium underline" onClick={() => void undo()}>Anulează</button>
+          <button type="button" className="font-medium underline touch:h-11 touch:px-2" onClick={() => void undo()}>Anulează</button>
         </p>
       )}
       {message && <p className="text-xs text-destructive">{message}</p>}

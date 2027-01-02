@@ -1,4 +1,7 @@
+import { Check } from 'lucide-react'
+import { InlineIcon } from '@/components/InlineIcon'
 import { Page } from '@/components/Page'
+import { PageHeader } from '@/components/PageHeader'
 import { useState } from 'react'
 import { EmptyState } from '@/components/EmptyState'
 import { LoadingCards } from '@/components/LoadingCards'
@@ -21,6 +24,7 @@ import { usePaperPrint, useRefresh } from '@/lib/queries'
 import { queryKeys } from '@/lib/queryKeys'
 import { toast } from '@/lib/toast'
 import { usePageTitle } from '@/lib/usePageTitle'
+import { cn } from '@/lib/utils'
 
 /**
  * 7.3 „Scanez lucrările clasei”: the printing's class, who has a sheet in already, and for the others: pick the
@@ -60,14 +64,17 @@ export function AdminPaperScanPage() {
   const done = info.students.filter((s) => s.status && s.status !== 'IN_PROGRESS').length
   return (
     <Page width="work">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Scanez lucrările · {info.quizTitle}</h1>
-        <a href={printPageUrl(info.printId, { space: 'm', qr: true, school: '', date: '' })} target="_blank" rel="noreferrer"
-          className={buttonVariants({ size: 'sm', variant: 'outline' })}>Retipărește foile</a>
-      </div>
-      <p className="text-sm text-muted-foreground">
-        {info.className ?? 'Clasa ștearsă'} · {done} din {info.students.length} lucrări trimise
-      </p>
+      <PageHeader
+        title={`Scanez lucrările · ${info.quizTitle}`}
+        documentTitle="Scanez lucrările clasei"
+        breadcrumbs={[{ label: 'Teste', to: '/admin/quizzes' }, { label: info.quizTitle, to: `/admin/quizzes/${info.quizId}` },
+          { label: 'Scanez lucrările' }]}
+        description={`${info.className ?? 'Clasa ștearsă'} · ${done} din ${info.students.length} lucrări trimise`}
+        actions={(
+          <a href={printPageUrl(info.printId, { space: 'm', qr: true, school: '', date: '' })} target="_blank" rel="noreferrer"
+            className={buttonVariants({ size: 'sm', variant: 'outline' })}>Retipărește foile</a>
+        )}
+      />
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
       {scanning ? (
@@ -94,13 +101,15 @@ export function AdminPaperScanPage() {
           {info.students.map((row) => (
             <li key={row.studentId} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
               <span>
-                {row.status && row.status !== 'IN_PROGRESS' ? '✓ ' : ''}{row.name}
+                {row.status && row.status !== 'IN_PROGRESS' && (
+                  <><InlineIcon icon={Check} className="text-success-foreground" /><span className="sr-only">Trimisă: </span></>
+                )}{row.name}
                 {row.letter && <span className="text-muted-foreground"> · Varianta {row.letter} · {row.pages} pag.</span>}
               </span>
               {row.status && row.status !== 'IN_PROGRESS' ? (
-                <Link to={`/admin/grading?attempt=${row.attemptId}`} className={buttonVariants({ size: 'sm', variant: 'outline' })}>Corectează</Link>
+                <Link to={`/admin/grading?attempt=${row.attemptId}`} className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'ml-auto')}>Corectează</Link>
               ) : (
-                <span className="flex gap-1">
+                <span className="ml-auto flex gap-1 touch:gap-2">
                   {(row.letter ? [row.letter] : info.letters).map((letter) => (
                     <Button key={letter} size="sm" variant="outline" disabled={starting} onClick={() => void start(row, letter)}>
                       {info.variants > 1 ? `Scanez · ${letter}` : 'Scanez'}

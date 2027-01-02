@@ -164,7 +164,7 @@ function StackedPage({ url, label, ink = NO_STROKES, index, writing, onOpen }: {
         <Button type="button" size="sm" variant="outline" onClick={() => setActual((v) => !v)} aria-pressed={actual}>
           {actual ? 'Potrivește' : '100%'}
         </Button>
-        <a href={url} target="_blank" rel="noreferrer" className="px-2 text-sm underline">Tab nou</a>
+        <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center px-2 text-sm underline touch:h-11">Tab nou</a>
         {writing && (
           <Button type="button" size="sm" variant={penOn ? 'default' : 'outline'} aria-pressed={penOn} onClick={() => setPenOn((on) => !on)}>
             {penOn ? 'Gata' : 'Scrie pe poză'}

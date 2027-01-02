@@ -50,6 +50,8 @@ describe('AdminPaperScanPage', () => {
 
     expect(await screen.findByText('8B · 1 din 2 lucrări trimise')).toBeInTheDocument()
     const roster = screen.getByTestId('scan-roster')
+    expect(within(roster).getAllByText('Trimisă:')).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Teste' })).toHaveAttribute('href', '/admin/quizzes')
     expect(within(roster).getByRole('link', { name: 'Corectează' })).toHaveAttribute('href', '/admin/grading?attempt=31')
     await userEvent.click(within(roster).getByRole('button', { name: 'Scanez · B' }))
 

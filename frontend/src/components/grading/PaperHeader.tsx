@@ -57,7 +57,7 @@ export function PaperHeader({ paper, aiOn, granting, granted, onGrant, followUp,
             </p>
           )}
           {paper.status === 'SUBMITTED' && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground touch:hidden">
               Din tastatură: <kbd className="rounded border px-1 font-mono">0–9</kbd> dă punctajul și trece la
               următorul, săgețile îl schimbă{aiOn && <>, <kbd className="rounded border px-1 font-mono">Enter</kbd> ia
               propunerea AI</>}, <kbd className="rounded border px-1 font-mono">N</kbd> /{' '}

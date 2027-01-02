@@ -97,6 +97,14 @@ export function toDrafts(items: ExtractedItem[]): DraftItem[] {
   }))
 }
 
+/** How the server's note about a drawing it cut out begins (ExtractedItems.FIGURE_CROPPED). */
+const CROP_NOTE = 'Am decupat desenul'
+
+/** The notes still worth checking: the one about a cut-out drawing goes once there is no cut to look at. */
+export function openWarnings(draft: DraftItem, pagesKept: boolean): string[] {
+  return pagesKept && draft.figure ? draft.warnings : draft.warnings.filter((w) => !w.startsWith(CROP_NOTE))
+}
+
 /** [ymin, xmin, ymax, xmax] on 0-1000 -> the fractions of the photo the picture is drawn from. */
 export function boxToPhoto(box: number[]): PhotoBox {
   const [ymin, xmin, ymax, xmax] = box

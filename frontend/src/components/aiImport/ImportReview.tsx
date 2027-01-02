@@ -12,7 +12,8 @@ import {
   type ChapterOption, type SchoolClass,
 } from '@/lib/api'
 import {
-  draftPlaces, draftProblems, forgetReview, loadReview, saveReview, toDrafts, toFigureInputs, toItemInputs,
+  draftPlaces, draftProblems, forgetReview, loadReview, openWarnings, saveReview, toDrafts, toFigureInputs,
+  toItemInputs,
   type DraftItem,
 } from '@/lib/aiImport'
 import { defaultHomeworkDue, localInputToIso } from '@/lib/assignments'
@@ -67,8 +68,9 @@ export function Review({ ai, classes, chapters, enChapters, onDiscard }: {
   // Checking against the paper: only the questions the AI flagged, and the page of the one being checked beside them.
   const [onlyWarned, setOnlyWarned] = useState(false)
   const [pageShown, setPageShown] = useState(drafts[0]?.page ?? 1)
-  const warned = drafts.filter((d) => d.warnings.length > 0).length
   const pageUrl = ai.pagesAvailable ? (page: number) => aiImportPageUrl(ai.id, page) : null
+  const hasWarning = (d: DraftItem) => openWarnings(d, ai.pagesAvailable).length > 0
+  const warned = drafts.filter(hasWarning).length
 
   function startOver() {
     setTitle(pristine.title)
@@ -147,8 +149,8 @@ export function Review({ ai, classes, chapters, enChapters, onDiscard }: {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Am găsit {roCount(drafts.length, 'exercițiu', 'exerciții')}. Verifică textul cu poza alături și debifează ce nu
-        vrei în test. Răspunsul corect al grilelor îl poți bifa acum sau îl pune baremul după ce creezi testul („Barem din
+        Am găsit {roCount(drafts.length, 'exercițiu', 'exerciții')}. {ai.pagesAvailable
+          ? 'Verifică textul cu poza' : 'Pozele s-au șters între timp: verifică textul cu foaia ta'} și debifează ce nu vrei în test. Răspunsul corect al grilelor îl poți bifa acum sau îl pune baremul după ce creezi testul („Barem din
         poze” în pagina testului).
       </p>
       {showRestored && dirty && (
@@ -159,8 +161,9 @@ export function Review({ ai, classes, chapters, enChapters, onDiscard }: {
         </div>
       )}
       {ai.pagesAvailable && (
-        <details className="rounded-lg border bg-card p-3 lg:hidden" open>
-          <summary className="cursor-pointer text-sm font-medium">Pozele ({ai.pageCount})</summary>
+        // Closed: each question opens its own page, and the photos one under another pushed the whole form off a phone.
+        <details className="rounded-lg border bg-card p-3 lg:hidden">
+          <summary className="cursor-pointer text-sm font-medium touch:-my-3 touch:py-3">Pozele ({ai.pageCount})</summary>
           <div className="mt-3">
             <PhotoPages urls={Array.from({ length: ai.pageCount }, (_, i) => aiImportPageUrl(ai.id, i + 1))}
                         alt={(page) => `Pagina ${page} din manual`} />
@@ -193,7 +196,7 @@ export function Review({ ai, classes, chapters, enChapters, onDiscard }: {
         </CardContent>
       </Card>
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start lg:gap-4">
+      <div className={pageUrl ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start lg:gap-4' : undefined}>
       <div className="space-y-4">
       {warned > 0 && (
         <div className="flex flex-wrap items-center gap-2">
@@ -203,7 +206,7 @@ export function Review({ ai, classes, chapters, enChapters, onDiscard }: {
           </Button>
         </div>
       )}
-      {subjectGroups(drafts).map((group) => ({ ...group, shown: group.drafts.filter((d) => !onlyWarned || d.warnings.length > 0) }))
+      {subjectGroups(drafts).map((group) => ({ ...group, shown: group.drafts.filter((d) => !onlyWarned || hasWarning(d)) }))
         .filter((group) => group.shown.length > 0).map((group) => (
         <section key={group.drafts[0].key} className="space-y-3">
           {group.title && (

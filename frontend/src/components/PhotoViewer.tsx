@@ -88,7 +88,7 @@ export function PhotoViewer({
               {actualSize ? 'Potrivește' : '100%'}
             </Button>
             {open && (
-              <a href={urls[page]} target="_blank" rel="noreferrer" className="px-2 text-sm underline">Tab nou</a>
+              <a href={urls[page]} target="_blank" rel="noreferrer" className="inline-flex items-center px-2 text-sm underline touch:h-11">Tab nou</a>
             )}
             <DialogPrimitive.Close render={<Button size="sm">Închide</Button>} />
           </div>

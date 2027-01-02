@@ -349,6 +349,20 @@ describe('AdminAiImportPage', () => {
     expect(within(grila).getByRole('img', { name: 'Pagina 1 din manual' })).toBeInTheDocument()
   })
 
+  it('once the photos are gone, asks for no check against them', async () => {
+    const items = done().items!
+    items[1] = { ...items[1], figurePage: 1, figureBox: [200, 300, 500, 500],
+      warnings: ['Am decupat desenul din poză: verifică decupajul (îl poți ajusta sau scoate).'] }
+    api.getAiImport.mockResolvedValue(done({ items, pagesAvailable: false }))
+    renderAt('/admin/quizzes/ai-import/5')
+
+    await screen.findAllByTestId('ai-draft')
+    expect(screen.getByText(/Pozele s-au șters între timp/)).toBeInTheDocument()
+    expect(screen.queryByText(/Am decupat desenul/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Doar cu avertismente/ })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('ai-page-panel')).not.toBeInTheDocument()
+  })
+
   it('makes the quiz with the kept questions; a grilă may wait for the barem', async () => {
     const user = userEvent.setup()
     api.createQuizFromAiImport.mockResolvedValue(9)

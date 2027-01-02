@@ -218,8 +218,8 @@ export function ItemGradeForm({
             </span>
             {total === null && (
               <span className="text-muted-foreground">
-                (lipsește punctajul la{' '}
-                {(item.parts ?? []).filter((p) => (value.parts[p.id] ?? null) === null).map((p) => `${p.label})`).join(', ')})
+                lipsește punctajul la{' '}
+                {(item.parts ?? []).filter((p) => (value.parts[p.id] ?? null) === null).map((p) => `${p.label})`).join(', ')}
               </span>
             )}
             {statusLine}

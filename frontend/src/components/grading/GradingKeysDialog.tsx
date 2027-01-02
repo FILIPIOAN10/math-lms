@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { Dialog } from '@/components/ui/dialog'
 import { GRADING_KEY_GROUPS } from '@/lib/gradingKeys'
 
@@ -34,10 +35,10 @@ export function GradingKeysDialog({ open, onOpenChange, byItem }: {
   )
 }
 
-/** Opens the list of keys; „?” does the same. */
+/** Opens the list of keys; „?” does the same. Not on a phone or a tablet, where there are no keys to press. */
 export function GradingKeysButton({ onClick, className }: { onClick: () => void; className?: string }) {
   return (
-    <Button variant="ghost" size="sm" className={className} onClick={onClick} aria-keyshortcuts="?">
+    <Button variant="ghost" size="sm" className={cn('touch:hidden', className)} onClick={onClick} aria-keyshortcuts="?">
       Scurtături <kbd className="rounded border px-1 font-mono text-xs">?</kbd>
     </Button>
   )

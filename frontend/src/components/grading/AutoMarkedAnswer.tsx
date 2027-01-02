@@ -7,16 +7,19 @@ import { cn } from '@/lib/utils'
 
 /** An answer the server marked (a grilă or a number): what the student gave, the right one, the solution and „De ce e greșit”. */
 export function AutoMarkedAnswer({ item, aiOn, tutorOn, onSaved }: ComponentProps<typeof GradingMistake>) {
+  // Left empty is not the same as wrong: no cross and no red, as on the student's result page.
+  const empty = item.selectedOptionText === null
   return (
     <div className="space-y-1 text-sm">
-      <p className={cn('flex flex-wrap items-center gap-x-1.5', item.correct ? 'text-success-foreground' : 'text-destructive')}>
-        <ResultMark right={item.correct === true} />{item.type === 'NUMERIC' ? 'Scris' : 'Ales'}:{' '}
-        {item.selectedOptionText === null ? (
+      <p className={cn('flex flex-wrap items-center gap-x-1.5',
+        item.correct ? 'text-success-foreground' : empty ? 'text-muted-foreground' : 'text-destructive')}>
+        {!empty && <ResultMark right={item.correct === true} />}{item.type === 'NUMERIC' ? 'Scris' : 'Ales'}:{' '}
+        {empty ? (
           <em>fără răspuns</em>
         ) : (
           <>
             {item.selectedOptionLetter && `${item.selectedOptionLetter}) `}
-            <MathContent inline>{item.selectedOptionText}</MathContent>
+            <MathContent inline>{item.selectedOptionText ?? ''}</MathContent>
           </>
         )}{' '}
         ({item.awardedPoints ?? 0} p, corectat automat)
