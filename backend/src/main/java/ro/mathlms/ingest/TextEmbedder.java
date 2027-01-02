@@ -10,4 +10,7 @@ public interface TextEmbedder {
 
     /** One vector per text, in the same order, for texts that will be searched (not for a search question). */
     List<float[]> embedDocuments(List<String> texts) throws ExtractionException;
+
+    /** The vector of a question, to search with: a model may give it another one than to a passage with the same words. */
+    float[] embedQuestion(String question) throws ExtractionException;
 }

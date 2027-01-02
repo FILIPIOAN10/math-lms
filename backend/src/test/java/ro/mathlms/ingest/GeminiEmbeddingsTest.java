@@ -71,6 +71,18 @@ class GeminiEmbeddingsTest {
     }
 
     @Test
+    void aQuestionIsSentAsAQuestion() throws Exception {
+        server.expect(requestTo(URL))
+                .andExpect(jsonPath("$.instances.length()").value(1))
+                .andExpect(jsonPath("$.instances[0].content").value("Ce este un interval?"))
+                .andExpect(jsonPath("$.instances[0].task_type").value("RETRIEVAL_QUERY"))
+                .andRespond(withSuccess(answer(prediction(0.25, 1536, 7)), MediaType.APPLICATION_JSON));
+
+        assertThat(embeddings.embedQuestion("Ce este un interval?")).hasSize(1536).startsWith(0.25f, 0.5f);
+        assertThat(recorded).containsExactly("EMBEDDINGS gemini-embedding-001 7 0");
+    }
+
+    @Test
     void aMissingVectorOrAnotherSizeIsRefusedButStillOnTheBill() {
         server.expect(requestTo(URL)).andRespond(withSuccess(answer(prediction(1, 1536, 7)), MediaType.APPLICATION_JSON));
         server.expect(requestTo(URL)).andRespond(withSuccess(answer(prediction(1, 768, 3)), MediaType.APPLICATION_JSON));

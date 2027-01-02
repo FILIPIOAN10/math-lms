@@ -10,7 +10,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The text rules of the tutor's two indexes, character for character those of the Python service ({@code tutor.store},
+ * The text rules of the tutor's indexes and search, character for character as in the Python service ({@code tutor.store},
  * {@code tutor.chunking}): both sides write the same tables and know an unchanged passage by the hash of its text, so a
  * difference here would embed (and pay for) everything again.
  */
@@ -23,6 +23,10 @@ final class PassageText {
     private static final Pattern PARAGRAPH_END = Pattern.compile("\\n[" + SPACE + "]*\\n");
     private static final Pattern HEADING = Pattern.compile("(#{2,3})[" + SPACE + "]+(.*)", Pattern.DOTALL);
     private static final Pattern FIGURE_LINK = Pattern.compile("!\\[([^\\]]*)\\]\\(poza:[^)]*\\)");
+
+    /** The line with a grilă's options ("Variante: a) $24$; b) $10$"), with the empty lines before it. */
+    private static final Pattern OPTIONS_LINE = Pattern.compile("^[" + SPACE + "]*Variante:.*$",
+            Pattern.MULTILINE | Pattern.UNIX_LINES);
 
     private static final int MAX_CHARS = 1400;
     private static final int MIN_CHARS = 200;
@@ -52,6 +56,12 @@ final class PassageText {
     /** A figure's address means nothing to an embedding; its description does. */
     static String withoutFigureLinks(String text) {
         return FIGURE_LINK.matcher(text).replaceAll("[figură: $1]");
+    }
+
+    /** What is searched for: the exercise without its options, whose bare numbers and letters only blur the meaning. */
+    static String withoutOptions(String statement) {
+        String text = strip(OPTIONS_LINE.matcher(statement).replaceAll(""));
+        return text.isEmpty() ? statement : text;
     }
 
     /**

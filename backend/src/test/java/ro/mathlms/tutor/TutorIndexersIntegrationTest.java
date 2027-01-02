@@ -55,6 +55,11 @@ class TutorIndexersIntegrationTest {
                 return vector;
             }).toList();
         }
+
+        @Override
+        public float[] embedQuestion(String question) {
+            throw new AssertionError("the indexes search for nothing");
+        }
     }
 
     @Autowired private JdbcTemplate jdbc;

@@ -15,8 +15,7 @@ import java.util.List;
 
 /**
  * Embeddings from Gemini on Vertex AI, through {@link GeminiClient}. The request is the one the Python tutor's library
- * sends (same task type, same size), so the vectors of the two are the same and can share a table: the tutor embeds the
- * questions it searches with, this class what is searched.
+ * sends (same task types, same size), so the vectors of the two are the same and can share a table.
  *
  * <p>Only for models served by {@code :predict}, as {@code gemini-embedding-001} is; the newer ones have another method.
  */
@@ -53,9 +52,14 @@ public class GeminiEmbeddings implements TextEmbedder {
     public List<float[]> embedDocuments(List<String> texts) throws ExtractionException {
         List<float[]> vectors = new ArrayList<>(texts.size());
         for (List<String> batch : batches(texts)) {
-            vectors.addAll(embed(batch));
+            vectors.addAll(embed(batch, "RETRIEVAL_DOCUMENT"));
         }
         return vectors;
+    }
+
+    @Override
+    public float[] embedQuestion(String question) throws ExtractionException {
+        return embed(List.of(question), "RETRIEVAL_QUERY").getFirst();
     }
 
     static List<List<String>> batches(List<String> texts) {
@@ -77,11 +81,11 @@ public class GeminiEmbeddings implements TextEmbedder {
         return batches;
     }
 
-    private List<float[]> embed(List<String> texts) throws ExtractionException {
+    private List<float[]> embed(List<String> texts, String taskType) throws ExtractionException {
         ObjectNode body = objectMapper.createObjectNode();
         ArrayNode instances = body.putArray("instances");
         for (String text : texts) {
-            instances.addObject().put("content", text).put("task_type", "RETRIEVAL_DOCUMENT");
+            instances.addObject().put("content", text).put("task_type", taskType);
         }
         body.putObject("parameters").put("outputDimensionality", DIMENSIONS);
 

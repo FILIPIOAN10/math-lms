@@ -36,6 +36,14 @@ class PassageTextTest {
     }
 
     @Test
+    void theOptionsOfAGrilaAreNotSearchedFor() {
+        assertThat(PassageText.withoutOptions("Produsul din $[1,4]$ este:\n \nVariante: a) $24$; b) $10$\nAlege."))
+                .isEqualTo("Produsul din $[1,4]$ este:\n\nAlege.");
+        assertThat(PassageText.withoutOptions("Calculează $2+3$.\na) primul pas")).isEqualTo("Calculează $2+3$.\na) primul pas");
+        assertThat(PassageText.withoutOptions("Variante: a) $24$")).isEqualTo("Variante: a) $24$");
+    }
+
+    @Test
     void anEmptyLessonHasNoPassages() {
         assertThat(PassageText.lessonPassages("")).isEmpty();
         assertThat(PassageText.lessonPassages("## Doar un titlu\n\n")).isEmpty();

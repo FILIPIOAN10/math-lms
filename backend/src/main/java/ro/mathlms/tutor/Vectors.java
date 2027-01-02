@@ -5,7 +5,10 @@ import ro.mathlms.ingest.TextEmbedder;
 
 import java.util.List;
 
-/** Embedding texts for the tutor's indexes: the vectors as pgvector reads them, a failure as a {@link TutorException}. */
+/**
+ * Embedding texts for the tutor's indexes and search: the vectors as pgvector reads them, a failure as a
+ * {@link TutorException}.
+ */
 final class Vectors {
 
     private Vectors() {
@@ -18,6 +21,15 @@ final class Vectors {
         }
         try {
             return embedder.embedDocuments(texts).stream().map(Vectors::literal).toList();
+        } catch (ExtractionException e) {
+            throw new TutorException(e.getMessage(), e);
+        }
+    }
+
+    /** The vector of a question, to search with. */
+    static String ofQuestion(TextEmbedder embedder, String question) {
+        try {
+            return literal(embedder.embedQuestion(question));
         } catch (ExtractionException e) {
             throw new TutorException(e.getMessage(), e);
         }

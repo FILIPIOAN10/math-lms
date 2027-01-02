@@ -11,7 +11,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 /**
  * Every chapter lesson that is approved AND shown to students, cut into passages and embedded as LESSON rows of
@@ -21,8 +20,6 @@ import java.util.regex.Pattern;
  */
 @Component
 public class LessonIndexer {
-
-    private static final Pattern LAST_PART_OF_CODE = Pattern.compile("(S[0-9]+|P[0-9]+)$");
 
     private record Lesson(long chapterId, String code, String markdown) {
         String sourceName() {
@@ -110,13 +107,9 @@ public class LessonIndexer {
     /** The titles down to the chapter ("Mulțimea numerelor naturale > Operații" for AIS2), embedded with each passage. */
     private String breadcrumb(String code) {
         List<String> titles = new ArrayList<>();
-        for (String part = code; ; ) {
+        for (String part : ChapterCodes.withParents(code)) {
             titles.addAll(0, jdbc.queryForList("SELECT title FROM en_chapters WHERE code = ?", String.class, part));
-            String shorter = LAST_PART_OF_CODE.matcher(part).replaceFirst("");
-            if (shorter.equals(part)) {
-                return String.join(" > ", titles);
-            }
-            part = shorter;
         }
+        return String.join(" > ", titles);
     }
 }
