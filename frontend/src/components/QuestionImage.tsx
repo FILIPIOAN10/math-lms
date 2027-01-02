@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { PhotoViewer } from '@/components/PhotoViewer'
+import { Button } from '@/components/ui/button'
 import { questionImageUrl } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 /**
  * A picture shown inside a page (a question's figure, a worked example's drawing), centred under its text whatever its
  * width, so the teacher need not crop it to the pixel. A click opens it large on the same page - the question stays
- * where it was - and the viewer still has "Tab nou" for whoever wants it apart.
+ * where it was - and the viewer still has "Tab nou" for whoever wants it apart. One that does not load says so and can
+ * be asked for again: without it a question may be impossible, and a broken image looks like one without a figure.
  */
 export function ZoomableImage({
   src,
@@ -23,9 +25,27 @@ export function ZoomableImage({
   imgClassName?: string
   className?: string
   onLoad?: () => void
+  /** The caller shows the failure its own way. */
   onError?: () => void
 }) {
   const [open, setOpen] = useState(false)
+  // By address: another picture in the same place starts afresh.
+  const [failed, setFailed] = useState<string | null>(null)
+  const [retried, setRetried] = useState<string | null>(null)
+  if (failed === src) {
+    return (
+      <div role="alert" data-testid="image-failed"
+           className={cn('mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-lg border border-dashed border-input bg-card px-4 py-3 text-sm', className)}>
+        <span>
+          {alt} nu s-a încărcat.
+          {retried === src && ' Dacă internetul merge, imaginea lipsește de pe server.'}
+        </span>
+        <Button type="button" size="sm" variant="outline" onClick={() => { setRetried(src); setFailed(null) }}>
+          Încarcă din nou
+        </Button>
+      </div>
+    )
+  }
   return (
     <>
       <button
@@ -37,7 +57,7 @@ export function ZoomableImage({
           className,
         )}
       >
-        <img src={src} alt={alt} data-testid={testId} onLoad={onLoad} onError={onError}
+        <img src={src} alt={alt} data-testid={testId} onLoad={onLoad} onError={onError ?? (() => setFailed(src))}
           className={cn('max-w-full rounded-lg border bg-white object-contain', imgClassName)} />
       </button>
       <PhotoViewer
