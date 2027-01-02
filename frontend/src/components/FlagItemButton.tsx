@@ -7,7 +7,7 @@ import { flagItem, type FlagReason } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { FLAG_REASONS } from '@/lib/itemFlags'
 
-/** „Întrebarea asta e greșită” under a question of a handed-in test: a reason, a few words if needed, once per question. */
+/** „Semnalează o problemă” (with the question itself, not the student's answer) under a question of a handed-in test: a reason, a few words if needed, once per question. */
 export function FlagItemButton({ itemId, label, flagged }: { itemId: number; label: string; flagged: boolean }) {
   const id = useId()
   const [done, setDone] = useState(flagged)
@@ -41,8 +41,8 @@ export function FlagItemButton({ itemId, label, flagged }: { itemId: number; lab
 
   if (!open) {
     return (
-      <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(true)} aria-label={`Întrebarea ${label} e greșită`}>
-        <Flag aria-hidden="true" className="mr-1 size-4" />Întrebarea asta e greșită
+      <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(true)} aria-label={`Semnalează o problemă la întrebarea ${label}`}>
+        <Flag aria-hidden="true" className="mr-1 size-4" />Semnalează o problemă
       </Button>
     )
   }
@@ -58,7 +58,7 @@ export function FlagItemButton({ itemId, label, flagged }: { itemId: number; lab
       <fieldset className="space-y-1">
         <legend className="mb-1 font-medium">Ce e greșit la întrebarea {label}?</legend>
         {FLAG_REASONS.map((r) => (
-          <label key={r.reason} className="flex min-h-8 items-center gap-2 max-sm:min-h-11">
+          <label key={r.reason} className="flex min-h-8 items-center gap-2 touch:min-h-11">
             <input type="radio" name={`${id}-reason`} checked={reason === r.reason} onChange={() => setReason(r.reason)} />
             {r.label}
           </label>

@@ -137,7 +137,7 @@ export const NEWS: readonly NewsItem[] = [
     id: '2026-12-intrebare-gresita',
     date: '2026-12-31',
     roles: ['STUDENT'],
-    title: 'Întrebarea asta e greșită',
+    title: 'Semnalează o problemă',
     text: 'În rezultatul unui test, sub fiecare întrebare, îi poți spune profesorului că răspunsul, enunțul sau figura e greșită.',
   },
   {

@@ -57,7 +57,7 @@ Everything the app does, with more screenshots. The short version is in the [REA
   to a minute. The student gets both with the final grade.
 - **Corrections for points:** where the teacher allows it, the student gets one more try at each wrong question, for half
   of the points lost. The grade itself does not change; the teacher sees both values.
-- **"Întrebarea asta e greșită":** students can report a wrong key, statement or figure, and the teacher sees it on the
+- **"Semnalează o problemă":** students can report a wrong key, statement or figure, and the teacher sees it on the
   home page.
 - **Work groups:** a class split into mixed groups or by level, drawn again on request and ready to print.
 - **Monday summary for teachers:** what waits for a grade, who has handed in nothing and each class's weakest chapter.

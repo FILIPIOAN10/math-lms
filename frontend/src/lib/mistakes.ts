@@ -42,20 +42,30 @@ export function parseOnly(value: string | null): Set<number> | null {
   return ids.length > 0 ? new Set(ids) : null
 }
 
-/** How one question of a result went: full marks, some, none, or still with the teacher (an open answer not graded). */
-export type ItemVerdict = 'right' | 'partial' | 'wrong' | 'pending'
+/** How one question of a result went: full marks, some, none, left empty, or still with the teacher (an open answer not graded). */
+export type ItemVerdict = 'right' | 'partial' | 'wrong' | 'unanswered' | 'pending'
+
+/**
+ * A grilă or a number left empty. Never said of an open question: one without a photo may have been solved on paper
+ * (a simulation the student grades themselves, a sheet the teacher marked).
+ */
+export function unanswered(item: ItemResultDto): boolean {
+  return item.type !== 'OPEN' && item.correct !== true && !item.selectedOptionText
+}
 
 export function itemVerdict(item: ItemResultDto): ItemVerdict {
+  if (unanswered(item)) return 'unanswered'
   if (item.type !== 'OPEN') return item.correct === true ? 'right' : 'wrong'
   if (item.awardedPoints === null) return 'pending'
   if (item.awardedPoints >= item.points) return 'right'
   return item.awardedPoints > 0 ? 'partial' : 'wrong'
 }
 
-/** The verdict in words, next to its colour: "Corect", "Parțial", "Greșit", "În corectare". */
+/** The verdict in words, next to its colour: "Corect", "Parțial", "Greșit", "Fără răspuns", "În corectare". */
 export const VERDICT_LABELS: Record<ItemVerdict, string> = {
   right: 'Corect',
   partial: 'Parțial',
   wrong: 'Greșit',
+  unanswered: 'Fără răspuns',
   pending: 'În corectare',
 }

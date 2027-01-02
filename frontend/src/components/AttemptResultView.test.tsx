@@ -46,15 +46,28 @@ describe('AttemptResultView', () => {
     expect(screen.getByText('Elevul a trimis 2 pagini cu rezolvarea.')).toBeInTheDocument()
   })
 
+  it('tells a question left empty from one answered wrong: no red, its own word and count', () => {
+    const wrong = { ...graded.items[0], correct: false, awardedPoints: 0, selectedOptionText: 'Varianta A' }
+    const empty = { ...graded.items[0], itemId: 102, position: 3, correct: null, awardedPoints: null, selectedOptionText: null }
+    render(<AttemptResultView result={{ ...graded, items: [wrong, graded.items[1], empty] }} />, { wrapper: MemoryRouter })
+
+    expect(screen.getByTestId('result-counts')).toHaveTextContent('1 parțială · 1 greșită · 1 fără răspuns')
+    expect(screen.getByRole('button', { name: 'Întrebarea 3: Fără răspuns' })).toBeInTheDocument()
+    expect(screen.getAllByTestId('item-verdict').map((v) => v.textContent)).toEqual(['Greșit', 'Parțial', 'Fără răspuns'])
+    expect(screen.getByText('fără răspuns', { selector: 'em' }).closest('p')).not.toHaveClass('text-destructive')
+    // still something to practise, and the right answer is still shown
+    expect(screen.getByTestId('practice-mistakes')).toHaveTextContent('3 întrebări nu au ieșit complet')
+  })
+
   it('lets the student say a question is wrong, never the parent, and remembers one already sent', () => {
     const sent = { ...graded, items: graded.items.map((i, n) => (n === 0 ? { ...i, flagged: true } : i)) }
     const { unmount } = render(<AttemptResultView result={sent} />, { wrapper: MemoryRouter })
-    expect(screen.getAllByRole('button', { name: /^Întrebarea .* e greșită$/ })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /^Semnalează o problemă/ })).toHaveLength(1)
     expect(screen.getAllByTestId('item-flagged')).toHaveLength(1)
     unmount()
 
     render(<AttemptResultView result={sent} audience="parent" />, { wrapper: MemoryRouter })
-    expect(screen.queryByRole('button', { name: /e greșită$/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Semnalează o problemă/ })).not.toBeInTheDocument()
     expect(screen.queryByTestId('item-flagged')).not.toBeInTheDocument()
   })
 

@@ -193,7 +193,7 @@ export interface ItemResultDto {
   correctedPoints?: number | null
   /** Wrong and not tried again yet: its right answer and barem wait for that. Absent = false. */
   correctionOpen?: boolean
-  /** „Întrebarea asta e greșită” said by this student and not closed by the teacher yet. */
+  /** „Semnalează o problemă” sent by this student and not closed by the teacher yet. */
   flagged?: boolean
   /** The class chapter with exercises to practise; null/absent = none. */
   chapter?: ChapterLink | null

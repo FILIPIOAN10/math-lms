@@ -14,7 +14,7 @@ describe('FlagItemButton', () => {
   it('asks for a reason, sends it with the note, and then only says it was sent', async () => {
     render(<FlagItemButton itemId={7} label="I.2" flagged={false} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Întrebarea I.2 e greșită' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Semnalează o problemă la întrebarea I.2' }))
     const send = screen.getByRole('button', { name: 'Trimite profesorului' })
     expect(send).toBeDisabled()
     await userEvent.click(screen.getByLabelText('Răspunsul marcat corect e greșit'))
@@ -30,7 +30,7 @@ describe('FlagItemButton', () => {
     api.flagItem.mockRejectedValue(new Error('x'))
     render(<FlagItemButton itemId={7} label="2" flagged={false} />)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Întrebarea 2 e greșită' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Semnalează o problemă la întrebarea 2' }))
     await userEvent.click(screen.getByLabelText('Enunțul nu e clar'))
     await userEvent.click(screen.getByRole('button', { name: 'Trimite profesorului' }))
 

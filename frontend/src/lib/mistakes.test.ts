@@ -39,10 +39,15 @@ describe('itemVerdict', () => {
   it('reads a grilă as right or wrong, and an open question by its points', () => {
     expect(itemVerdict(choice(1, true))).toBe('right')
     expect(itemVerdict(choice(2, false))).toBe('wrong')
-    expect(itemVerdict(choice(3, null))).toBe('wrong')
     expect(itemVerdict(open(4, 10))).toBe('right')
     expect(itemVerdict(open(5, 4))).toBe('partial')
     expect(itemVerdict(open(6, 0))).toBe('wrong')
     expect(itemVerdict(open(7, null))).toBe('pending')
+  })
+
+  it('calls an empty grilă or number unanswered, not wrong - but never an open one, maybe solved on paper', () => {
+    expect(itemVerdict(choice(3, null))).toBe('unanswered')
+    expect(itemVerdict({ ...choice(8, false), type: 'NUMERIC', selectedOptionText: null })).toBe('unanswered')
+    expect(itemVerdict({ ...open(6, 0), photoIds: [] })).toBe('wrong')
   })
 })

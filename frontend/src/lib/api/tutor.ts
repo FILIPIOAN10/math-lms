@@ -146,7 +146,7 @@ export async function listExplanationRequests(): Promise<ExplanationRequestsRow[
   return response.json()
 }
 
-// ---------- „Întrebarea asta e greșită" ----------
+// ---------- „Semnalează o problemă" ----------
 
 export type FlagReason = 'WRONG_KEY' | 'UNCLEAR' | 'TYPO' | 'FIGURE'
 

@@ -62,6 +62,7 @@ const VERDICT_EDGE: Record<ItemVerdict, string> = {
   right: 'border-l-success',
   partial: 'border-l-warning',
   wrong: 'border-l-destructive',
+  unanswered: 'border-l-input',
   pending: 'border-l-info',
 }
 
@@ -69,6 +70,7 @@ const VERDICT_CHIP: Record<ItemVerdict, string> = {
   right: 'bg-success/15 text-success-foreground',
   partial: 'bg-warning/20 text-warning-foreground',
   wrong: 'bg-destructive/10 text-destructive',
+  unanswered: 'bg-muted text-muted-foreground',
   pending: 'bg-info/10 text-info-foreground',
 }
 
@@ -76,6 +78,7 @@ const VERDICT_TILE: Record<ItemVerdict, string> = {
   right: 'border-success/40 bg-success/15 text-success-foreground',
   partial: 'border-warning/50 bg-warning/20 text-warning-foreground',
   wrong: 'border-destructive/30 bg-destructive/10 text-destructive',
+  unanswered: 'border-dashed border-input bg-background text-muted-foreground',
   pending: 'border-border bg-muted text-muted-foreground',
 }
 
@@ -83,6 +86,7 @@ const VERDICT_COUNTS: { verdict: ItemVerdict; one: string; many: string }[] = [
   { verdict: 'right', one: 'corectă', many: 'corecte' },
   { verdict: 'partial', one: 'parțială', many: 'parțiale' },
   { verdict: 'wrong', one: 'greșită', many: 'greșite' },
+  { verdict: 'unanswered', one: 'fără răspuns', many: 'fără răspuns' },
   { verdict: 'pending', one: 'în corectare', many: 'în corectare' },
 ]
 
@@ -106,7 +110,7 @@ function ResultMap({ items, onGo }: { items: ItemResultDto[]; onGo: (itemId: num
             onClick={() => onGo(n.item.itemId)}
             className={cn(
               'h-9 min-w-9 rounded-lg border px-1.5 text-sm font-semibold tabular-nums outline-none transition-transform',
-              'hover:-translate-y-px focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none max-sm:h-11 max-sm:min-w-11',
+              'hover:-translate-y-px focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none touch:h-11 touch:min-w-11',
               VERDICT_TILE[verdicts[i]],
             )}
           >
@@ -180,7 +184,7 @@ function PracticeMistakes({ result }: { result: AttemptResultViewDto }) {
                 to={keyHidden
                   ? withReturn(`/capitole/${chapter.id}`, here.pathname + here.search)
                   : `/capitole/${chapter.id}/exersare`}
-                className="inline-flex min-h-8 items-center rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary outline-none hover:bg-primary/15 focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:min-h-11"
+                className="inline-flex min-h-8 items-center rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary outline-none hover:bg-primary/15 focus-visible:ring-3 focus-visible:ring-ring/50 touch:min-h-11"
               >
                 {chapter.title}
               </Link>
@@ -286,8 +290,9 @@ function ItemResult({
 
         {item.type !== 'OPEN' ? (
           <div className="space-y-1 text-sm max-sm:text-base">
-            <p className={cn('flex flex-wrap items-center gap-x-1.5', item.correct ? 'text-success-foreground' : 'text-destructive')}>
-              <ResultMark right={item.correct === true} />
+            <p className={cn('flex flex-wrap items-center gap-x-1.5', item.correct ? 'text-success-foreground'
+              : verdict === 'unanswered' ? 'text-muted-foreground' : 'text-destructive')}>
+              {verdict !== 'unanswered' && <ResultMark right={item.correct === true} />}
               {own ? 'Răspunsul tău:' : 'Răspunsul elevului:'}{' '}
               {item.selectedOptionText === null ? (
                 <em>fără răspuns</em>
