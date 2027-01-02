@@ -73,8 +73,19 @@ jobs:
       - name: Check the compose configuration (a missing variable fails here, without printing any value)
         run: docker compose -f docker-compose.prod.yml -f docker-compose.e2e.yml --env-file .env.e2e config --quiet
 
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Build the images, from CI's cache
+        uses: docker/bake-action@5be5f02ff8819ecd3092ea6b2e6261c31774f2b4 # v6.10.0
+        with:
+          source: . # the files checked out above
+          files: .github/e2e-images.hcl
+          load: true
+
+      # --no-build: it must run the images made above, not quietly build its own.
       - name: Start the stack
-        run: docker compose -f docker-compose.prod.yml -f docker-compose.e2e.yml --env-file .env.e2e up -d --build --wait --wait-timeout 300
+        run: docker compose -f docker-compose.prod.yml -f docker-compose.e2e.yml --env-file .env.e2e up -d --no-build --wait --wait-timeout 300
 
       - name: Seed the test accounts
         run: docker compose -f docker-compose.prod.yml -f docker-compose.e2e.yml --env-file .env.e2e exec -T postgres psql -U mathlms -d mathlms < deploy/e2e-seed.sql

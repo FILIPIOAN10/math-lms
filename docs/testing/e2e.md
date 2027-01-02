@@ -290,6 +290,7 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   (`docker-compose.prod.yml`) cu Mailpit: **în fiecare noapte** pe `main` (02:00 UTC), la fiecare release (chemat de `deploy.yml`, care nu publică
   imaginile până nu trece) și de mână
   (Actions → „E2E (Selenium)” → Run workflow). Rulează toate testele, și pe cele `slow`.
+  Imaginile se fac din cache-ul lăsat de CI pe `main` (`.github/e2e-images.hcl`), deci se reconstruiește doar ce s-a schimbat.
   Suita e împărțită pe 3 mașini, fiecare cu stack-ul ei: `.github/scripts/e2e-shard.sh 1 3` arată ce rulează pe prima. Un test nou
   intră singur în listă; nu te baza pe date lăsate de altă clasă, poate rula pe altă mașină. Un test picat mai primește o
   încercare. Dacă trece abia a doua oară, rularea rămâne verde, dar testul apare pe pagina ei („Passed only on the second
