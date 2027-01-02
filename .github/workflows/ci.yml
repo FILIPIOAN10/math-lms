@@ -42,7 +42,8 @@ jobs:
         run: chmod +x ./mvnw
 
       - name: Build and test (Testcontainers foloseste Docker-ul de pe runner)
-        run: ./mvnw -B verify
+        # Two test processes side by side, each with its own Spring contexts and containers; JaCoCo adds both to one report.
+        run: ./mvnw -B verify -DforkCount=2
 
       - name: Upload JaCoCo coverage report
         if: always()
