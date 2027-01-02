@@ -62,14 +62,15 @@ se loghează cu Google și primește automat rolul ADMIN. Verifică: `curl -i ht
    Dacă nu devine sănătos → **rollback automat** la imaginile anterioare și workflow-ul eșuează.
 
 Secrete GitHub (Settings → Secrets → Actions, mediul `production`): `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`
-(opțional `DEPLOY_PATH`, implicit `/opt/math-lms`). Fără ele, imaginile se publică dar nu se face deploy (avertisment, nu eroare).
+(opțional `DEPLOY_PATH`, implicit `/opt/math-lms`). Fără niciunul, imaginile se publică dar nu se face deploy (avertisment). Dacă
+lipsește doar o parte, jobul „Deploy” pică și spune care: altfel o rulare verde ar părea un deploy făcut. Două tag-uri puse unul
+după altul se instalează pe rând, nu simultan.
 Pe server, o singură dată: `docker login ghcr.io` cu un token `read:packages` (dacă pachetele sunt private).
 
 **Scanare săptămânală a imaginilor instalate:** workflow-ul `Weekly production image scan` scanează backend, frontend și tutor
-în fiecare luni. În `Settings → Secrets and variables → Actions → Variables`, setează `PRODUCTION_IMAGE_VERSION` la versiunea
-care rulează efectiv pe server, fără `v` (de exemplu `0.10.11`). După fiecare deploy manual, actualizează variabila la noua
-versiune; dacă lipsește sau nu e o versiune `x.y.z`, scanarea se oprește cu un mesaj explicit. Asta evită scanarea tagului
-`latest`, care poate fi deja mai nou decât versiunea instalată pe server.
+în fiecare luni. Versiunea o ia singură: ultimul tag `v*` pentru care `deploy.yml` a trecut. Dacă pe server rulează alta (pusă de
+mână), pornește scanarea din Actions → „Weekly production image scan” → Run workflow, cu versiunea scrisă acolo (de exemplu
+`0.30.11`). Variabila `PRODUCTION_IMAGE_VERSION` nu mai e folosită.
 
 **Dependabot:** verifică săptămânal versiunile pentru GitHub Actions, Maven, npm, uv și imaginile de bază din cele trei
 Dockerfile-uri. PR-urile generate se verifică și se îmbină doar după CI.

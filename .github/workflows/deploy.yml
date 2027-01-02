@@ -13,6 +13,12 @@ permissions:
   contents: read
   packages: write
 
+# One release at a time: a second tag waits for the first, so the older one can never finish last and win. (GitHub keeps
+# one in the queue: of three tags pushed together, the middle one is cancelled.)
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 env:
   REGISTRY: ghcr.io
 
@@ -79,11 +85,19 @@ jobs:
           USER_NAME: ${{ secrets.DEPLOY_USER }}
           KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
-          if [ -n "$HOST" ] && [ -n "$USER_NAME" ] && [ -n "$KEY" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-          fi
+          missing=""
+          [ -n "$HOST" ] || missing="$missing DEPLOY_HOST"
+          [ -n "$USER_NAME" ] || missing="$missing DEPLOY_USER"
+          [ -n "$KEY" ] || missing="$missing DEPLOY_SSH_KEY"
+          case "$missing" in
+            "") echo "configured=true" >> "$GITHUB_OUTPUT" ;;
+            " DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY") echo "configured=false" >> "$GITHUB_OUTPUT" ;;
+            # Some are set, so a deploy is expected: a green run would say the server has this version.
+            *) { echo "### $GITHUB_REF_NAME was NOT deployed"
+                 echo "The images are published, but these secrets are missing:$missing (docs/DEPLOY.md section 3)."
+               } >> "$GITHUB_STEP_SUMMARY"
+               echo "::error::Nothing was deployed, missing secrets:$missing"; exit 1 ;;
+          esac
 
       # Server prerequisites: docs/DEPLOY.md (docker compose, docker-compose.prod.yml + monitoring/ + .env.prod in DEPLOY_PATH,
       # `docker login ghcr.io` once with a read:packages token).
@@ -135,6 +149,10 @@ jobs:
             fi
             docker image prune -f
 
-      - name: Deploy secrets missing
+      - name: No server configured, nothing deployed
         if: steps.check.outputs.configured == 'false'
-        run: echo "::warning::DEPLOY_HOST / DEPLOY_USER / DEPLOY_SSH_KEY are not set. Images ${{ github.ref_name }} were pushed to GHCR, nothing was deployed."
+        run: |
+          { echo "### $GITHUB_REF_NAME was NOT deployed"
+            echo "The images are published, but no server is configured (docs/DEPLOY.md section 3)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::DEPLOY_HOST / DEPLOY_USER / DEPLOY_SSH_KEY are not set. Images $GITHUB_REF_NAME were pushed to GHCR, nothing was deployed."

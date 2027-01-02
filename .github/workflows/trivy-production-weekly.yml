@@ -4,34 +4,58 @@ on:
   schedule:
     - cron: "0 6 * * 1" # Monday, 06:00 UTC
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to scan, e.g. 0.30.11 (empty = the last release whose deploy.yml run passed)"
+        required: false
 
 permissions:
   contents: read
   packages: read
 
 jobs:
+  # The version comes from the releases themselves: a number kept by hand in the settings stayed five releases behind.
+  version:
+    name: Which version
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      version: ${{ steps.find.outputs.version }}
+    steps:
+      - name: Last release that passed deploy.yml, or the one asked for
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASKED: ${{ inputs.version }}
+        run: |
+          VERSION="$ASKED"
+          if [ -z "$VERSION" ]; then
+            VERSION=$(gh run list -R "$GITHUB_REPOSITORY" --workflow deploy.yml --event push --status success --limit 1 \
+              --json headBranch -q '.[0].headBranch // empty')
+          fi
+          VERSION="${VERSION#v}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::No version to scan (found: '$VERSION'). Run the workflow by hand with one, e.g. 0.30.11."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Scanning $VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
+
   scan:
     name: Trivy (${{ matrix.image }})
+    needs: version
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         image: [backend, frontend, tutor]
-    env:
-      PRODUCTION_IMAGE_VERSION: ${{ vars.PRODUCTION_IMAGE_VERSION }}
     steps:
       - name: Check out Trivy ignore rules
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Require the deployed version
-        shell: bash
-        run: |
-          if [[ ! "$PRODUCTION_IMAGE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Set the repository Actions variable PRODUCTION_IMAGE_VERSION to the deployed version, e.g. 0.10.11."
-            exit 1
-          fi
-          echo "IMAGE_PREFIX=${GITHUB_REPOSITORY_OWNER,,}/math-lms" >> "$GITHUB_ENV"
-          echo "Scanning deployed release $PRODUCTION_IMAGE_VERSION"
+      - name: Image name (registries need lowercase; the owner is mixed-case)
+        run: echo "IMAGE_PREFIX=${GITHUB_REPOSITORY_OWNER,,}/math-lms" >> "$GITHUB_ENV"
 
       - name: Log in to GHCR
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
@@ -43,7 +67,7 @@ jobs:
       - name: Scan the deployed image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ghcr.io/${{ env.IMAGE_PREFIX }}-${{ matrix.image }}:${{ vars.PRODUCTION_IMAGE_VERSION }}
+          image-ref: ghcr.io/${{ env.IMAGE_PREFIX }}-${{ matrix.image }}:${{ needs.version.outputs.version }}
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           trivyignores: .trivyignore

@@ -71,7 +71,7 @@ GitHub Actions (`.github/workflows/`):
 | `e2e.yml` | nightly, called by `deploy.yml`, manual | builds the images and runs the whole Selenium suite against `docker-compose.prod.yml` + Mailpit, split over 3 machines; a test that passes only on the second try is named on the run's page |
 | `build-push.yml` | called by `deploy.yml`, manual | builds the images, scans them with Trivy and pushes them to GHCR |
 | `deploy.yml` | a `v*` tag | waits for a green CI on the commit and the whole E2E suite, then builds the backend, frontend and tutor images, scans them with Trivy, pushes them to GHCR, deploys over SSH |
-| `trivy-production-weekly.yml` | weekly | scans the images running in production |
+| `trivy-production-weekly.yml` | weekly | scans the images of the last release that passed `deploy.yml` (or a version given by hand) |
 | `restore-test.yml` | monthly | restores the latest encrypted off-server backup to prove it works |
 
 Production is one server running `docker-compose.prod.yml` (PostgreSQL, Redis, backend, tutor, nginx, Prometheus,
