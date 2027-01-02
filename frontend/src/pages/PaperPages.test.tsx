@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +17,8 @@ const api = vi.hoisted(() => ({
   getPaperPrint: vi.fn(),
   getPrintVariant: vi.fn(),
   openPaperAttempt: vi.fn(),
+  submitQuizAttempt: vi.fn(),
+  deleteQuizPhoto: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 vi.mock('qrcode', () => ({ default: { toDataURL: vi.fn(async (url: string) => `data:image/png;qr=${url}`) } }))
@@ -134,13 +136,67 @@ describe('7.3 Tipărire test', () => {
     expect(submit).not.toHaveBeenCalled()
   })
 
+  const sheet = (over: Partial<PaperAttempt> = {}): PaperAttempt => ({
+    attemptId: 4, quizId: 3, quizTitle: 'Teză', letter: 'B', status: 'IN_PROGRESS', uploadUntil: '2027-01-03T11:30:00Z',
+    photoItemId: 2, photoIds: [70, 71], studentName: 'Ana',
+    choices: [1, 2].map((n) => ({ itemId: n, number: n, statement: 'x', selectedOptionId: n === 1 ? 11 : null,
+      options: [{ id: n * 10 + 1, letter: 'a', text: '3' }, { id: n * 10 + 2, letter: 'b', text: '2' }] })),
+    ...over,
+  })
+
+  it('a sheet with letters left out asks before it goes, naming them', async () => {
+    const submit = vi.fn().mockResolvedValue({})
+    render(<PaperSheetForm paper={sheet()} uploadPage={vi.fn()} choose={vi.fn()} submit={submit} photoUrl={(id) => `/p/${id}`} onSubmitted={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Trimite lucrarea' }))
+    expect(await screen.findByTestId('paper-missing')).toHaveTextContent('1 grilă fără literă: 2.')
+    await userEvent.click(screen.getByRole('button', { name: 'Înapoi la foaie' }))
+    expect(submit).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Trimite lucrarea' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Trimite oricum' }))
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1))
+  })
+
+  it('a letter that was not saved says so beside its own question', async () => {
+    render(<PaperSheetForm paper={sheet()} uploadPage={vi.fn()} choose={vi.fn().mockRejectedValue(new Error('Rețea căzută'))}
+                           submit={vi.fn()} photoUrl={(id) => `/p/${id}`} onSubmitted={vi.fn()} />)
+    const second = screen.getAllByTestId('paper-choice')[1]
+    await userEvent.click(within(second).getByRole('radio', { name: 'b' }))
+    expect(await within(second).findByRole('alert')).toHaveTextContent('Litera nu s-a salvat. Rețea căzută')
+  })
+
+  it('on the QR page the student takes a wrong page out, sees until when it can go, and where to look after', async () => {
+    api.openPaperAttempt.mockResolvedValue(sheet({ choices: [] }))
+    api.deleteQuizPhoto.mockResolvedValue({ photoIds: [71], feedback: null })
+    api.submitQuizAttempt.mockResolvedValue({ attemptId: 4, status: 'SUBMITTED' })
+    render(<MemoryRouter initialEntries={['/p/tok/b']}><Routes><Route path="/p/:token/:letter" element={<PaperUploadPage />} /></Routes></MemoryRouter>)
+    expect(await screen.findByText(/Poți trimite lucrarea până la/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Șterge pagina 1' }))
+    await userEvent.click(await screen.findByTestId('confirm-yes'))
+    expect(await screen.findByText('O pagină încărcată.')).toBeInTheDocument()
+    expect(api.deleteQuizPhoto).toHaveBeenCalledWith(4, 2, 70)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Trimite lucrarea' }))
+    expect(await screen.findByTestId('paper-done')).toHaveTextContent('Profesorul o corectează.')
+    expect(screen.getByRole('link', { name: 'Vezi ce ai trimis' })).toHaveAttribute('href', '/quizzes/attempts/4/result')
+  })
+
   it('the QR page says „wrong code” only when the server does not know it; other failures can be retried', async () => {
     const at = () => render(
       <MemoryRouter initialEntries={['/p/tok/b']}><Routes><Route path="/p/:token/:letter" element={<PaperUploadPage />} /></Routes></MemoryRouter>)
     api.openPaperAttempt.mockRejectedValueOnce(new ApiError(404, ''))
     const first = at()
     expect(await screen.findByRole('alert')).toHaveTextContent('Codul nu se potrivește')
+    expect(screen.getByRole('link', { name: 'Testele mele' })).toHaveAttribute('href', '/quizzes')
     first.unmount()
+
+    // refused for a reason of its own: trying again changes nothing
+    api.openPaperAttempt.mockRejectedValueOnce(new ApiError(400, 'La acest test e deja o lucrare începută.'))
+    const second = at()
+    expect(await screen.findByRole('alert')).toHaveTextContent('La acest test e deja o lucrare începută.')
+    expect(screen.queryByRole('button', { name: 'Reîncearcă' })).not.toBeInTheDocument()
+    second.unmount()
 
     api.openPaperAttempt.mockRejectedValueOnce(new ApiError(500, ''))
     at()

@@ -267,7 +267,7 @@ class ClassroomE2eTest extends E2eBase {
                 pickLetters(right.get("A"), true);
                 clickText("Trimite lucrarea");
                 wait.until(ExpectedConditions.textToBe(By.cssSelector("[data-testid='paper-done']"),
-                        "Lucrarea a fost trimisă. Profesorul o corectează."));
+                        "Lucrarea a fost trimisă și corectată."));
             });
         } finally {
             phoneBrowser.quit();
@@ -277,7 +277,7 @@ class ClassroomE2eTest extends E2eBase {
         driver.get(scanPage);
         waitForText("1 din 2 lucrări trimise");
         WebElement done = rosterRow(byQr);
-        assertThat(done.getText()).startsWith("✓ ").contains("Varianta A");
+        assertThat(done.getDomProperty("textContent")).contains("Trimisă: ").contains("Varianta A");
         assertThat(done.findElement(By.xpath(".//a[normalize-space()='Corectează']")).getAttribute("href"))
                 .matches(".*/admin/grading\\?attempt=\\d+$");
         rosterRow(scanned).findElement(By.xpath(".//button[normalize-space()='Scanez · B']")).click();
@@ -286,7 +286,7 @@ class ClassroomE2eTest extends E2eBase {
         clickText("Trimite lucrarea");
         waitForText("Lucrarea a intrat la corectare.");
         waitForText("2 din 2 lucrări trimise");
-        assertThat(rosterRow(scanned).getText()).startsWith("✓ ").contains("Varianta B");
+        assertThat(rosterRow(scanned).getDomProperty("textContent")).contains("Trimisă: ").contains("Varianta B");
 
         // The grades: the QR sheet all right, the scanned one half
         var viaQr = signedIn(qrEmail, STUDENT_PASSWORD).myAttempts(quizId);
