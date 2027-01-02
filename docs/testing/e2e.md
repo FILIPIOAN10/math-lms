@@ -290,6 +290,10 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   (`docker-compose.prod.yml`) cu Mailpit: **în fiecare noapte** pe `main` (02:00 UTC), la fiecare release (chemat de `deploy.yml`, care nu publică
   imaginile până nu trece) și de mână
   (Actions → „E2E (Selenium)” → Run workflow). Rulează toate testele, și pe cele `slow`.
+  Suita e împărțită pe 3 mașini, fiecare cu stack-ul ei: `.github/scripts/e2e-shard.sh 1 3` arată ce rulează pe prima. Un test nou
+  intră singur în listă; nu te baza pe date lăsate de altă clasă, poate rula pe altă mașină. Un test picat mai primește o
+  încercare. Dacă trece abia a doua oară, rularea rămâne verde, dar testul apare pe pagina ei („Passed only on the second
+  try”), cu prima eroare, iar rapoartele și capturile se păstrează 14 zile: e instabil sau ascunde un bug.
 - Logout-ul se face prin butonul din UI, nu `deleteAllCookies()`: cookie-ul de refresh e limitat la
   o cale sub `/api/auth`, iar SPA-ul ar reloga silențios utilizatorul.
 - **Datele lăsate de E2E** (quiz-uri „E2E flow/clasa/parinte/publica si tema/nota noua/pe subiect <număr>”, clase „E2E

@@ -68,7 +68,7 @@ GitHub Actions (`.github/workflows/`):
 | `ci.yml` | every push and PR | backend `mvn verify` with Testcontainers + JaCoCo; frontend lint, Vitest, build; tutor ruff, mypy, pytest; the tests of the alert rules (promtool); gitleaks; Trivy + dependency review; Docker builds |
 | `codeql.yml` | push, PR, weekly | CodeQL static analysis |
 | `e2e-smoke.yml` | every push to `main` | the same stack as `e2e.yml`, running only sign-in, the core loop (take a test, grade it, see the grade) and the page crawl (every page, every role, computer and phone) |
-| `e2e.yml` | nightly, called by `deploy.yml`, manual | builds the images and runs the whole Selenium suite against `docker-compose.prod.yml` + Mailpit |
+| `e2e.yml` | nightly, called by `deploy.yml`, manual | builds the images and runs the whole Selenium suite against `docker-compose.prod.yml` + Mailpit, split over 3 machines; a test that passes only on the second try is named on the run's page |
 | `build-push.yml` | called by `deploy.yml`, manual | builds the images, scans them with Trivy and pushes them to GHCR |
 | `deploy.yml` | a `v*` tag | waits for a green CI on the commit and the whole E2E suite, then builds the backend, frontend and tutor images, scans them with Trivy, pushes them to GHCR, deploys over SSH |
 | `trivy-production-weekly.yml` | weekly | scans the images running in production |

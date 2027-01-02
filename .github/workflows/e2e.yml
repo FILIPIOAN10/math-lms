@@ -4,6 +4,7 @@ name: E2E (Selenium)
 # nginx + backend + Postgres + Redis, plus Mailpit (docker-compose.e2e.yml) as the inbox of the email tests.
 # Slow (builds both images), so not on every push: nightly on main, by hand, and for every release (deploy.yml calls it
 # on a v* tag and publishes no image until it passes).
+# Split over 3 machines, each with a stack of its own; .github/scripts/e2e-shard.sh says which tests run where.
 on:
   workflow_call:
   workflow_dispatch:
@@ -16,9 +17,13 @@ concurrency:
 
 jobs:
   e2e:
-    name: Selenium against the compose stack
+    name: Selenium against the compose stack (${{ matrix.shard }} of 3)
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false # one run shows every failure
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -74,35 +79,48 @@ jobs:
       - name: Seed the test accounts
         run: docker compose -f docker-compose.prod.yml -f docker-compose.e2e.yml --env-file .env.e2e exec -T postgres psql -U mathlms -d mathlms < deploy/e2e-seed.sql
 
-      - name: Run the E2E suite
+      # A test that fails gets one more try; the step after this one names those that needed it.
+      - name: Run this machine's part of the E2E suite
         working-directory: backend
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
+          TESTS="$(../.github/scripts/e2e-shard.sh "$SHARD" 3)"
+          echo "$TESTS"
           E2E_DB_PASSWORD="$(sed -n 's/^POSTGRES_PASSWORD=//p' ../.env.e2e)"
           export E2E_DB_PASSWORD
-          bash mvnw -B test -Dgroups=e2e -DexcludedGroups= -De2e.aiImport=true -De2e.aiGrading=true -De2e.google=true -De2e.tutor=true -De2e.dbUrl=jdbc:postgresql://localhost:54329/mathlms -De2e.baseUrl=http://localhost:8088 -De2e.apiUrl=http://localhost:8088
+          bash mvnw -B test -Dgroups=e2e -DexcludedGroups= -Dtest="$TESTS" -Dsurefire.rerunFailingTestsCount=1 -De2e.aiImport=true -De2e.aiGrading=true -De2e.google=true -De2e.tutor=true -De2e.dbUrl=jdbc:postgresql://localhost:54329/mathlms -De2e.baseUrl=http://localhost:8088 -De2e.apiUrl=http://localhost:8088
+
+      - name: Tests that passed only on the second try
+        id: flaky
+        if: "!cancelled()"
+        run: python3 .github/scripts/e2e-flaky.py backend/target/surefire-reports
 
       # Last, and on its own: with the job running every minute, every student of the other tests would get a bell.
       - name: Send the weekly digest every minute
+        if: matrix.shard == 3
         run: |
           printf 'NOTIFY_WEEKLY_DIGEST=true\nWEEKLY_DIGEST_CRON=0 * * * * *\n' >> .env.e2e
           docker compose -f docker-compose.prod.yml -f docker-compose.e2e.yml --env-file .env.e2e up -d --wait --wait-timeout 120 backend
 
       - name: Run the weekly digest test
+        if: matrix.shard == 3
         working-directory: backend
         run: bash mvnw -B test -Dgroups=e2e -DexcludedGroups= -Dtest=WeeklyDigestE2eTest -De2e.digest=true -De2e.baseUrl=http://localhost:8088 -De2e.apiUrl=http://localhost:8088
 
       # After everything else: it stops the backend and starts it again, twice.
       - name: Run the server-down test
+        if: matrix.shard == 3
         working-directory: backend
         run: |
           BACKEND="$(docker compose -f ../docker-compose.prod.yml -f ../docker-compose.e2e.yml --env-file ../.env.e2e ps -q backend)"
           bash mvnw -B test -Dgroups=e2e -DexcludedGroups= -Dtest=ServerDownE2eTest -De2e.backendContainer="$BACKEND" -De2e.baseUrl=http://localhost:8088 -De2e.apiUrl=http://localhost:8088
 
-      - name: Test reports on failure
-        if: failure()
+      - name: Test reports on failure, or when a test needed a second try
+        if: failure() || steps.flaky.outputs.found == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: e2e-surefire-reports
+          name: e2e-surefire-reports-${{ matrix.shard }}
           path: backend/target/surefire-reports/
           retention-days: 14
 
