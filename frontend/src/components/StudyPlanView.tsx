@@ -35,8 +35,9 @@ const WEEKS_SHOWN = 4
  */
 export function StudyPlanView({ plan, own, review }: { plan: StudyPlan; own: boolean; review?: ReviewStatus }) {
   const [allWeeks, setAllWeeks] = useState(false)
-  // Far from it, the student's own line names only the target; the estimate stays in the chart below.
-  const line = goalLine(own && farFromTarget(plan.grade, plan.target) ? null : plan.grade, plan.target, plan.daysLeft)
+  // Far from it, the student's own lines name only the target; the estimate stays in the chart below.
+  const far = own && farFromTarget(plan.grade, plan.target)
+  const line = goalLine(far ? null : plan.grade, plan.target, plan.daysLeft)
   const pinned = new Set(plan.pins.map((p) => p.chapterId))
   const weeks = allWeeks ? plan.weeks : plan.weeks.slice(0, WEEKS_SHOWN)
   const next = own ? nextStep(plan) : null
@@ -51,7 +52,7 @@ export function StudyPlanView({ plan, own, review }: { plan: StudyPlan; own: boo
           {plan.behind && plan.expectedToday !== null && (
             <p data-testid="study-plan-behind" className="rounded-md bg-warning/15 px-3 py-2 text-sm text-warning-foreground">
               {own
-                ? `Ești puțin în urmă față de ritmul spre țintă: azi ar fi bine să fii pe la ~${formatGrade(plan.expectedToday)}. Un capitol în plus săptămâna asta te aduce înapoi.`
+                ? `Ești puțin în urmă față de ritmul spre țintă${far ? '' : `: azi ar fi bine să fii pe la ~${formatGrade(plan.expectedToday)}`}. Un capitol în plus săptămâna asta te aduce înapoi.`
                 : `În urmă față de ritmul spre țintă: azi ar trebui să fie pe la ~${formatGrade(plan.expectedToday)}.`}
             </p>
           )}

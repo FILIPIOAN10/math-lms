@@ -79,9 +79,11 @@ describe('StudyPlanPage', () => {
   })
 
   it('names only the target to a student far under it: the day\'s step says more than the distance', async () => {
-    api.getMyStudyPlan.mockResolvedValue({ ...plan(), grade: 1.78, target: 9.5 })
+    api.getMyStudyPlan.mockResolvedValue({ ...plan(), grade: 1.78, target: 9.5, behind: true, expectedToday: 3.13 })
     renderPage()
     expect(await screen.findByTestId('study-plan-goal-line')).toHaveTextContent(/^Ținta 9,50 · mai ai 94 de zile$/)
+    expect(screen.getByTestId('study-plan-behind')).toHaveTextContent(
+      /^Ești puțin în urmă față de ritmul spre țintă\. Un capitol în plus săptămâna asta te aduce înapoi\.$/)
   })
 
   it('shows where the student stands, what to do today and the weeks up to the exam', async () => {
