@@ -30,8 +30,8 @@ export function CorrectionsSwitch({ quizId }: { quizId: number }) {
   }
 
   return (
-    <fieldset data-testid="corrections-switch" className="space-y-1 rounded-lg border p-3 text-sm">
-      <legend className="px-1 font-medium">Corecturi pentru puncte</legend>
+    <fieldset data-testid="corrections-switch" className="space-y-1 text-sm">
+      <legend className="font-medium">Corecturi pentru puncte</legend>
       <label className="flex min-h-11 items-center gap-2">
         <input type="checkbox" className="size-4" checked={on} disabled={busy || (practiceAllowed && !on)}
                onChange={(e) => void change(e.target.checked)} />

@@ -195,12 +195,12 @@ export const useSharedQuizIds = () => useQuery(sharedQuizIdsQuery(), useAppQuery
 /** The teacher's folders of tests. */
 export const useQuizFolderList = () =>
   useQuery({ queryKey: queryKeys.quizzes.folders(), queryFn: listQuizFolders }, useAppQueryClient())
-export const useCorrectionsSwitch = (quizId: number, load = getCorrectionsSwitch) =>
-  useQuery({ queryKey: queryKeys.quizzes.corrections(quizId), queryFn: () => load(quizId) }, useAppQueryClient())
+export const useCorrectionsSwitch = (quizId: number, load = getCorrectionsSwitch, enabled = true) =>
+  useQuery({ queryKey: queryKeys.quizzes.corrections(quizId), queryFn: () => load(quizId), enabled }, useAppQueryClient())
 
 /** The test's shuffle switches; `load` lets a test hand in its own answer. */
-export const useShuffle = (quizId: number, load = getShuffle) =>
-  useQuery({ queryKey: queryKeys.quizzes.shuffle(quizId), queryFn: () => load(quizId) }, useAppQueryClient())
+export const useShuffle = (quizId: number, load = getShuffle, enabled = true) =>
+  useQuery({ queryKey: queryKeys.quizzes.shuffle(quizId), queryFn: () => load(quizId), enabled }, useAppQueryClient())
 /** „Propuneri AI automate” on one test; `load` lets a test hand in its own answer. */
 export const useAutoProposals = (quizId: number, load = getAutoProposals) =>
   useQuery({ queryKey: queryKeys.quizzes.autoProposals(quizId), queryFn: () => load(quizId) }, useAppQueryClient())

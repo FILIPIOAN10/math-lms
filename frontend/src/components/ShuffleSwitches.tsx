@@ -44,8 +44,8 @@ export function ShuffleSwitches({
   }
 
   return (
-    <fieldset data-testid="shuffle-switches" className="space-y-1 rounded-lg border p-3 text-sm">
-      <legend className="px-1 font-medium">Ordine diferită la fiecare elev</legend>
+    <fieldset data-testid="shuffle-switches" className="space-y-1 text-sm">
+      <legend className="font-medium">Ordine diferită la fiecare elev</legend>
       <label className="flex min-h-11 items-center gap-2">
         <input type="checkbox" className="size-4" checked={settings.items} disabled={busy}
                onChange={(e) => void change({ ...settings, items: e.target.checked })} />

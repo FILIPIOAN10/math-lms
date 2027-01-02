@@ -5,12 +5,11 @@ import { BuilderNotices } from '@/components/quiz/BuilderNotices'
 import { ItemCard } from '@/components/quiz/ItemCard'
 import { QuestionOutline } from '@/components/quiz/QuestionOutline'
 import { QuizBuilderDialogs, type BuilderDialog } from '@/components/quiz/QuizBuilderDialogs'
+import { QuizSettings } from '@/components/quiz/QuizSettings'
 import { QuizStatusBadge } from '@/components/quiz/QuizStatusBadge'
 import { useQuestionActions } from '@/components/quiz/useQuestionActions'
 import { RowMenu, type RowMenuItem } from '@/components/RowMenu'
 import { SectionHeadingView } from '@/components/SectionHeadingView'
-import { CorrectionsSwitch } from '@/components/CorrectionsSwitch'
-import { ShuffleSwitches } from '@/components/ShuffleSwitches'
 import { Button } from '@/components/ui/button'
 import type { ChapterOption, EnChapterSummary, QuizDetail, QuizItemDto, QuizSummary } from '@/lib/api'
 import { EMPTY } from '@/lib/emptyStates'
@@ -127,10 +126,6 @@ export function QuizBuilder({
       />
 
       {notice}
-      {quiz.items.length > 1 && <ShuffleSwitches key={quiz.id} quizId={quiz.id} />}
-      {quiz.items.some((i) => i.type !== 'OPEN') && (
-        <CorrectionsSwitch key={`corecturi-${quiz.id}`} quizId={quiz.id} />
-      )}
       <BuilderNotices
         quiz={quiz}
         ofArchive={ofArchive}
@@ -141,6 +136,8 @@ export function QuizBuilder({
         onReadBarem={() => setDialog({ kind: 'barem' })}
       />
       {error && <p className="text-sm text-destructive">{error}</p>}
+      <QuizSettings key={quiz.id} quizId={quiz.id} shuffle={quiz.items.length > 1}
+                    corrections={quiz.items.some((i) => i.type !== 'OPEN')} />
 
       {quiz.items.length === 0 ? (
         <EmptyState text={EMPTY.teacher.noQuestions} />
