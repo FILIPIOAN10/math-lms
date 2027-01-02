@@ -27,7 +27,7 @@ export function RevisionNote({
         {...(newTab && { target: '_blank', rel: 'noopener' })}
         className={cn(
           buttonVariants({ size: 'sm', variant: 'outline' }),
-          'h-auto py-1.5 text-left whitespace-normal max-sm:h-auto max-sm:min-h-11',
+          'h-auto py-1.5 text-left whitespace-normal touch:h-auto touch:min-h-11',
         )}
       >
         Vezi lecția: {chapter.code} {chapter.title} {newTab ? '↗' : '→'}

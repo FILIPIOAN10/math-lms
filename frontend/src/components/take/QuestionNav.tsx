@@ -59,7 +59,7 @@ export function QuestionNav({
                 aria-current={here ? 'step' : undefined}
                 onClick={() => onGo(id)}
                 className={cn(
-                  'relative h-11 min-w-11 shrink-0 rounded-lg border px-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-9 sm:min-w-9',
+                  'relative h-11 min-w-11 shrink-0 rounded-lg border px-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-9 sm:min-w-9 touch:h-11 touch:min-w-11',
                   done ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background hover:border-primary/40 hover:bg-muted',
                   // Where the student is: a thick outline around the button, whether answered or not.
                   here && 'ring-2 ring-foreground ring-offset-2 ring-offset-background',
@@ -84,7 +84,7 @@ export function QuestionNav({
               disabled={leaveDisabled}
               title={uploading ? 'Așteaptă să se încarce poza' : undefined}
               data-testid="quiz-leave"
-              className="h-11 sm:h-9"
+              className="h-11 sm:h-9 touch:h-11"
             >
               {leaving ? 'Se salvează...' : 'Salvează și ieși'}
             </Button>
@@ -93,7 +93,7 @@ export function QuestionNav({
               disabled={submitting || leaving || uploading}
               title={uploading ? 'Așteaptă să se încarce poza' : undefined}
               data-testid="quiz-submit"
-              className="h-11 sm:h-9"
+              className="h-11 sm:h-9 touch:h-11"
             >
               {submitting ? 'Se trimite...' : practice ? 'Termină exersarea' : 'Trimite lucrarea'}
             </Button>

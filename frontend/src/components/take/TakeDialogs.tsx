@@ -116,7 +116,7 @@ export function HandInDialog({
                   aria-label={`Întrebarea ${label}`}
                   onClick={() => onJump(id)}
                   className={cn(
-                    'inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-lg border px-2 text-sm font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:h-11 max-sm:min-w-11',
+                    'inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-lg border px-2 text-sm font-medium text-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 touch:h-11 touch:min-w-11',
                     group.marked && 'border-warning bg-warning/15',
                   )}
                 >

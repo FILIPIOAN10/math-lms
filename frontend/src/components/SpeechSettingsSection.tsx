@@ -45,7 +45,7 @@ export function SpeechSettingsSection() {
                 <legend className="mb-1 font-medium">Viteza</legend>
                 <div className="grid grid-cols-3 gap-2">
                   {SPEECH_RATES.map((rate) => (
-                    <label key={rate} className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-2 py-2 has-checked:border-primary sm:min-h-0">
+                    <label key={rate} className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-2 py-2 has-checked:border-primary sm:min-h-0 touch:min-h-11">
                       <input type="radio" name={rateName} checked={settings.rate === rate} onChange={() => change({ rate })}
                         aria-label={`Viteza ${RATE_LABELS[rate]}`} />
                       <span>{RATE_LABELS[rate]}</span>

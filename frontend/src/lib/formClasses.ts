@@ -3,7 +3,7 @@
  * smaller), compact from 640 px up.
  */
 export const selectClass =
-  'h-9 rounded-lg border border-border bg-background px-2 text-sm outline-none max-sm:h-11 max-sm:text-base focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50'
+  'h-9 rounded-lg border border-border bg-background px-2 text-sm outline-none touch:h-11 touch:text-base focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50'
 
 /**
  * One answer of a grilă, wherever a student reads it: at least 44 px tall, with 16 px text on a phone. Pair it with

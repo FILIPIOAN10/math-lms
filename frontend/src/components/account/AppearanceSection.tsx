@@ -29,7 +29,7 @@ export function AppearanceSection() {
           <fieldset className="space-y-2 text-sm">
             <legend className="mb-2 text-muted-foreground">Doar pe acest dispozitiv.</legend>
             {THEMES.map((t) => (
-              <label key={t.value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 has-checked:border-primary sm:min-h-0">
+              <label key={t.value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 has-checked:border-primary sm:min-h-0 touch:min-h-11">
                 <input
                   type="radio"
                   name={name}
@@ -50,7 +50,7 @@ export function AppearanceSection() {
             <legend className="mb-2 font-medium">Text</legend>
             <div className="grid grid-cols-3 gap-2">
               {TEXT_SIZES.map((t) => (
-                <label key={t.value} className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-2 py-2 has-checked:border-primary sm:min-h-0">
+                <label key={t.value} className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border px-2 py-2 has-checked:border-primary sm:min-h-0 touch:min-h-11">
                   <input
                     type="radio"
                     name={sizeName}

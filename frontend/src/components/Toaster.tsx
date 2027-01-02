@@ -50,7 +50,7 @@ export function Toaster() {
                   t.action?.onClick()
                   dismissToast(t.id)
                 }}
-                className="h-8 shrink-0 rounded-lg px-2.5 font-semibold text-primary outline-none hover:bg-primary/10 focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:h-11"
+                className="h-8 shrink-0 rounded-lg px-2.5 font-semibold text-primary outline-none hover:bg-primary/10 focus-visible:ring-3 focus-visible:ring-ring/50 touch:h-11"
               >
                 {t.action.label}
               </button>
@@ -59,7 +59,7 @@ export function Toaster() {
               type="button"
               aria-label="Închide notificarea"
               onClick={() => dismissToast(t.id)}
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:size-11"
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 touch:size-11"
             >
               <X aria-hidden="true" className="size-4" />
             </button>

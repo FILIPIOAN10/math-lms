@@ -99,7 +99,7 @@ function ChapterStrip({ chapters, current }: { chapters: ChapterDrawings[]; curr
                 aria-label={`${c.code} ${c.title}: ${waiting === 0 ? 'gata' : roCount(waiting, 'desen rămas', 'desene rămase')}`}
                 aria-current={open ? 'true' : undefined}
                 className={cn(
-                  'flex h-11 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-8',
+                  'flex h-11 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-8 touch:h-11',
                   open && 'border-primary bg-primary/10 font-medium text-primary hover:bg-primary/10',
                   waiting === 0 && !open && 'text-muted-foreground',
                 )}
@@ -234,7 +234,7 @@ function ChapterReview({ chapter, chapters, showAll, onShowAll }: {
           <h2 className="text-lg font-semibold">{chapter.code} {chapter.title}</h2>
           {current && <p className="text-sm text-muted-foreground tabular-nums">Desenul {index + 1} din {row.length}</p>}
         </div>
-        <label className="flex min-h-11 items-center gap-2 text-sm sm:min-h-0">
+        <label className="flex min-h-11 items-center gap-2 text-sm sm:min-h-0 touch:min-h-11">
           <input
             type="checkbox"
             className="size-4 accent-primary"

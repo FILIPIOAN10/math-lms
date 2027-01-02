@@ -4,6 +4,13 @@
 @import "@fontsource-variable/bricolage-grotesque";
 
 @custom-variant dark (&:is(.dark *));
+/* Where a finger does the pointing: a phone, and a tablet of any width (its buttons used to keep the mouse's size).
+   A laptop with a touch screen still points with its mouse, so it keeps the compact sizes. */
+@custom-variant touch {
+  @media (width < 40rem), (pointer: coarse) {
+    @slot;
+  }
+}
 
 @theme inline {
     --font-heading: 'Bricolage Grotesque Variable', sans-serif;

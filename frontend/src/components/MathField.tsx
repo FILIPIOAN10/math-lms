@@ -70,7 +70,7 @@ export function MathField({
         className={cn(
           'w-full min-w-0 cursor-text rounded-lg border border-border bg-background px-3 py-1.5 text-left text-sm shadow-sm',
           'outline-none hover:border-ring focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
-          multiline ? 'min-h-16' : 'min-h-9 max-sm:min-h-11',
+          multiline ? 'min-h-16' : 'min-h-9 touch:min-h-11',
           className,
         )}
       >

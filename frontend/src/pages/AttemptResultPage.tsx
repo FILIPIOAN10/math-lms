@@ -37,7 +37,7 @@ export function AttemptResultPage() {
   return (
     <Page width="read">
       <div className="flex items-center justify-between">
-        <Link to="/quizzes" className="text-sm text-muted-foreground hover:text-foreground hover:underline">
+        <Link to="/quizzes" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground hover:underline touch:min-h-11">
           ← Testele mele
         </Link>
       </div>

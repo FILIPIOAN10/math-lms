@@ -189,7 +189,7 @@ function Answer({ answer, onFollow }: { answer: TutorExplanation; onFollow: () =
                 key={`${lesson.chapterId}-${lesson.sectionId}`}
                 to={lessonHref(lesson)}
                 onClick={onFollow}
-                className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'h-auto py-1.5 text-left whitespace-normal')}
+                className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'h-auto py-1.5 text-left whitespace-normal touch:h-auto touch:min-h-11')}
               >
                 Deschide lecția {lessonLabel(lesson)}
                 <span className="sr-only"> ({lesson.title})</span>

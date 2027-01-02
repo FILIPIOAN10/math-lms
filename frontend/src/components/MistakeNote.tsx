@@ -17,7 +17,7 @@ export function MistakeNote({ text, lesson = null }: { text: string; lesson?: Tu
       {lesson && (
         <Link
           to={lessonHref(lesson)}
-          className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'h-auto py-1.5 text-left whitespace-normal')}
+          className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'h-auto py-1.5 text-left whitespace-normal touch:h-auto touch:min-h-11')}
         >
           Deschide lecția {lessonLabel(lesson)}
           <span className="sr-only"> ({lesson.title})</span>

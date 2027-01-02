@@ -147,7 +147,7 @@ export function PointsPicker({
             aria-description={suggested === n ? suggestedBy : undefined}
             data-suggested={suggested === n ? '' : undefined}
             className={cn(
-              'h-11 min-w-11 rounded-lg border sm:h-9 sm:min-w-9 px-2 text-sm font-medium tabular-nums outline-none transition-colors',
+              'h-11 min-w-11 rounded-lg border sm:h-9 sm:min-w-9 touch:h-11 touch:min-w-11 px-2 text-sm font-medium tabular-nums outline-none transition-colors',
               'focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50',
               value === n ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background hover:bg-muted',
               // The proposal (the AI's, or a right final result): a dashed outline the teacher can take with Enter.

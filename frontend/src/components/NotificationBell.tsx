@@ -112,7 +112,7 @@ export function NotificationBell({ className }: { className?: string }) {
         aria-label={count > 0 ? `Notificări, ${roCount(count, 'necitită', 'necitite')}` : 'Notificări'}
         title="Notificări"
         className={cn(
-          'relative flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[popup-open]:bg-muted md:size-9',
+          'relative flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[popup-open]:bg-muted md:size-9 touch:size-11',
           className,
         )}
       >

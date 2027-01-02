@@ -73,7 +73,7 @@ export function StudentStudyPlanSection({ studentId }: { studentId: number }) {
             <div className="space-y-1">
               <Label htmlFor={selectId}>Capitol de pus în plan</Label>
               <select id={selectId} value={chosen} onChange={(e) => setChosen(e.target.value)}
-                      className="h-8 rounded-lg border border-input bg-background px-2 text-sm max-sm:h-11">
+                      className="h-8 rounded-lg border border-input bg-background px-2 text-sm touch:h-11">
                 <option value="">Alege un capitol…</option>
                 {offered.map((c) => (
                   <option key={c.id} value={c.id}>{c.code} · {c.title}</option>

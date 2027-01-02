@@ -151,7 +151,7 @@ export function CommandPalette({ role, open, onClose, onFeedback }: {
                       onMouseMove={() => setActive(i)}
                       onClick={() => go(entry)}
                       className={cn(
-                        'flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm max-sm:min-h-11',
+                        'flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm touch:min-h-11',
                         selected && 'bg-primary/10 text-primary',
                       )}
                     >

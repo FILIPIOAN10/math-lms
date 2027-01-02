@@ -18,7 +18,7 @@ export function AreaTabs({ label, tabs, current }: { label: string; tabs: readon
           aria-current={tab.to === current ? 'page' : undefined}
           data-testid={tab.testId}
           className={cn(
-            '-mb-px border-b-2 px-3 py-2 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+            '-mb-px border-b-2 px-3 py-2 touch:py-3 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
             tab.to === current
               ? 'border-foreground text-foreground'
               : 'border-transparent text-muted-foreground hover:text-foreground',

@@ -219,7 +219,7 @@ function TabBar({ role, counts, pathname }: { role: Role; counts: Counts; pathna
 /** A side-menu link: on a tablet's rail only its icon (centred, the name in `title` and for screen readers), on a
  * computer icon and name. */
 const SIDE_LINK =
-  'relative flex h-10 shrink-0 items-center justify-center rounded-lg text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:h-9 lg:justify-start lg:gap-3 lg:px-3'
+  'relative flex h-10 shrink-0 items-center justify-center rounded-lg text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:h-9 lg:justify-start lg:gap-3 lg:px-3 touch:h-11'
 /** 20px on the rail, where the icon is all there is; 18px beside a name. */
 const SIDE_ICON = 'size-5 shrink-0 lg:size-[18px]'
 /** A group's heading in the side menu; on the rail a thin line stands for it. */
@@ -508,7 +508,7 @@ export function AppShell() {
               aria-label="Caută"
               aria-keyshortcuts="Control+K"
               data-testid="open-search"
-              className="flex size-11 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:size-10 lg:h-9 lg:w-auto lg:min-w-0 lg:flex-1 lg:justify-start lg:gap-2 lg:bg-muted lg:px-3 lg:text-sm"
+              className="flex size-11 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:size-10 lg:h-9 lg:w-auto lg:min-w-0 lg:flex-1 lg:justify-start lg:gap-2 lg:bg-muted lg:px-3 lg:text-sm touch:min-h-11 touch:min-w-11"
             >
               <Search aria-hidden="true" className="size-4 shrink-0" />
               <span aria-hidden="true" className="hidden flex-1 text-left lg:inline">Caută…</span>
@@ -578,7 +578,7 @@ export function AppShell() {
             <div className="flex items-center gap-1 max-md:hidden md:flex-col lg:hidden">
               {/* On a phone both the theme and "Ieșire" are in Contul meu: the top bar keeps room for the page. */}
               <ThemeToggle />
-              <Button variant="outline" size="sm" onClick={logout} data-testid="logout" title="Ieșire" className="md:size-9 md:px-0">
+              <Button variant="outline" size="sm" onClick={logout} data-testid="logout" title="Ieșire" className="md:size-9 md:px-0 touch:size-11">
                 <LogOut aria-hidden="true" className="hidden md:block" />
                 <span className="md:sr-only">Ieșire</span>
               </Button>

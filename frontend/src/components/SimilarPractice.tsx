@@ -190,7 +190,7 @@ function ExampleCard({ example, position, total, isLast, onNext }: {
           {example.lesson && (
             <Link
               to={lessonHref(example.lesson)}
-              className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'h-auto py-1.5 text-left whitespace-normal')}
+              className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'h-auto py-1.5 text-left whitespace-normal touch:h-auto touch:min-h-11')}
             >
               Deschide lecția {example.lesson.chapterCode}
               {example.lesson.bookPage > 0 && `, pagina ${example.lesson.bookPage}`}
