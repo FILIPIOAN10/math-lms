@@ -2,6 +2,7 @@ package ro.mathlms.tutor;
 
 import org.junit.jupiter.api.Test;
 import ro.mathlms.tutor.TutorClient.Answer;
+import ro.mathlms.tutor.TutorClient.Explanation;
 import ro.mathlms.tutor.TutorClient.MistakeDraft;
 import ro.mathlms.tutor.TutorIndexes.Engine;
 
@@ -23,13 +24,17 @@ class TutorAnswersTest {
     private static final Answer HELP = new Answer(false, List.of(), null, "vector", 0.3, 100, 20, 0.00002);
     private static final MistakeDraft MISTAKE = new MistakeDraft(false, "", List.of(), null, 50, 10, 0.00001);
 
+    private static final Explanation EXPLANATION =
+            new Explanation(false, "", List.of(), null, "q", false, 30, 5, 0.00001);
+
     private final TutorClient client = mock(TutorClient.class);
     private final HintWriter hints = mock(HintWriter.class);
     private final MistakeWriter mistakes = mock(MistakeWriter.class);
+    private final ExplanationWriter explanations = mock(ExplanationWriter.class);
     private final List<String> recorded = new ArrayList<>();
 
     private TutorAnswers answers(Engine engine, Duration timeout) {
-        return new TutorAnswers(engine, client, hints, mistakes,
+        return new TutorAnswers(engine, client, hints, mistakes, explanations,
                 (feature, model, in, out) -> recorded.add(feature + " " + model + " " + in + " " + out),
                 new TutorProperties(true, "http://localhost:8001", "t", timeout, false, 20));
     }
@@ -38,10 +43,12 @@ class TutorAnswersTest {
     void javaDoesNotAskTheTutorServiceAndLeavesTheBillToTheClient() {
         when(hints.write("s", "I.1", 3)).thenReturn(HELP);
         when(mistakes.write("s", null, "a", "b")).thenReturn(MISTAKE);
+        when(explanations.write("q", List.of())).thenReturn(EXPLANATION);
         TutorAnswers java = answers(Engine.JAVA, Duration.ofSeconds(20));
 
         assertThat(java.help("s", "I.1", 3)).isSameAs(HELP);
         assertThat(java.mistake("s", null, "a", "b")).isSameAs(MISTAKE);
+        assertThat(java.explain("q", List.of())).isSameAs(EXPLANATION);
         verifyNoInteractions(client);
         assertThat(recorded).isEmpty();
     }
@@ -50,12 +57,15 @@ class TutorAnswersTest {
     void pythonLeavesItToTheServiceAndNotesWhatItCost() {
         when(client.help("s", "I.1", 3)).thenReturn(HELP);
         when(client.mistake("s", null, "a", "b")).thenReturn(MISTAKE);
+        when(client.explain("q", List.of())).thenReturn(EXPLANATION);
         TutorAnswers python = answers(Engine.PYTHON, Duration.ofSeconds(20));
 
         assertThat(python.help("s", "I.1", 3)).isSameAs(HELP);
         assertThat(python.mistake("s", null, "a", "b")).isSameAs(MISTAKE);
-        verifyNoInteractions(hints, mistakes);
-        assertThat(recorded).containsExactly("tutor-hints tutor 100 20", "tutor-mistake tutor 50 10");
+        assertThat(python.explain("q", List.of())).isSameAs(EXPLANATION);
+        verifyNoInteractions(hints, mistakes, explanations);
+        assertThat(recorded).containsExactly("tutor-hints tutor 100 20", "tutor-mistake tutor 50 10",
+                "tutor-explain tutor 30 5");
     }
 
     @Test

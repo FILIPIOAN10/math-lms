@@ -12,6 +12,7 @@ const FEATURE_LABELS: Record<string, string> = {
   MISTAKES: 'Explicații de greșeli',
   EMBEDDINGS: 'Căutare după sens',
   'tutor-mistake': '„De ce am greșit?” (tutor)',
+  'tutor-explain': 'Caseta elevului „Nu înțeleg…” (tutor)',
   'tutor-hints': 'Indicii AI în editor (tutor)',
 }
 

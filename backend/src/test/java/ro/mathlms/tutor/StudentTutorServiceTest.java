@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.server.ResponseStatusException;
-import ro.mathlms.aiusage.AiUsageRecorder;
 import ro.mathlms.enchapter.EnChapterRepository;
 import ro.mathlms.quiz.QuizAttemptRepository;
 import ro.mathlms.user.ConsentPolicy;
@@ -30,14 +29,14 @@ import static org.mockito.Mockito.when;
  */
 class StudentTutorServiceTest {
 
-    private final TutorClient client = mock(TutorClient.class);
+    private final TutorAnswers answers = mock(TutorAnswers.class);
     private final UserRepository users = mock(UserRepository.class);
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
 
     private StudentTutorService service(boolean tutorOn, boolean studentsOn) {
         return new StudentTutorService(new TutorProperties(tutorOn, "http://localhost:8001", "t", Duration.ofSeconds(55),
-                studentsOn, 20), client, users, mock(QuizAttemptRepository.class), mock(EnChapterRepository.class), jdbc,
-                AiUsageRecorder.NONE, Clock.systemUTC(), new ConsentPolicy(true));
+                studentsOn, 20), answers, users, mock(QuizAttemptRepository.class), mock(EnChapterRepository.class), jdbc,
+                Clock.systemUTC(), new ConsentPolicy(true));
     }
 
     @Test
@@ -51,7 +50,7 @@ class StudentTutorServiceTest {
         assertThatThrownBy(() -> service.explain("ana@scoala.ro", "ce e modulul?", List.of()))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
-        verifyNoInteractions(client, jdbc);
+        verifyNoInteractions(answers, jdbc);
     }
 
     @Test
@@ -62,7 +61,7 @@ class StudentTutorServiceTest {
         assertThatThrownBy(() -> service.explain("ana@scoala.ro", "ce e modulul?", List.of()))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
-        verifyNoInteractions(client, users, jdbc);
+        verifyNoInteractions(answers, users, jdbc);
     }
 
     @Test
@@ -72,6 +71,6 @@ class StudentTutorServiceTest {
         assertThat(service.status("ana@scoala.ro").enabled()).isFalse();
         assertThatThrownBy(() -> service.explain("ana@scoala.ro", "ce e modulul?", List.of()))
                 .isInstanceOf(ResponseStatusException.class);
-        verifyNoInteractions(client, users, jdbc);
+        verifyNoInteractions(answers, users, jdbc);
     }
 }

@@ -303,9 +303,9 @@ Butonul din editorul întrebării cere tutorului un indiciu, un indiciu mai mare
 capitolului EN, cu pagina din manual la fiecare. Profesorul adaugă ce păstrează și salvează; elevii nu declanșează niciun apel.
 Se trimite la Gemini doar textul întrebării și pasajele din manual — niciun nume, niciun cont. Cost: ~0,0006 $ o întrebare.
 
-**Cine scrie:** indiciile și „De ce am greșit?” le scrie backend-ul (`TUTOR_ANSWER_ENGINE=java`, implicit), cu aceleași
+**Cine scrie:** indiciile, „De ce am greșit?” și răspunsurile casetei elevului (dacă e pornită) le scrie backend-ul (`TUTOR_ANSWER_ENGINE=java`, implicit), cu aceleași
 pasaje și aceleași instrucțiuni ca serviciul Python. Cu `TUTOR_ANSWER_ENGINE=python` și repornirea backend-ului le scrie
-din nou serviciul `tutor`; așa trebuie pus când `TUTOR_LLM_PROVIDER=openai`. Caseta elevului, „Teme recapitulative” și
+din nou serviciul `tutor`; așa trebuie pus când `TUTOR_LLM_PROVIDER=openai`. „Teme recapitulative” și
 construirea capitolelor folosesc în continuare serviciul.
 
 Containerul `tutor` nu are port publicat: îl apelează doar backend-ul, pe rețeaua internă, cu un token comun.
@@ -356,7 +356,7 @@ Cu `TUTOR_ANSWER_ENGINE=python`: „Tutorul nu răspunde acum” = containerul n
 
 **Oprire:** `TUTOR_ENABLED=false` (butonul dispare) și scoți `tutor` din `COMPOSE_PROFILES`.
 
-**Caseta elevului „Nu înțeleg…”** (V69) folosește același serviciu, dar are comutatorul ei: `TUTOR_STUDENT_ENABLED=true`
+**Caseta elevului „Nu înțeleg…”** (V69) răspunde din aceleași pasaje, dar are comutatorul ei: `TUTOR_STUDENT_ENABLED=true`
 (implicit `false`) și `TUTOR_STUDENT_DAILY_LIMIT` (întrebări pe elev pe zi, implicit 20). Aici **textul scris de elev**
 ajunge la furnizorul modelului (Gemini prin Vertex AI), iar termenii Google nu permit asta într-o aplicație folosită de
 minori (§11): las-o pe `false` cât timp ai elevi sub 18 ani. Fără lecții încărcate în `tutor_chunks`, caseta răspunde

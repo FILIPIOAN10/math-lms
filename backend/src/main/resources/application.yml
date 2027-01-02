@@ -311,8 +311,8 @@ app:
     # write the same rows. The model must be the one the tutor searches with (its EMBEDDING_MODEL).
     index-engine: ${TUTOR_INDEX_ENGINE:java}
     embedding-model: ${TUTOR_EMBEDDING_MODEL:gemini-embedding-001}
-    # Who writes the hints and „De ce am greșit?": java (this backend, through app.ai.gemini.*) or python (the tutor
-    # service, as before). The student's box always asks the service.
+    # Who writes the hints, „De ce am greșit?" and the student's box (when that is on): java (this backend, through
+    # app.ai.gemini.*) or python (the tutor service, as before).
     answer-engine: ${TUTOR_ANSWER_ENGINE:java}
     chat-model: ${TUTOR_CHAT_MODEL:gemini-3.8-flash}
     # The search in Java (PassageSearch): how many passages an exercise gets, and how far the nearest may be before the

@@ -15,7 +15,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import ro.mathlms.TestcontainersConfiguration;
-import ro.mathlms.aiusage.AiUsageRecorder;
 import ro.mathlms.auth.TokenPurpose;
 import ro.mathlms.auth.VerificationTokenService;
 import ro.mathlms.content.Enrollment;
@@ -65,7 +64,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * of the class; the box is closed while a graded test is open and after the day's questions; only students ask.
  */
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(properties = {"app.tutor.enabled=true", "app.tutor.token=test-token",
+@SpringBootTest(properties = {"app.tutor.enabled=true", "app.tutor.token=test-token", "app.tutor.answer-engine=python",
         "app.tutor.student-enabled=true", "app.tutor.student-daily-limit=3",
         "app.quiz.expiry-job.initial-delay-ms=3600000", "app.quiz.expiry-job.interval-ms=3600000"})
 @AutoConfigureMockMvc
@@ -86,7 +85,7 @@ class StudentTutorIntegrationTest {
     @Autowired private GdprErasureService erasureService;
     @Autowired private VerificationTokenService tokenService;
     @Autowired private GdprExportService exportService;
-    @Autowired private AiUsageRecorder usage;
+    @Autowired private TutorAnswers answers;
     @Autowired private ConsentPolicy consentPolicy;
     @Autowired private Clock clock;
     @Autowired private ScheduledTaskHolder jobs;
@@ -291,6 +290,16 @@ class StudentTutorIntegrationTest {
     }
 
     @Test
+    void aFailureOfTheServersSettingsIsNotReadByAStudent() throws Exception {
+        when(tutor.explain(anyString(), anyList())).thenThrow(new TutorException("Contul Google nu are acces la Gemini."));
+
+        String message = ask("cum scot factor comun?", asAna()).andExpect(status().isServiceUnavailable())
+                .andReturn().getResolvedException().getMessage();
+
+        assertThat(message).isEqualTo(StudentTutorService.NOT_AVAILABLE);
+    }
+
+    @Test
     void onlyAStudentAsks() throws Exception {
         ask("cum scot factor comun?", user(prof.getEmail()).roles("TEACHER")).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/quiz/tutor").with(user(prof.getEmail()).roles("TEACHER")))
@@ -334,7 +343,7 @@ class StudentTutorIntegrationTest {
         jdbc.update("INSERT INTO tutor_daily_usage (student_id, day, questions) VALUES (?, current_date - 10, 2), (?, current_date - 3, 1)", id, id);
         TutorProperties off = new TutorProperties(false, "http://localhost:8001", "", Duration.ofSeconds(55), false, 20);
 
-        new StudentTutorService(off, tutor, userRepository, attemptRepository, chapterRepository, jdbc, usage, clock, consentPolicy).purge();
+        new StudentTutorService(off, answers, userRepository, attemptRepository, chapterRepository, jdbc, clock, consentPolicy).purge();
 
         assertThat(unanswered(id)).containsExactly("de acum 29 de zile");
         assertThat(jdbc.queryForList("SELECT questions FROM tutor_daily_usage WHERE student_id = ?", Integer.class, id)).containsExactly(1);

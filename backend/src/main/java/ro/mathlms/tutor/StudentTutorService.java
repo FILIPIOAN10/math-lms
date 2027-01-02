@@ -7,7 +7,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-import ro.mathlms.aiusage.AiUsageRecorder;
 import ro.mathlms.enchapter.EnChapterRepository;
 import ro.mathlms.enchapter.LessonLinks;
 import ro.mathlms.enchapter.LessonLinks.LessonLinkDto;
@@ -32,18 +31,19 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
- * The student's "Nu înțeleg…" box: the student types what they do not understand, the tutor service answers in two or
+ * The student's "Nu înțeleg…" box: the student types what they do not understand, the tutor ({@link TutorAnswers}) answers in two or
  * three sentences taken only from the EN lessons, and this side turns the pages it cites into links - the lesson (its
  * chapter, opened at the section) and "Exersează capitolul". When the lessons have nothing close, the question goes to
  * the teacher's list of the class (what the class does not know), without the student's name.
  *
  * <p>The four rules, and where each one is kept:
  * <ol>
- *   <li>only from the lessons, with the page - the service answers from the passages and must cite one; here an answer
+ *   <li>only from the lessons, with the page - the tutor answers from the passages and must cite one; here an answer
  *       whose cited page no longer exists is not shown either;</li>
- *   <li>never solves the exercise - the service's prompt (tutor/src/tutor/explain.py);</li>
+ *   <li>never solves the exercise - the prompt (resources/tutor/explain-system.txt);</li>
  *   <li>closed while the student has an open graded test (an IN_PROGRESS TEST attempt) - checked here before anything
  *       is counted or sent;</li>
  *   <li>says it is an AI - the box in the frontend, on every answer.</li>
@@ -62,6 +62,8 @@ public class StudentTutorService {
     static final int KEEP_USAGE_DAYS = 7;
     static final int MAX_LIST = 200;
     static final String NOT_AVAILABLE = "Asistentul nu e disponibil acum. Încearcă mai târziu.";
+    /** The failures a student reads as they are; the others speak of the server's settings or of the model. */
+    private static final Set<String> FOR_STUDENTS = Set.of(TutorClient.UNREACHABLE, TutorClient.TOO_SLOW);
 
     public record StatusDto(boolean enabled, int dailyLimit, int remainingToday, String openTest) {
     }
@@ -89,25 +91,23 @@ public class StudentTutorService {
     }
 
     private final TutorProperties properties;
-    private final TutorClient client;
+    private final TutorAnswers answers;
     private final UserRepository userRepository;
     private final QuizAttemptRepository attemptRepository;
     private final LessonLinks lessonLinks;
     private final JdbcTemplate jdbc;
-    private final AiUsageRecorder usage;
     private final Clock clock;
     private final ConsentPolicy consentPolicy;
 
-    public StudentTutorService(TutorProperties properties, TutorClient client, UserRepository userRepository,
+    public StudentTutorService(TutorProperties properties, TutorAnswers answers, UserRepository userRepository,
                                QuizAttemptRepository attemptRepository, EnChapterRepository chapterRepository,
-                               JdbcTemplate jdbc, AiUsageRecorder usage, Clock clock, ConsentPolicy consentPolicy) {
+                               JdbcTemplate jdbc, Clock clock, ConsentPolicy consentPolicy) {
         this.properties = properties;
-        this.client = client;
+        this.answers = answers;
         this.userRepository = userRepository;
         this.attemptRepository = attemptRepository;
         this.lessonLinks = new LessonLinks(chapterRepository);
         this.jdbc = jdbc;
-        this.usage = usage;
         this.clock = clock;
         this.consentPolicy = consentPolicy;
     }
@@ -153,13 +153,11 @@ public class StudentTutorService {
         try {
             // Privacy invariant: the external tutor gets only the student's question and bounded chat history, never
             // the account id, name, email, class, or other profile fields.
-            answer = client.explain(question.strip(), history);
+            answer = answers.explain(question.strip(), history);
         } catch (TutorException e) {
             giveBack(studentId, today); // the student did not get an answer: the question is not used up
-            throw TutorClient.NOT_CONFIGURED.equals(e.getMessage()) ? new TutorException(NOT_AVAILABLE, e) : e;
-        }
-        if (answer.inputTokens() > 0 || answer.outputTokens() > 0) {
-            usage.record("tutor-explain", "tutor", answer.inputTokens(), answer.outputTokens());
+            log.warn("Student tutor failed: {}", e.getMessage());
+            throw FOR_STUDENTS.contains(e.getMessage()) ? e : new TutorException(NOT_AVAILABLE, e);
         }
 
         List<LessonLinkDto> lessons = answer.answered() ? lessons(answer.sources()) : List.of();

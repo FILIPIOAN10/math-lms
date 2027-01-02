@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import ro.mathlms.aiusage.AiUsageRecorder;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -12,9 +13,9 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
 /**
- * Who writes the hints and „De ce am greșit?" ({@code app.tutor.answer-engine}): {@code java}, this backend, or
- * {@code python}, the tutor service as before. Same passages, same prompts, same answers in shape. The student's box
- * still asks the service ({@link StudentTutorService}).
+ * Who writes the hints, „De ce am greșit?" and the answers of the student's box ({@code app.tutor.answer-engine}):
+ * {@code java}, this backend, or {@code python}, the tutor service as before. Same passages, same prompts, same answers
+ * in shape. Whether the student's box is open is a switch of its own ({@link StudentTutorService}).
  */
 @Component
 public class TutorAnswers {
@@ -27,15 +28,18 @@ public class TutorAnswers {
     private final TutorClient client;
     private final HintWriter hints;
     private final MistakeWriter mistakes;
+    private final ExplanationWriter explanations;
     private final AiUsageRecorder usage;
     private final Duration timeout;
 
     TutorAnswers(@Value("${app.tutor.answer-engine:java}") TutorIndexes.Engine engine, TutorClient client,
-                 HintWriter hints, MistakeWriter mistakes, AiUsageRecorder usage, TutorProperties properties) {
+                 HintWriter hints, MistakeWriter mistakes, ExplanationWriter explanations, AiUsageRecorder usage,
+                 TutorProperties properties) {
         this.engine = engine;
         this.client = client;
         this.hints = hints;
         this.mistakes = mistakes;
+        this.explanations = explanations;
         this.usage = usage;
         this.timeout = properties.timeout();
     }
@@ -60,6 +64,16 @@ public class TutorAnswers {
         return answer;
     }
 
+    /** The student's box: an explanation of {@code question} from the lessons, {@code history} for a follow-up. */
+    public TutorClient.Explanation explain(String question, List<TutorClient.Turn> history) {
+        if (engine == TutorIndexes.Engine.JAVA) {
+            return inTime(() -> explanations.write(question, history));
+        }
+        TutorClient.Explanation answer = client.explain(question, history);
+        recordService(ExplanationWriter.FEATURE, answer.inputTokens(), answer.outputTokens());
+        return answer;
+    }
+
     /** The service does not write its answers on the monthly AI bill; in Java, GeminiClient notes every call itself. */
     private void recordService(String feature, int input, int output) {
         if (input > 0 || output > 0) {
@@ -69,7 +83,7 @@ public class TutorAnswers {
 
     /**
      * The whole answer is several calls one after the other, and nginx gives up after 60 s: past {@code app.tutor.timeout}
-     * the teacher is told, and the calls not made yet are not made.
+     * the person is told, and the calls not made yet are not made.
      */
     private <T> T inTime(Supplier<T> work) {
         FutureTask<T> task = new FutureTask<>(work::get);

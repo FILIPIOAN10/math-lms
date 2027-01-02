@@ -27,6 +27,11 @@ record TutorPrompt(String system, String human) {
     /** Names the rules an exercise needs, to search with. */
     static final TutorPrompt RULES = load("rules");
 
+    /** The student's box. */
+    static final TutorPrompt EXPLAIN = load("explain");
+    /** Makes a full question of a student's short follow-up. */
+    static final TutorPrompt FOLLOW_UP = load("follow-up");
+
     private static final Pattern NAME = Pattern.compile("\\{(\\w+)}");
     private static final Pattern OUR_TAGS = Pattern.compile(
             "</?\\s*(theory|already_given|exercises?|conversation|message|chosen|correct|steps|answers)\\s*>",
