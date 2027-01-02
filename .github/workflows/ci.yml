@@ -140,6 +140,26 @@ jobs:
           image=$(grep -oE 'prom/prometheus:[^ ]+' docker-compose.prod.yml)
           docker run --rm -v "$PWD/monitoring:/m:ro" --entrypoint promtool "$image" test rules /m/alert-rules.test.yml
 
+  scripts:
+    name: Workflows and scripts (actionlint + shellcheck)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # Most of these run only on a release or on the server, where a typo is found too late.
+      - name: Workflows (actionlint)
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo "$ACTIONLINT" -color
+        env:
+          ACTIONLINT: rhysd/actionlint:1.7.7@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9
+
+      # From "warning" up: the notes below it are about commands quoted on purpose, to run inside a container.
+      - name: Shell scripts (shellcheck)
+        if: success() || failure()
+        run: git ls-files -z '*.sh' | xargs -0 docker run --rm -v "$PWD:/repo:ro" -w /repo "$SHELLCHECK" --severity=warning
+        env:
+          SHELLCHECK: koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
+
   gitleaks:
     name: Gitleaks (secret scanning)
     runs-on: ubuntu-latest
