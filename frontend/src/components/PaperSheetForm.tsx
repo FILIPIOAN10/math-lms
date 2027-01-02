@@ -84,7 +84,7 @@ export function PaperSheetForm({ paper, uploadPage, choose, submit, photoUrl, on
   }
 
   if (!open) {
-    return <p className="rounded-lg border p-4 text-sm" data-testid="paper-done">Lucrarea a fost trimisă. Profesorul o corectează.</p>
+    return <p className="rounded-lg border bg-card p-4 text-sm" data-testid="paper-done">Lucrarea a fost trimisă. Profesorul o corectează.</p>
   }
 
   return (
@@ -99,7 +99,7 @@ export function PaperSheetForm({ paper, uploadPage, choose, submit, photoUrl, on
           </label>
           {doubtful.map(({ file, problem }, i) => (
             <div key={`${i}-${file.name}`} role="alert" data-testid="paper-photo-problem"
-                 className="space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+                 className="space-y-2 rounded-lg border border-warning/40 bg-warning-soft p-3 text-sm">
               <p>Poza nu a fost trimisă. {PHOTO_PROBLEM_TEXT[problem]}</p>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" size="sm" variant="outline" disabled={busy}

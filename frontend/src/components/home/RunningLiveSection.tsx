@@ -22,7 +22,7 @@ export function RunningLiveSection() {
           to={`/admin/live/${live.sessionId}`}
           className="block rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <Card data-testid="running-live" className="hover-lift border-primary/30 bg-primary/5">
+          <Card data-testid="running-live" className="hover-lift border-primary/30 bg-primary-soft">
             <CardContent className="flex flex-wrap items-start gap-3 py-3">
               <Radio aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
               <div className="min-w-0 flex-1 basis-56 space-y-0.5">

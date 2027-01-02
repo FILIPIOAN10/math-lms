@@ -453,7 +453,7 @@ export function EnChapterPage() {
             <LessonPages chapterId={page.id} pages={lesson.pages} linkedPage={linkedPage} photoUrl={photoUrl}
               photoIndexOf={(photoId) => page.photos.findIndex((p) => p.id === photoId)} onOpenPhoto={setViewing}
               reviewOf={(written) => teacher && written.needsReview && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/60 bg-warning/10 px-3 py-2 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/60 bg-warning-soft px-3 py-2 text-sm">
                   <span>{`De revizuit: ${written.reviewNote ?? 'compară pagina cu cartea'}`}</span>
                   <Button size="sm" variant="outline" onClick={() => pageReviewed(written.photoId)}>Am verificat pagina</Button>
                 </div>

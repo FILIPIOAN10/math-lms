@@ -1,3 +1,4 @@
+import { FileText } from 'lucide-react'
 import { Page } from '@/components/Page'
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react'
 import { LoadFailed } from '@/components/LoadFailed'
@@ -285,7 +286,7 @@ function UploadView({ classes, chapters }: { classes: SchoolClass[]; chapters: C
                   <li key={`${i}-${page.name}`} className="space-y-1">
                     {isPdf(page) ? (
                       <div className="flex h-32 w-24 flex-col items-center justify-center gap-1 rounded-lg border bg-muted p-2 text-center">
-                        <span aria-hidden="true" className="text-2xl">📄</span>
+                        <FileText aria-hidden="true" className="size-7 text-muted-foreground" />
                         <span className="line-clamp-3 text-xs break-all">{page.name}</span>
                       </div>
                     ) : (
@@ -335,7 +336,7 @@ function UploadView({ classes, chapters }: { classes: SchoolClass[]; chapters: C
       {recent.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-sm font-medium">Citiri recente</h2>
-          <ul className="divide-y rounded-lg border">
+          <ul className="divide-y rounded-lg border bg-card">
             {recent.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                 <span>
@@ -440,7 +441,7 @@ function ImportView({ id, classes, chapters, enChapters }: {
       )}
       {ai?.status === 'DONE' && ai.quizId === null && ai.reusedFrom != null && (
         <div data-testid="ai-reused"
-             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/40 bg-success/10 p-3 text-sm">
+             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/40 bg-success-soft p-3 text-sm">
           <p>Aceste pagini au mai fost citite: am refolosit citirea de atunci, fără cost AI.</p>
           {ai.pagesAvailable && (
             <Button size="sm" variant="outline" onClick={() => void retry()} disabled={busy}>Citește din nou cu AI</Button>
@@ -449,7 +450,7 @@ function ImportView({ id, classes, chapters, enChapters }: {
       )}
       {ai?.status === 'DONE' && ai.quizId === null && ai.readWithoutAi && ai.reusedFrom == null && (
         <div data-testid="ai-text-layer"
-             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/40 bg-success/10 p-3 text-sm">
+             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/40 bg-success-soft p-3 text-sm">
           <p>Am citit întrebările direct din textul PDF-ului, fără cost AI. Verifică-le mai jos înainte de a crea testul.</p>
           {ai.pagesAvailable && (
             <Button size="sm" variant="outline" onClick={() => void retry()} disabled={busy}>Citește din nou cu AI</Button>

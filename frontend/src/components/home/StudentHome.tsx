@@ -216,7 +216,7 @@ function AllClearHero({ review, planStep, testsKnown }: {
 function ReviewUnavailable({ busy, onRetry }: { busy: boolean; onRetry: () => void }) {
   return (
     <p role="status" data-testid="home-review-failed"
-       className="rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+       className="rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground">
       Recapitularea de azi nu s-a putut încărca, așa că nu știm dacă mai ai întrebări de recapitulat.{' '}
       <button type="button" disabled={busy} onClick={onRetry}
               className="font-medium text-foreground underline underline-offset-2 hover:text-primary disabled:opacity-50">

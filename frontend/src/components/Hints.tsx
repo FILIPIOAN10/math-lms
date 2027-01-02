@@ -9,7 +9,7 @@ export function Hints({ hints, testId }: { hints: string[]; testId: string }) {
   return (
     <div data-testid={testId} className="space-y-2">
       {hints.slice(0, shown).map((hint, i) => (
-        <div key={i} className="rounded-lg border border-info/40 bg-info/10 p-3 text-sm">
+        <div key={i} className="rounded-lg border border-info/40 bg-info-soft p-3 text-sm">
           <p className="text-xs font-medium text-info-foreground">Indiciul {i + 1}</p>
           <MathContent>{hint}</MathContent>
         </div>

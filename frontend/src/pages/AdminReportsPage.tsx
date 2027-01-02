@@ -108,7 +108,7 @@ export function AdminReportsPage() {
       {rows && rows.length > 0 && (
         <ul className="space-y-3" data-testid="report-rows">
           {rows.map((row) => (
-            <li key={row.studentId} className="space-y-2 rounded-lg border p-3">
+            <li key={row.studentId} className="space-y-2 rounded-lg border bg-card p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium">{row.name}</span>
                 <span className="flex items-center gap-2 text-xs text-muted-foreground">

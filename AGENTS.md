@@ -30,6 +30,8 @@ Run the whole suite only when asked.
   warning, info, warm, muted, chart-*). No classes like text-red-600. Deliberate exceptions:
   paper pages (Print*, ProgressReportView), the live projector and answer colours (lib/live.ts),
   Confetti, the textbook-green chapter heading (EnChapterPage), dark text on bg-warm.
+- A tinted panel: `bg-warning-soft` (also primary, success, info, destructive), solid over the page's squares; not `bg-warning/10`.
+- Icons: lucide (`InlineIcon` inside a line of text), never an emoji as an icon.
 - The notebook look: `paper-grid` only behind cards, `marker` at most once per screen, `hero-surface` for the next task.
 - Finger sizes: `touch:` (phone, or a tablet of any width), e.g. `h-8 touch:h-11`; `max-sm:` only for layout.
 - Loading state: the LoadingCards component, not plain text.

@@ -31,7 +31,7 @@ export function ParentReportPage() {
       {!report && error === null && <LoadingCards cards={2} />}
       {report && (
         <>
-          <ProgressReportView report={report} className="rounded-lg border p-4" />
+          <ProgressReportView report={report} className="rounded-lg border bg-card p-4" />
           <ParentSeen
             seenAt={report.parentSeenAt}
             confirm={() => confirmReportSeen(Number(childId), Number(reportId))}

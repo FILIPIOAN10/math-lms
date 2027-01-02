@@ -153,13 +153,13 @@ export function Review({ ai, classes, chapters, enChapters, onDiscard }: {
       </p>
       {showRestored && dirty && (
         <div role="status" data-testid="ai-restored"
-             className="flex flex-wrap items-center gap-2 rounded-lg border border-info/40 bg-info/10 p-3 text-sm">
+             className="flex flex-wrap items-center gap-2 rounded-lg border border-info/40 bg-info-soft p-3 text-sm">
           <span className="mr-auto">Am păstrat modificările tale de data trecută. Nu sunt încă într-un test.</span>
           <Button type="button" size="xs" variant="outline" onClick={startOver}>Pornește de la citirea AI</Button>
         </div>
       )}
       {ai.pagesAvailable && (
-        <details className="rounded-lg border p-3 lg:hidden" open>
+        <details className="rounded-lg border bg-card p-3 lg:hidden" open>
           <summary className="cursor-pointer text-sm font-medium">Pozele ({ai.pageCount})</summary>
           <div className="mt-3">
             <PhotoPages urls={Array.from({ length: ai.pageCount }, (_, i) => aiImportPageUrl(ai.id, i + 1))}
@@ -252,7 +252,7 @@ export function Review({ ai, classes, chapters, enChapters, onDiscard }: {
           {problems.map((p) => <li key={p}>{p}</li>)}
         </ul>
       )}
-      <div className="space-y-2 rounded-lg border p-3" data-testid="ai-homework">
+      <div className="space-y-2 rounded-lg border bg-card p-3" data-testid="ai-homework">
         <label className="flex items-center gap-2 text-sm font-medium">
           <input type="checkbox" checked={assigning} disabled={!canAssign} onChange={(e) => setAssign(e.target.checked)} />
           Dă-l și ca temă{homeworkClass ? ` clasei ${homeworkClass.name}` : ''}

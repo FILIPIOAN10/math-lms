@@ -1,10 +1,12 @@
+import { Star } from 'lucide-react'
+import { InlineIcon } from '@/components/InlineIcon'
 import { useState } from 'react'
 import type { SnippetBank } from '@/lib/useCommentSnippets'
 
 const same = (a: string, b: string) => a.trim().toLocaleLowerCase('ro') === b.trim().toLocaleLowerCase('ro')
 
 /**
- * The teacher's saved comments as chips under the comment box: a tap adds one to the comment, "⭐ Salvează ca frecvent"
+ * The teacher's saved comments as chips under the comment box: a tap adds one to the comment, „Salvează ca frecvent”
  * keeps the current comment for next time, × takes one off the list (with an undo instead of a confirmation - losing
  * a saved sentence is cheap). Only saved on purpose: a comment typed for one student may name them.
  */
@@ -77,7 +79,8 @@ export function CommentBank({
           disabled={disabled || comment.trim() === '' || known}
           onClick={() => void keep()}
         >
-          {known ? '⭐ E în comentariile frecvente' : '⭐ Salvează ca frecvent'}
+          <InlineIcon icon={Star} className={known ? 'fill-current' : undefined} />
+          {known ? 'E în comentariile frecvente' : 'Salvează ca frecvent'}
         </button>
         <span>fără nume de elevi: le folosești la toate lucrările</span>
       </div>

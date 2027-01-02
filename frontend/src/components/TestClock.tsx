@@ -1,3 +1,5 @@
+import { Timer } from 'lucide-react'
+import { InlineIcon } from '@/components/InlineIcon'
 import { clockText } from '@/lib/countdown'
 import { cn } from '@/lib/utils'
 
@@ -14,7 +16,7 @@ export function ClockPill({ seconds }: { seconds: number }) {
         seconds < URGENT_SECONDS ? 'bg-destructive text-white dark:text-background' : 'bg-warm text-neutral-900',
       )}
     >
-      {seconds > 0 ? clockText(seconds) : '⏱ Timpul a expirat'}
+      <InlineIcon icon={Timer} />{seconds > 0 ? clockText(seconds) : 'Timpul a expirat'}
     </span>
   )
 }
@@ -26,7 +28,7 @@ export function ClockLine({ seconds, testId }: { seconds: number; testId?: strin
       data-testid={testId}
       className={cn('font-medium', seconds < URGENT_SECONDS ? 'text-destructive' : 'text-foreground')}
     >
-      {clockText(seconds)}
+      <InlineIcon icon={Timer} />{clockText(seconds)}
     </span>
   )
 }

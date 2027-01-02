@@ -1,3 +1,5 @@
+import { TriangleAlert } from 'lucide-react'
+import { InlineIcon } from '@/components/InlineIcon'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { MathContent } from '@/components/MathContent'
@@ -69,13 +71,15 @@ export function ItemCard({ item, label, local, chapterTitle, enChapter, onEdit, 
             )}
             {item.type === 'OPEN' && (item.parts ?? []).length === 0 && hasVariantsInStatement(item.statement) && (
               <p data-testid="variants-in-statement" className="text-sm font-medium text-warning-foreground">
-                ⚠ Variantele a), b)… sunt scrise în enunț, așa că elevul nu le poate bifa (primește doar „Fă o poză”).
+                <InlineIcon icon={TriangleAlert} />
+                Variantele a), b)… sunt scrise în enunț, așa că elevul nu le poate bifa (primește doar „Fă o poză”).
                 Șterge întrebarea și adaug-o ca grilă, sau import-o din nou cu * la varianta corectă (ex. „*b)”).
               </p>
             )}
             {item.imageRequired && !item.image && (
               <p data-testid="image-missing" className="text-sm font-medium text-warning-foreground">
-                ⚠ Lipsește imaginea — apasă „Editează” și lipește figura (Ctrl+V).
+                <InlineIcon icon={TriangleAlert} />
+                Lipsește imaginea — apasă „Editează” și lipește figura (Ctrl+V).
               </p>
             )}
             <PartsView
@@ -97,7 +101,8 @@ export function ItemCard({ item, label, local, chapterTitle, enChapter, onEdit, 
             )}
             {item.type === 'SINGLE_CHOICE' && !item.options.some((o) => o.correct) && (
               <p data-testid="no-correct-answer" className="text-sm font-medium text-warning-foreground">
-                ⚠ Fără răspuns corect: îl pune baremul sau îl bifezi în „Editează”.
+                <InlineIcon icon={TriangleAlert} />
+                Fără răspuns corect: îl pune baremul sau îl bifezi în „Editează”.
               </p>
             )}
             {item.solution && (

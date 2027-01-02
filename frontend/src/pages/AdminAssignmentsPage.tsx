@@ -217,7 +217,7 @@ export function AdminAssignmentsPage() {
         <TestsTabs current="assignments" />
 
         {notice && (
-          <p role="status" className="rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-sm text-success-foreground">
+          <p role="status" className="rounded-lg border border-success/40 bg-success-soft px-3 py-2 text-sm text-success-foreground">
             ✓ {notice}
           </p>
         )}

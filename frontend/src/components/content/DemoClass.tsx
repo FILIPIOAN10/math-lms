@@ -75,7 +75,7 @@ export function DemoClassBanner() {
     <>
       {dialog}
       <div data-testid="demo-class-banner"
-           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-info/40 bg-info/10 px-4 py-3">
+           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-info/40 bg-info-soft px-4 py-3">
         <p className="min-w-0 flex-1 basis-64 text-sm">
           <strong>Clasă de probă.</strong> Elevii și lucrările sunt inventate. Uită-te la Rezultate și corectează lucrarea care
           așteaptă, din Corectare.

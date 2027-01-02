@@ -71,7 +71,7 @@ export function AdminPaperScanPage() {
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
       {scanning ? (
-        <section className="space-y-3 rounded-lg border p-4">
+        <section className="space-y-3 rounded-lg border bg-card p-4">
           <h2 className="font-semibold">{scanning.studentName} · Varianta {scanning.letter}</h2>
           <PaperSheetForm
             paper={scanning}
@@ -90,7 +90,7 @@ export function AdminPaperScanPage() {
       ) : info.students.length === 0 ? (
         <EmptyState title="Niciun elev în clasă" body="Adaugă elevii în clasă, apoi scanează lucrările lor." />
       ) : (
-        <ul className="divide-y rounded-lg border" data-testid="scan-roster">
+        <ul className="divide-y rounded-lg border bg-card" data-testid="scan-roster">
           {info.students.map((row) => (
             <li key={row.studentId} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
               <span>

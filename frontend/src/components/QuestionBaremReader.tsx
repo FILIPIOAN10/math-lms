@@ -1,3 +1,5 @@
+import { TriangleAlert } from 'lucide-react'
+import { InlineIcon } from '@/components/InlineIcon'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { FigureCropEditor } from '@/components/FigureCropEditor'
@@ -144,7 +146,7 @@ export function QuestionBaremReader({ question, photos, onPhotos, onRead, pollMs
           <p className="text-success-foreground">Am pus baremul la cerințe. Verifică-l înainte să creezi testul.</p>
           {done.length > 0 && (
             <ul className="space-y-1 text-warning-foreground">
-              {done.map((w) => <li key={w}>⚠ {w}</li>)}
+              {done.map((w) => <li key={w}><InlineIcon icon={TriangleAlert} />{w}</li>)}
             </ul>
           )}
         </div>

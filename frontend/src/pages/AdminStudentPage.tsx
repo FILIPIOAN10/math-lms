@@ -147,7 +147,7 @@ export function AdminStudentPage() {
           <StudentStudyPlanSection studentId={Number(studentId)} />
 
           {/* Everything the summary above is made of, for when the teacher wants the whole map: closed by default. */}
-          <details className="group rounded-lg border" data-testid="student-details">
+          <details className="group rounded-lg border bg-card" data-testid="student-details">
             <summary className="cursor-pointer select-none px-4 py-3 text-sm font-medium">
               Toate statisticile <span className="font-normal text-muted-foreground">(pe capitole, EN, progres în timp)</span>
             </summary>

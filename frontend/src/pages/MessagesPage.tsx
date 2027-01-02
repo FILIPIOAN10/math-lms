@@ -271,7 +271,7 @@ export function MessagesPage() {
     <Page width="wide">
       {confirmDialog}
       <PageHeader title="Mesaje" description="Conversații private cu profesorii, elevii și părinții." />
-      {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive-soft p-3 text-sm text-destructive">{error}</p>}
       <div className="grid min-h-[65vh] gap-3 md:grid-cols-[18rem_minmax(0,1fr)]">
         <Card className={conversationId ? 'hidden md:block' : 'block'}>
           <CardContent className="space-y-3 p-3">

@@ -49,9 +49,9 @@ export function formatTimeLeft(totalSeconds: number): string {
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
 }
 
-/** "⏱ Mai ai 1 h 35 min" for a test the student left while its clock runs, or that its time is up. */
+/** "Mai ai 1 h 35 min" for a test the student left while its clock runs, or that its time is up. */
 export function clockText(seconds: number): string {
-  return seconds > 0 ? `⏱ Mai ai ${formatTimeLeft(seconds)}` : '⏱ Timpul a expirat: lucrarea se predă singură'
+  return seconds > 0 ? `Mai ai ${formatTimeLeft(seconds)}` : 'Timpul a expirat: lucrarea se predă singură'
 }
 
 /** What the big card says under a running clock: it does not stop because the page is closed. */

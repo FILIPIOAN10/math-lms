@@ -281,7 +281,7 @@ export function AdminQuizStatsPage() {
           <>
             {suspects.length > 0 && (
               <p role="status" data-testid="stats-suspects"
-                 className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+                 className="rounded-lg border border-warning/40 bg-warning-soft p-3 text-sm">
                 {suspects.length === 1 ? 'De verificat ' : 'De verificat întrebările '}
                 {suspects.map((s, i) => (
                   <Fragment key={s.item.itemId}>
@@ -396,13 +396,13 @@ export function AdminQuizStatsPage() {
                         </div>
                         <MathContent className="text-sm">{item.statement}</MathContent>
                         {item.suspect && (
-                          <p data-testid="stats-suspect" className="rounded-lg border border-warning/40 bg-warning/10 p-2 text-sm">
+                          <p data-testid="stats-suspect" className="rounded-lg border border-warning/40 bg-warning-soft p-2 text-sm">
                             Verifică răspunsul marcat: {item.suspect.chosen} din {item.suspect.strong} elevi buni au ales{' '}
                             varianta {item.suspect.letter}). Dacă ei au dreptate, apasă „Asta e varianta corectă” la {item.suspect.letter}).
                           </p>
                         )}
                         {item.guessedRight && (
-                          <p data-testid="stats-guessed-right" className="rounded-lg border border-info/40 bg-info/10 p-2 text-sm">
+                          <p data-testid="stats-guessed-right" className="rounded-lg border border-info/40 bg-info-soft p-2 text-sm">
                             {guessedRightLine(item.guessedRight)}
                           </p>
                         )}

@@ -283,10 +283,10 @@ describe('AdminGradingPage', () => {
 
     await userEvent.clear(box)
     await userEvent.type(box, 'Lipsește unitatea.')
-    await userEvent.click(screen.getByRole('button', { name: '⭐ Salvează ca frecvent' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvează ca frecvent' }))
     expect(api.createCommentSnippet).toHaveBeenCalledWith('Lipsește unitatea.')
     expect(await screen.findByRole('button', { name: 'Lipsește unitatea.' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '⭐ E în comentariile frecvente' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'E în comentariile frecvente' })).toBeDisabled()
   })
 
   it('starts from the comment already written', async () => {

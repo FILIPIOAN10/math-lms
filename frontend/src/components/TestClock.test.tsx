@@ -6,7 +6,7 @@ describe('ClockPill', () => {
   it('is warm while there is time', () => {
     render(<ClockPill seconds={35 * 60} />)
     const pill = screen.getByTestId('clock-pill')
-    expect(pill).toHaveTextContent('⏱ Mai ai 35 de minute')
+    expect(pill).toHaveTextContent('Mai ai 35 de minute')
     expect(pill).toHaveClass('bg-warm')
   })
 
@@ -17,7 +17,7 @@ describe('ClockPill', () => {
 
   it('says the time is up at zero', () => {
     render(<ClockPill seconds={0} />)
-    expect(screen.getByTestId('clock-pill')).toHaveTextContent('⏱ Timpul a expirat')
+    expect(screen.getByTestId('clock-pill')).toHaveTextContent('Timpul a expirat')
   })
 })
 
@@ -27,6 +27,6 @@ describe('ClockLine', () => {
     expect(screen.getByTestId('line')).toHaveClass('text-foreground')
     rerender(<ClockLine seconds={10 * 60 - 1} testId="line" />)
     expect(screen.getByTestId('line')).toHaveClass('text-destructive')
-    expect(screen.getByTestId('line')).toHaveTextContent('⏱ Mai ai 9 minute')
+    expect(screen.getByTestId('line')).toHaveTextContent('Mai ai 9 minute')
   })
 })

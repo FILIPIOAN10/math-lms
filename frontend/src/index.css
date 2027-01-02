@@ -26,6 +26,12 @@
     --color-warning-foreground: var(--warning-foreground);
     --color-info: var(--info);
     --color-info-foreground: var(--info-foreground);
+    /* The background of a tinted panel: solid, so the page's squares do not show through it as through bg-info/10. */
+    --color-primary-soft: color-mix(in oklab, var(--primary) 5%, var(--card));
+    --color-destructive-soft: color-mix(in oklab, var(--destructive) 5%, var(--card));
+    --color-success-soft: color-mix(in oklab, var(--success) 10%, var(--card));
+    --color-warning-soft: color-mix(in oklab, var(--warning) 10%, var(--card));
+    --color-info-soft: color-mix(in oklab, var(--info) 10%, var(--card));
     --shadow-card: var(--card-shadow);
     --color-chart-5: var(--chart-5);
     --color-chart-4: var(--chart-4);

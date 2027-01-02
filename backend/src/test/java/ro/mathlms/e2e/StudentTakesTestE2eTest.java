@@ -292,7 +292,7 @@ class StudentTakesTestE2eTest extends E2eBase {
         take().start();
         assertThat(byTestId("quiz-timer").getText()).startsWith("Ceas ascuns");
         byTestId("hide-clock").click();
-        assertThat(byTestId("quiz-timer").getText()).startsWith("⏱ Timp rămas: ");
+        assertThat(byTestId("quiz-timer").getText()).startsWith("Timp rămas: ");
     }
 
     /** Slow (about a minute and a half): the clock of a one-minute test has to run out. Skip with -DexcludedGroups=slow. */
@@ -308,7 +308,7 @@ class StudentTakesTestE2eTest extends E2eBase {
         open("/quizzes/" + quizId + "/take");
         assertThat(byTestId("quiz-limit-note").getText()).contains("Testul are limită de timp: 1 minut");
         take().start();
-        assertThat(byTestId("quiz-timer").getText()).startsWith("⏱ Timp rămas: ");
+        assertThat(byTestId("quiz-timer").getText()).startsWith("Timp rămas: ");
         take().choose("patru");
 
         // Leaving warns that the clock does not stop

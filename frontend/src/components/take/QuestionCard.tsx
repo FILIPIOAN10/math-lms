@@ -1,5 +1,6 @@
+import { InlineIcon } from '@/components/InlineIcon'
 import type { ReactNode } from 'react'
-import { Flag } from 'lucide-react'
+import { Flag, Hourglass } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { ConfidenceTap } from '@/components/ConfidenceTap'
@@ -276,7 +277,8 @@ function SyncLine({ status }: { status: 'saving' | 'queued' | undefined }) {
       {status === 'saving' && <p className="text-muted-foreground">Se salvează…</p>}
       {status === 'queued' && (
         <p className="font-medium text-warning-foreground" data-testid="item-queued">
-          ⏳ Încă netrimis — se trimite singur când revine internetul.
+          <InlineIcon icon={Hourglass} />
+          Încă netrimis — se trimite singur când revine internetul.
         </p>
       )}
     </div>

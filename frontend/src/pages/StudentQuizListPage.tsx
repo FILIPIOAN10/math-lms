@@ -248,8 +248,8 @@ export function StudentQuizListPage() {
           className={cn(
             'rounded-lg border p-3 text-sm',
             savedTimed
-              ? 'border-warning/50 bg-warning/10 text-foreground'
-              : 'border-success/40 bg-success/10 text-success-foreground',
+              ? 'border-warning/50 bg-warning-soft text-foreground'
+              : 'border-success/40 bg-success-soft text-success-foreground',
           )}
         >
           Am salvat ce ai lucrat la „{savedQuizTitle}”.{' '}

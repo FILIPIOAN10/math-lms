@@ -19,7 +19,7 @@ export function SimulationList({ simulations, linked = false, grading, action }:
   action?: SimulationAction
 }) {
   return (
-    <ul className="divide-y rounded-lg border" data-testid="simulation-list">
+    <ul className="divide-y rounded-lg border bg-card" data-testid="simulation-list">
       {simulations.map((s) => {
         const link = linked ? simulationLink(s, grading) : action ? action(s) : null
         return (

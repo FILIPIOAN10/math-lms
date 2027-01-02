@@ -55,7 +55,7 @@ export function SimulationReportPage() {
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Timpul pe subiecte</h2>
-        <ul className="divide-y rounded-lg border" data-testid="simulation-sections">
+        <ul className="divide-y rounded-lg border bg-card" data-testid="simulation-sections">
           {report.sections.map((s) => (
             <li key={s.section} className="flex flex-wrap justify-between gap-2 px-3 py-2 text-sm">
               <span className="font-medium">{s.section}</span>
@@ -76,7 +76,7 @@ export function SimulationReportPage() {
       {report.lostChapters.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">Unde ai pierdut puncte</h2>
-          <ul className="divide-y rounded-lg border" data-testid="simulation-lost">
+          <ul className="divide-y rounded-lg border bg-card" data-testid="simulation-lost">
             {report.lostChapters.map((c) => (
               <li key={c.chapterId} className="flex justify-between gap-2 px-3 py-2 text-sm">
                 <span>{c.code} · {c.title}</span>
@@ -91,7 +91,7 @@ export function SimulationReportPage() {
       {report.previous.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">Simulările de dinainte</h2>
-          <ul className="divide-y rounded-lg border">
+          <ul className="divide-y rounded-lg border bg-card">
             {report.previous.map((p) => (
               <li key={p.attemptId} className="flex justify-between gap-2 px-3 py-2 text-sm">
                 <span>{formatDate(p.startedAt)}</span>

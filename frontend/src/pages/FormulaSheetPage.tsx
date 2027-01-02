@@ -110,7 +110,7 @@ export function FormulaSheetPage() {
     <Page width="read">
       <PageHeader title="Fișa mea de formule"
         breadcrumbs={[{ label: 'Exersez', to: '/exersez' }, { label: 'Fișa de formule' }]}
-        description="Formulele salvate din lecții (☆) și cele scrise de tine, pe capitole." />
+        description="Formulele salvate din lecții și cele scrise de tine, pe capitole." />
       <OfflineStrip since={offlineSince}>Schimbările se pot face când revine internetul.</OfflineStrip>
       <div className="flex flex-wrap gap-2">
         {offline ? (
@@ -136,7 +136,7 @@ export function FormulaSheetPage() {
       {sheet.entries.length === 0 ? (
         <Card>
           <CardContent className="py-6 text-sm text-muted-foreground">
-            Fișa e goală. Deschide lecția unui capitol EN și apasă „☆ Pune în fișa mea” la formulele pe care vrei să le ai la
+            Fișa e goală. Deschide lecția unui capitol EN și apasă „Pune în fișa mea” la formulele pe care vrei să le ai la
             îndemână, sau scrie una a ta.
           </CardContent>
         </Card>

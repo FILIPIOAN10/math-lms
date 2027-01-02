@@ -1,3 +1,5 @@
+import { TriangleAlert, X } from 'lucide-react'
+import { InlineIcon } from '@/components/InlineIcon'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -98,7 +100,7 @@ export function DraftCard({ draft: d, place, enChapters, onChange, pageUrl, bare
           <>
             {d.warnings.length > 0 && (
               <ul className="space-y-1 text-sm text-warning-foreground">
-                {d.warnings.map((w) => <li key={w}>⚠ {w}</li>)}
+                {d.warnings.map((w) => <li key={w}><InlineIcon icon={TriangleAlert} />{w}</li>)}
               </ul>
             )}
             {!editing && (
@@ -188,7 +190,7 @@ export function DraftCard({ draft: d, place, enChapters, onChange, pageUrl, bare
                     <Input value={option} aria-label={`Varianta ${optionLetter(i)})`} onChange={(e) => setOption(i, e.target.value)} />
                     <MathContent inline className="min-w-16 text-sm">{option}</MathContent>
                     <Button type="button" variant="ghost" size="xs" onClick={() => removeOption(i)}
-                            disabled={d.options.length <= 2} aria-label={`Șterge varianta ${optionLetter(i)})`}>✕</Button>
+                            disabled={d.options.length <= 2} aria-label={`Șterge varianta ${optionLetter(i)})`}><X aria-hidden="true" /></Button>
                   </div>
                 ))}
                 <Button type="button" variant="outline" size="xs" onClick={() => onChange({ options: [...d.options, ''] })}

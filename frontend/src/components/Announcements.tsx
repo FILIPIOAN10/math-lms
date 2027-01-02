@@ -38,7 +38,7 @@ export function AnnouncementCard({
 }) {
   const a = announcement
   return (
-    <Card data-testid="announcement" data-read={a.read} className={cn(!a.read && 'border-primary/40 bg-primary/5')}>
+    <Card data-testid="announcement" data-read={a.read} className={cn(!a.read && 'border-primary/40 bg-primary-soft')}>
       <CardContent className="space-y-2 py-4">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           {a.pinned ? <Pin aria-hidden="true" className="size-3.5 text-primary" /> : <Megaphone aria-hidden="true" className="size-3.5" />}

@@ -1,3 +1,5 @@
+import { TriangleAlert } from 'lucide-react'
+import { InlineIcon } from '@/components/InlineIcon'
 import { useEffect, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -250,7 +252,7 @@ export function BaremDialog({ quizId, items, onClose, onApplied, pollMs = POLL_M
                       </div>
                     ))}
                     {p.warnings.map((w) => (
-                      <p key={w} className="text-xs font-medium text-warning-foreground">⚠ {w}</p>
+                      <p key={w} className="text-xs font-medium text-warning-foreground"><InlineIcon icon={TriangleAlert} />{w}</p>
                     ))}
                   </div>
                 </li>

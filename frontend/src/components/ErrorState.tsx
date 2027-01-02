@@ -36,7 +36,7 @@ export function ErrorState({ message, kind, error }: { message: string; kind?: E
       data-kind={k}
       className={cn(
         'flex flex-wrap items-start gap-3 rounded-lg border px-3 py-3 text-sm',
-        k === 'server' ? 'border-destructive/30 bg-destructive/5' : 'border-border bg-muted/40',
+        k === 'server' ? 'border-destructive/30 bg-destructive-soft' : 'border-border bg-card',
       )}
     >
       <Icon aria-hidden="true" className={cn('mt-0.5 size-5 shrink-0', k === 'server' ? 'text-destructive' : 'text-muted-foreground')} />

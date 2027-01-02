@@ -1,3 +1,5 @@
+import { Volume2 } from 'lucide-react'
+import { InlineIcon } from '@/components/InlineIcon'
 import { useEffect, useId, useState } from 'react'
 import { HomeSection } from '@/components/home/HomeBits'
 import { Button } from '@/components/ui/button'
@@ -26,12 +28,12 @@ export function SpeechSettingsSection() {
       <Card>
         <CardContent className="space-y-4 py-4 text-sm" data-testid="speech-settings">
           <p className="text-muted-foreground">
-            Butonul 🔊 de lângă enunțuri și lecții citește textul cu voce tare, cu formulele în cuvinte. Doar pe acest
+            Butonul cu difuzor <InlineIcon icon={Volume2} className="mr-0" /> de lângă enunțuri și lecții citește textul cu voce tare, cu formulele în cuvinte. Doar pe acest
             dispozitiv. La testele cu timp, ceasul merge și cât timp asculți.
           </p>
           {!speechAvailable() || voices.length === 0 ? (
             <p className="rounded-lg bg-muted/50 px-3 py-2" data-testid="speech-no-voice">
-              Dispozitivul nu are o voce românească, așa că butonul 🔊 nu apare. Pe Android: Setări → Text în vorbire →
+              Dispozitivul nu are o voce românească, așa că butonul cu difuzor nu apare. Pe Android: Setări → Text în vorbire →
               instalează limba română. Pe Windows: Setări → Oră și limbă → Limbă → Română → Voce. Pe iPhone: Setări →
               Accesibilitate → Conținut vorbit → Voci → Română.
             </p>

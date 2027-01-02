@@ -1,6 +1,7 @@
+import { InlineIcon } from '@/components/InlineIcon'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { EyeOff, GalleryHorizontal, Maximize } from 'lucide-react'
+import { EyeOff, GalleryHorizontal, Maximize, Timer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { SaveStatus } from '@/components/take/SaveStatus'
@@ -49,7 +50,7 @@ export function TopBanner({ timeLeft, timeUp, tone, practice, status }: {
           <div role="timer" data-testid="quiz-timer" data-tone={tone} className="min-w-0 font-semibold">
             {timeUp ? 'Timpul a expirat — se trimite lucrarea...' : (
               <span className={tone === 'danger' ? 'soft-pulse' : undefined}>
-                {hidden ? 'Ceas ascuns' : <><span aria-hidden="true">⏱ </span><span className="max-sm:sr-only">Timp rămas: </span>{formatClock(timeLeft)}</>}
+                {hidden ? 'Ceas ascuns' : <><InlineIcon icon={Timer} /><span className="max-sm:sr-only">Timp rămas: </span>{formatClock(timeLeft)}</>}
               </span>
             )}
             {mayHide && (
@@ -183,7 +184,7 @@ export function TakeHeader({
       </div>
 
       {storageFailed && (
-        <p role="alert" data-testid="storage-warning" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+        <p role="alert" data-testid="storage-warning" className="rounded-lg border border-destructive/40 bg-destructive-soft p-3 text-sm text-destructive">
           Răspunsurile nu se pot păstra pe acest dispozitiv (memoria browserului e plină sau blocată). Nu închide și nu
           reîncărca pagina până nu se trimit.
         </p>

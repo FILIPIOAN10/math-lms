@@ -22,7 +22,7 @@ export function VerdictPanel({ right, title, children, testId, className }: {
       role="status"
       className={cn(
         'feedback-in space-y-2 rounded-xl border p-3 text-sm',
-        right ? 'border-success/40 bg-success/10' : 'border-destructive/30 bg-destructive/5',
+        right ? 'border-success/40 bg-success-soft' : 'border-destructive/30 bg-destructive-soft',
         className,
       )}
     >

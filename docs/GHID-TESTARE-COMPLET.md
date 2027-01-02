@@ -283,7 +283,7 @@ Pregătire: profesor2 din C1, cu 2FA dacă e cerut. Adminul are clasa „7A” �
 - [ ] **I2** 🤖 (cifre) Tastatura pe butoanele de punctaj (focus pe ele, nu pe card): cifră = punctajul, salvat, focus pe
   următoarea întrebare; ←/→ ±1 și Home/End = 0/maxim, salvate când ieși din grup (Tab); Enter = ce e ales (sau propunerea AI) și mai departe.
 - [ ] **I3** Poze: vizualizatorul cu ←/→ între poze, **R** rotește.
-- [ ] **I4** 🤖 Banca de comentarii: scrii comentariul → „⭐ Salvează ca frecvent” → apare ca buton sub căsuță → pe altă lucrare
+- [ ] **I4** 🤖 Banca de comentarii: scrii comentariul → „Salvează ca frecvent” → apare ca buton sub căsuță → pe altă lucrare
   îl inserezi cu un click; × îl scoate (cu „Anulează”). Enter în căsuță doar trece la rând nou.
 - [ ] **I5** 🤖 **Corectează pe întrebare** (aceeași întrebare la toți) → „Salvează și următoarea” → **Finalizează lucrările complete (N)**.
 - [ ] **I6** Finalizare → dialogul „Finalizezi nota?” → **Aștepți:** Ana primește emailul „rezultatul e gata” (outbox, ~5–15 s) și vede nota.

@@ -75,7 +75,7 @@ export function FormulaCard({ slug, name, latex }: { slug: string; name: string;
   const star = useContext(FormulaStarContext)
   const saved = star?.saved(slug) ?? false
   return (
-    <div className="flex items-start gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3" data-testid="formula-card">
+    <div className="flex items-start gap-3 rounded-lg border border-primary/30 bg-primary-soft p-3" data-testid="formula-card">
       <div className="min-w-0 flex-1 space-y-1">
         <p className="text-sm font-medium">{name}</p>
         <MathContent>{latex}</MathContent>

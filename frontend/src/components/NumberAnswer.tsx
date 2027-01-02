@@ -116,7 +116,7 @@ export function NumberAnswer({ id, label, value, disabled, onChange, onCommit, c
       </div>
       {asking && (
         <div role="group" aria-label="Treci la căsuța simplă?"
-             className="space-y-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm">
+             className="space-y-2 rounded-md border border-warning/40 bg-warning-soft p-3 text-sm">
           <p>
             Formula are semne pe care căsuța simplă nu le poate scrie (radical, putere, π). Dacă treci la ea, scrii
             răspunsul din nou.

@@ -264,7 +264,7 @@ export function NewBadges({ badges }: { badges: Badge[] }) {
 
   if (shown.length === 0) return null
   return (
-    <Card data-testid="new-badges" className="border-primary/30 bg-primary/5">
+    <Card data-testid="new-badges" className="border-primary/30 bg-primary-soft">
       {motionOk() && <Confetti />}
       <CardContent className="flex items-center gap-3 py-4">
         <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">

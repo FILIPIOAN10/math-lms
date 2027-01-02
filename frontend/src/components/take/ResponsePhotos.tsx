@@ -1,3 +1,4 @@
+import { Camera, Image as ImageIcon, PenLine } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { MathContent } from '@/components/MathContent'
@@ -132,14 +133,14 @@ export function ResponsePhotos({
       )}
       {pages.map((photoId, index) => problems[photoId] && (
         <div key={photoId} role="alert" data-testid="item-photo-problem"
-             className="space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-3">
+             className="space-y-2 rounded-lg border border-warning/40 bg-warning-soft p-3">
           <p>
             <span className="font-medium">Verifică pagina {index + 1}.</span> {PHOTO_PROBLEM_TEXT[problems[photoId]]}
           </p>
           <div className="flex flex-wrap gap-2">
             <PhotoPicker testId="item-photo-retake" capture primary disabled={busy || timeUp}
                          onPick={(file) => onRetake(photoId, file)}>
-              <span aria-hidden="true">📷</span>
+              <Camera aria-hidden="true" />
               <span>Refă poza</span>
             </PhotoPicker>
             <Button type="button" variant="outline" className="h-10 px-4" onClick={() => onKeep(photoId)}>Las-o așa</Button>
@@ -156,7 +157,7 @@ export function ResponsePhotos({
             disabled={busy || timeUp}
             onPick={onUpload}
           >
-            <span aria-hidden="true">📷</span>
+            <Camera aria-hidden="true" />
             <span>Fă o poză</span>
           </PhotoPicker>
           <PhotoPicker
@@ -165,7 +166,7 @@ export function ResponsePhotos({
             disabled={busy || timeUp}
             onPick={onUpload}
           >
-            <span aria-hidden="true">🖼️</span>
+            <ImageIcon aria-hidden="true" />
             <span>{pages.length > 0 ? 'Adaugă încă o pagină' : 'Alege o poză din galerie'}</span>
           </PhotoPicker>
           {/* 6.2: write the solution on the screen; each drawn page goes up like a photo. */}
@@ -177,7 +178,7 @@ export function ResponsePhotos({
             disabled={busy || timeUp}
             onClick={onInk}
           >
-            <span aria-hidden="true">✍️</span>
+            <PenLine aria-hidden="true" />
             <span>Scrie pe ecran</span>
           </Button>
         </div>

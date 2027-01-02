@@ -423,7 +423,7 @@ export function AdminGradingPage({ aiPollMs = AI_POLL_MS }: { aiPollMs?: number 
           <div
             role="status"
             data-testid="grade-undo"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/40 bg-success/10 px-3 py-2 text-sm text-success-foreground"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/40 bg-success-soft px-3 py-2 text-sm text-success-foreground"
           >
             <span>✓ {undoable.studentName}: nota e finalizată, elevul o vede.</span>
             <Button size="sm" variant="outline" onClick={() => void reopen(undoable.attemptId)}>Anulează</Button>

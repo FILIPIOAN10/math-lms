@@ -1,3 +1,5 @@
+import { Timer } from 'lucide-react'
+import { InlineIcon } from '@/components/InlineIcon'
 import { Link } from 'react-router-dom'
 import { ListRow } from '@/components/ListCard'
 import { QuizRowNumbers } from '@/components/quiz/QuizRowNumbers'
@@ -66,7 +68,7 @@ export function QuizRow({ quiz: q, summary, where, description, shared, checked,
             {where && `în ${where} · `}
             {q.schoolClassName ? `Clasa: ${q.schoolClassName}` : 'Toți elevii'}
             {q.classArchived && ' · în arhivă'}
-            {q.timeLimitMinutes !== null && ` · ⏱ ${q.timeLimitMinutes} min`}
+            {q.timeLimitMinutes !== null && <> · <InlineIcon icon={Timer} />{q.timeLimitMinutes} min</>}
             {` · ${attemptsLabel(q.maxAttempts)}`}
             {q.practiceAllowed && ' · exersare permisă'}
           </p>

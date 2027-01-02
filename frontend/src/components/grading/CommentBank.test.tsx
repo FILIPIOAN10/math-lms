@@ -63,20 +63,20 @@ describe('CommentBank', () => {
     api.createCommentSnippet.mockResolvedValue({ id: 3, text: 'Calcul corect.', useCount: 0 })
     render(<Harness />)
     await screen.findByRole('button', { name: 'Atenție la semne.' })
-    expect(screen.getByRole('button', { name: '⭐ Salvează ca frecvent' })).toBeDisabled() // empty comment
+    expect(screen.getByRole('button', { name: 'Salvează ca frecvent' })).toBeDisabled() // empty comment
 
     await userEvent.type(screen.getByLabelText('Comentariu'), '  Calcul corect. ')
-    await userEvent.click(screen.getByRole('button', { name: '⭐ Salvează ca frecvent' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvează ca frecvent' }))
 
     expect(api.createCommentSnippet).toHaveBeenCalledWith('Calcul corect.')
     expect(await screen.findByRole('button', { name: 'Calcul corect.' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '⭐ E în comentariile frecvente' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'E în comentariile frecvente' })).toBeDisabled()
   })
 
   it('the same text in other letters counts as saved', async () => {
     render(<Harness initial="ATENȚIE LA SEMNE." />)
 
-    expect(await screen.findByRole('button', { name: '⭐ E în comentariile frecvente' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'E în comentariile frecvente' })).toBeDisabled()
   })
 
   it('a refused save shows why', async () => {
@@ -84,7 +84,7 @@ describe('CommentBank', () => {
     render(<Harness initial="Nou" />)
     await screen.findByRole('button', { name: 'Atenție la semne.' })
 
-    await userEvent.click(screen.getByRole('button', { name: '⭐ Salvează ca frecvent' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salvează ca frecvent' }))
 
     expect(await screen.findByText(/Ai deja 50 de comentarii salvate/)).toBeInTheDocument()
   })
@@ -122,7 +122,7 @@ describe('CommentBank', () => {
     render(<Harness initial="x" disabled />)
 
     expect(await screen.findByRole('button', { name: 'Atenție la semne.' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: '⭐ Salvează ca frecvent' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Salvează ca frecvent' })).toBeDisabled()
   })
 
   it('grading works without the saved comments when they fail to load', async () => {
@@ -131,7 +131,7 @@ describe('CommentBank', () => {
 
     await waitFor(() => expect(api.listCommentSnippets).toHaveBeenCalled())
     expect(screen.queryByRole('list', { name: 'Comentarii frecvente' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '⭐ Salvează ca frecvent' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Salvează ca frecvent' })).toBeEnabled()
   })
 
   it('the empty bank does nothing', async () => {

@@ -17,7 +17,7 @@ export function BuilderNotices({ quiz, ofArchive, unanswered, baremOn, onDuplica
     <>
       {ofArchive && (
         <div data-testid="quiz-archived"
-             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning-soft p-3 text-sm">
           <p className="min-w-0 flex-1 basis-56">
             Testul e al clasei „{ofArchive.schoolClassName}”, care e în arhivă.{' '}
             {quiz.taken
@@ -31,7 +31,7 @@ export function BuilderNotices({ quiz, ofArchive, unanswered, baremOn, onDuplica
       )}
       {quiz.taken && !ofArchive && (
         <div data-testid="quiz-taken"
-             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning-soft p-3 text-sm">
           <p className="min-w-0 flex-1 basis-56">
             Elevii au dat deja acest test, așa că nu mai poți adăuga sau șterge întrebări și nici schimba punctajele.
             Poți corecta doar textele, cu „Editează”.
@@ -41,7 +41,7 @@ export function BuilderNotices({ quiz, ofArchive, unanswered, baremOn, onDuplica
       )}
       {unanswered.length > 0 && (
         <div data-testid="unanswered-grile"
-             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning-soft p-3 text-sm">
           <p>
             {unanswered.length === 1 ? '1 grilă nu are' : `${unanswered.length} grile nu au`} încă răspunsul corect:{' '}
             {unanswered.join(', ')}. Testul nu se poate publica până atunci.

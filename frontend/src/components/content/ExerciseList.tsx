@@ -16,7 +16,7 @@ export function ExerciseList({ exercises, onCreateTest, onEdit, onDelete }: {
   if (exercises.length === 0) return <EmptyState text={EMPTY.teacher.noExercises} />
   return (
     <>
-      <Card data-testid="chapter-quiz-cta" className="border-primary/30 bg-primary/5">
+      <Card data-testid="chapter-quiz-cta" className="border-primary/30 bg-primary-soft">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
           <p className="text-sm">
             <span className="font-medium">Fă un test din aceste exerciții.</span>{' '}

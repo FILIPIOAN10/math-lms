@@ -67,7 +67,7 @@ export function EnChaptersPage() {
         <section
           data-testid="en-to-revise"
           aria-labelledby="en-to-revise-title"
-          className="space-y-2 rounded-xl border border-primary/25 bg-primary/5 p-4"
+          className="space-y-2 rounded-xl border border-primary/25 bg-primary-soft p-4"
         >
           <h2 id="en-to-revise-title" className="text-sm font-semibold">De recapitulat acum:</h2>
           {/* The same chapters as „Ce merită exersat”, each with its next step; the rest are marked on their rows. */}

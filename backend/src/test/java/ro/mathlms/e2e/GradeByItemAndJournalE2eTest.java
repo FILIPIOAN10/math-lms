@@ -55,7 +55,7 @@ class GradeByItemAndJournalE2eTest extends E2eBase {
 
         // I4: comentariul intră în bancă doar prin "Salvează ca frecvent"; apare apoi ca buton (chip)
         wait.until(ExpectedConditions.elementToBeClickable(comment)).sendKeys(snippet);
-        clickText("⭐ Salvează ca frecvent");
+        clickText("Salvează ca frecvent");
         wait.until(ExpectedConditions.visibilityOfElementLocated(chip));
 
         clickText("Următoarea lucrare →"); // se mută doar după ce lucrarea 1 e salvată

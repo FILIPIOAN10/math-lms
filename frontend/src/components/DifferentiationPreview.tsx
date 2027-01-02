@@ -18,7 +18,7 @@ export function DifferentiationPreview({ preview, onMove, disabled }: {
         <span className="text-muted-foreground"> · {preview.bank} întrebări potrivite în bancă</span>
       </p>
       {preview.warnings.length > 0 && (
-        <ul className="space-y-1 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm" data-testid="differentiation-warnings">
+        <ul className="space-y-1 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-sm" data-testid="differentiation-warnings">
           {preview.warnings.map((w) => <li key={w}>{w}</li>)}
         </ul>
       )}

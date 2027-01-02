@@ -135,7 +135,9 @@ describe('AdminQuizzesPage', () => {
   it('says what the AI import did when it lands here, once', async () => {
     renderAt('/admin/quizzes/7', { notice: { text: 'Testul e creat, dar nu l-am dat ca temă: Clasa nu are elevi.', homework: false, warn: true } })
 
-    expect(await screen.findByText(/Testul e creat, dar nu l-am dat ca temă: Clasa nu are elevi./)).toHaveTextContent(/^⚠/)
+    const partly = await screen.findByText(/Testul e creat, dar nu l-am dat ca temă: Clasa nu are elevi./)
+    expect(partly.querySelector('svg')).not.toBeNull() // the warning sign, not the tick
+    expect(partly).not.toHaveTextContent('✓')
   })
 
   describe('încercări', () => {

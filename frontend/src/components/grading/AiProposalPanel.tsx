@@ -27,7 +27,7 @@ export function AiProposalPanel({ proposal, max, canRequest, readOnly, onRequest
     ) : null
   }
   return (
-    <div data-testid="ai-proposal" className="space-y-2 rounded-lg border border-info/30 bg-info/10 p-3 text-sm">
+    <div data-testid="ai-proposal" className="space-y-2 rounded-lg border border-info/30 bg-info-soft p-3 text-sm">
       {(proposal.status === 'QUEUED' || proposal.status === 'RUNNING') && (
         <p role="status" className="text-foreground">
           AI-ul citește rezolvarea… propunerea apare aici în câteva minute.

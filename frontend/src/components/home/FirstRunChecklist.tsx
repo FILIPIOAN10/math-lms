@@ -77,7 +77,7 @@ export function FirstRunChecklist({
   if (allDone) {
     if (!celebrate) return null
     return (
-      <Card data-testid="first-run-done" className="border-success/40 bg-success/10">
+      <Card data-testid="first-run-done" className="border-success/40 bg-success-soft">
         <Confetti />
         <CardContent className="flex items-center gap-3 py-4">
           <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-success/20 text-success-foreground">
