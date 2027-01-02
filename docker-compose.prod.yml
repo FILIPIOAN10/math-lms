@@ -161,6 +161,10 @@ services:
       TUTOR_STUDENT_DAILY_LIMIT: ${TUTOR_STUDENT_DAILY_LIMIT:-20}
       TUTOR_CHAT_MODEL: ${TUTOR_CHAT_MODEL:-gemini-3.8-flash}
       TUTOR_EMBEDDING_MODEL: ${TUTOR_EMBEDDING_MODEL:-gemini-embedding-001}
+      # „Scrie lecția cu AI" on a chapter's page: OFF unless LESSON_FLOW_ENABLED=true (docs/DEPLOY.md §10).
+      LESSON_FLOW_ENABLED: ${LESSON_FLOW_ENABLED:-false}
+      LESSON_FLOW_CORRECTIONS: ${LESSON_FLOW_CORRECTIONS:-1}
+      LESSON_FLOW_DAILY_CALLS: ${LESSON_FLOW_DAILY_CALLS:-12}
       # F11 - files in a private S3 bucket instead of the uploads volume (docs/DEPLOY.md section 9). local = the volume.
       FILE_STORAGE_PROVIDER: ${FILE_STORAGE_PROVIDER:-local}
       S3_BUCKET: ${S3_BUCKET:-}

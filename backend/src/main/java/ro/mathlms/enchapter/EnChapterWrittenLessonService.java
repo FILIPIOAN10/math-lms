@@ -1,6 +1,7 @@
 package ro.mathlms.enchapter;
 
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,8 +17,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A chapter's NEW lesson (V78): written from all its sources and checked claim by claim by the lesson tools
- * (tutor.synthesize, tutor.verify_lesson, tutor.store_lesson). The teacher reads it with the colours of the checks,
+ * A chapter's NEW lesson (V78): written from all its sources and checked claim by claim by the lesson flow
+ * ({@code ro.mathlms.lessonflow}) or by the lesson tools in tutor/ (tutor.synthesize, verify_lesson, store_lesson). The teacher reads it with the colours of the checks,
  * may correct the text, and approves it; a student or a parent reads it only once it is approved AND the chapter is
  * shown ("Arată-o elevilor", en_chapters.lesson_published).
  */
@@ -44,16 +45,18 @@ public class EnChapterWrittenLessonService {
     private final ObjectMapper objectMapper;
     private final LessonIndexTrigger lessonIndex;
     private final LessonFormulaSync formulas;
+    private final ApplicationEventPublisher events;
 
     public EnChapterWrittenLessonService(JdbcTemplate jdbc, EnChapterRepository chapterRepository, AuditLog auditLog,
                                          ObjectMapper objectMapper, LessonIndexTrigger lessonIndex,
-                                         LessonFormulaSync formulas) {
+                                         LessonFormulaSync formulas, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.chapterRepository = chapterRepository;
         this.auditLog = auditLog;
         this.objectMapper = objectMapper;
         this.lessonIndex = lessonIndex;
         this.formulas = formulas;
+        this.events = events;
     }
 
     private EnChapter chapter(Long id) {
@@ -151,6 +154,7 @@ public class EnChapterWrittenLessonService {
         auditLog.record(AuditEvent.of(AuditAction.EN_LESSON_APPROVED, chapterId, label(chapter)));
         // 6.5: the :::formula blocks of the approved lesson become formulas a student may save
         formulas.sync(chapterId, (String) row.get("markdown"));
+        events.publishEvent(new LessonApproved(chapterId));
         lessonIndex.lessonsChanged();
     }
 

@@ -369,6 +369,14 @@ aproape mereu „Nu am asta în manual.”.
 nimic de la elevi. Prima dată, ca să nu aștepți noaptea, rulezi de pe PC, cu tunelul de
 mai sus, `uv run python -X utf8 -m tutor.similar_index --dry-run`, apoi fără `--dry-run`. Pragurile `SIMILAR_MIN_DISTANCE` / `SIMILAR_MAX_DISTANCE` (0,02 / 0,5) nu sunt încă măsurate pe date reale.
 
+**„Scrie lecția cu AI”** (pe pagina capitolului, doar pentru contul de admin): `LESSON_FLOW_ENABLED=true` (implicit
+`false`). Modelul scump scrie lecția din sursele capitolului, o verifică, trimite o dată înapoi afirmațiile roșii și lasă
+ciorna la aprobat. Pleacă la Google doar paginile și exemplele capitolului, nimic de la elevi. **Costă mai mult decât
+restul:** pe cele 25 de lecții din noiembrie, scrisul și verificarea unei lecții au luat în medie ~94.000 de tokeni de
+intrare și ~36.000 de ieșire, încă o dată la fiecare corectură sau rundă de observații. `LESSON_FLOW_DAILY_CALLS` (12)
+oprește cheltuiala pe zi: 2 apeluri pe lecție, încă 2 pe corectură. După o repornire, o lecție întreruptă nu pornește
+singură: apeși „Continuă”. Ciornele aprobate intră în căutarea tutorelui ca până acum.
+
 ## 11. Confidențialitatea, acordul părintelui și AI-ul la minori
 
 **Înainte de prima pornire**, în `.env.prod` (fără ele `docker compose` se oprește cu un mesaj și nu pornește nimic):

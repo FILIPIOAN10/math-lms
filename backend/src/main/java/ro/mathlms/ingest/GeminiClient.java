@@ -96,7 +96,7 @@ public class GeminiClient {
                         @Value("${app.ai.gemini.model:gemini-3.8-flash}") String model,
                         @Value("${app.ai.gemini.base-url:}") String host) {
         // A host of our own is the make-believe Google of the browser tests: it never gets a real Google token.
-        this(builder.clone().baseUrl(host.isBlank() ? baseUrl(location) : host.strip()).requestFactory(timeouts()).build(),
+        this(builder.clone().baseUrl(host.isBlank() ? baseUrl(location) : host.strip()).requestFactory(timeouts(TIMEOUT)).build(),
                 host.isBlank() ? accessTokens : () -> "none", project, location, model, BACKOFF, !host.isBlank());
     }
 
@@ -133,10 +133,18 @@ public class GeminiClient {
         return hurried;
     }
 
-    private static SimpleClientHttpRequestFactory timeouts() {
+    /** The same client for an answer that takes longer to write than {@link #TIMEOUT}; only for work in the background. */
+    public GeminiClient withReadTimeout(Duration timeout) {
+        GeminiClient patient = new GeminiClient(restClient.mutate().requestFactory(timeouts(timeout)).build(), accessToken,
+                project, location, model, backoff, oneHost);
+        patient.setUsageRecorder(usageRecorder);
+        return patient;
+    }
+
+    private static SimpleClientHttpRequestFactory timeouts(Duration read) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(10));
-        factory.setReadTimeout(TIMEOUT);
+        factory.setReadTimeout(read);
         return factory;
     }
 

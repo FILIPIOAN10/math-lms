@@ -56,6 +56,14 @@ public class AiUsageService implements AiUsageRecorder {
         }
     }
 
+    /** How many calls one feature made since midnight, Romanian time: what a daily limit counts. */
+    public int callsToday(String feature) {
+        Instant midnight = LocalDate.now(clock.withZone(ZONE)).atStartOfDay(ZONE).toInstant();
+        Integer calls = jdbc.queryForObject("SELECT count(*) FROM ai_usage WHERE feature = ? AND created_at >= ?",
+                Integer.class, feature, Timestamp.from(midnight));
+        return calls == null ? 0 : calls;
+    }
+
     public MonthUsage thisMonth() {
         Instant from = LocalDate.now(clock.withZone(ZONE)).withDayOfMonth(1).atStartOfDay(ZONE).toInstant();
         List<UsageRow> rows = jdbc.query("""

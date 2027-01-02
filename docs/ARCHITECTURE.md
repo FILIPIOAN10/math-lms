@@ -3,7 +3,7 @@
 How the parts fit together and why. The short version is in the [README](../README.md).
 
 **Stack:** Spring Boot 4.1 · Java 21 · PostgreSQL 16 + pgvector · Redis 7 · React 19 · TypeScript · Vite 8 ·
-Tailwind CSS 4 · KaTeX + MathLive · LangChain4j · Python 3.13 (lesson tools) · Gemini / OpenAI · Docker · GitHub Actions
+Tailwind CSS 4 · KaTeX + MathLive · LangChain4j · LangGraph4j · Python 3.13 (lesson tools) · Gemini / OpenAI · Docker · GitHub Actions
 
 ```mermaid
 flowchart LR
@@ -50,6 +50,22 @@ cache with domain keys, invalidated after each change), Tailwind CSS 4 with Base
 pages, the hints, „De ce am greșit?” and the answers of the student's box: LangChain4j over the same Gemini client.
 `tutor/` holds the Python tools run by hand that put the lessons and the grades 5–8 textbooks into pgvector, solve
 and check exercises with SymPy, and measure the answers (`tutor/eval`). No Python runs on the server.
+
+**Lesson flow** (`ro.mathlms.lessonflow`, off by default): the admin asks for a chapter's lesson and a LangGraph4j graph
+writes it from the chapter's sources, has every claim checked (a second model call, plus the computations checked in
+plain Java), sends red claims back once, saves the draft and waits. The teacher's remarks start another round; the
+teacher's approval ends it. The state is one row per chapter (`lesson_runs`, our own checkpoint saver), so a run cut by
+an error or a restart goes on from the step that failed. It never approves or shows a lesson by itself. The same lesson
+tools exist in `tutor/`, run by hand; a test keeps the prompts the same.
+
+```mermaid
+flowchart LR
+  write --> check
+  check -- "red claims, once" --> write
+  check --> save --> teacher{{teacher}}
+  teacher -- remarks --> write
+  teacher -- approved --> done([end])
+```
 
 **Observability:** Actuator + Micrometer → Prometheus, Grafana dashboards and Alertmanager rules (`monitoring/`),
 and structured logs with a correlation ID.

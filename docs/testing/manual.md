@@ -1645,3 +1645,19 @@ Folderele așază doar lista ta: elevii și ceilalți profesori nu le văd. Un t
 | 6 | Într-un folder → **Test nou** → **Test gol** | Testul nou e în folderul deschis. Cel importat din poze ajunge pe pagina **Teste** |
 
 **Teste automate:** `AdminQuizzesPage.test.tsx`; backend: `QuizFoldersIntegrationTest`, `OwnershipTest`, `EndpointPermissionsTest`.
+
+### 91. Lecția scrisă cu AI — contul de admin, pe pagina unui capitol
+**Pregătire:** `GEMINI_*` completate și `LESSON_FLOW_ENABLED=true`. **Plătit:** o lecție înseamnă 2 apeluri la modelul scump
+(încă 2 la o corectură). Alege un capitol a cărui lecție se poate înlocui.
+
+| # | Ce faci | Ce trebuie să vezi |
+|---|---|---|
+| 1 | Fără `LESSON_FLOW_ENABLED` | Secțiunea **Lecție scrisă cu AI** nu apare |
+| 2 | **Scrie lecția cu AI** → **Scrie lecția** | Pasul la care e: scrie, verifică, salvează. Poți pleca din pagină |
+| 3 | Aștepți câteva minute | Ciorna apare mai jos, cu afirmațiile roșii și galbene; elevul nu o vede |
+| 4 | Scrii ce e de schimbat → **Trimite observațiile** | O ia de la capăt cu pașii, apoi ciorna corectată |
+| 5 | Oprești backend-ul cât scrie, îl pornești iar | „Serverul a repornit…”, cu **Continuă**; pașii terminați nu se mai plătesc |
+| 6 | Aprobi ciorna | Nu mai cere observații; elevii văd lecția doar după **Arată-o elevilor** |
+| 7 | Corectezi textul lecției cu mâna | Secțiunea dispare: o lecție nouă ți-ar înlocui textul |
+
+**Teste automate:** backend: `LessonFlowIntegrationTest`, `GeminiLessonModelTest`, `MathCheckTest`; `LessonRunPanel.test.tsx`.

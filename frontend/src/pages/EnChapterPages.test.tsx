@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   showEnChapterLesson: vi.fn(),
   markEnLessonPageReviewed: vi.fn(),
   getWrittenLesson: vi.fn(),
+  getLessonRun: vi.fn(),
   markStudyPlanStep: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))

@@ -315,6 +315,15 @@ app:
     max-distance: 0.48
     # „Dă-mi una asemănătoare": when the new or changed statements (questions + worked examples) are embedded.
     similar-index-cron: ${TUTOR_SIMILAR_INDEX_CRON:0 30 3 * * *}
+  # „Scrie lecția cu AI" on a chapter's page (ro.mathlms.lessonflow): the strong model writes the chapter's lesson from
+  # its sources, a second call checks it, and it waits as a draft for the teacher. OFF unless LESSON_FLOW_ENABLED=true:
+  # one lesson took about 94k input + 36k output tokens (2026-11), as much again for each correction.
+  lesson-flow:
+    enabled: ${LESSON_FLOW_ENABLED:false}
+    # How many times a lesson with red claims goes back to the model before the teacher reads it.
+    corrections: ${LESSON_FLOW_CORRECTIONS:1}
+    # Calls to the model per day, for everybody: a lesson takes two, and two more for each correction.
+    daily-call-limit: ${LESSON_FLOW_DAILY_CALLS:12}
   # „Dă-mi una asemănătoare": the nearest grile/examples by cosine distance (similar_index, V71). Closer than min = a copy
   # of the same question (nothing new to practise); farther than max = not similar enough to show. Measured for neither
   # model yet: re-check max on real data once the bank is indexed.

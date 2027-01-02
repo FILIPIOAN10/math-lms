@@ -95,6 +95,8 @@ export const queryKeys = {
     /** „Ai înțeles?”: the questions under a chapter's lesson. */
     checks: (id: number) => ['chapters', 'checks', id] as const,
     writtenLesson: (id: number) => ['chapters', 'writtenLesson', id] as const,
+    /** The AI writing that lesson: where it got to. */
+    lessonRun: (id: number) => ['chapters', 'lessonRun', id] as const,
     enSlots: () => ['chapters', 'enSlots'] as const,
     /** Every lesson drawing by chapter (the teacher approves them); the pictures are plain image addresses. */
     drawings: () => ['chapters', 'drawings'] as const,

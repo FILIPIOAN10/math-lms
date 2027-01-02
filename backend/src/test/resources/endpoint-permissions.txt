@@ -477,3 +477,7 @@
 /api/usage POST | WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/users/gdpr/erase POST | WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
 /api/users/gdpr/export POST | WAITING NO_CONSENT STUDENT PARENT TEACHER PRINCIPAL ADMIN
+/api/admin/en-chapters/{id}/lesson-run GET | ADMIN
+/api/admin/en-chapters/{id}/lesson-run POST | ADMIN
+/api/admin/en-chapters/{id}/lesson-run/changes POST | ADMIN
+/api/admin/en-chapters/{id}/lesson-run/continue POST | ADMIN

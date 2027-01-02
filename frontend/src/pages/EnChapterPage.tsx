@@ -15,6 +15,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { PhotoViewer } from '@/components/PhotoViewer'
 import { ZoomableImage } from '@/components/QuestionImage'
 import { HomeSection } from '@/components/home/HomeBits'
+import { LessonRunPanel } from '@/components/LessonRunPanel'
 import { WrittenLessonSection } from '@/components/WrittenLessonSection'
 import {
   enChapterPhotoUrl,
@@ -408,6 +409,8 @@ export function EnChapterPage() {
           </div>
         </HomeSection>
       )}
+
+      {page && teacher && page.parentId === null && <LessonRunPanel chapterId={page.id} />}
 
       {page && <WrittenLessonSection chapterId={page.id} teacher={teacher} photoUrl={photoUrl} />}
 

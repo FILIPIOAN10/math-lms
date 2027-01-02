@@ -16,6 +16,7 @@ const auth = vi.hoisted(() => ({ value: { user: { role: 'STUDENT' } } }))
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth.value }))
 // Its own section with its own calls, tested on its own.
 vi.mock('@/components/WrittenLessonSection', () => ({ WrittenLessonSection: () => null }))
+vi.mock('@/components/LessonRunPanel', () => ({ LessonRunPanel: () => null }))
 
 const api = vi.hoisted(() => ({
   getEnChapter: vi.fn(), getEnChapterLesson: vi.fn(), listEnChapters: vi.fn(), showEnChapterLesson: vi.fn(),

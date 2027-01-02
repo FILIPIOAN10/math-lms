@@ -115,6 +115,8 @@ export function WrittenLessonSection({ chapterId, teacher, photoUrl }: {
       .then((l) => {
         setLesson(l)
         setEditing(null)
+        // an approval also ends the AI's run that waited for it
+        void client.invalidateQueries({ queryKey: queryKeys.chapters.lessonRun(chapterId) })
       })
       .catch((e) => {
         setError(errorMessage(e))

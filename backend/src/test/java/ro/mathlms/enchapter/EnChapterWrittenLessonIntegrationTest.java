@@ -113,6 +113,15 @@ class EnChapterWrittenLessonIntegrationTest {
                 .andExpect(status().isNoContent());
     }
 
+    /** The lesson flow is off unless LESSON_FLOW_ENABLED=true: no panel, and nothing that costs money can be started. */
+    @Test
+    void theAiWritesNoLessonUnlessSwitchedOn() throws Exception {
+        long id = jdbc.queryForObject("SELECT min(id) FROM en_chapters", Long.class);
+        String run = "/api/admin/en-chapters/" + id + "/lesson-run";
+        mockMvc.perform(get(run).with(teacher)).andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(false));
+        mockMvc.perform(post(run).with(csrf()).with(teacher)).andExpect(status().isNotFound());
+    }
+
     @Test
     void theTeacherReviewsEveryClaimWithItsSourcesAndAStudentSeesNothingYet() throws Exception {
         long id = chapterWithLesson("A", "draft", 0, 0);

@@ -39,6 +39,8 @@ public enum AuditAction {
     EN_DRAWING_REJECTED(AuditCategory.CONTENT),
     /** A chapter's new lesson (V78): the teacher corrected its text, or approved it for students. */
     EN_LESSON_EDITED(AuditCategory.CONTENT),
+    /** The teacher had the AI write, correct or finish a chapter's lesson (a paid run). */
+    EN_LESSON_REQUESTED(AuditCategory.CONTENT),
     EN_LESSON_APPROVED(AuditCategory.CONTENT),
     EN_EXAMPLE_ADDED(AuditCategory.CONTENT),
     EN_EXAMPLE_UPDATED(AuditCategory.CONTENT),

@@ -74,6 +74,7 @@ import {
   getStudentTutor,
   getTwoFactorStatus,
   getWrittenLesson,
+  getLessonRun,
   getLessonChecks,
   getGlossary,
   getMentalMath,
@@ -234,6 +235,13 @@ export const useEnChapters = (enabled = true, load = listEnChapters) =>
   useQuery({ ...keptOffline(queryKeys.chapters.en(), () => load()), enabled }, useAppQueryClient())
 export const useWrittenLesson = (chapterId: number) =>
   useQuery(keptOffline(queryKeys.chapters.writtenLesson(chapterId), () => getWrittenLesson(chapterId)), useAppQueryClient())
+/** Asked again every `pollMs` while the AI is at work. */
+export const useLessonRun = (chapterId: number, pollMs: number) =>
+  useQuery({
+    queryKey: queryKeys.chapters.lessonRun(chapterId),
+    queryFn: () => getLessonRun(chapterId),
+    refetchInterval: (query) => (['QUEUED', 'RUNNING'].includes(query.state.data?.status ?? '') ? pollMs : false),
+  }, useAppQueryClient())
 export const useLessonChecks = (chapterId: number) =>
   useQuery(keptOffline(queryKeys.chapters.checks(chapterId), () => getLessonChecks(chapterId)), useAppQueryClient())
 /** The dictionary: its page, the terms inside a lesson, and the search. */

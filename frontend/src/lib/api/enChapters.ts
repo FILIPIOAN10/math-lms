@@ -232,6 +232,36 @@ export async function approveWrittenLesson(chapterId: number, readYellow: boolea
   await postJson(`/admin/en-chapters/${chapterId}/written-lesson/approve`, { readYellow, updatedAt })
 }
 
+/**
+ * The AI writing a chapter's lesson (V147): `status` null = never asked for; WAITING = the draft waits for the teacher;
+ * FAILED = stopped, with `error`, and may go on from `step`.
+ */
+export interface LessonRun {
+  enabled: boolean
+  status: 'QUEUED' | 'RUNNING' | 'WAITING' | 'DONE' | 'FAILED' | null
+  step: string | null
+  error: string | null
+}
+
+export async function getLessonRun(chapterId: number): Promise<LessonRun> {
+  const response = await apiFetch(`/admin/en-chapters/${chapterId}/lesson-run`)
+  return response.json()
+}
+
+/** Writes the lesson from the start. A paid run of the strongest model. */
+export async function startLessonRun(chapterId: number): Promise<void> {
+  await postJson(`/admin/en-chapters/${chapterId}/lesson-run`, {})
+}
+
+export async function askLessonChanges(chapterId: number, remarks: string): Promise<void> {
+  await postJson(`/admin/en-chapters/${chapterId}/lesson-run/changes`, { remarks })
+}
+
+/** A stopped run, from the step that did not finish: what is done is not paid for again. */
+export async function continueLessonRun(chapterId: number): Promise<void> {
+  await postJson(`/admin/en-chapters/${chapterId}/lesson-run/continue`, {})
+}
+
 /** The teacher has read a flagged page against the book (V77). */
 export async function markEnLessonPageReviewed(chapterId: number, photoId: number): Promise<void> {
   await postJson(`/admin/en-chapters/${chapterId}/lesson/pages/${photoId}/reviewed`, {})

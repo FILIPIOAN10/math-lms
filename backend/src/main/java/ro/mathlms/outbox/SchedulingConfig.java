@@ -30,7 +30,7 @@ public class SchedulingConfig {
     }
 
     @Bean(name = AI_SCHEDULER)
-    public ThreadPoolTaskScheduler aiScheduler(@Value("${app.ai.worker.scheduler-threads:5}") int threads) {
+    public ThreadPoolTaskScheduler aiScheduler(@Value("${app.ai.worker.scheduler-threads:6}") int threads) {
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
         scheduler.setPoolSize(threads);
         scheduler.setThreadNamePrefix("ai-scheduling-");

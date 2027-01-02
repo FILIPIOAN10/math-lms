@@ -72,6 +72,8 @@ def chapter_sources(conn: psycopg.Connection, code: str) -> tuple[dict, list[Sou
         sources.append(Source(f"NOTE-{chapter_id}", "NOTES", "Rezumatul profesorului (memorator)", notes.strip()))
     for chunk_id, source, kind, name, page, content in conn.execute(
             "SELECT id, source, kind, source_name, book_page, content FROM tutor_chunks WHERE chapter_id = ANY(%s) "
+            # LESSON = passages of a lesson already approved: it must not become its own source
+            "AND source <> 'LESSON' "
             "ORDER BY CASE source WHEN 'PHOTO' THEN 0 ELSE 1 END, source_name, book_page, position, id", (ids,)):
         manual = source == "MANUAL"
         where = f"{name}, pagina {page}" if manual else f"Culegere EN, pagina {page}"
@@ -314,7 +316,8 @@ def repair_claims(value):
 REVISE = """
 You are now correcting a lesson already written for this chapter, inside <draft> (JSON, the same shape as your \
 answer). A separate reviewer and our code checked it; what they found is inside <problems>: claim ids with what is \
-wrong, and topics the lesson leaves out (cover.N, with the sources where they appear).
+wrong, topics the lesson leaves out (cover.N, with the sources where they appear), and sometimes what the teacher \
+asks to be changed after reading it (teacher).
 
 Return the WHOLE corrected lesson:
 - fix every problem listed, following all the rules above (and <teacher_decisions>);

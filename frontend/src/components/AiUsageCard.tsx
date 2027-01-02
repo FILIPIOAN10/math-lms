@@ -10,6 +10,7 @@ const FEATURE_LABELS: Record<string, string> = {
   IMPORT: 'Import din poze',
   CHAPTERS: 'Sugestii de capitole',
   MISTAKES: 'Explicații de greșeli',
+  LESSONS: 'Lecții scrise cu AI',
   EMBEDDINGS: 'Căutare după sens',
   'tutor-mistake': '„De ce am greșit?” (tutor)',
   'tutor-explain': 'Caseta elevului „Nu înțeleg…” (tutor)',

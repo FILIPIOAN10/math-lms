@@ -207,6 +207,14 @@
 			<version>1.26.0</version>
 		</dependency>
 
+		<!-- The lesson flow (ro.mathlms.lessonflow): write, check, correct, wait for the teacher, as a graph whose state
+		     is kept between steps (LessonCheckpoints, our own table). Only the core: no Studio, no savers. -->
+		<dependency>
+			<groupId>org.bsc.langgraph4j</groupId>
+			<artifactId>langgraph4j-core</artifactId>
+			<version>1.9.18</version>
+		</dependency>
+
 		<!-- Testing: JUnit 5, Mockito, AssertJ. Boot 4 splits test slices per module: each *-test starter brings the
 		     @WebMvcTest / @DataJpaTest / @AutoConfigureMockMvc / @AutoConfigureMetrics support for that module. -->
 		<dependency>
