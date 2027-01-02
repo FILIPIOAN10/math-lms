@@ -16,11 +16,11 @@ import static org.mockito.Mockito.when;
 /** Plan step 6: an approval or a show / hide refreshes the tutor's lesson index, after the commit, never blocking. */
 class LessonIndexTriggerTest {
 
-    private final TutorClient client = mock(TutorClient.class);
+    private final TutorIndexes indexes = mock(TutorIndexes.class);
 
     private LessonIndexTrigger trigger(boolean tutorOn) {
         return new LessonIndexTrigger(new TutorProperties(tutorOn, "http://localhost:8001", "t", Duration.ofSeconds(55),
-                false, 20), client, Runnable::run);
+                false, 20), indexes, Runnable::run);
     }
 
     @AfterEach
@@ -32,23 +32,23 @@ class LessonIndexTriggerTest {
 
     @Test
     void theIndexIsRefreshedOnlyOnceTheChangeIsCommitted() {
-        when(client.indexLessons()).thenReturn(new TutorClient.IndexReport(3, 0, 0));
+        when(indexes.indexLessons()).thenReturn(new TutorClient.IndexReport(3, 0, 0));
         TransactionSynchronizationManager.initSynchronization();
 
         trigger(true).lessonsChanged();
 
-        verify(client, never()).indexLessons();  // a rolled back approval must not reach the tutor
+        verify(indexes, never()).indexLessons();  // a rolled back approval must not reach the index
         TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
-        verify(client).indexLessons();
+        verify(indexes).indexLessons();
     }
 
     @Test
     void nothingWhileTheTutorIsOffAndAFailureIsOnlyLogged() {
         trigger(false).lessonsChanged();
-        verify(client, never()).indexLessons();
+        verify(indexes, never()).indexLessons();
 
-        when(client.indexLessons()).thenThrow(new TutorException("Tutorul nu răspunde."));
+        when(indexes.indexLessons()).thenThrow(new TutorException("Tutorul nu răspunde."));
         assertThatCode(() -> trigger(true).lessonsChanged()).doesNotThrowAnyException();
-        verify(client).indexLessons();
+        verify(indexes).indexLessons();
     }
 }

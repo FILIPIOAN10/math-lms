@@ -306,7 +306,12 @@ app:
     # text goes to the model provider (check its terms for apps used by minors first). Questions per student per day.
     student-enabled: ${TUTOR_STUDENT_ENABLED:false}
     student-daily-limit: ${TUTOR_STUDENT_DAILY_LIMIT:20}
-    # „Dă-mi una asemănătoare": when the tutor embeds the new or changed statements (questions + worked examples).
+    # Who embeds the approved lessons and the statements for „Dă-mi una asemănătoare": java (this backend, through
+    # app.ai.gemini.*) or python (the tutor service, as before; needed when it answers with LLM_PROVIDER=openai). Both
+    # write the same rows. The model must be the one the tutor searches with (its EMBEDDING_MODEL).
+    index-engine: ${TUTOR_INDEX_ENGINE:java}
+    embedding-model: ${TUTOR_EMBEDDING_MODEL:gemini-embedding-001}
+    # „Dă-mi una asemănătoare": when the new or changed statements (questions + worked examples) are embedded.
     similar-index-cron: ${TUTOR_SIMILAR_INDEX_CRON:0 30 3 * * *}
   # „Dă-mi una asemănătoare": the nearest grile/examples by cosine distance (similar_index, V71). Closer than min = a copy
   # of the same question (nothing new to practise); farther than max = not similar enough to show. Measured for neither

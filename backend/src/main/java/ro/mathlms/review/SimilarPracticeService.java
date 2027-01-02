@@ -38,7 +38,7 @@ import java.util.stream.Collectors;
 
 /**
  * „Dă-mi una asemănătoare": after a mistake, the {@value #SIZE} grile and worked examples nearest by meaning to the
- * question, from the embeddings in {@code similar_index} (V71, written by the tutor service every night). Plain search:
+ * question, from the embeddings in {@code similar_index} (V71, written every night by SimilarIndexJob). Plain search:
  * nothing is generated, so nothing can be made up, and nothing the student does reaches a model.
  *
  * <p>Only grile the student may already see ({@link PracticePool}: never a test still to be written), never the

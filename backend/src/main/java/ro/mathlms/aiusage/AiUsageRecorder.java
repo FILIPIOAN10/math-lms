@@ -13,6 +13,7 @@ public interface AiUsageRecorder {
     String GRADING = "GRADING";
     String CHAPTERS = "CHAPTERS";
     String MISTAKES = "MISTAKES";
+    String EMBEDDINGS = "EMBEDDINGS";
 
     /** Records nothing: the default of every client until Spring hands it the real one, and in unit tests. */
     AiUsageRecorder NONE = (feature, model, inputTokens, outputTokens) -> { };

@@ -160,6 +160,9 @@ services:
       # The student's "Nu înțeleg…" box: a second switch, a pupil's own text reaches the model provider.
       TUTOR_STUDENT_ENABLED: ${TUTOR_STUDENT_ENABLED:-false}
       TUTOR_STUDENT_DAILY_LIMIT: ${TUTOR_STUDENT_DAILY_LIMIT:-20}
+      # Who embeds the lessons and the statements: java (the backend) or python (the tutor service, as before).
+      TUTOR_INDEX_ENGINE: ${TUTOR_INDEX_ENGINE:-java}
+      TUTOR_EMBEDDING_MODEL: ${TUTOR_EMBEDDING_MODEL:-gemini-embedding-001}
       # F11 - files in a private S3 bucket instead of the uploads volume (docs/DEPLOY.md section 9). local = the volume.
       FILE_STORAGE_PROVIDER: ${FILE_STORAGE_PROVIDER:-local}
       S3_BUCKET: ${S3_BUCKET:-}

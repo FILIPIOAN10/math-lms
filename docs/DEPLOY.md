@@ -358,8 +358,9 @@ minori (§11): las-o pe `false` cât timp ai elevi sub 18 ani. Fără lecții î
 aproape mereu „Nu am asta în manual.”.
 
 **„Dă-mi una asemănătoare”** (V71) caută prin embedding-urile enunțurilor (întrebări + exemple rezolvate) din
-`similar_index`. Cu `TUTOR_ENABLED=true`, backend-ul cere tutorului în fiecare noapte (`TUTOR_SIMILAR_INDEX_CRON`, implicit
-03:30) să facă embedding doar pentru enunțurile noi sau schimbate; ajung la Google doar enunțurile scrise de profesor,
+`similar_index`. Cu `TUTOR_ENABLED=true`, backend-ul face în fiecare noapte (`TUTOR_SIMILAR_INDEX_CRON`, implicit
+03:30) embedding doar pentru enunțurile noi sau schimbate (`TUTOR_INDEX_ENGINE=java`, implicit; cu `python` o face serviciul
+tutor, ca înainte, iar rândurile sunt aceleași, deci poți schimba oricând); ajung la Google doar enunțurile scrise de profesor,
 nimic de la elevi. Prima dată, ca să nu aștepți noaptea: `$COMPOSE exec tutor python -m tutor.similar_index --dry-run`,
 apoi fără `--dry-run`. Pragurile `SIMILAR_MIN_DISTANCE` / `SIMILAR_MAX_DISTANCE` (0,02 / 0,5) nu sunt încă măsurate pe date reale.
 

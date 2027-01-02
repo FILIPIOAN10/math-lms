@@ -157,6 +157,16 @@ public class GeminiClient {
 
     /** Sends sensitive grading images and text through the selected jurisdiction-specific endpoint. */
     public JsonNode generate(ObjectNode body, String model, String requestLocation) throws ExtractionException {
+        return call(body, model, requestLocation, "generateContent");
+    }
+
+    /** Sends {@code body} (instances, parameters) to an embedding model and returns Vertex's raw answer. */
+    JsonNode predict(ObjectNode body, String model) throws ExtractionException {
+        return call(body, model, location, "predict");
+    }
+
+    private JsonNode call(ObjectNode body, String model, String requestLocation, String method)
+            throws ExtractionException {
         if (project.isEmpty()) {
             throw new ExtractionException(NO_PROJECT);
         }
@@ -164,7 +174,7 @@ public class GeminiClient {
         String bearer = accessToken.get();
         JsonNode response;
         try {
-            response = postWithRetries(body, bearer, model, targetLocation);
+            response = postWithRetries(body, bearer, model, targetLocation, method);
         } catch (RestClientResponseException e) {
             // The body explains a 400/404 (bad image, unknown model); it never contains the token.
             log.warn("Gemini answered {}: {}", e.getStatusCode().value(), e.getResponseBodyAsString());
@@ -181,16 +191,16 @@ public class GeminiClient {
     }
 
     /** One call, asked again after each pause in {@link #backoff} while Google answers "busy". */
-    private JsonNode postWithRetries(ObjectNode body, String bearer, String model, String requestLocation)
-            throws ExtractionException {
+    private JsonNode postWithRetries(ObjectNode body, String bearer, String model, String requestLocation,
+                                     String method) throws ExtractionException {
         for (int attempt = 0; ; attempt++) {
             try {
                 String uri = requestLocation.equals(location)
-                        ? "/v1/projects/{project}/locations/{location}/publishers/google/models/{model}:generateContent"
+                        ? "/v1/projects/{project}/locations/{location}/publishers/google/models/{model}:{method}"
                         : baseUrl(requestLocation)
-                        + "/v1/projects/{project}/locations/{location}/publishers/google/models/{model}:generateContent";
+                        + "/v1/projects/{project}/locations/{location}/publishers/google/models/{model}:{method}";
                 return restClient.post()
-                        .uri(uri, project, requestLocation, model)
+                        .uri(uri, project, requestLocation, model, method)
                         .header("Authorization", "Bearer " + bearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .body(body)
