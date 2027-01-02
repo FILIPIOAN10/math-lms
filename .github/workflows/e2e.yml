@@ -15,8 +15,33 @@ concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
+  # Only the nightly run can be skipped: by hand it always runs, and a release asks the same question in deploy.yml.
+  needed:
+    name: Is there anything new to test?
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      passed: ${{ steps.ask.outputs.passed }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PASSED=false
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then PASSED="$(.github/scripts/e2e-passed.sh "$GITHUB_SHA")"; fi
+          echo "passed=$PASSED" >> "$GITHUB_OUTPUT"
+          if [ "$PASSED" = "true" ]; then echo "Skipped: the whole suite already passed on this commit." >> "$GITHUB_STEP_SUMMARY"; fi
+
   e2e:
+    needs: needed
+    if: needs.needed.outputs.passed != 'true'
     name: Selenium against the compose stack (${{ matrix.shard }} of 3)
     runs-on: ubuntu-latest
     timeout-minutes: 25

@@ -52,7 +52,7 @@ se loghează cu Google și primește automat rolul ADMIN. Verifică: `curl -i ht
 
 `git tag v1.2.0 && git push origin v1.2.0` pornește `deploy.yml`:
 0. **verificarea dinainte:** `ci-green` (rularea CI de pe `main` a aceluiași commit trebuie să fie verde; o așteaptă dacă încă merge)
-   și toată suita E2E (`e2e.yml`, pe 3 mașini în paralel). Pică una → **nicio imagine nu se publică**, deci nici un deploy de mână nu are ce trage.
+   și toată suita E2E (`e2e.yml`, pe 3 mașini în paralel; nu mai rulează dacă a trecut deja pe același commit în ultimele 7 zile). Pică una → **nicio imagine nu se publică**, deci nici un deploy de mână nu are ce trage.
    Un test picat mai primește o încercare; dacă tot pică la întâmplare: Actions → rularea → „Re-run failed jobs”. Urgență, fără verificare: Actions → „Build & Push
    Docker Images” → Run workflow, cu tag-ul ales la „Use workflow from”. Pune întâi commit-ul pe `main`, apoi tag-ul;
 1. **build-push.yml**: construiește imaginile `ghcr.io/<owner>/math-lms-backend` și `-frontend` (taguri `1.2.0`, `1.2`, `latest`, sha),

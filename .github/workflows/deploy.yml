@@ -1,6 +1,7 @@
 name: Deploy to Production
 
-# Push a version tag (git tag v1.0.0 && git push origin v1.0.0) -> CI green on that commit + the whole E2E suite ->
+# Push a version tag (git tag v1.0.0 && git push origin v1.0.0) -> CI green on that commit + the whole E2E suite (not
+# run again if it passed on this very commit in the last 7 days) ->
 # build + push images -> deploy over SSH. The images wait too, not only the SSH step: a server updated by hand pulls
 # them, so an image with a version number is always one that passed. A flaky test: "Re-run failed jobs" goes on from
 # there. An emergency: Actions -> "Build & Push Docker Images" -> Run workflow on the tag publishes without the gate.
@@ -54,20 +55,44 @@ jobs:
           done
           echo "::error::CI did not finish in time"; exit 1
 
+  e2e-before:
+    name: Did the E2E suite already pass on this commit?
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      passed: ${{ steps.ask.outputs.passed }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "passed=$(.github/scripts/e2e-passed.sh "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+
   e2e:
     name: E2E
+    needs: e2e-before
+    if: needs.e2e-before.outputs.passed != 'true'
     uses: ./.github/workflows/e2e.yml
     permissions:
+      actions: read
       contents: read
 
+  # The gate, spelled out because a skipped job would otherwise stop everything after it: CI green, and the E2E suite
+  # either passed now or, when skipped, passed before. Anything else (failed, cancelled) publishes nothing.
   build-and-push:
     name: Build & push images
-    needs: [ci-green, e2e]
+    needs: [ci-green, e2e-before, e2e]
+    if: >-
+      ${{ !cancelled() && needs.ci-green.result == 'success' && needs.e2e-before.result == 'success' &&
+      (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && needs.e2e-before.outputs.passed == 'true')) }}
     uses: ./.github/workflows/build-push.yml
 
   deploy:
     name: Deploy
     needs: build-and-push
+    if: ${{ !cancelled() && needs.build-and-push.result == 'success' }} # also when the E2E job above was skipped
     runs-on: ubuntu-latest
     environment: production
     permissions:

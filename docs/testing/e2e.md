@@ -288,7 +288,8 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   Fluxul așteaptă și textul „Poză încărcată” după upload — nu-l scoate din UI fără să schimbi `TakeQuizPage.java`.
 - În CI suita are workflow-ul ei, `.github/workflows/e2e.yml` („E2E (Selenium)”), pe stack-ul de producție
   (`docker-compose.prod.yml`) cu Mailpit: **în fiecare noapte** pe `main` (02:00 UTC), la fiecare release (chemat de `deploy.yml`, care nu publică
-  imaginile până nu trece) și de mână
+  imaginile până nu trece) și de mână. Noaptea și la release e sărită dacă a trecut deja pe același commit în ultimele 7 zile;
+  de mână rulează mereu
   (Actions → „E2E (Selenium)” → Run workflow). Rulează toate testele, și pe cele `slow`.
   Imaginile se fac din cache-ul lăsat de CI pe `main` (`.github/e2e-images.hcl`), deci se reconstruiește doar ce s-a schimbat.
   Suita e împărțită pe 3 mașini, fiecare cu stack-ul ei: `.github/scripts/e2e-shard.sh 1 3` arată ce rulează pe prima. Un test nou
