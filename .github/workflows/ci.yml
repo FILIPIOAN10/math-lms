@@ -52,8 +52,56 @@ jobs:
           name: jacoco-report
           path: backend/target/site/jacoco
 
+  # The tests on 3 machines; the "frontend" job below puts their results and their coverage together.
+  frontend-tests:
+    name: Frontend tests (${{ matrix.shard }} of 3)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # one push shows every failure
+      matrix:
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # No coverage gate here: a third of the tests covers a third of the code. It is checked on the sum.
+      - name: Unit tests (Vitest)
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: >-
+          npx vitest run --shard="$SHARD/3" --coverage
+          --coverage.thresholds.lines=0 --coverage.thresholds.statements=0
+          --coverage.thresholds.branches=0 --coverage.thresholds.functions=0
+          --reporter=default --reporter=github-actions --reporter=blob --outputFile.blob="vitest-parts/part-$SHARD.json"
+
+      - name: Keep this part's results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: vitest-part-${{ matrix.shard }}
+          path: frontend/vitest-parts/
+          if-no-files-found: error
+          overwrite: true # "Re-run failed jobs" uploads it again
+          retention-days: 1
+
+  # A required check on main, so it must never be skipped (GitHub counts a skipped one as passed): it runs also when a
+  # part of the tests failed, and fails then.
   frontend:
     name: Frontend (lint + build)
+    needs: frontend-tests
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -75,11 +123,27 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Unit tests + coverage gate (Vitest)
-        run: npm run test:coverage
-
       - name: Build (tsc + vite)
         run: npm run build
+
+      - name: Did every part of the tests pass?
+        if: success() || failure()
+        env:
+          RESULT: ${{ needs.frontend-tests.result }}
+        run: |
+          if [ "$RESULT" != "success" ]; then
+            echo "::error::Frontend tests: $RESULT. See the jobs \"Frontend tests (n of 3)\"."; exit 1
+          fi
+
+      - name: Get the results of the 3 parts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: vitest-part-*
+          path: frontend/vitest-parts
+          merge-multiple: true
+
+      - name: Coverage gate on all the tests together
+        run: npx vitest run --merge-reports=vitest-parts --coverage
 
   tutor:
     name: Tutor (Python, lint + pytest)
