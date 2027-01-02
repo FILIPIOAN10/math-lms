@@ -257,14 +257,12 @@ class CommunicationE2eTest extends E2eBase {
         student.send("POST", "/api/quiz/attempts/" + attemptId + "/items/" + itemId + "/why-wrong", null);
         logout();
 
-        // The teacher: the test on Acasă, then Statistici, where the asked-about option says so
+        // The teacher: not on Acasă while the button is off; in Statistici the asked-about option says so
         login(teacher, TEACHER_PASSWORD);
         String stats = "/admin/quizzes/" + quizId + "/stats?vezi=intrebari"; // the options are on „Pe întrebări”
-        WebElement asked = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
-                "//section[.//h2[normalize-space()='Elevii întreabă „De ce am greșit?”']]//a[@href='" + stats + "']")));
-        assertThat(asked.getText()).contains(title).contains("1 elev, 1 variantă");
-        asked.click();
-        wait.until(ExpectedConditions.urlToBe(BASE_URL + stats));
+        waitForText("Termene");
+        assertThat(bodyText()).doesNotContain("Elevii întreabă");
+        open(stats);
         assertThat(byTestId("option-requests").getText()).isEqualTo("1 elev a întrebat „De ce am greșit?”");
         clickText("Ce greșeală ascunde?");
         wait.until(ExpectedConditions.elementToBeClickable(

@@ -141,3 +141,13 @@ describe('TeacherHome — an answer key that looks wrong', () => {
     expect(link).toHaveAttribute('href', '/admin/quizzes/1/stats')
   })
 })
+
+describe('the questions „De ce am greșit?”', () => {
+  it('are not listed, nor asked for, while the students\' button is off', async () => {
+    api.listExplanationRequests.mockClear().mockResolvedValue([{ quizId: 7, quizTitle: 'Test vechi', students: 2, options: 1 }])
+    render(<MemoryRouter><TeacherHome canApprove={false} /></MemoryRouter>)
+    expect(await screen.findByRole('heading', { name: 'Termene' })).toBeInTheDocument()
+    expect(screen.queryByText(/Elevii întreabă/)).not.toBeInTheDocument()
+    expect(api.listExplanationRequests).not.toHaveBeenCalled()
+  })
+})

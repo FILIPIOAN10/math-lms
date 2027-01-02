@@ -34,6 +34,7 @@ import {
 import { TryDemoClass } from '@/components/content/DemoClass'
 import { StaleNote } from '@/components/StaleNote'
 import { cn } from '@/lib/utils'
+import { READY } from '@/lib/inWork'
 import { ExplanationRequestsSection } from '@/components/ExplanationRequestsSection'
 import { ItemFlagsSection } from '@/components/ItemFlagsSection'
 import { RunningLiveSection } from '@/components/home/RunningLiveSection'
@@ -213,7 +214,7 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
                     to={`/admin/quizzes/${k.quizId}/stats`}
                     className="block rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
-                    <Card data-testid="key-to-check" className="hover-lift border-warning/40 bg-warning/10">
+                    <Card data-testid="key-to-check" className="hover-lift border-warning/40 bg-warning-soft">
                       <CardContent className="flex flex-wrap items-start gap-3 py-3">
                         <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-warning-foreground" />
                         <div className="min-w-0 flex-1 basis-56 space-y-0.5">
@@ -267,7 +268,8 @@ export function TeacherHome({ canApprove = true }: { canApprove?: boolean }) {
               </HomeSection>
             )}
             <ItemFlagsSection />
-            <ExplanationRequestsSection />
+            {/* No list of questions students can no longer ask; those asked before still show in Statistici. */}
+            {READY.whyWrong && <ExplanationRequestsSection />}
             <TeacherWeekSection />
             <HomeSection
               title="Termene"
