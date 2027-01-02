@@ -18,12 +18,14 @@ export type QuizRowActions = Record<
 }
 
 /** One test on the list: ONE main action (homework once published, else „Publică”) and the rest in a "⋯" menu. */
-export function QuizRow({ quiz: q, summary, where, shared, checked, onToggle, actions }: {
+export function QuizRow({ quiz: q, summary, where, description, shared, checked, onToggle, actions }: {
   quiz: QuizSummary
   /** Its numbers; a row simply shows none if they could not be loaded. */
   summary: QuizListSummary | undefined
   /** The folder a search found it in, when it is not the open one. */
   where: string | null
+  /** What it says about itself; null when it has nothing of its own to say. */
+  description: string | null
   shared: boolean
   checked: boolean
   onToggle: () => void
@@ -57,16 +59,19 @@ export function QuizRow({ quiz: q, summary, where, shared, checked, onToggle, ac
             </Link>
           )}
         </p>
-        <p className="truncate text-xs text-muted-foreground" data-testid="quiz-audience">
-          {where && `în ${where} · `}
-          {q.schoolClassName ? `Clasa: ${q.schoolClassName}` : 'Toți elevii'}
-          {q.classArchived && ' · în arhivă'}
-          {q.timeLimitMinutes !== null && ` · ⏱ ${q.timeLimitMinutes} min`}
-          {` · ${attemptsLabel(q.maxAttempts)}`}
-          {q.practiceAllowed && ' · exersare permisă'}
-        </p>
-        {q.description && <p className="truncate text-sm text-muted-foreground">{q.description}</p>}
-        {summary && <QuizRowNumbers summary={summary} />}
+        {description && <p className="truncate text-sm text-muted-foreground">{description}</p>}
+        {/* Who it is for and how it is doing share a line where they fit: the list is long. */}
+        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
+          <p className="max-w-full truncate" data-testid="quiz-audience">
+            {where && `în ${where} · `}
+            {q.schoolClassName ? `Clasa: ${q.schoolClassName}` : 'Toți elevii'}
+            {q.classArchived && ' · în arhivă'}
+            {q.timeLimitMinutes !== null && ` · ⏱ ${q.timeLimitMinutes} min`}
+            {` · ${attemptsLabel(q.maxAttempts)}`}
+            {q.practiceAllowed && ' · exersare permisă'}
+          </p>
+          {summary && <QuizRowNumbers summary={summary} />}
+        </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {(q.status === 'PUBLISHED' || taken) && (

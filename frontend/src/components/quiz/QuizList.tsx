@@ -12,6 +12,10 @@ import { foldDifferentiatedQuizzes } from '@/lib/differentiation'
 import { EMPTY } from '@/lib/emptyStates'
 import { roCount } from '@/lib/format'
 import { FILTER_FROM } from '@/lib/search'
+import { useGrowingList } from '@/lib/useShown'
+
+/** How many rows the list starts with, and how many „Arată încă” adds. */
+const ROWS = 30
 
 /** The teacher's tests: the filters, the ticks for deleting several, the rows and the way to the archived classes' tests. */
 export function QuizList({ view, loading, failed, differentiated, summaries, sharedIds, actions, folderActions, onDeleteSelected,
@@ -33,6 +37,9 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
   /** "Se salvează… 10 din 100", null when nothing is being saved. */
   templatesProgress: string | null
 }) {
+  const { shown, more } = useGrowingList(ROWS)
+  // Folded before it is cut, so a differentiated homework is never counted by half.
+  const rows = foldDifferentiatedQuizzes(view.visible, differentiated)
   const { openId, folders, filters, order, setOrder, listed, visible, classNames, archivedCount, selection, selected } = view
   return (
     <>
@@ -50,6 +57,7 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
           onClear={filters.clear}
           shown={view.found}
           total={listed.length}
+          foldedOn={filters.chosen}
         >
           <FilterSelect
             label="Stare"
@@ -115,7 +123,7 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
       )}
       {!loading && visible.length > 0 && (
         <ListCard label="Teste">
-          {foldDifferentiatedQuizzes(visible, differentiated).map((entry) => {
+          {rows.slice(0, shown).map((entry) => {
             if ('homework' in entry) {
               const ids = entry.quizzes.map((x) => x.id)
               return (
@@ -135,6 +143,7 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
                 quiz={q}
                 summary={summaries[q.id]}
                 where={view.whereIs(q)}
+                description={view.descriptionOf(q)}
                 shared={sharedIds.has(q.id)}
                 checked={selection.has(q.id)}
                 onToggle={() => selection.toggle(q.id)}
@@ -143,6 +152,14 @@ export function QuizList({ view, loading, failed, differentiated, summaries, sha
             )
           })}
         </ListCard>
+      )}
+      {/* Only on a press: a list that grew by itself would be as long as before. „Selectează toate” still ticks all. */}
+      {!loading && rows.length > shown && (
+        <div className="flex justify-center">
+          <Button variant="outline" data-testid="more-tests" onClick={() => more(ROWS)}>
+            Arată încă (mai sunt {rows.length - shown})
+          </Button>
+        </div>
       )}
       {!loading && archivedCount > 0 && (
         <p data-testid="archived-tests" className="flex flex-wrap items-center gap-x-2 px-4 text-sm text-muted-foreground">

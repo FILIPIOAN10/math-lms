@@ -68,7 +68,7 @@ class ClassroomE2eTest extends E2eBase {
 
         // The teacher: „Pornește la clasă” from the test's menu → the class, no countdown → the projector shows a code
         login(teacher, TEACHER_PASSWORD);
-        open("/admin/quizzes");
+        openTests();
         chooseFromMenu(title, "Pornește la clasă");
         new Select(wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("live-class"))))
                 .selectByVisibleText("E2E invitatie " + stamp);
@@ -195,7 +195,7 @@ class ClassroomE2eTest extends E2eBase {
         waitForText("Temă de recuperare — A1");
         assertThat(driver.findElement(By.cssSelector("input[aria-label^='" + api + "']")).isSelected()).isTrue();
         assertThat(driver.findElement(By.cssSelector("input[aria-label^='" + phone + "']")).isSelected()).isFalse();
-        open("/admin/quizzes");
+        openTests();
         waitForText("E2E la clasa banca " + stamp);
         assertThat(bodyText()).doesNotContain("Bilet de ieșire ·");
     }
@@ -223,7 +223,7 @@ class ClassroomE2eTest extends E2eBase {
         // „Tipărește” → the class, 2 variants, QR codes → the sheets, the barem and the scanning page
         login(teacher, TEACHER_PASSWORD);
         noPrintDialog(driver);
-        open("/admin/quizzes");
+        openTests();
         chooseFromMenu(title, "Tipărește");
         new Select(wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("print-class"))))
                 .selectByVisibleText("E2E invitatie " + stamp);
@@ -322,7 +322,7 @@ class ClassroomE2eTest extends E2eBase {
 
         // „Pornește la clasă” with 30 s per question; the projector's QR code is the join page with the code filled in
         login(teacher, TEACHER_PASSWORD);
-        open("/admin/quizzes");
+        openTests();
         chooseFromMenu(title, "Pornește la clasă");
         new Select(wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("live-class")))).selectByVisibleText(className);
         driver.findElement(By.xpath("//label[normalize-space()='30 s']/input")).click();
@@ -438,7 +438,7 @@ class ClassroomE2eTest extends E2eBase {
         // One variant; the sheet's QR code is the hand-in link of this printing
         login(teacher, TEACHER_PASSWORD);
         noPrintDialog(driver);
-        open("/admin/quizzes");
+        openTests();
         chooseFromMenu(title, "Tipărește");
         new Select(wait.until(ExpectedConditions.visibilityOfElementLocated(By.id("print-class")))).selectByVisibleText(className);
         clickText("Pregătește foile");

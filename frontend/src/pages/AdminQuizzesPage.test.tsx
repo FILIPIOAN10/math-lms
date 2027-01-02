@@ -630,6 +630,46 @@ describe('AdminQuizzesPage', () => {
     expect(screen.getByRole('combobox', { name: 'Ordine' })).toHaveValue('AVERAGE') // the order is not a filter
   })
 
+  it('starts a long list with 30 tests and adds the others on a press; „Selectează toate” ticks them all', async () => {
+    api.listQuizzes.mockResolvedValue(Array.from({ length: 65 }, (_, i) => summary(i + 1, `Testul ${i + 1}`)))
+    renderAt('/admin/quizzes')
+    expect(await screen.findAllByTestId('quiz-row')).toHaveLength(30)
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Selectează toate' }))
+    expect(screen.getByText('65 de teste selectate')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Arată încă (mai sunt 35)' }))
+    expect(screen.getAllByTestId('quiz-row')).toHaveLength(60)
+    await userEvent.click(screen.getByRole('button', { name: 'Arată încă (mai sunt 5)' }))
+    expect(screen.getAllByTestId('quiz-row')).toHaveLength(65)
+    expect(screen.queryByTestId('more-tests')).not.toBeInTheDocument()
+  })
+
+  it('leaves out a description several tests share, until a search may have found them by it', async () => {
+    api.listQuizzes.mockResolvedValue([
+      ...[1, 2, 3, 4].map((id) => ({ ...summary(id, `Testul ${id}`), description: 'Evaluare Națională' })),
+      { ...summary(5, 'Testul 5'), description: 'Doar geometrie' },
+    ])
+    renderAt('/admin/quizzes')
+    expect(await screen.findByText('Doar geometrie')).toBeInTheDocument()
+    expect(screen.queryByText('Evaluare Națională')).not.toBeInTheDocument()
+
+    await userEvent.type(screen.getByRole('searchbox', { name: /Caută test/ }), 'nationala')
+    expect(screen.getAllByText('Evaluare Națională')).toHaveLength(4)
+  })
+
+  it('on a phone keeps the filters behind „Filtre”, which says how many are set', async () => {
+    api.listQuizzes.mockResolvedValue([1, 2, 3, 4, 5].map((id) => summary(id, `Testul ${id}`)))
+    renderAt('/admin/quizzes')
+    const filters = await screen.findByRole('button', { name: 'Filtre' })
+    expect(filters).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(filters)
+    expect(filters).toHaveAttribute('aria-expanded', 'true')
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Stare' }), 'PUBLISHED')
+    expect(screen.getByRole('button', { name: 'Filtre (1)' })).toBeInTheDocument()
+  })
+
   it('offers no search for a short list', async () => {
     renderAt('/admin/quizzes')
 

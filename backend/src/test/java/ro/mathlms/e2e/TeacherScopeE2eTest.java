@@ -35,7 +35,7 @@ class TeacherScopeE2eTest extends E2eBase {
         waitForText(teacherClass);
         assertThat(bodyText()).doesNotContain(adminClass);
 
-        open("/admin/quizzes");
+        openTests();
         waitForText(teacherQuiz);
         assertThat(bodyText()).doesNotContain(adminQuiz);
 
@@ -53,7 +53,7 @@ class TeacherScopeE2eTest extends E2eBase {
         waitForText(adminClass);
         waitForText(teacherClass);
 
-        open("/admin/quizzes");
+        openTests();
         waitForText(adminQuiz);
         waitForText(teacherQuiz);
     }

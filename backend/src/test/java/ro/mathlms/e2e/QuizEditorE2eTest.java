@@ -139,7 +139,7 @@ class QuizEditorE2eTest extends E2eBase {
         waitForText("Nicio întrebare încă.");
         assertThat(bodyText()).contains("Ciornă").contains("Capitol: " + chapter);
 
-        open("/admin/quizzes");
+        openTests();
         WebElement row = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
                 "//*[@data-testid='quiz-row'][.//a[normalize-space()='" + title + "']]")));
         assertThat(row.getText()).contains("Ciornă");
@@ -350,7 +350,7 @@ class QuizEditorE2eTest extends E2eBase {
         student.startAttempt(quizId); // Ana is writing it right now
 
         login(ADMIN, PASSWORD);
-        open("/admin/quizzes");
+        openTests();
         By row = By.xpath("//*[@data-testid='quiz-row'][.//a[normalize-space()='" + title + "']]");
         wait.until(ExpectedConditions.textToBePresentInElementLocated(row, "Publicat"));
         chooseFromMenu(title, "Depublică");

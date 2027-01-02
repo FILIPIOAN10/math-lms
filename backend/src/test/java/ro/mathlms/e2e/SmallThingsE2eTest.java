@@ -51,7 +51,7 @@ class SmallThingsE2eTest extends E2eBase {
 
         // „Salvează ca șablon”, then „Test nou” → „Din șablon”: a new test with the template's question
         login(teacher, TEACHER_PASSWORD);
-        open("/admin/quizzes");
+        openTests();
         chooseFromMenu(source, "Salvează ca șablon");
         waitForText("e salvat ca șablon");
         clickText("Test nou");
@@ -95,7 +95,7 @@ class SmallThingsE2eTest extends E2eBase {
         waitForText(bankQuestion);
 
         // „Șterge” from the list: asked first, then gone
-        open("/admin/quizzes");
+        openTests();
         waitForText(fromTemplate);
         chooseFromMenu(fromTemplate, "Șterge");
         WebElement yes = wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("[data-testid='confirm-yes']")));

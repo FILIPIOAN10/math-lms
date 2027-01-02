@@ -78,6 +78,9 @@ export function useQuizListView(quizzes: QuizSummary[], summaries: Record<number
     .filter((f) => !narrowed || f.holds.length > 0)
   const placeOfFolder = (f: (typeof shownFolders)[number]) =>
     (order === 'NAME' ? 0 : order === 'NEWEST' ? -f.id : Math.min(...f.holds.map(place)))
+  // „Evaluare Națională" on a hundred tests tells none of them apart: a row says only what is its own.
+  const descriptions = new Map<string, number>()
+  for (const q of listed) if (q.description) descriptions.set(q.description, (descriptions.get(q.description) ?? 0) + 1)
   /** "Art / 2026", when it is not the open folder itself. */
   const whereIs = (folderId: number | null | undefined) =>
     (folderId === openId ? null : pathLabel(folderPath(folders, folderId)) || null)
@@ -96,8 +99,12 @@ export function useQuizListView(quizzes: QuizSummary[], summaries: Record<number
     found: found.length,
     /** The folder a test was found in, when it is not the open one. */
     whereIs: (q: QuizSummary) => whereIs(folderOf.get(q.id)),
+    /** A test's description, unless others have the same one; a search shows it anyway: it may be what was found. */
+    descriptionOf: (q: QuizSummary) => (searching || descriptions.get(q.description ?? '') === 1 ? q.description : null),
     filters: {
       query, setQuery, status, setStatus, className, setClassName, use, setUse, showArchived, setShowArchived,
+      /** How many dropdowns narrow the list. */
+      chosen: [status, className, use].filter((value) => value !== '').length,
       active: searching || narrowed,
       clear: () => {
         setQuery('')

@@ -156,6 +156,17 @@ abstract class E2eBase {
         driver.get(BASE_URL + path);
     }
 
+    /** The teacher's tests with every row on the page: the list starts with 30, and the suite makes more than that. */
+    protected void openTests() {
+        open("/admin/quizzes");
+        byTestId("quiz-row");
+        By more = By.cssSelector("[data-testid='more-tests']");
+        while (!driver.findElements(more).isEmpty()) {
+            // by script: on a phone the fixed tab bar may cover the button
+            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click()", driver.findElement(more));
+        }
+    }
+
     /** Logs in through the real login form (email/password tab). Ends on the dashboard. */
     protected void login(String email, String password) {
         open("/login");

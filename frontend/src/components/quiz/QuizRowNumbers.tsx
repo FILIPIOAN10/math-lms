@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 /** How a test is doing at a glance: its size, the papers handed in, their mean grade and the homework deadline. */
 export function QuizRowNumbers({ summary }: { summary: QuizListSummary }) {
   return (
-    <p data-testid="quiz-numbers" className="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
+    <p data-testid="quiz-numbers" className="flex flex-wrap gap-x-3 gap-y-0.5">
       <span>{roCount(summary.questions, 'întrebare', 'întrebări')}</span>
       <span>{roCount(summary.papers, 'lucrare', 'lucrări')}</span>
       {summary.average !== null && (

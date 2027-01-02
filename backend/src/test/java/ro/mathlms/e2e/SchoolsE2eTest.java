@@ -114,7 +114,7 @@ class SchoolsE2eTest extends E2eBase {
         assertThat(signedIn(colleague, PASS).send("GET", "/api/admin/quizzes/school", null)).as("not shared yet").isEmpty();
 
         login(author, PASS);
-        open("/admin/quizzes");
+        openTests();
         chooseFromMenu(title, "Partajează cu școala");
         waitForText("„" + title + "” e partajat cu școala.");
         logout();
