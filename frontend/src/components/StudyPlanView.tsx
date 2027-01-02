@@ -10,6 +10,7 @@ import { type StudyPlan, type StudyPlanItem, type StudyPlanWeek } from '@/lib/ap
 import { formatGrade } from '@/lib/enPrediction'
 import {
   chapterGroups,
+  farFromTarget,
   goalLine,
   itemLink,
   itemText,
@@ -34,7 +35,8 @@ const WEEKS_SHOWN = 4
  */
 export function StudyPlanView({ plan, own, review }: { plan: StudyPlan; own: boolean; review?: ReviewStatus }) {
   const [allWeeks, setAllWeeks] = useState(false)
-  const line = goalLine(plan.grade, plan.target, plan.daysLeft)
+  // Far from it, the student's own line names only the target; the estimate stays in the chart below.
+  const line = goalLine(own && farFromTarget(plan.grade, plan.target) ? null : plan.grade, plan.target, plan.daysLeft)
   const pinned = new Set(plan.pins.map((p) => p.chapterId))
   const weeks = allWeeks ? plan.weeks : plan.weeks.slice(0, WEEKS_SHOWN)
   const next = own ? nextStep(plan) : null
@@ -177,7 +179,7 @@ function StepChip({ item, text, link, isNext }: { item: StudyPlanItem; text: str
   )
   const style = cn(
     'inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm',
-    item.done && 'border-success/40 bg-success/10',
+    item.done && 'border-success/40 bg-success-soft',
     isNext && 'border-primary ring-1 ring-primary/40',
     waiting && 'border-dashed text-muted-foreground',
   )

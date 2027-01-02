@@ -73,6 +73,14 @@ export function goalLine(grade: number | null, target: number | null, daysLeft: 
   return where + ' · ' + (daysLeft === 0 ? 'EN e azi' : 'mai ai ' + roCount(daysLeft, 'zi', 'zile'))
 }
 
+/** More than this many points under the target, the two numbers side by side only discourage. */
+const FAR_POINTS = 3
+
+/** Whether the student is so far from the target that their own pages lead with the next step, not with the estimate. */
+export function farFromTarget(grade: number | null, target: number | null): boolean {
+  return grade !== null && target !== null && target - grade > FAR_POINTS
+}
+
 /** What a step asks, in a few words. */
 export function itemText(item: StudyPlanItem, practiceQuestions: number): string {
   switch (item.type) {

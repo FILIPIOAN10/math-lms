@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { type StudyPlan, type StudyPlanItem, type StudyPlanWeek } from '@/lib/api'
 import {
   chapterGroups,
+  farFromTarget,
   goalLine,
   isMiniTest,
   itemLink,
@@ -217,5 +218,15 @@ describe('studyPlan', () => {
     expect(modeText(plan({ mode: 'MAINTENANCE' }), true)).toContain('Ești la țintă')
     expect(modeText(plan({ mode: 'CATCH_UP' }), true)).toContain('cel mai repede')
     expect(modeText(plan({ mode: 'EXAM_OVER' }), true)).toContain('a trecut')
+  })
+})
+
+describe('farFromTarget', () => {
+  it('only more than 3 points under a target that is known', () => {
+    expect(farFromTarget(1.78, 9.5)).toBe(true)
+    expect(farFromTarget(6, 9)).toBe(false)
+    expect(farFromTarget(9.8, 6)).toBe(false)
+    expect(farFromTarget(null, 9)).toBe(false)
+    expect(farFromTarget(2, null)).toBe(false)
   })
 })

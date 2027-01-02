@@ -78,6 +78,12 @@ describe('StudyPlanPage', () => {
     api.getReviewToday.mockResolvedValue(review(4, 0))
   })
 
+  it('names only the target to a student far under it: the day\'s step says more than the distance', async () => {
+    api.getMyStudyPlan.mockResolvedValue({ ...plan(), grade: 1.78, target: 9.5 })
+    renderPage()
+    expect(await screen.findByTestId('study-plan-goal-line')).toHaveTextContent(/^Ținta 9,50 · mai ai 94 de zile$/)
+  })
+
   it('shows where the student stands, what to do today and the weeks up to the exam', async () => {
     api.getMyStudyPlan.mockResolvedValue(plan())
 

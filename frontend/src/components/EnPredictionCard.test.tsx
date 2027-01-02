@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   getMyEnGoal: vi.fn(),
   getChildEnGoal: vi.fn(),
   getStudentEnGoal: vi.fn(),
+  getMyStudyPlan: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -114,5 +115,43 @@ describe('EnPredictionCard', () => {
 
     expect(await screen.findByTestId('en-goal-line')).toHaveTextContent('ținta 10,00')
     expect(api.getStudentEnGoal).toHaveBeenCalledWith(7)
+  })
+
+  describe('far under the target', () => {
+    const low = prediction({ grade: 1.78, low: 1.5, high: 2.1 })
+    const plan = { weeks: [{ number: 1, items: [{ type: 'PRACTICE', chapterId: 3, code: 'G5', title: 'Arii', done: false }] }] }
+
+    it('leads the student to the next step of the plan, with the estimate a click away', async () => {
+      api.getMyEnPrediction.mockResolvedValue(low)
+      api.getMyEnGoal.mockResolvedValue(goal({ target: 9.5 }))
+      api.getMyStudyPlan.mockResolvedValue(plan)
+      renderCard()
+
+      await vi.waitFor(() => expect(screen.getByTestId('en-next-step')).toHaveTextContent('Pasul următor: Exersează G5 · Arii'))
+      expect(screen.getByTestId('en-goal-line')).toHaveTextContent(/^Ținta 9,50 · mai ai 94 de zile$/)
+      expect(screen.getByRole('link', { name: 'Continuă planul' })).toHaveAttribute('href', expect.stringContaining('/capitole/3/exersare'))
+      const estimate = screen.getByTestId('en-estimate')
+      expect(estimate).not.toHaveAttribute('open')
+      expect(estimate).toHaveTextContent('1,50 - 2,10')
+    })
+
+    it('still has the way to the plan when the plan cannot be read', async () => {
+      api.getMyEnPrediction.mockResolvedValue(low)
+      api.getMyEnGoal.mockResolvedValue(goal({ target: 9.5 }))
+      api.getMyStudyPlan.mockRejectedValue(new Error('500'))
+      renderCard()
+
+      expect(await screen.findByRole('link', { name: 'Vezi planul' })).toHaveAttribute('href', '/plan')
+      expect(screen.queryByRole('link', { name: 'Continuă planul' })).not.toBeInTheDocument()
+    })
+
+    it("shows a parent the child's estimate as it is", async () => {
+      api.getChildEnPrediction.mockResolvedValue(low)
+      api.getChildEnGoal.mockResolvedValue(goal({ target: 9.5 }))
+      renderCard({ childId: 5 })
+
+      expect(await screen.findByTestId('en-goal-line')).toHaveTextContent('Acum ~1,78 → ținta 9,50')
+      expect(api.getMyStudyPlan).not.toHaveBeenCalled()
+    })
   })
 })
