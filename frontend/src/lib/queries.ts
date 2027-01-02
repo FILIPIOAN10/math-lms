@@ -448,6 +448,9 @@ export const useStudentHome = () =>
       return { assignments, attempts, progress, receivedAt: elapsedClock() }
     },
   }, useAppQueryClient())
+/** The tests the student may take, for Acasă (the list page reads them together with the rest: useStudentQuizList). */
+export const useOfferedTests = () =>
+  useQuery({ queryKey: queryKeys.student.offeredTests(), queryFn: () => getStudentQuizzes() }, useAppQueryClient())
 export const useReviewToday = () =>
   useQuery({ queryKey: queryKeys.student.review(), queryFn: () => getReviewToday() }, useAppQueryClient())
 export const useGamification = () =>

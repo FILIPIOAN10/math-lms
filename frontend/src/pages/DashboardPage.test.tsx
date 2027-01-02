@@ -36,6 +36,7 @@ const api = vi.hoisted(() => ({
   getMyAssignments: vi.fn(),
   getMyAttempts: vi.fn(),
   getMyProgress: vi.fn(),
+  getStudentQuizzes: vi.fn(),
   getReviewToday: vi.fn(),
   getChildReview: vi.fn(),
   listAttemptsForGrading: vi.fn(),
@@ -119,6 +120,7 @@ describe('DashboardPage — student', () => {
     api.getMyAssignments.mockResolvedValue([])
     api.getMyAttempts.mockResolvedValue([])
     api.getMyProgress.mockResolvedValue([])
+    api.getStudentQuizzes.mockResolvedValue([])
     api.getReviewToday.mockResolvedValue({ limit: 10, doneToday: 0, remainingToday: 0, streak: 0, totalCards: 0, mastered: 0, questions: [] })
   })
 

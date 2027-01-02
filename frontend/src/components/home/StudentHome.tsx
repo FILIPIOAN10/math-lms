@@ -15,11 +15,12 @@ import {
 } from '@/lib/api'
 import { itemLink, nextStep, stepLabel } from '@/lib/studyPlan'
 import { errorMessage } from '@/lib/errors'
-import { formatDate, roCount } from '@/lib/format'
+import { formatDate, formatMinutes, roCount } from '@/lib/format'
 import { formatGrade, romanianGrade, scoreLine } from '@/lib/grades'
 import { dueCountdown } from '@/lib/assignments'
 import { StreakPill } from '@/components/EmptyArt'
 import { NewResultBadge } from '@/components/NewResultBadge'
+import { buildQuizCards, type QuizCard } from '@/lib/quizCards'
 import { latestGrade, studentFirstRunSteps, todoAssignments } from '@/lib/home'
 import { FirstRunChecklist } from '@/components/home/FirstRunChecklist'
 import { DailyGoalRing, NewBadges } from '@/components/Gamification'
@@ -30,6 +31,7 @@ import {
   useGamification,
   useMyEnGoal,
   useMyStudyPlan,
+  useOfferedTests,
   useReviewToday,
   useStudentHome,
 } from '@/lib/queries'
@@ -110,7 +112,7 @@ function TodoRow({ item, now }: { item: TodoItem; now: number }) {
 }
 
 /** What the big card shows when no test or homework is waiting. */
-type NextStep = 'review' | 'grade' | 'clear'
+type NextStep = 'review' | 'grade' | 'tests' | 'clear'
 
 const HERO_BUTTON = cn(buttonVariants({ size: 'lg' }), 'h-11 bg-warm px-6 text-base font-semibold text-neutral-900 hover:bg-warm/90')
 
@@ -124,6 +126,39 @@ function ReviewHero({ review }: { review: ReviewToday }) {
         ? <StreakPill>seria {roCount(review.streak, 'zi', 'zile')}</StreakPill>
         : <span>Câteva minute, ca să nu uiți ce ai învățat.</span>}
       action={<Link to="/review" className={HERO_BUTTON}>Începe recapitularea</Link>}
+    />
+  )
+}
+
+/** How many free tests the line under "3 teste fără termen" names. */
+const TEST_NAMES = 3
+
+/** What one free test says under its name: no deadline, and its time when it has one. */
+const freeTestLine = (test: QuizCard) =>
+  ['Fără termen', ...(test.timeLimitMinutes === null ? [] : [formatMinutes(test.timeLimitMinutes)])].join(' · ')
+
+/** The name, line and way in of the tests nobody gave as homework: one opens directly, several lead to their list. */
+function freeTestsEntry(tests: QuizCard[]) {
+  const only = tests.length === 1 ? tests[0] : null
+  return only
+    ? { title: only.title, line: freeTestLine(only), to: `/quizzes/${only.quizId}/take`, action: 'Începe' }
+    : {
+      title: `${roCount(tests.length, 'test', 'teste')} fără termen`,
+      line: tests.slice(0, TEST_NAMES).map((t) => t.title).join(' · '),
+      to: '/quizzes', action: 'Vezi testele',
+    }
+}
+
+/** Free tests as the big card: no homework, review or new grade comes before them. */
+function FreeTestsHero({ tests }: { tests: QuizCard[] }) {
+  const { title, line, to, action } = freeTestsEntry(tests)
+  return (
+    <HeroCard
+      testId="home-free-tests"
+      kicker="De făcut"
+      title={title}
+      meta={<span className="min-w-0 truncate">{line}</span>}
+      action={<Link to={to} className={HERO_BUTTON}>{action}</Link>}
     />
   )
 }
@@ -151,15 +186,20 @@ function NewGradesHero({ results }: { results: MyAttemptDto[] }) {
 /**
  * Nothing waits: say so plainly, keep the streak in sight, and leave one way to keep going - the EN plan's next step
  * when there is a plan, else the tests. Without the review (`review` null: it could not be loaded) only the homework is
- * known to be done, so the card says no more than that.
+ * known to be done, so the card says no more than that; the same without the tests (`testsKnown` false).
  */
-function AllClearHero({ review, planStep }: { review: ReviewToday | null; planStep: StudyPlanItem | null }) {
+function AllClearHero({ review, planStep, testsKnown }: {
+  review: ReviewToday | null
+  planStep: StudyPlanItem | null
+  testsKnown: boolean
+}) {
+  const allKnown = review !== null && testsKnown
   const reviewDone = review !== null && review.totalCards > 0 && review.remainingToday === 0
   return (
     <HeroCard
       testId="home-all-clear"
-      kicker={review ? 'Totul e la zi' : 'Teme'}
-      title={review ? 'Nicio temă de făcut acum. 🎉' : 'Nicio temă de făcut acum.'}
+      kicker={allKnown ? 'Totul e la zi' : 'Teme'}
+      title={allKnown ? 'Nicio temă de făcut acum. 🎉' : 'Nicio temă de făcut acum.'}
       meta={<>
         {reviewDone && <span>Și recapitularea de azi e gata.</span>}
         {review && review.streak > 0 && <StreakPill>seria {roCount(review.streak, 'zi', 'zile')}</StreakPill>}
@@ -188,8 +228,8 @@ function ReviewUnavailable({ busy, onRetry }: { busy: boolean; onRetry: () => vo
 
 /**
  * The student's start page answers "what do I do now?" with one big card: a test whose clock runs, else the homework
- * due soonest, else a test left unfinished; with none of those today's review, a new grade, and last "Totul e la zi"
- * with the EN plan's next step. What else is left to do is a list of quiet rows under it. "Pe scurt" holds the three
+ * due soonest, else a test left unfinished; with none of those today's review, a new grade, a test without a deadline,
+ * and last "Totul e la zi" with the EN plan's next step. What else is left to do is a list of quiet rows under it. "Pe scurt" holds the three
  * things worth a glance: the grade, the daily goal, the calendar. Everything else has its place in the menu.
  */
 export function StudentHome() {
@@ -206,6 +246,8 @@ export function StudentHome() {
   // The review could not be loaded: the page never reads that as "nothing to review" (ReviewUnavailable).
   const reviewFailed = reviewQuery.error !== null && review === null
   const reviewRetrying = reviewFailed && reviewQuery.isFetching
+  // The tests open to the student without being homework: "Totul e la zi" must not hide one that Teste lists.
+  const offered = useOfferedTests()
   useNow(CLOCK_TICK_MS) // re-render once a tick: the clocks read elapsedClock()
   const [loadedAt] = useState(() => Date.now()) // "now" of the deadlines: fixed when the page is shown
   const [showAll, setShowAll] = useState(false)
@@ -251,16 +293,23 @@ export function StudentHome() {
   const rows = items.filter((i) => i !== heroItem)
   const shownRows = showAll ? rows : rows.slice(0, ROWS_SHOWN)
 
+  const listed = new Set(left.map((i) => i.quizId))
+  const freeTests = buildQuizCards(offered.data ?? [], data.assignments, data.attempts).todo
+    .filter((card) => card.state === 'todo' && card.available && !listed.has(card.quizId))
+
   const newResults = data.attempts.filter((a) => a.newResult)
   const awaiting = data.attempts.filter((a) => a.mode === 'TEST' && a.status === 'SUBMITTED').length
   const last = latestGrade(data.progress)
   const lastGrade = last && romanianGrade(last.score, last.maxScore)
   const onlyNew = newResults.length === 1 ? newResults[0] : null
   // With no test or homework waiting, the big card is the next best thing to do: today's review, then a new grade,
-  // and when even those are done, the good news itself.
+  // then a test without a deadline, and when even those are done, the good news itself (once the tests have answered).
   const hero: NextStep | null = heroItem || !reviewSettled ? null
     : review && review.remainingToday > 0 ? 'review'
-      : newResults.length > 0 ? 'grade' : 'clear'
+      : newResults.length > 0 ? 'grade'
+        : freeTests.length > 0 ? 'tests'
+          : offered.isPending ? null : 'clear'
+  const testsRow = freeTests.length > 0 && (heroItem || hero === 'review' || hero === 'grade') ? freeTestsEntry(freeTests) : null
   const reviewRow = heroItem && review && review.remainingToday > 0 ? review : null
   // A1: "Primii pași", ticked off by the student's own data; shown once everything it needs has answered (a review
   // that did not load cannot say whether the first one is done).
@@ -279,12 +328,13 @@ export function StudentHome() {
           <AnnouncementsStrip role="STUDENT" compact />
           {hero === 'review' && review && <ReviewHero review={review} />}
           {hero === 'grade' && <NewGradesHero results={newResults} />}
-          {hero === 'clear' && <AllClearHero review={review} planStep={planStep} />}
-          {items.length > 0 && (
+          {hero === 'tests' && <FreeTestsHero tests={freeTests} />}
+          {hero === 'clear' && <AllClearHero review={review} planStep={planStep} testsKnown={offered.data !== undefined} />}
+          {(items.length > 0 || testsRow) && (
             <div data-testid="assignments">
               <HomeSection title="De făcut">
                 {heroItem && <TodoHero item={heroItem} now={loadedAt} />}
-                {(rows.length > 0 || reviewRow) && (
+                {(rows.length > 0 || reviewRow || testsRow) && (
                   <Card className="gap-0 py-0">
                     <ul className="divide-y divide-border">
                       {shownRows.map((item) => <TodoRow key={item.key} item={item} now={loadedAt} />)}
@@ -292,6 +342,7 @@ export function StudentHome() {
                         <HomeRow testId="home-review" icon={RotateCcw} title="Recapitularea de azi"
                           line={roCount(reviewRow.remainingToday, 'întrebare', 'întrebări')} to="/review" action="Începe" />
                       )}
+                      {testsRow && <HomeRow testId="home-free-tests" icon={ClipboardList} {...testsRow} />}
                     </ul>
                     {shownRows.length < rows.length && (
                       <button type="button" data-testid="todo-more" onClick={() => setShowAll(true)}

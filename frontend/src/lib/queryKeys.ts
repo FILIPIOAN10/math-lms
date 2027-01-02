@@ -212,6 +212,8 @@ export const queryKeys = {
     /** „Nu înțeleg…”: whether the AI box is there and how many questions are left today. */
     tutor: () => ['student', 'tutor'] as const,
     quizList: () => ['student', 'quizList'] as const,
+    /** The tests offered to the student, alone: Acasă adds them to what the home answer already holds. */
+    offeredTests: () => ['student', 'offeredTests'] as const,
     /** The student's attempts alone: the menu's count of new grades. */
     attempts: () => ['student', 'attempts'] as const,
     review: () => ['student', 'review'] as const,

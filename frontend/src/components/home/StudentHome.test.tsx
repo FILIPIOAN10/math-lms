@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { StudentHome } from '@/components/home/StudentHome'
-import type { ReviewToday, StudentAssignment, StudyPlan, StudyPlanItem, User } from '@/lib/api'
+import type { OfferedQuiz, ReviewToday, StudentAssignment, StudyPlan, StudyPlanItem, User } from '@/lib/api'
 import { axeAfterEach } from '@/test/axe'
 
 axeAfterEach()
@@ -24,6 +24,7 @@ const api = vi.hoisted(() => ({
   getCalendarEvents: vi.fn(),
   hideChecklist: vi.fn(),
   getMyStudyPlan: vi.fn(),
+  getStudentQuizzes: vi.fn(),
 }))
 vi.mock('@/lib/api', async (original) => ({ ...(await original<typeof import('@/lib/api')>()), ...api }))
 
@@ -65,6 +66,7 @@ beforeEach(() => {
   api.getMyAssignments.mockResolvedValue([])
   api.getMyAttempts.mockResolvedValue([])
   api.getMyProgress.mockResolvedValue([])
+  api.getStudentQuizzes.mockResolvedValue([])
   api.getReviewToday.mockResolvedValue(review())
   // The extras the page works without: off unless a test turns them on.
   api.getGamification.mockRejectedValue(new Error('off'))
@@ -124,6 +126,71 @@ describe('StudentHome when the daily review cannot be loaded', () => {
     expect(card).toHaveTextContent('Totul e la zi')
     expect(card).toHaveTextContent('Și recapitularea de azi e gata.')
     expect(screen.queryByTestId('home-review-failed')).not.toBeInTheDocument()
+  })
+})
+
+describe('StudentHome and the tests without a deadline', () => {
+  const test = (id: number, title: string, over: Partial<OfferedQuiz> = {}) => ({
+    id, title, description: null, status: 'PUBLISHED', timeLimitMinutes: null, practiceAllowed: false, maxAttempts: 1,
+    attemptsUsed: 0, blockedBy: null, ...over,
+  } as OfferedQuiz)
+
+  it('never says "Totul e la zi" while Teste lists one: the test is the big card', async () => {
+    api.getStudentQuizzes.mockResolvedValue([test(21, 'Testul 21', { timeLimitMinutes: 120 })])
+    renderHome()
+
+    const card = await screen.findByTestId('home-free-tests')
+    expect(card).toHaveTextContent('Testul 21')
+    expect(card).toHaveTextContent('Fără termen · 120 de minute')
+    expect(within(card).getByRole('link', { name: 'Începe' })).toHaveAttribute('href', '/quizzes/21/take')
+    expect(screen.queryByTestId('home-all-clear')).not.toBeInTheDocument()
+  })
+
+  it('keeps many of them one line that leads to the list, in the order of their numbers', async () => {
+    api.getStudentQuizzes.mockResolvedValue([10, 2, 1, 3].map((n) => test(n, `Testul ${n}`)))
+    renderHome()
+
+    const card = await screen.findByTestId('home-free-tests')
+    expect(card).toHaveTextContent('4 teste fără termen')
+    expect(card).toHaveTextContent('Testul 1 · Testul 2 · Testul 3')
+    expect(card).not.toHaveTextContent('Testul 10')
+    expect(within(card).getByRole('link', { name: 'Vezi testele' })).toHaveAttribute('href', '/quizzes')
+  })
+
+  it('leaves the big card to the review, and is a row of "De făcut" under it', async () => {
+    api.getStudentQuizzes.mockResolvedValue([test(21, 'Testul 21')])
+    api.getReviewToday.mockResolvedValue(review({ remainingToday: 3, totalCards: 5 }))
+    renderHome()
+    expect(await screen.findByText('3 întrebări de recapitulat azi')).toBeInTheDocument()
+    expect(await within(await screen.findByRole('region', { name: 'De făcut' })).findByText('Testul 21')).toBeInTheDocument()
+  })
+
+  it('comes after the homework in "De făcut"', async () => {
+    api.getStudentQuizzes.mockResolvedValue([test(21, 'Testul 21')])
+    api.getMyAssignments.mockResolvedValue([homework(1, 'Fracții')])
+    renderHome()
+    const todo = await screen.findByRole('region', { name: 'De făcut' })
+    expect(todo).toHaveTextContent('Fracții')
+    expect(await within(todo).findByText('Testul 21')).toBeInTheDocument()
+  })
+
+  it('lists homework once, not again as a free test', async () => {
+    api.getMyAssignments.mockResolvedValue([homework(1, 'Fracții')])
+    api.getStudentQuizzes.mockResolvedValue([test(1, 'Fracții')])
+    renderHome()
+
+    await waitFor(() => expect(api.getStudentQuizzes).toHaveBeenCalled())
+    expect(await screen.findAllByText('Fracții')).toHaveLength(1)
+    expect(screen.queryByTestId('home-free-tests')).not.toBeInTheDocument()
+  })
+
+  it('says only what it knows when the tests could not be read', async () => {
+    api.getStudentQuizzes.mockRejectedValue(new Error('offline'))
+    renderHome()
+
+    const card = await screen.findByTestId('home-all-clear')
+    expect(card).toHaveTextContent('Nicio temă de făcut acum')
+    expect(card).not.toHaveTextContent('Totul e la zi')
   })
 })
 
