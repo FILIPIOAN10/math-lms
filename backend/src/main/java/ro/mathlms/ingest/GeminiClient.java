@@ -78,6 +78,8 @@ public class GeminiClient {
     private final String location;
     private final String model;
     private final List<Duration> backoff;
+    /** Every request goes to the one host this client was made with, whatever its location ({@code base-url}). */
+    private final boolean oneHost;
 
     private AiUsageRecorder usageRecorder = AiUsageRecorder.NONE;
 
@@ -91,9 +93,11 @@ public class GeminiClient {
     public GeminiClient(RestClient.Builder builder, GoogleAccessTokens accessTokens,
                         @Value("${app.ai.gemini.project:}") String project,
                         @Value("${app.ai.gemini.location:global}") String location,
-                        @Value("${app.ai.gemini.model:gemini-3.8-flash}") String model) {
-        this(builder.clone().baseUrl(baseUrl(location)).requestFactory(timeouts()).build(), accessTokens, project,
-                location, model, BACKOFF);
+                        @Value("${app.ai.gemini.model:gemini-3.8-flash}") String model,
+                        @Value("${app.ai.gemini.base-url:}") String host) {
+        // A host of our own is the make-believe Google of the browser tests: it never gets a real Google token.
+        this(builder.clone().baseUrl(host.isBlank() ? baseUrl(location) : host.strip()).requestFactory(timeouts()).build(),
+                host.isBlank() ? accessTokens : () -> "none", project, location, model, BACKOFF, !host.isBlank());
     }
 
     /** For tests: a client bound to a mock server, asking once (no retries). */
@@ -104,6 +108,12 @@ public class GeminiClient {
     /** For tests: a client bound to a mock server, with these pauses between tries (zero = at once). */
     GeminiClient(RestClient restClient, AccessToken accessToken, String project, String location, String model,
                  List<Duration> backoff) {
+        this(restClient, accessToken, project, location, model, backoff, false);
+    }
+
+    private GeminiClient(RestClient restClient, AccessToken accessToken, String project, String location, String model,
+                         List<Duration> backoff, boolean oneHost) {
+        this.oneHost = oneHost;
         this.backoff = List.copyOf(backoff);
         this.restClient = restClient;
         this.accessToken = accessToken;
@@ -118,7 +128,7 @@ public class GeminiClient {
      */
     GeminiClient whileSomeoneWaits() {
         GeminiClient hurried = new GeminiClient(restClient, accessToken, project, location, model,
-                backoff.isEmpty() ? backoff : List.of(Duration.ofSeconds(1), Duration.ofSeconds(3)));
+                backoff.isEmpty() ? backoff : List.of(Duration.ofSeconds(1), Duration.ofSeconds(3)), oneHost);
         hurried.setUsageRecorder(usageRecorder);
         return hurried;
     }
@@ -206,7 +216,7 @@ public class GeminiClient {
                                      String method) throws ExtractionException {
         for (int attempt = 0; ; attempt++) {
             try {
-                String uri = requestLocation.equals(location)
+                String uri = oneHost || requestLocation.equals(location)
                         ? "/v1/projects/{project}/locations/{location}/publishers/google/models/{model}:{method}"
                         : baseUrl(requestLocation)
                         + "/v1/projects/{project}/locations/{location}/publishers/google/models/{model}:{method}";

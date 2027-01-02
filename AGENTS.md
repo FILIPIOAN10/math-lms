@@ -5,7 +5,7 @@ backend/   Spring Boot 4.1, Java 21. One package per domain: ro/mathlms/<domain>
 frontend/  React 19, Vite, Tailwind 4. Pages: src/pages. Pieces: src/components.
            Server calls: src/lib/api.ts (re-exports src/lib/api/<domain>.ts).
            Pure logic: src/lib/<name>.ts.
-tutor/     Python (uv). The AI service that answers from the lessons.
+tutor/     Python (uv). Lesson tools run by hand (photos to passages, checks); the answers are written in ro.mathlms.tutor.
 
 ## Tests: run only what you touched
 backend:   cd backend && ./mvnw -q test -Dtest=<Class>Test

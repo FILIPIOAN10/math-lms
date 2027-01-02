@@ -3,8 +3,8 @@ shown to students (en_chapter_lessons, V78; en_chapters.lesson_published) is cut
 embedded as LESSON chunks (V79); the search prefers them to the raw book pages (retrieval.prefer_lessons). A lesson
 taken back (edited, regenerated, hidden) leaves the index at the next run.
 
-A run embeds only what is new or changed (tutor.store.store_chunks keeps the rest). The backend runs it after every
-approval and every show / hide through POST /lesson-index; by hand:
+A run embeds only what is new or changed (tutor.store.store_chunks keeps the rest). The backend does the same after every
+approval and every show / hide (LessonIndexer.java writes the same rows); by hand:
     uv run python -X utf8 -m tutor.lesson_index
 """
 

@@ -5,12 +5,8 @@ import pathlib
 
 import pytest
 from conftest import MIGRATIONS
-from fastapi.testclient import TestClient
 from langchain_core.embeddings import DeterministicFakeEmbedding
-from pydantic import SecretStr
 
-from tutor.api import create_app, similar_indexer
-from tutor.config import Settings
 from tutor.similar_index import IndexReport, index_similar
 
 
@@ -89,19 +85,6 @@ def test_a_dry_run_changes_nothing(bank):
     report = index_similar(bank, model, "gemini-embedding-001", dry_run=True)
 
     assert report.inserted == 3 and stored(bank) == [] and model.embedded == []
-
-
-def test_the_service_runs_the_indexing_for_the_backend():
-    settings = Settings(_env_file=None, service_token=SecretStr("tok"))
-    app = create_app(settings)
-    app.dependency_overrides[similar_indexer] = lambda: (lambda: IndexReport(inserted=4, unchanged=7, removed=1))
-    client = TestClient(app)
-
-    response = client.post("/similar-index", headers={"X-Tutor-Token": "tok"})
-
-    assert response.status_code == 200
-    assert response.json() == {"inserted": 4, "unchanged": 7, "removed": 1}
-    assert client.post("/similar-index").status_code == 401
 
 
 def test_the_migration_is_where_the_test_reads_it():

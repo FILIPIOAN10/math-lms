@@ -1,6 +1,6 @@
 """„Teme recapitulative": the short theory recap that goes before a pack of review exercises - the definitions, rules and
 formulas the exercises need, drafted only from the EN lesson passages, with their pages, or "not in the book". The
-teacher edits and approves it before any student reads it, like every draft this service writes.
+teacher edits and approves it before any student reads it, like every draft written here.
 
     exercises -> retrieve for each (exam position, else meaning) -> merge the passages -> refuse? -> model -> citations
 """
@@ -13,8 +13,19 @@ from langchain_core.runnables import Runnable
 
 from tutor.answer_check import clean_statement
 from tutor.config import Settings
-from tutor.explain import checked, passage_block
-from tutor.help_chain import DbRetriever, Drafted, Found, Passage, Refusal, Retriever, Source, _neutralize, chat_model
+from tutor.help_chain import (
+    DbRetriever,
+    Drafted,
+    Found,
+    Passage,
+    Refusal,
+    Retriever,
+    Source,
+    _neutralize,
+    chat_model,
+    checked,
+    passage_block,
+)
 
 RECAP_SYSTEM = """\
 You write, for a Romanian grade-8 maths teacher, the short theory recap that goes before a set of review exercises. A \

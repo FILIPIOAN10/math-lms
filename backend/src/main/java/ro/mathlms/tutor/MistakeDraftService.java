@@ -60,7 +60,7 @@ public class MistakeDraftService {
         }
         // Read in one short transaction, so none stays open while the model writes.
         Asked asked = readOnly.execute(status -> asked(optionId));
-        TutorClient.MistakeDraft answer = answers.mistake(asked.statement(), asked.slot(), asked.chosen(), asked.correct());
+        TutorAnswers.MistakeDraft answer = answers.mistake(asked.statement(), asked.slot(), asked.chosen(), asked.correct());
         LessonLinkDto lesson = !answer.answered() ? null : lessonPagesFirst(answer.sources()).stream()
                 .map(s -> lessonLinks.ofCode(s.code(), s.bookPage()).orElse(null))
                 .filter(java.util.Objects::nonNull).findFirst().orElse(null);
@@ -76,7 +76,7 @@ public class MistakeDraftService {
      * The link under the draft goes to a page of the class's own lesson when one of the cited passages has one; a
      * passage read in a whole textbook (grades 5-8, book page 0 from the tutor) links only its chapter.
      */
-    static List<TutorClient.Source> lessonPagesFirst(List<TutorClient.Source> sources) {
+    static List<TutorAnswers.Source> lessonPagesFirst(List<TutorAnswers.Source> sources) {
         return sources.stream().sorted(java.util.Comparator.comparing(s -> s.bookPage() > 0 ? 0 : 1)).toList();
     }
 

@@ -121,7 +121,7 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   corectura.”, autoevaluare 5 p la prima problemă → „Nota 1,50”, „5 din 90 puncte”, „Îți mai rămân 1.”. „Data EN” e pusă
   la loc la final, oricum se termină testul. Testele se numesc „E2E examen …”; lucrarea simulării („Simulare EN · …”) e
   în clasa E2E și o șterge tot scriptul de curățenie. Rămâne de mână „Am verificat pagina”: paginile lecției complete le
-  scrie doar serviciul tutor (AI), aplicația n-are cum să le creeze pentru un test.
+  scriu doar uneltele din `tutor/`, aplicația n-are cum să le creeze pentru un test.
 - Lotul 5, Exersez: `PracticeE2eTest` (3 teste, conturi noi prin Mailpit, ~35 s). Caietul de greșeli (din meniu,
   „Exersez”): doar întrebarea greșită, cu „răspunsul tău” și „corect” (testul are o singură încercare, deci rezolvarea
   se vede), „De lucrat (1)”; nota elevului („Nota mea: …”); filtrul „Sursa” (Recapitulare → gol, Teste → greșeala);
@@ -219,10 +219,10 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   corectat” cu punctele ei, iar după noua finalizare elevul vede nota nouă.
 - „Dă-mi una asemănătoare” (scos deocamdată, testul e oprit): `SimilarPracticeE2eTest` (cere `-De2e.dbUrl`): o grilă verificată pe loc, apoi un exemplu rezolvat cu
   linkul lecției; o întrebare dintr-un test încă nedat nu apare, oricât de apropiată ar fi.
-- „Nu înțeleg…”: `StudentTutorE2eTest` (4 teste, **cere** `-De2e.tutor=true` și un backend cu `TUTOR_ENABLED=true`,
-  `TUTOR_STUDENT_ENABLED=true` și `TUTOR_BASE_URL` spre portul 54331; `test.ps1` și `docker-compose.e2e.yml` le pun singure). Răspunsul vine
-  de la un tutor de probă făcut de test, `FakeTutor`, deci fără AI și fără cost: linkul lecției, întrebarea fără răspuns ajunsă la
-  profesor fără nume, caseta închisă cât ai un test deschis, tutorul oprit, fără casetă dacă nu există acordul pentru AI.
+- „Nu înțeleg…”: `StudentTutorE2eTest` (4 teste, **cere** `-De2e.tutor=true`, `-De2e.dbUrl` și un backend cu `TUTOR_ENABLED=true`,
+  `TUTOR_STUDENT_ENABLED=true` și `GEMINI_BASE_URL` spre portul 54331; `test.ps1` și `docker-compose.e2e.yml` le pun singure). Răspunsul vine
+  de la un Gemini de probă făcut de test, `FakeGemini`, deci fără AI și fără cost: linkul lecției, întrebarea fără răspuns ajunsă la
+  profesor fără nume, caseta închisă cât ai un test deschis, Gemini oprit, fără casetă dacă nu există acordul pentru AI.
 - Partea C a ghidului de mână (telefon, Google, hârtie, server oprit), automatizată pe 2026-12-30, cât se poate fără
   dispozitive reale:
   - Google: `GoogleSignInE2eTest` (3 teste, **cere** `-De2e.google=true` și un backend pornit cu `docker-compose.e2e.yml`, care îl
@@ -256,7 +256,7 @@ testarea de mână cu Gmail, pornește-l din nou fără ele. Fiecare test își 
   greșită, cine o face în clasă, tema pe ea, ce citește elevul.
 - Pe hârtie și în calendar: `PrintAndCalendarLinkE2eTest` (2 teste, Mailpit). Citește PDF-ul tipărit chiar de Chrome din
   caietul de greșeli și din fișa de formule; linkul de calendar (`.ics`) dă tema până e înlocuit sau revocat.
-- Fără E2E: „Dă-mi una asemănătoare”, care are nevoie de indexul făcut de serviciul tutor (nu e în stack-ul E2E). O
+- Fără E2E: „Dă-mi una asemănătoare”, care are nevoie de indexul făcut noaptea, cu Gemini. O
   acoperă `SimilarPracticeIntegrationTest`.
 - Un test picat lasă o poză a paginii în `backend/target/surefire-reports/screenshots/` (în CI, în `e2e-surefire-reports`).
 

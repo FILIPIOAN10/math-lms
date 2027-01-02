@@ -1,15 +1,10 @@
 """Plan step 6: the tutor answers from the lessons the teacher approved. An approved and shown lesson is cut into
 passages by its sections (LESSON chunks); the search puts them first when they are about the exercise."""
 
-from fastapi.testclient import TestClient
 from langchain_core.embeddings import DeterministicFakeEmbedding
-from pydantic import SecretStr
 
-from tutor.api import create_app, lesson_indexer
-from tutor.config import Settings
 from tutor.lesson_index import index_lessons, lesson_chunks
 from tutor.retrieval import Hit, prefer_lessons
-from tutor.similar_index import IndexReport
 
 MARKDOWN = """## Ce trebuie să știi înainte
 
@@ -88,15 +83,3 @@ def test_approved_lesson_passages_come_first_when_they_are_about_the_exercise():
     assert far == book
     assert prefer_lessons(book, [], k=4) == book
     assert [h.chunk_id for h in prefer_lessons([hit(10, 0.21)] + book[:3], [hit(10, 0.21)], k=4)] == [10, 1, 2, 3]
-
-
-def test_the_service_indexes_the_lessons_for_the_backend():
-    settings = Settings(_env_file=None, service_token=SecretStr("tok"))
-    app = create_app(settings)
-    app.dependency_overrides[lesson_indexer] = lambda: (lambda: IndexReport(inserted=5, unchanged=2, removed=1))
-    client = TestClient(app)
-
-    response = client.post("/lesson-index", headers={"X-Tutor-Token": "tok"})
-
-    assert response.status_code == 200 and response.json() == {"inserted": 5, "unchanged": 2, "removed": 1}
-    assert client.post("/lesson-index").status_code == 401

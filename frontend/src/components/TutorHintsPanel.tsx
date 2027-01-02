@@ -11,7 +11,7 @@ const LEVEL_TITLES: Record<number, string> = {
   3: 'Rezolvare completă',
 }
 
-/** Why the tutor stopped, in the teacher's words (the codes come from the tutor service). */
+/** Why the tutor stopped, in the teacher's words (the codes come from HintWriter). */
 const REFUSAL_REASONS: Record<string, string> = {
   no_passages: 'Capitolul acestei întrebări nu are încă text încărcat pentru tutor.',
   too_far: 'Nicio pagină din manual nu e destul de aproape de ce cere întrebarea.',

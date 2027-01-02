@@ -9,7 +9,7 @@
 # HTTPS: terminate TLS in front (Caddy / Traefik / a cloud load balancer), forward to this nginx and set
 # X-Forwarded-Proto. COOKIE_SECURE=true REQUIRES https, otherwise the browser drops the login cookie.
 # Memory: every service has a cap (overridable in .env.prod, e.g. BACKEND_MEM_LIMIT=1g on a 2 GB host). Without
-# one the JVM sized its heap from the HOST (75% of 3.7 GB = 2.8 GB) and, with Postgres and the tutor beside it,
+# one the JVM sized its heap from the HOST (75% of 3.7 GB = 2.8 GB) and, with Postgres beside it,
 # the kernel would kill whichever process it chose; now the JVM sizes itself to its own cap and only an
 # over-limit container restarts (audit 2026-11-27). The caps add up to ~3.5 GB on the 3.7 GB EC2.
 name: mathlms-prod
@@ -151,19 +151,14 @@ services:
       GEMINI_BAREM_THINKING: ${GEMINI_BAREM_THINKING:-LOW}
       AI_GRADING_MAX_PHOTO_SIDE: ${AI_GRADING_MAX_PHOTO_SIDE:-1800}
       GEMINI_GRADING_FIRST_PASS_MODEL: ${GEMINI_GRADING_FIRST_PASS_MODEL:-}
-      # "Sugerează indicii (AI)" (tutor/): OFF unless TUTOR_ENABLED=true and the `tutor` profile runs (docs/DEPLOY.md §10).
+      # "Sugerează indicii (AI)": OFF unless TUTOR_ENABLED=true (docs/DEPLOY.md §10).
       TUTOR_ENABLED: ${TUTOR_ENABLED:-false}
-      TUTOR_BASE_URL: http://tutor:8001
-      TUTOR_SERVICE_TOKEN: ${TUTOR_SERVICE_TOKEN:?set TUTOR_SERVICE_TOKEN in .env.prod}
-      # The backend makes the tutor's own database account at start, with rights on the lessons only (db/tutor-account.sql).
-      TUTOR_DB_PASSWORD: ${TUTOR_DB_PASSWORD:?set TUTOR_DB_PASSWORD in .env.prod}
+      # The database account of the lesson tools run from a PC (tutor/), with rights on the lessons only
+      # (db/tutor-account.sql). Empty = the backend makes none.
+      TUTOR_DB_PASSWORD: ${TUTOR_DB_PASSWORD:-}
       # The student's "Nu înțeleg…" box: a second switch, a pupil's own text reaches the model provider.
       TUTOR_STUDENT_ENABLED: ${TUTOR_STUDENT_ENABLED:-false}
       TUTOR_STUDENT_DAILY_LIMIT: ${TUTOR_STUDENT_DAILY_LIMIT:-20}
-      # Who embeds the lessons and the statements: java (the backend) or python (the tutor service, as before).
-      TUTOR_INDEX_ENGINE: ${TUTOR_INDEX_ENGINE:-java}
-      # Who writes the hints, „De ce am greșit?" and the student's box: java or python, as above.
-      TUTOR_ANSWER_ENGINE: ${TUTOR_ANSWER_ENGINE:-java}
       TUTOR_CHAT_MODEL: ${TUTOR_CHAT_MODEL:-gemini-3.8-flash}
       TUTOR_EMBEDDING_MODEL: ${TUTOR_EMBEDDING_MODEL:-gemini-embedding-001}
       # F11 - files in a private S3 bucket instead of the uploads volume (docs/DEPLOY.md section 9). local = the volume.
@@ -175,44 +170,6 @@ services:
       - uploads:/app/uploads
       # Provider keys kept as files (the Gemini service-account JSON). A directory, so a missing key is just an empty
       # folder and the app starts anyway; read-only, never in the image or in git.
-      - ./secrets:/app/secrets:ro
-
-  # ---- tutor (opt-in: COMPOSE_PROFILES=tutor in .env.prod, or --profile tutor) ----
-  # The help chain over HTTP, called only by the backend: never published, no port. It answers only with a
-  # TUTOR_SERVICE_TOKEN (the same in both services) and only from the chapters built here with build_chapter, which reads
-  # the chapter photos from the uploads volume (read-only). docs/DEPLOY.md §10.
-  tutor:
-    profiles: ["tutor"]
-    image: ${TUTOR_IMAGE:-mathlms-tutor:local}
-    build: ./tutor
-    restart: unless-stopped
-    logging: *logging
-    mem_limit: ${TUTOR_MEM_LIMIT:-768m}
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    tmpfs:
-      - /tmp:rw,nosuid,size=64m
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      # Its own account, never the owner's: it reaches the lessons, not the people (made by the backend at start).
-      DATABASE_URL: postgresql+psycopg://mathlms_tutor:${TUTOR_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-mathlms}
-      SERVICE_TOKEN: ${TUTOR_SERVICE_TOKEN:?set TUTOR_SERVICE_TOKEN in .env.prod}
-      LLM_PROVIDER: ${TUTOR_LLM_PROVIDER:-gemini}
-      GEMINI_PROJECT: ${GEMINI_PROJECT:-}
-      GEMINI_LOCATION: ${GEMINI_LOCATION:-global}
-      GEMINI_CREDENTIALS_FILE: ${GEMINI_CREDENTIALS_FILE:-/app/secrets/gcp-vertex.json}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      CHAT_MODEL: ${TUTOR_CHAT_MODEL:-gemini-3.8-flash}
-      EMBEDDING_MODEL: ${TUTOR_EMBEDDING_MODEL:-gemini-embedding-001}
-      # „Teme recapitulative": tries per solution with the strong model, then with the stand-in (tutor/.env.example)
-      SOLVE_STRONG_ATTEMPTS: ${SOLVE_STRONG_ATTEMPTS:-2}
-      SOLVE_FALLBACK_ATTEMPTS: ${SOLVE_FALLBACK_ATTEMPTS:-3}
-      EN_CHAPTER_IMAGES_DIR: /app/uploads/en-chapters
-    volumes:
-      - uploads:/app/uploads:ro
       - ./secrets:/app/secrets:ro
 
   frontend:

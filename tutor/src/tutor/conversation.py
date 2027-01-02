@@ -3,8 +3,8 @@ messages ("și dacă x < 0?") that only make sense with what came before.
 
 The chain knows one exercise at a time. This layer keeps the little state around it - the open exercise, the levels
 already written, the last few messages - and rewrites a short follow-up into a full question *before* retrieval,
-because passages are searched by meaning and "și dacă x < 0?" has none. It knows nothing about a terminal, so the
-command line (step 5) and the HTTP service (step 8) use the same class.
+because passages are searched by meaning and "și dacă x < 0?" has none. It knows nothing about a terminal, so any
+front end can use it; today that is the command line (`tutor.cli`).
 
 History is capped (`max_messages`, student and tutor messages together): the model has no memory, so whatever is kept is
 sent again on every follow-up, and an unbounded list would make each message dearer and slower than the one before.
@@ -150,8 +150,8 @@ class Conversation:
 
 
 def rewrite_follow_up(rewrite: Runnable, history: Iterable[Turn], message: str) -> Condensed:
-    """Runs the rewrite prompt over the history (each message clipped) and the latest message, both as data. Shared
-    with the student's explanation box (`tutor.explain`), whose history comes from the backend on every request."""
+    """Runs the rewrite prompt over the history (each message clipped) and the latest message, both as data. The
+    student's box in the backend (ExplanationWriter.java) does the same, with the same prompt."""
     conversation = "\n".join(
         f"{'Elev' if turn.role == 'user' else 'Tutor'}: {_clip(turn.text, CLIP_STUDENT if turn.role == 'user' else CLIP_TUTOR)}"
         for turn in history)

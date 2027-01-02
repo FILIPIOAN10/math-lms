@@ -44,7 +44,7 @@ record Draft(boolean covered, String text, List<Integer> sourceIds) {
             Map.of('\t', "\\t", '\f', "\\f", '\b', "\\b", '\r', "\\r", '\u000b', "\\v");
 
     /** The draft and the passages it cites, or why it may not be shown. */
-    record Checked(String text, List<TutorClient.Source> sources, String refusal) {
+    record Checked(String text, List<TutorAnswers.Source> sources, String refusal) {
     }
 
     /** The draft in the model's answer; empty when there is none, even after the repair. */
@@ -93,9 +93,9 @@ record Draft(boolean covered, String text, List<Integer> sourceIds) {
         if (!covered || shown.isEmpty()) {
             return new Checked("", List.of(), "not_covered");
         }
-        List<TutorClient.Source> cited = new LinkedHashSet<>(sourceIds).stream()
+        List<TutorAnswers.Source> cited = new LinkedHashSet<>(sourceIds).stream()
                 .flatMap(n -> passages.stream().filter(passage -> passage.n() == n))
-                .map(p -> new TutorClient.Source(p.n(), p.code(), p.title(), p.bookPage())).toList();
+                .map(p -> new TutorAnswers.Source(p.n(), p.code(), p.title(), p.bookPage())).toList();
         return cited.isEmpty() ? new Checked("", List.of(), "no_citation") : new Checked(shown, cited, null);
     }
 }

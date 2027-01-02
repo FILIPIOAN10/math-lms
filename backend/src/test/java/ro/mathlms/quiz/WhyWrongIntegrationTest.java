@@ -22,7 +22,7 @@ import ro.mathlms.enchapter.EnChapterRepository;
 import ro.mathlms.gdpr.GdprErasureService;
 import ro.mathlms.gdpr.GdprExportService;
 import ro.mathlms.quiz.StudentQuizDtos.StartedAttemptDto;
-import ro.mathlms.tutor.TutorClient;
+import ro.mathlms.tutor.TutorAnswers;
 import ro.mathlms.tutor.TutorException;
 import ro.mathlms.user.Role;
 import ro.mathlms.user.User;
@@ -54,7 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * cites; from then on every student who chose that option reads it on their result, with a link to the lesson.
  */
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(properties = {"app.tutor.enabled=true", "app.tutor.token=test-token", "app.tutor.answer-engine=python",
+@SpringBootTest(properties = {"app.tutor.enabled=true", 
         "app.quiz.expiry-job.initial-delay-ms=3600000", "app.quiz.expiry-job.interval-ms=3600000"})
 @AutoConfigureMockMvc
 class WhyWrongIntegrationTest {
@@ -74,7 +74,7 @@ class WhyWrongIntegrationTest {
     @Autowired private GdprErasureService erasureService;
     @Autowired private GdprExportService exportService;
     @Autowired private VerificationTokenService tokenService;
-    @MockitoBean private TutorClient tutor;
+    @MockitoBean private TutorAnswers tutor;
 
     private User ana;
     private User ion;
@@ -277,9 +277,9 @@ class WhyWrongIntegrationTest {
     void theTeacherDraftsFromTheLessonsAndSeesTheLessonItCites() throws Exception {
         Quiz quiz = test(1);
         QuizItem item = grila(quiz);
-        when(tutor.mistake(anyString(), any(), anyString(), any())).thenReturn(new TutorClient.MistakeDraft(true,
+        when(tutor.mistake(anyString(), any(), anyString(), any())).thenReturn(new TutorAnswers.MistakeDraft(true,
                 "Ai adunat numitorii. Fracțiile se aduc la același numitor.",
-                List.of(new TutorClient.Source(1, section.getCode(), "Adunarea fracțiilor", 21)), null, 800, 50, 0.0001));
+                List.of(new TutorAnswers.Source(1, section.getCode(), "Adunarea fracțiilor", 21)), null, 800, 50, 0.0001));
 
         JsonNode body = json(mockMvc.perform(post("/api/admin/quiz-options/" + option(item, false).getId()
                 + "/mistake-from-lessons").with(asProf()).with(csrf())).andExpect(status().isOk()));
@@ -299,8 +299,8 @@ class WhyWrongIntegrationTest {
     void aDraftTheLessonsDoNotCoverSaysSo() throws Exception {
         Quiz quiz = test(1);
         QuizItem item = grila(quiz);
-        when(tutor.mistake(anyString(), any(), anyString(), any())).thenReturn(new TutorClient.MistakeDraft(false, "",
-                List.of(), new TutorClient.Refusal("too_far", "Nu am asta în manual."), 0, 0, 0.0));
+        when(tutor.mistake(anyString(), any(), anyString(), any())).thenReturn(new TutorAnswers.MistakeDraft(false, "",
+                List.of(), new TutorAnswers.Refusal("too_far", "Nu am asta în manual."), 0, 0, 0.0));
 
         JsonNode body = json(mockMvc.perform(post("/api/admin/quiz-options/" + option(item, false).getId()
                 + "/mistake-from-lessons").with(asProf()).with(csrf())).andExpect(status().isOk()));

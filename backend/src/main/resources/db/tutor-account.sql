@@ -1,4 +1,4 @@
--- What the tutor service's own database account may do (docs/DEPLOY.md, section 10): the lessons it reads and writes, and
+-- What the lesson tools' own database account may do (tutor/; docs/DEPLOY.md, section 10): the lessons they read and write, and
 -- nothing about people. Run at every start by TutorDatabaseAccount, so a line added or taken out here takes effect with the
 -- release, and after a restore. tutor/tests/test_database_account.py runs the tutor's code with exactly these rights.
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM mathlms_tutor;
@@ -14,6 +14,5 @@ GRANT SELECT, INSERT, UPDATE ON tutor_photo_transcripts, en_photo_lessons, en_ch
 GRANT SELECT, INSERT, UPDATE, DELETE ON tutor_chunks, en_photo_drawings TO mathlms_tutor;
 GRANT SELECT, INSERT, DELETE ON similar_index TO mathlms_tutor;
 
--- Of a question only its statement (not the answers); of the AI costs, only adding a line.
+-- Of a question only its statement (not the answers).
 GRANT SELECT (id, statement) ON quiz_items TO mathlms_tutor;
-GRANT INSERT (feature, model, input_tokens, output_tokens, created_at) ON ai_usage TO mathlms_tutor;

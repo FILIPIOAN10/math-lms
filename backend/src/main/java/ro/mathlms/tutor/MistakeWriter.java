@@ -40,7 +40,7 @@ class MistakeWriter {
     }
 
     /** @param correct the right option, or null when it is not known */
-    TutorClient.MistakeDraft write(String statement, String slot, String chosen, String correct) {
+    TutorAnswers.MistakeDraft write(String statement, String slot, String chosen, String correct) {
         String exercise = TutorPrompt.data(PassageText.strip(statement));
         TutorModel.Answer<String> rules = rules(exercise);
         Found found = search.find(statement, slot, rules.value());
@@ -79,8 +79,8 @@ class MistakeWriter {
         }
     }
 
-    private static TutorClient.MistakeDraft result(Draft.Checked draft, int input, int output) {
-        return new TutorClient.MistakeDraft(draft.refusal() == null, draft.text(), draft.sources(),
+    private static TutorAnswers.MistakeDraft result(Draft.Checked draft, int input, int output) {
+        return new TutorAnswers.MistakeDraft(draft.refusal() == null, draft.text(), draft.sources(),
                 HintWriter.refusal(draft.refusal()), input, output, TutorAnswers.costUsd(input, output));
     }
 }

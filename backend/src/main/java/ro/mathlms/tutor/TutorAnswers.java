@@ -1,8 +1,6 @@
 package ro.mathlms.tutor;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import ro.mathlms.aiusage.AiUsageRecorder;
 
 import java.time.Duration;
 import java.util.List;
@@ -13,72 +11,77 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
 
 /**
- * Who writes the hints, „De ce am greșit?" and the answers of the student's box ({@code app.tutor.answer-engine}):
- * {@code java}, this backend, or {@code python}, the tutor service as before. Same passages, same prompts, same answers
- * in shape. Whether the student's box is open is a switch of its own ({@link StudentTutorService}).
+ * What the tutor writes from the lessons: the hints of a question, „De ce am greșit?" and the answers of the student's
+ * box. This side only bounds the time; who may ask, and for what, is for the services that call it. Every failure is a
+ * {@link TutorException} worded for the teacher.
  */
 @Component
 public class TutorAnswers {
 
-    /** USD per million tokens, only for the estimate the teacher sees (the tutor's own, {@code config.py}). */
+    static final String TOO_SLOW = "Tutorul a lucrat prea mult la această întrebare. Încearcă din nou.";
+    static final String FAILED = "Tutorul nu a putut scrie indiciile. Încearcă din nou.";
+
+    /** USD per million tokens, only for the estimate the teacher sees. */
     private static final double INPUT_PRICE = 0.10;
     private static final double OUTPUT_PRICE = 0.50;
 
-    private final TutorIndexes.Engine engine;
-    private final TutorClient client;
+    /** The levels with their pages, or why there are none. */
+    public record Answer(boolean answered, List<Step> steps, Refusal refusal, String strategy, Double bestDistance,
+                         int inputTokens, int outputTokens, double costUsd) {
+    }
+
+    public record Step(int level, String text, List<Source> sources) {
+    }
+
+    public record Source(int n, String code, String title, int bookPage) {
+    }
+
+    /** {@code reason}: no_passages, too_far, not_covered or no_citation; {@code message}: "Nu am asta în manual." */
+    public record Refusal(String reason, String message) {
+    }
+
+    /** One earlier message of the student's box, oldest first: {@code role} is "user" or "bot". */
+    public record Turn(String role, String text) {
+    }
+
+    /**
+     * Two or three sentences from the lessons with the pages they rely on, or a refusal; {@code question} is the
+     * standalone question it searched for (a follow-up rewritten with the history).
+     */
+    public record Explanation(boolean answered, String text, List<Source> sources, Refusal refusal, String question,
+                              boolean rewritten, int inputTokens, int outputTokens, double costUsd) {
+    }
+
+    /** A draft for the teacher of why an option is wrong, or a refusal. */
+    public record MistakeDraft(boolean answered, String text, List<Source> sources, Refusal refusal, int inputTokens,
+                               int outputTokens, double costUsd) {
+    }
+
     private final HintWriter hints;
     private final MistakeWriter mistakes;
     private final ExplanationWriter explanations;
-    private final AiUsageRecorder usage;
     private final Duration timeout;
 
-    TutorAnswers(@Value("${app.tutor.answer-engine:java}") TutorIndexes.Engine engine, TutorClient client,
-                 HintWriter hints, MistakeWriter mistakes, ExplanationWriter explanations, AiUsageRecorder usage,
-                 TutorProperties properties) {
-        this.engine = engine;
-        this.client = client;
+    TutorAnswers(HintWriter hints, MistakeWriter mistakes, ExplanationWriter explanations, TutorProperties properties) {
         this.hints = hints;
         this.mistakes = mistakes;
         this.explanations = explanations;
-        this.usage = usage;
         this.timeout = properties.timeout();
     }
 
     /** Up to three levels for one exercise; {@code slot} is its exam position ("I.1"), or null to search by meaning. */
-    public TutorClient.Answer help(String statement, String slot, int levels) {
-        if (engine == TutorIndexes.Engine.JAVA) {
-            return inTime(() -> hints.write(statement, slot, levels));
-        }
-        TutorClient.Answer answer = client.help(statement, slot, levels);
-        recordService(HintWriter.FEATURE, answer.inputTokens(), answer.outputTokens());
-        return answer;
+    public Answer help(String statement, String slot, int levels) {
+        return inTime(() -> hints.write(statement, slot, levels));
     }
 
     /** Why {@code chosen} is wrong, from the lessons; {@code correct} may be null. */
-    public TutorClient.MistakeDraft mistake(String statement, String slot, String chosen, String correct) {
-        if (engine == TutorIndexes.Engine.JAVA) {
-            return inTime(() -> mistakes.write(statement, slot, chosen, correct));
-        }
-        TutorClient.MistakeDraft answer = client.mistake(statement, slot, chosen, correct);
-        recordService(MistakeWriter.FEATURE, answer.inputTokens(), answer.outputTokens());
-        return answer;
+    public MistakeDraft mistake(String statement, String slot, String chosen, String correct) {
+        return inTime(() -> mistakes.write(statement, slot, chosen, correct));
     }
 
     /** The student's box: an explanation of {@code question} from the lessons, {@code history} for a follow-up. */
-    public TutorClient.Explanation explain(String question, List<TutorClient.Turn> history) {
-        if (engine == TutorIndexes.Engine.JAVA) {
-            return inTime(() -> explanations.write(question, history));
-        }
-        TutorClient.Explanation answer = client.explain(question, history);
-        recordService(ExplanationWriter.FEATURE, answer.inputTokens(), answer.outputTokens());
-        return answer;
-    }
-
-    /** The service does not write its answers on the monthly AI bill; in Java, GeminiClient notes every call itself. */
-    private void recordService(String feature, int input, int output) {
-        if (input > 0 || output > 0) {
-            usage.record(feature, "tutor", input, output);
-        }
+    public Explanation explain(String question, List<Turn> history) {
+        return inTime(() -> explanations.write(question, history));
     }
 
     /**
@@ -92,16 +95,16 @@ public class TutorAnswers {
             return task.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             task.cancel(true);
-            throw new TutorException(TutorClient.TOO_SLOW, e);
+            throw new TutorException(TOO_SLOW, e);
         } catch (InterruptedException e) {
             task.cancel(true);
             Thread.currentThread().interrupt();
-            throw new TutorException(TutorClient.FAILED, e);
+            throw new TutorException(FAILED, e);
         } catch (ExecutionException e) {
             if (e.getCause() instanceof RuntimeException cause) {
                 throw cause;
             }
-            throw new TutorException(TutorClient.FAILED, e.getCause());
+            throw new TutorException(FAILED, e.getCause());
         }
     }
 

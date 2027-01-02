@@ -36,7 +36,7 @@ flowchart LR
   B["Browser / phone<br/>React"] --> S["Spring Boot<br/>REST API"]
   S --> P[("PostgreSQL<br/>Redis")]
   S -->|"outbox"| M["Email · push"]
-  S -.->|"optional"| G["AI: Gemini / OpenAI<br/>Python tutor"]
+  S -.->|"optional"| G["AI: Gemini / OpenAI"]
 ```
 
 - **No lost answers:** they save as the student types and wait offline until the connection returns; the server owns the

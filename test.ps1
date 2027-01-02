@@ -162,12 +162,12 @@ function Start-App {
         AI_PROVIDER                   = 'fake'
         AI_GRADING_ENABLED            = 'true'
         AI_GRADING_PROVIDER           = 'fake'
-        # A tutor with no AI, which StudentTutorE2eTest runs on this port (FakeTutor); down the rest of the time.
+        # A make-believe Gemini, which StudentTutorE2eTest runs on this port (FakeGemini); down the rest of the time.
         TUTOR_ENABLED                 = 'true'
         TUTOR_STUDENT_ENABLED         = 'true'
         TUTOR_STUDENT_DAILY_LIMIT     = '20'
-        TUTOR_BASE_URL                = 'http://localhost:54331'
-        TUTOR_SERVICE_TOKEN           = 'e2e'
+        GEMINI_BASE_URL               = 'http://localhost:54331'
+        GEMINI_PROJECT                = 'e2e'
         TUTOR_DB_PASSWORD             = ''
         NOTIFY_RESULT_READY           = 'true'
         RATE_LIMIT_ENABLED            = 'false'

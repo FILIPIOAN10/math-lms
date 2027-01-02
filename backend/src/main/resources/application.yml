@@ -259,6 +259,8 @@ app:
     # "Agent Platform user" role, kept OUTSIDE the repo. Location "global" serves the newest models (2026-10:
     # gemini-3.8-flash); a region such as europe-west1 keeps processing in the EU but only offers gemini-2.5-*.
     gemini:
+      # Empty = Google. Only the browser tests set it, to a make-believe Gemini (FakeGemini); no Google token is sent there.
+      base-url: ${GEMINI_BASE_URL:}
       credentials-file: ${GEMINI_CREDENTIALS_FILE:}
       project: ${GEMINI_PROJECT:}
       location: ${GEMINI_LOCATION:global}
@@ -291,32 +293,24 @@ app:
       # Photos are sent to the strong model with the long edge at most this many px (stored files stay as they are):
       # fewer image tokens. Raise to 2200 if small handwriting is misread; 0 = send as stored.
       max-photo-side: ${AI_GRADING_MAX_PHOTO_SIDE:1800}
-  # The tutor service (tutor/, FastAPI): "Sugerează indicii (AI)" in the question editor writes a hint, a bigger hint
-  # and the solution from the EN chapter pages only, with their pages. OFF unless TUTOR_ENABLED=true. Sends only the
-  # question's text and its exam position. The token must equal the service's SERVICE_TOKEN; the timeout stays under
-  # nginx's 60 s because the teacher waits for the answer.
+  # The tutor: "Sugerează indicii (AI)" in the question editor writes a hint, a bigger hint and the solution from the EN
+  # chapter pages only, with their pages, through app.ai.gemini.*. OFF unless TUTOR_ENABLED=true. Sends only the
+  # question's text and the passages. The timeout stays under nginx's 60 s because the teacher waits for the answer.
   tutor:
     enabled: ${TUTOR_ENABLED:false}
-    base-url: ${TUTOR_BASE_URL:http://localhost:8001}
-    token: ${TUTOR_SERVICE_TOKEN:}
-    # The tutor's own account in the database (TutorDatabaseAccount). Empty = none is made (development).
+    # The database account of the lesson tools in tutor/ (TutorDatabaseAccount). Empty = none is made.
     db-password: ${TUTOR_DB_PASSWORD:}
     timeout: ${TUTOR_TIMEOUT:55s}
     # The student's "Nu înțeleg…" box: OFF unless TUTOR_STUDENT_ENABLED=true as well, because there a pupil's own typed
     # text goes to the model provider (check its terms for apps used by minors first). Questions per student per day.
     student-enabled: ${TUTOR_STUDENT_ENABLED:false}
     student-daily-limit: ${TUTOR_STUDENT_DAILY_LIMIT:20}
-    # Who embeds the approved lessons and the statements for „Dă-mi una asemănătoare": java (this backend, through
-    # app.ai.gemini.*) or python (the tutor service, as before; needed when it answers with LLM_PROVIDER=openai). Both
-    # write the same rows. The model must be the one the tutor searches with (its EMBEDDING_MODEL).
-    index-engine: ${TUTOR_INDEX_ENGINE:java}
+    # Embeds the lessons, the statements for „Dă-mi una asemănătoare" and every question; the lesson tools in tutor/ must
+    # use the same one (their EMBEDDING_MODEL), or their passages and these questions cannot be compared.
     embedding-model: ${TUTOR_EMBEDDING_MODEL:gemini-embedding-001}
-    # Who writes the hints, „De ce am greșit?" and the student's box (when that is on): java (this backend, through
-    # app.ai.gemini.*) or python (the tutor service, as before).
-    answer-engine: ${TUTOR_ANSWER_ENGINE:java}
     chat-model: ${TUTOR_CHAT_MODEL:gemini-3.8-flash}
     # The search in Java (PassageSearch): how many passages an exercise gets, and how far the nearest may be before the
-    # answer is "Nu am asta în manual." Measured in tutor/eval/gemini-report.md; the tutor has its own copies (config.py).
+    # answer is "Nu am asta în manual." Measured in tutor/eval/gemini-report.md; the Python tools have their own copies (config.py).
     passages: 8
     max-distance: 0.48
     # „Dă-mi una asemănătoare": when the new or changed statements (questions + worked examples) are embedded.

@@ -62,8 +62,8 @@ public class StudentTutorService {
     static final int KEEP_USAGE_DAYS = 7;
     static final int MAX_LIST = 200;
     static final String NOT_AVAILABLE = "Asistentul nu e disponibil acum. Încearcă mai târziu.";
-    /** The failures a student reads as they are; the others speak of the server's settings or of the model. */
-    private static final Set<String> FOR_STUDENTS = Set.of(TutorClient.UNREACHABLE, TutorClient.TOO_SLOW);
+    /** The failures a student reads as they are; the others speak of Google, the server's settings or the model. */
+    private static final Set<String> FOR_STUDENTS = Set.of(TutorAnswers.TOO_SLOW);
 
     public record StatusDto(boolean enabled, int dailyLimit, int remainingToday, String openTest) {
     }
@@ -129,7 +129,7 @@ public class StudentTutorService {
                 openTest(student.getId()).map(a -> a.getQuiz().getTitle()).orElse(null));
     }
 
-    public ExplanationDto explain(String email, String question, List<TutorClient.Turn> history) {
+    public ExplanationDto explain(String email, String question, List<TutorAnswers.Turn> history) {
         if (!enabled()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
@@ -149,7 +149,7 @@ public class StudentTutorService {
                     + properties.studentDailyLimit() + " întrebări de azi. Revino mâine sau întreabă-ți profesorul.");
         }
 
-        TutorClient.Explanation answer;
+        TutorAnswers.Explanation answer;
         try {
             // Privacy invariant: the external tutor gets only the student's question and bounded chat history, never
             // the account id, name, email, class, or other profile fields.
@@ -252,9 +252,9 @@ public class StudentTutorService {
     }
 
     /** The cited pages as links: each to its chapter (the page a student opens), at its section; unknown codes dropped. */
-    private List<LessonLinkDto> lessons(List<TutorClient.Source> sources) {
+    private List<LessonLinkDto> lessons(List<TutorAnswers.Source> sources) {
         Map<String, LessonLinkDto> byCode = new LinkedHashMap<>();
-        for (TutorClient.Source source : sources) {
+        for (TutorAnswers.Source source : sources) {
             if (source.code() != null && !byCode.containsKey(source.code())) {
                 lessonLinks.ofCode(source.code(), source.bookPage()).ifPresent(link -> byCode.put(source.code(), link));
             }
@@ -262,7 +262,7 @@ public class StudentTutorService {
         return new ArrayList<>(byCode.values());
     }
 
-    private static String standalone(TutorClient.Explanation answer, String typed) {
+    private static String standalone(TutorAnswers.Explanation answer, String typed) {
         String question = answer.question() == null || answer.question().isBlank() ? typed : answer.question();
         question = question.strip();
         return question.length() > 500 ? question.substring(0, 500) : question;

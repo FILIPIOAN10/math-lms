@@ -59,12 +59,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * The student's "Nu înțeleg…" box on real Postgres, with the tutor service replaced: an explanation comes back with
+ * The student's "Nu înțeleg…" box on real Postgres, with the writing replaced: an explanation comes back with
  * links to the lesson (the chapter, at its section) and to its practice; "not in the book" goes to the teacher's list
  * of the class; the box is closed while a graded test is open and after the day's questions; only students ask.
  */
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(properties = {"app.tutor.enabled=true", "app.tutor.token=test-token", "app.tutor.answer-engine=python",
+@SpringBootTest(properties = {"app.tutor.enabled=true",
         "app.tutor.student-enabled=true", "app.tutor.student-daily-limit=3",
         "app.quiz.expiry-job.initial-delay-ms=3600000", "app.quiz.expiry-job.interval-ms=3600000"})
 @AutoConfigureMockMvc
@@ -89,7 +89,7 @@ class StudentTutorIntegrationTest {
     @Autowired private ConsentPolicy consentPolicy;
     @Autowired private Clock clock;
     @Autowired private ScheduledTaskHolder jobs;
-    @MockitoBean private TutorClient tutor;
+    @MockitoBean private TutorAnswers tutor;
 
     private User ana;
     private User prof;
@@ -132,14 +132,14 @@ class StudentTutorIntegrationTest {
         return objectMapper.readTree(result.andReturn().getResponse().getContentAsString());
     }
 
-    private static TutorClient.Explanation explained(String code, int page) {
-        return new TutorClient.Explanation(true, "Scrii factorul comun în fața parantezei: $ab + ac = a(b + c)$.",
-                List.of(new TutorClient.Source(1, code, "Factor comun", page)), null, "cum scot factor comun?", false,
+    private static TutorAnswers.Explanation explained(String code, int page) {
+        return new TutorAnswers.Explanation(true, "Scrii factorul comun în fața parantezei: $ab + ac = a(b + c)$.",
+                List.of(new TutorAnswers.Source(1, code, "Factor comun", page)), null, "cum scot factor comun?", false,
                 900, 60, 0.0001);
     }
 
-    private static TutorClient.Explanation notInTheBook(String standalone) {
-        return new TutorClient.Explanation(false, "", List.of(), new TutorClient.Refusal("too_far", "Nu am asta în manual."),
+    private static TutorAnswers.Explanation notInTheBook(String standalone) {
+        return new TutorAnswers.Explanation(false, "", List.of(), new TutorAnswers.Refusal("too_far", "Nu am asta în manual."),
                 standalone, false, 0, 0, 0.0);
     }
 
@@ -188,8 +188,8 @@ class StudentTutorIntegrationTest {
                   {"role": "user", "text": "cum scot factor comun?"}, {"role": "bot", "text": "În fața parantezei."}]}
                 """, asAna(), true).andExpect(status().isOk());
 
-        verify(tutor).explain("și la 2x + 4?", List.of(new TutorClient.Turn("user", "cum scot factor comun?"),
-                new TutorClient.Turn("bot", "În fața parantezei.")));
+        verify(tutor).explain("și la 2x + 4?", List.of(new TutorAnswers.Turn("user", "cum scot factor comun?"),
+                new TutorAnswers.Turn("bot", "În fața parantezei.")));
     }
 
     @Test
@@ -279,12 +279,12 @@ class StudentTutorIntegrationTest {
 
     @Test
     void aTutorFailureDoesNotUseUpAQuestion() throws Exception {
-        when(tutor.explain(anyString(), anyList())).thenThrow(new TutorException(TutorClient.UNREACHABLE));
+        when(tutor.explain(anyString(), anyList())).thenThrow(new TutorException(TutorAnswers.TOO_SLOW));
 
         String message = ask("cum scot factor comun?", asAna()).andExpect(status().isServiceUnavailable())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(message).isEqualTo(TutorClient.UNREACHABLE);
+        assertThat(message).isEqualTo(TutorAnswers.TOO_SLOW);
         JsonNode state = json(mockMvc.perform(get("/api/quiz/tutor").with(asAna())).andExpect(status().isOk()));
         assertThat(state.get("remainingToday").asInt()).isEqualTo(3);
     }
@@ -341,7 +341,7 @@ class StudentTutorIntegrationTest {
         jdbc.update("INSERT INTO tutor_unanswered_questions (student_id, question, asked_at) VALUES"
                 + " (?, 'de acum 31 de zile', now() - interval '31 days'), (?, 'de acum 29 de zile', now() - interval '29 days')", id, id);
         jdbc.update("INSERT INTO tutor_daily_usage (student_id, day, questions) VALUES (?, current_date - 10, 2), (?, current_date - 3, 1)", id, id);
-        TutorProperties off = new TutorProperties(false, "http://localhost:8001", "", Duration.ofSeconds(55), false, 20);
+        TutorProperties off = new TutorProperties(false, Duration.ofSeconds(55), false, 20);
 
         new StudentTutorService(off, answers, userRepository, attemptRepository, chapterRepository, jdbc, clock, consentPolicy).purge();
 

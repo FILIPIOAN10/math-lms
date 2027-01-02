@@ -62,7 +62,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(properties = {"app.consent.required=true", "app.privacy.operator=Școala de probă",
-        "app.privacy.contact=date@scoala.ro", "app.tutor.enabled=true", "app.tutor.token=test-token",
+        "app.privacy.contact=date@scoala.ro", "app.tutor.enabled=true", 
         "app.tutor.student-enabled=true"})
 @AutoConfigureMockMvc
 class ConsentIntegrationTest {

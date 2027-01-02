@@ -3,7 +3,7 @@
 How the parts fit together and why. The short version is in the [README](../README.md).
 
 **Stack:** Spring Boot 4.1 · Java 21 · PostgreSQL 16 + pgvector · Redis 7 · React 19 · TypeScript · Vite 8 ·
-Tailwind CSS 4 · KaTeX + MathLive · Python 3.13 (FastAPI, LangChain) · Gemini / OpenAI · Docker · GitHub Actions
+Tailwind CSS 4 · KaTeX + MathLive · LangChain4j · Python 3.13 (lesson tools) · Gemini / OpenAI · Docker · GitHub Actions
 
 ```mermaid
 flowchart LR
@@ -14,9 +14,8 @@ flowchart LR
   S --> R[("Redis 7<br/>refresh sessions · cache · rate limits")]
   S --> F[("Files<br/>local disk or S3")]
   S -->|"outbox"| M["Email (SMTP) · Web push"]
-  S -.->|"optional, daily limits"| G["Gemini / OpenAI<br/>import · grading proposals"]
-  S -.->|"optional"| T["tutor (Python)<br/>FastAPI + LangChain"]
-  T --> P
+  S -.->|"optional, daily limits"| G["Gemini / OpenAI<br/>import · grading proposals · tutor"]
+  T["Lesson tools (Python)<br/>run by hand"] -.-> P
 ```
 
 **Backend** (`backend/`, package `ro.mathlms`) is a modular monolith with one package per domain: `quiz`, `grading`,
@@ -47,10 +46,10 @@ cache with domain keys, invalidated after each change), Tailwind CSS 4 with Base
 (`src/index.css`), KaTeX, MathLive, pdf.js for PDF uploads, and a hand-written service worker that never caches
 `/api`. Server calls live in `src/lib/api/<domain>.ts`.
 
-**Tutor** (`tutor/`): a Python service (FastAPI, LangChain, Gemini) that indexes lessons and grades 5–8 textbooks into
-pgvector and answers `/help`, `/explain`, `/mistake`, `/solve`, `/similar-exercises` and `/recap` from them. The first
-three are written by the backend itself unless `TUTOR_ANSWER_ENGINE=python`. SymPy
-checks the arithmetic. It has its own evaluation set (`tutor/eval`).
+**Tutor** (`ro.mathlms.tutor`): finds the lesson passages nearest to an exercise (pgvector) and writes from them, with their
+pages, the hints, „De ce am greșit?” and the answers of the student's box: LangChain4j over the same Gemini client.
+`tutor/` holds the Python tools run by hand that put the lessons and the grades 5–8 textbooks into pgvector, solve
+and check exercises with SymPy, and measure the answers (`tutor/eval`). No Python runs on the server.
 
 **Observability:** Actuator + Micrometer → Prometheus, Grafana dashboards and Alertmanager rules (`monitoring/`),
 and structured logs with a correlation ID.

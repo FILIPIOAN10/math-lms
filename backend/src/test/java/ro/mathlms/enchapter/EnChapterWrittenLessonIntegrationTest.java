@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * V78: the new lesson of a chapter, written and checked by the tutor service (tutor.store_lesson). The teacher reviews
+ * V78: the new lesson of a chapter, written and checked by the lesson tools (tutor.store_lesson). The teacher reviews
  * it claim by claim, may edit it, and approves it; a student reads it only once it is approved AND the chapter shown.
  */
 @Import(TestcontainersConfiguration.class)

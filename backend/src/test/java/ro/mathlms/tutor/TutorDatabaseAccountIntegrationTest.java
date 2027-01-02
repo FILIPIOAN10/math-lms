@@ -80,7 +80,7 @@ class TutorDatabaseAccountIntegrationTest {
                  where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p')
                    and has_any_column_privilege('mathlms_tutor', c.oid, 'select, insert, update, references')
                  order by 1""", String.class))
-                .containsExactly("ai_usage", "en_chapter_examples", "en_chapter_lessons", "en_chapter_photos",
+                .containsExactly("en_chapter_examples", "en_chapter_lessons", "en_chapter_photos",
                         "en_chapter_slots", "en_chapters", "en_photo_drawings", "en_photo_lessons", "quiz_items",
                         "similar_index", "tutor_chunks", "tutor_photo_transcripts");
     }

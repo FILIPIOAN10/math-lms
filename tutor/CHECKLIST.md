@@ -1,5 +1,9 @@
 # Tutor AI — unde am rămas
 
+> **2027-01-02:** serviciul HTTP (`api.py`), containerul și apelurile din backend au fost scoase. Indiciile, „De ce am greșit?”, caseta
+> elevului, căutarea și indexarea sunt acum în Java (`ro.mathlms.tutor`). Aici au rămas uneltele de lecții, rulate de mână
+> (`docs/DEPLOY.md` §10). Ce urmează e istoricul.
+
 Fișier de reluare între sesiuni. **Actualizat: 2026-10-28** (pașii 0–5 și 8–10 făcuți; 4, 5, 8–10 pe branch-ul `feat/tutor-hints`, nepus pe GitHub). Planul complet cu „de ce" la
 fiecare pas e în `tutor/ROADMAP.md` (local, nu e în git); povestea pentru interviu e în `tutor/interview/` (local, nu e în git).
 

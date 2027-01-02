@@ -84,7 +84,7 @@ trap 'rm -rf "$CHECK"' EXIT
 # before it reaches the disk. A backup you never checked is a hope, not a backup. Each checker drains what it does not
 # read itself (pg_restore --list stops after the table of contents), so tee never writes into a closed pipe.
 echo "[$(date -Is)] database -> $DB_FILE"
-# --no-privileges: the tutor account's rights stay out, or the file would not go into a server without that account.
+# --no-privileges: the lesson tools account's rights stay out, or the file would not go into a server without that account.
 # POSTGRES_USER / POSTGRES_DB are already set inside the container (inside `sh -c`, so no host shell rewrites them).
 $COMPOSE exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc --no-privileges' \
   | tee >({ $COMPOSE exec -T postgres pg_restore --list > /dev/null 2> "$CHECK/db.err"; echo $? > "$CHECK/db.rc"

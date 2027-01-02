@@ -51,7 +51,7 @@ final class TutorModel {
 
     private ChatResponse ask(ChatRequest request) {
         if (Thread.currentThread().isInterrupted()) {
-            throw new TutorException(TutorClient.TOO_SLOW); // nobody waits for it any more: do not pay for it
+            throw new TutorException(TutorAnswers.TOO_SLOW); // nobody waits for it any more: do not pay for it
         }
         try {
             return model.chat(request);

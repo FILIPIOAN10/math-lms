@@ -67,15 +67,15 @@ lipsește doar o parte, jobul „Deploy” pică și spune care: altfel o rulare
 după altul se instalează pe rând, nu simultan.
 Pe server, o singură dată: `docker login ghcr.io` cu un token `read:packages` (dacă pachetele sunt private).
 
-**Scanare săptămânală a imaginilor instalate:** workflow-ul `Weekly production image scan` scanează backend, frontend și tutor
+**Scanare săptămânală a imaginilor instalate:** workflow-ul `Weekly production image scan` scanează backend și frontend
 în fiecare luni. Versiunea o ia singură: ultimul tag `v*` pentru care `deploy.yml` a trecut. Dacă pe server rulează alta (pusă de
 mână), pornește scanarea din Actions → „Weekly production image scan” → Run workflow, cu versiunea scrisă acolo (de exemplu
 `0.30.11`). Variabila `PRODUCTION_IMAGE_VERSION` nu mai e folosită.
 
-**Dependabot:** verifică săptămânal versiunile pentru GitHub Actions, Maven, npm, uv și imaginile de bază din cele trei
+**Dependabot:** verifică săptămânal versiunile pentru GitHub Actions, Maven, npm, uv și imaginile de bază din cele două
 Dockerfile-uri. PR-urile generate se verifică și se îmbină doar după CI.
 
-**Containere de aplicație:** backend, frontend și tutor folosesc filesystem root read-only, fără Linux capabilities și cu
+**Containere de aplicație:** backend și frontend folosesc filesystem root read-only, fără Linux capabilities și cu
 `no-new-privileges`; `/tmp` este temporar, iar volumul persistent `uploads` rămâne scriibil pentru pozele aplicației.
 
 **Rollback manual**: pe server `cp .env.prod.previous .env.prod && docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --no-build`.
@@ -176,7 +176,7 @@ Alertele rulează pe același server: dacă pică serverul cu totul, nu trimite 
 - [ ] `COOKIE_SECURE=true` și site-ul servit **doar** prin HTTPS
 - [ ] `JWT_SECRET` **nou** (nu cel din dezvoltare), minim 32 de caractere
 - [ ] Redirect URI-ul Google de producție în Google Console; `FRONTEND_BASE_URL` = URL-ul public (linkurile din emailuri)
-- [ ] `POSTGRES_PASSWORD`, `TUTOR_DB_PASSWORD`, `REDIS_PASSWORD`, `GRAFANA_PASSWORD` puternice și diferite
+- [ ] `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `GRAFANA_PASSWORD` (și `TUTOR_DB_PASSWORD`, dacă o folosești) puternice și diferite
 - [ ] `SECURITY_LOG_LEVEL=INFO` (implicit); `RATE_LIMIT_ENABLED=true`
 - [ ] SMTP real (`SMTP_*`) înainte de `NOTIFY_RESULT_READY=true` și `NOTIFY_ASSIGNMENT_REMINDER=true`
 - [ ] Expeditorul emailurilor: `MAIL_FROM_NAME` (implicit „Math LMS”) și, cu un email relay (Brevo / Amazon SES), `MAIL_FROM` = adresa no-reply verificată la relay + `SMTP_*` ale relay-ului; fără `MAIL_FROM` emailurile arată adresa din `SMTP_USER`
@@ -297,47 +297,51 @@ Scriptul copiază tot volumul în bucket și se oprește cu eroare dacă în buc
 **Verifică** o poză de elev și o imagine de subiect în aplicație; abia după câteva zile poți goli volumul `uploads`.
 Înapoi pe disc: `FILE_STORAGE_PROVIDER=local` (fișierele noi din S3 se copiază înapoi cu `aws s3 sync s3://…/uploads ./uploads`).
 
-## 10. Tutorul: „Sugerează indicii (AI)” (serviciul `tutor/`)
+## 10. Tutorul: „Sugerează indicii (AI)”
 
-Butonul din editorul întrebării cere tutorului un indiciu, un indiciu mai mare și rezolvarea, scrise **doar** din paginile
+Butonul din editorul întrebării cere un indiciu, un indiciu mai mare și rezolvarea, scrise **doar** din paginile
 capitolului EN, cu pagina din manual la fiecare. Profesorul adaugă ce păstrează și salvează; elevii nu declanșează niciun apel.
 Se trimite la Gemini doar textul întrebării și pasajele din manual — niciun nume, niciun cont. Cost: ~0,0006 $ o întrebare.
 
-**Cine scrie:** indiciile, „De ce am greșit?” și răspunsurile casetei elevului (dacă e pornită) le scrie backend-ul
-(`TUTOR_ANSWER_ENGINE=java`, implicit), cu aceleași pasaje și aceleași instrucțiuni ca serviciul Python. Cu
-`TUTOR_ANSWER_ENGINE=python` și repornirea backend-ului le scrie din nou serviciul `tutor`; așa trebuie pus când
-`TUTOR_LLM_PROVIDER=openai`. Cu `java`, containerul mai e necesar doar pentru comenzile de mai jos (construirea capitolelor).
+Totul rulează în backend, cu Gemini. Nu mai există un container `tutor`; folderul `tutor/` are doar uneltele de lecții, pe care
+le rulezi de pe PC.
 
-Containerul `tutor` nu are port publicat: îl apelează doar backend-ul, pe rețeaua internă, cu un token comun.
+**Pornire** (în `.env.prod`, apoi `docker compose -f docker-compose.prod.yml --env-file .env.prod up -d`): `TUTOR_ENABLED=true`, cu
+același `GEMINI_PROJECT` și aceeași cheie JSON (`./secrets/gcp-vertex.json`) ca la importul din poze.
+**Oprire:** `TUTOR_ENABLED=false` (butonul dispare).
 
-**Pornire** (în `.env.prod`, apoi `docker compose -f docker-compose.prod.yml --env-file .env.prod up -d`):
+**Pe un server care avea containerul:** copiază noul `docker-compose.prod.yml`, scoate `tutor` din `COMPOSE_PROFILES` și pornește o dată cu
+`up -d --remove-orphans` (workflow-ul de deploy îl pune singur): containerul vechi e șters, datele rămân. Din `.env.prod` poți șterge
+`TUTOR_SERVICE_TOKEN`, `TUTOR_IMAGE`, `TUTOR_MEM_LIMIT`, `TUTOR_LLM_PROVIDER`, `TUTOR_INDEX_ENGINE`, `TUTOR_ANSWER_ENGINE` și `SOLVE_*`.
+
+**Capitolele se construiesc de pe PC** — fără ele tabela `tutor_chunks` e goală și tutorul răspunde doar „Nu am asta în manual.”.
+Comanda `build_chapter` are nevoie de baza serverului, printr-un tunel, și de pozele capitolului (încărcate din pagina capitolului EN,
+„Adaugă PDF”), care stau în volumul `uploads`.
+
+O singură dată, pe server: pune `TUTOR_DB_PASSWORD` în `.env.prod` (`openssl rand -hex 24`, alta decât `POSTGRES_PASSWORD`, doar litere și cifre)
+și repornește backend-ul. El face contul `mathlms_tutor`, care citește și scrie lecțiile, vede doar enunțurile întrebărilor și nu ajunge la
+conturi, lucrări, note sau mesaje (`backend/src/main/resources/db/tutor-account.sql`); în log apare „The tutor's database account
+mathlms_tutor is ready”. Așa parola principală a bazei nu pleacă de pe server. După o restaurare drepturile le pune tot backend-ul.
+
+Apoi, de pe PC, în Git Bash, din `math-lms/` (cheia Google vine din `tutor/.env`):
 ```bash
-COMPOSE_PROFILES=tutor              # cu monitorizare: COMPOSE_PROFILES=tutor,monitoring
-TUTOR_ENABLED=true
-TUTOR_SERVICE_TOKEN=...             # openssl rand -hex 32 — același șir merge la backend și la tutor
-TUTOR_DB_PASSWORD=...               # openssl rand -hex 24 — alta decât POSTGRES_PASSWORD
-# același GEMINI_PROJECT și aceeași cheie JSON (./secrets/gcp-vertex.json) ca la importul din poze
-```
-La un release (tag `v*`), workflow-ul de deploy pune și `TUTOR_IMAGE` și trage imaginea tutorului doar dacă profilul e pornit.
-
-**Contul din baza de date.** Tutorul nu intră cu contul aplicației, ci cu al lui, `mathlms_tutor`: citește și scrie lecțiile,
-vede doar enunțurile întrebărilor și nu ajunge la conturi, lucrări, note sau mesaje. Contul și drepturile
-(`backend/src/main/resources/db/tutor-account.sql`) le pune backend-ul la fiecare pornire, din `TUTOR_DB_PASSWORD`; compose
-nu pornește fără ea, nici cu tutorul oprit. În logul backend-ului apare „The tutor's database account mathlms_tutor is ready”.
-Parola intră într-un URL, deci doar litere și cifre. Backupurile nu conțin drepturi: după o restaurare le pune tot backend-ul.
-
-**Capitolele trebuie construite pe server** — fără ele tabela `tutor_chunks` e goală și tutorul răspunde doar „Nu am asta în
-manual.”. Pozele capitolului (încărcate din pagina capitolului EN, „Adaugă PDF”) stau în volumul `uploads`, pe care tutorul îl vede
-doar pentru citire:
-```bash
-COMPOSE="docker compose -f docker-compose.prod.yml --env-file .env.prod"
-$COMPOSE exec tutor ls /app/uploads/en-chapters | head            # pozele se văd?
-$COMPOSE exec tutor python -m tutor.build_chapter A1 --dry-run    # ce ar face, fără apeluri plătite
-$COMPOSE exec tutor python -m tutor.build_chapter A1 --max-usd 0.10
+SERVER=root@IP
+COMPOSE="cd /opt/math-lms && docker compose -f docker-compose.prod.yml --env-file .env.prod"
+PGIP=$(ssh $SERVER "docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' mathlms-prod-postgres-1")
+ssh -f -N -L 5544:$PGIP:5432 $SERVER
+mkdir -p tutor/data/server-photos
+ssh $SERVER "$COMPOSE exec -T backend tar cf - -C /app/uploads en-chapters" | tar xf - -C tutor/data/server-photos
+cd tutor
+read -rsp "TUTOR_DB_PASSWORD: " PW; echo
+export DATABASE_URL="postgresql+psycopg://mathlms_tutor:$PW@localhost:5544/mathlms"
+export EN_CHAPTER_IMAGES_DIR=data/server-photos/en-chapters
+uv run python -X utf8 -m tutor.build_chapter A1 --dry-run    # ce ar face, fără apeluri plătite
+uv run python -X utf8 -m tutor.build_chapter A1 --max-usd 0.10
+unset DATABASE_URL EN_CHAPTER_IMAGES_DIR PW; cd ..           # apoi închizi tunelul: închizi fereastra
 ```
 `build_chapter` transcrie pozele (o singură dată pe poză), le taie în pasaje, face embeddings și scrie textul în paginile
-capitolului **doar unde profesorul nu a scris deja** (`--no-publish` = nu scrie deloc text în pagini). Merge numai cu
-`FILE_STORAGE_PROVIDER=local`: cu S3 pozele nu sunt pe disc (neacoperit încă).
+capitolului **doar unde profesorul nu a scris deja** (`--no-publish` = nu scrie deloc text în pagini). Cu
+`FILE_STORAGE_PROVIDER=s3` pozele nu sunt pe disc: le copiezi din bucket, din `uploads/en-chapters/`, în același folder.
 
 **Unde ajung pasajele** depinde de pagina pe care sunt pozele (comanda o spune pe a doua linie, și la `--dry-run`):
 - pe un capitol EN (`A1`…`A15`, `G1`…`G10`) sau pe orice altă pagină făcută de profesor: **rămân pe pagina aceea**, orice
@@ -350,11 +354,8 @@ capitolului **doar unde profesorul nu a scris deja** (`--no-publish` = nu scrie 
 Dacă un pasaj nu are nicio pagină în LMS, comanda scrie `ATENȚIE: N pasaje NU au fost salvate…` cu codurile lipsă (înainte
 tăcea, deși poza fusese citită și plătită).
 
-**Verificare:** `$COMPOSE exec tutor python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8001/health').read())"`
-→ `{"status":"ok"}`; apoi în aplicație, pe o întrebare salvată din „SUBIECTUL I”, „Sugerează indicii (AI)”.
-Cu `TUTOR_ANSWER_ENGINE=python`: „Tutorul nu răspunde acum” = containerul nu rulează; „Tutorul nu e configurat pe server” = tokenul lipsește sau diferă.
-
-**Oprire:** `TUTOR_ENABLED=false` (butonul dispare) și scoți `tutor` din `COMPOSE_PROFILES`.
+**Verificare:** în aplicație, pe o întrebare salvată din „SUBIECTUL I”, „Sugerează indicii (AI)”. Dacă nu merge, mesajul spune de ce
+(proiectul sau cheia Google lipsește, Google e ocupat).
 
 **Caseta elevului „Nu înțeleg…”** (V69) răspunde din aceleași pasaje, dar are comutatorul ei: `TUTOR_STUDENT_ENABLED=true`
 (implicit `false`) și `TUTOR_STUDENT_DAILY_LIMIT` (întrebări pe elev pe zi, implicit 20). Aici **textul scris de elev**
@@ -364,10 +365,9 @@ aproape mereu „Nu am asta în manual.”.
 
 **„Dă-mi una asemănătoare”** (V71) caută prin embedding-urile enunțurilor (întrebări + exemple rezolvate) din
 `similar_index`. Cu `TUTOR_ENABLED=true`, backend-ul face în fiecare noapte (`TUTOR_SIMILAR_INDEX_CRON`, implicit
-03:30) embedding doar pentru enunțurile noi sau schimbate (`TUTOR_INDEX_ENGINE=java`, implicit; cu `python` o face serviciul
-tutor, ca înainte, iar rândurile sunt aceleași, deci poți schimba oricând); ajung la Google doar enunțurile scrise de profesor,
-nimic de la elevi. Prima dată, ca să nu aștepți noaptea: `$COMPOSE exec tutor python -m tutor.similar_index --dry-run`,
-apoi fără `--dry-run`. Pragurile `SIMILAR_MIN_DISTANCE` / `SIMILAR_MAX_DISTANCE` (0,02 / 0,5) nu sunt încă măsurate pe date reale.
+03:30) embedding doar pentru enunțurile noi sau schimbate; ajung la Google doar enunțurile scrise de profesor,
+nimic de la elevi. Prima dată, ca să nu aștepți noaptea, rulezi de pe PC, cu tunelul de
+mai sus, `uv run python -X utf8 -m tutor.similar_index --dry-run`, apoi fără `--dry-run`. Pragurile `SIMILAR_MIN_DISTANCE` / `SIMILAR_MAX_DISTANCE` (0,02 / 0,5) nu sunt încă măsurate pe date reale.
 
 ## 11. Confidențialitatea, acordul părintelui și AI-ul la minori
 

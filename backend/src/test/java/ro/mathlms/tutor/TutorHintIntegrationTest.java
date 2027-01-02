@@ -45,13 +45,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * "Sugerează indicii (AI)" on real Postgres, with the tutor service replaced: what the tutor is asked (the question as
+ * "Sugerează indicii (AI)" on real Postgres, with the writing replaced: what the tutor is asked (the question as
  * text, the exam position only when it names the chapter), what the editor gets back, who may ask, and that asking
  * changes nothing in the question.
  */
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(properties = {"app.tutor.enabled=true", "app.tutor.token=test-token",
-        "app.tutor.answer-engine=python"})
+@SpringBootTest(properties = "app.tutor.enabled=true")
 @AutoConfigureMockMvc
 class TutorHintIntegrationTest {
 
@@ -62,7 +61,7 @@ class TutorHintIntegrationTest {
     @Autowired private QuizItemService itemService;
     @Autowired private QuizItemRepository itemRepository;
     @Autowired private QuizItemHintRepository hintRepository;
-    @MockitoBean private TutorClient tutor;
+    @MockitoBean private TutorAnswers tutor;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private User teacher;
@@ -92,12 +91,12 @@ class TutorHintIntegrationTest {
         return itemRepository.findByQuizIdOrderByPosition(quiz.getId());
     }
 
-    private static TutorClient.Answer threeLevels() {
-        TutorClient.Source page = new TutorClient.Source(1, "AIS5P5", "Ordinea operațiilor", 12);
-        return new TutorClient.Answer(true, List.of(
-                new TutorClient.Step(1, "Întâi paranteza.", List.of(page)),
-                new TutorClient.Step(2, "$7 - 2 = 5$, apoi înmulțirea.", List.of(page)),
-                new TutorClient.Step(3, "$20 - 10 = 10$.", List.of(page))),
+    private static TutorAnswers.Answer threeLevels() {
+        TutorAnswers.Source page = new TutorAnswers.Source(1, "AIS5P5", "Ordinea operațiilor", 12);
+        return new TutorAnswers.Answer(true, List.of(
+                new TutorAnswers.Step(1, "Întâi paranteza.", List.of(page)),
+                new TutorAnswers.Step(2, "$7 - 2 = 5$, apoi înmulțirea.", List.of(page)),
+                new TutorAnswers.Step(3, "$20 - 10 = 10$.", List.of(page))),
                 null, "slot", null, 1500, 400, 0.00035);
     }
 
@@ -118,9 +117,6 @@ class TutorHintIntegrationTest {
         assertThat(body.get("levels").get(0).get("sources").get(0).get("bookPage").asInt()).isEqualTo(12);
         assertThat(body.get("refusal").isNull()).isTrue();
         assertThat(body.get("costUsd").asDouble()).isEqualTo(0.00035);
-        // what it cost is on the monthly AI bill
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM ai_usage WHERE feature = 'tutor-hints' AND input_tokens = 1500"
-                + " AND output_tokens = 400 AND created_at > now() - interval '1 minute'", Long.class)).isPositive();
         // a proposal is not an edit
         assertThat(hintRepository.findByItemIdOrderByPosition(grila.getId())).isEmpty();
         assertThat(itemRepository.findById(grila.getId()).orElseThrow().getSolution()).isNull();
@@ -132,8 +128,8 @@ class TutorHintIntegrationTest {
                 null, null, null, null, null,
                 List.of(new PartRequest("Calculează perimetrul.", 2, "... 2p"),
                         new PartRequest("Calculează aria.", 3, "... 3p")))).getFirst();
-        when(tutor.help(any(), isNull(), anyInt())).thenReturn(new TutorClient.Answer(false, List.of(),
-                new TutorClient.Refusal("too_far", "Nu am asta în manual."), "vector", 0.61, 0, 0, 0.0));
+        when(tutor.help(any(), isNull(), anyInt())).thenReturn(new TutorAnswers.Answer(false, List.of(),
+                new TutorAnswers.Refusal("too_far", "Nu am asta în manual."), "vector", 0.61, 0, 0, 0.0));
 
         JsonNode body = json(ask(open.getId(), asTeacher()).andExpect(status().isOk()));
 
@@ -148,12 +144,12 @@ class TutorHintIntegrationTest {
     @Test
     void whenTheTutorCannotAnswerTheTeacherGetsItsMessage() throws Exception {
         QuizItem item = quiz(new ItemRequest(QuizItemType.OPEN, 0, "Rezolvă $2x = 6$.", 4, null, null)).getFirst();
-        when(tutor.help(any(), any(), anyInt())).thenThrow(new TutorException(TutorClient.UNREACHABLE));
+        when(tutor.help(any(), any(), anyInt())).thenThrow(new TutorException(TutorAnswers.TOO_SLOW));
 
         String message = ask(item.getId(), asTeacher()).andExpect(status().isServiceUnavailable())
                 .andReturn().getResponse().getContentAsString();
 
-        assertThat(message).isEqualTo(TutorClient.UNREACHABLE);
+        assertThat(message).isEqualTo(TutorAnswers.TOO_SLOW);
     }
 
     @Test

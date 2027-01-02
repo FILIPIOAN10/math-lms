@@ -7,7 +7,7 @@ import ro.mathlms.outbox.SchedulingConfig;
 import org.springframework.stereotype.Component;
 
 /**
- * „Dă-mi una asemănătoare": every night {@link TutorIndexes} embeds the questions and worked examples added or changed
+ * „Dă-mi una asemănătoare": every night {@link SimilarIndexer} embeds the questions and worked examples added or changed
  * since the night before (only their statements; paid, but a few cents for a whole bank), so the search finds them the
  * next day. Nothing while the tutor is switched off. A failure is only logged: tomorrow's run catches up.
  */
@@ -17,11 +17,11 @@ public class SimilarIndexJob {
     private static final Logger log = LoggerFactory.getLogger(SimilarIndexJob.class);
 
     private final TutorProperties properties;
-    private final TutorIndexes indexes;
+    private final SimilarIndexer similar;
 
-    public SimilarIndexJob(TutorProperties properties, TutorIndexes indexes) {
+    public SimilarIndexJob(TutorProperties properties, SimilarIndexer similar) {
         this.properties = properties;
-        this.indexes = indexes;
+        this.similar = similar;
     }
 
     @Scheduled(cron = "${app.tutor.similar-index-cron:0 30 3 * * *}", zone = "Europe/Bucharest",
@@ -31,7 +31,7 @@ public class SimilarIndexJob {
             return;
         }
         try {
-            TutorClient.IndexReport report = indexes.indexSimilar();
+            IndexReport report = similar.run();
             log.info("Similar index: {} new, {} unchanged, {} removed", report.inserted(), report.unchanged(),
                     report.removed());
         } catch (TutorException e) {

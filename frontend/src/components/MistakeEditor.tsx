@@ -23,7 +23,7 @@ import { MAX_MISTAKE } from '@/lib/quizStats'
 export function MistakeEditor({ option, aiOn, tutorOn = false, writeLabel = 'Ce greșeală ascunde?', onSaved }: {
   option: OptionStat
   aiOn: boolean
-  /** The tutor service is on: drafts come from the EN lessons, with the page. */
+  /** The tutor is on: drafts come from the EN lessons, with the page. */
   tutorOn?: boolean
   /** The button that opens the empty box. */
   writeLabel?: string

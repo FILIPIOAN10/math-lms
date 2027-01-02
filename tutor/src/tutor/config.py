@@ -22,10 +22,6 @@ class Settings(BaseSettings):
     # The JSON key of the service account (the same one as the backend's GEMINI_CREDENTIALS_FILE), kept outside the repo.
     gemini_credentials_file: str | None = None
 
-    # The HTTP service (`tutor.api`): the shared secret the backend sends in X-Tutor-Token. Without it the service
-    # answers 503 to every help request, so a container started without configuration is never an open model proxy.
-    service_token: SecretStr | None = None
-
     # With LLM_PROVIDER=openai set these too: CHAT_MODEL=gpt-6-luna, EMBEDDING_MODEL=text-embedding-3-small.
     chat_model: str = "gemini-3.8-flash"
     # Reading a page (build_chapter, the PDF/photo transcription) can use another model than the answers students get:
@@ -40,13 +36,6 @@ class Settings(BaseSettings):
     # effort and a strict output schema. Set it only for a model that accepts it.
     chat_temperature: float | None = None
     help_max_output_tokens: int = 3_000
-    # The student's explanation box: two or three sentences, plus whatever the model spends thinking first.
-    explain_max_output_tokens: int = 1_500
-    # The teacher's "Propune din lecții" draft: as short, but a geometry question with a figure the model cannot see
-    # spent the whole 1 500 thinking and the JSON came back cut (2026-11-23), so it gets the help chain's budget.
-    mistake_max_output_tokens: int = 3_000
-    # Naming the rules an exercise needs before the search (one short line, plus the model's thinking).
-    rules_max_output_tokens: int = 1_000
 
     # Help chain: how many textbook passages go into the prompt, and the nearest-passage distance above which the
     # question is declared "not in the book". With gemini-embedding-001 (eval/gemini-report.md, 2027-01-02) no distance
@@ -84,7 +73,7 @@ class Settings(BaseSettings):
     # An estimate (the pilot's 25-35 USD came from these): the Billing page has the real figure.
     solve_price_in_per_million: float = 2.0
     solve_price_out_per_million: float = 12.0
-    # /recap: how many lesson passages, at most, for all the exercises of one pack together, and the output budget (it
+    # tutor.recap: how many lesson passages, at most, for all the exercises of one pack together, and the output budget (it
     # holds the thinking too: 3 000 cut a pyramid recap mid-JSON).
     recap_max_passages: int = 10
     recap_max_output_tokens: int = 8_000

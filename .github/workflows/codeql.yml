@@ -23,7 +23,7 @@ jobs:
             build-mode: none
           - language: javascript-typescript
             build-mode: none
-          - language: python # the tutor
+          - language: python # tutor/, the lesson tools
             build-mode: none
           - language: actions # these workflows
             build-mode: none

@@ -34,7 +34,7 @@ class StudentTutorServiceTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
 
     private StudentTutorService service(boolean tutorOn, boolean studentsOn) {
-        return new StudentTutorService(new TutorProperties(tutorOn, "http://localhost:8001", "t", Duration.ofSeconds(55),
+        return new StudentTutorService(new TutorProperties(tutorOn, Duration.ofSeconds(55),
                 studentsOn, 20), answers, users, mock(QuizAttemptRepository.class), mock(EnChapterRepository.class), jdbc,
                 Clock.systemUTC(), new ConsentPolicy(true));
     }

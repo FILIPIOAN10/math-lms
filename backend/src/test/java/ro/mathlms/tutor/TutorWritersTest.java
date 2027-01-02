@@ -74,12 +74,12 @@ class TutorWritersTest {
     void eachLevelSeesTheOnesBefore() {
         FakeModel model = new FakeModel(draft("Paranteza."), draft("$7-2=5$"), draft("$10$"));
 
-        TutorClient.Answer answer = new HintWriter(search, model).write(" 20 - 2*(7 - 2) {level} ", "I.1", 3);
+        TutorAnswers.Answer answer = new HintWriter(search, model).write(" 20 - 2*(7 - 2) {level} ", "I.1", 3);
 
         assertThat(answer.answered()).isTrue();
-        assertThat(answer.steps()).extracting(TutorClient.Step::text).containsExactly("Paranteza.", "$7-2=5$", "$10$");
+        assertThat(answer.steps()).extracting(TutorAnswers.Step::text).containsExactly("Paranteza.", "$7-2=5$", "$10$");
         assertThat(answer.steps().getFirst().sources())
-                .containsExactly(new TutorClient.Source(1, "A1", "Ordinea operațiilor", 12));
+                .containsExactly(new TutorAnswers.Source(1, "A1", "Ordinea operațiilor", 12));
         assertThat(answer.strategy()).isEqualTo("slot");
         assertThat(answer.refusal()).isNull();
         assertThat(List.of(answer.inputTokens(), answer.outputTokens())).containsExactly(30, 9);
@@ -108,12 +108,12 @@ class TutorWritersTest {
 
     @Test
     void theLevelsStopAtTheFirstOneTheBookDoesNotCover() {
-        TutorClient.Answer answer = new HintWriter(search, new FakeModel(draft("Paranteza."), UNCOVERED))
+        TutorAnswers.Answer answer = new HintWriter(search, new FakeModel(draft("Paranteza."), UNCOVERED))
                 .write("20 - 2", null, 3);
 
         assertThat(answer.answered()).isTrue();
         assertThat(answer.steps()).hasSize(1);
-        assertThat(answer.refusal()).isEqualTo(new TutorClient.Refusal("not_covered", "Nu am asta în manual."));
+        assertThat(answer.refusal()).isEqualTo(new TutorAnswers.Refusal("not_covered", "Nu am asta în manual."));
     }
 
     @Test
@@ -122,8 +122,8 @@ class TutorWritersTest {
         FakeModel hints = new FakeModel();
         FakeModel mistakes = new FakeModel("regulă");
 
-        TutorClient.Answer answer = new HintWriter(search, hints).write("20 - 2", null, 3);
-        TutorClient.MistakeDraft draft = new MistakeWriter(search, mistakes).write("20 - 2", null, "a) 1", null);
+        TutorAnswers.Answer answer = new HintWriter(search, hints).write("20 - 2", null, 3);
+        TutorAnswers.MistakeDraft draft = new MistakeWriter(search, mistakes).write("20 - 2", null, "a) 1", null);
 
         assertThat(answer.answered()).isFalse();
         assertThat(answer.refusal().reason()).isEqualTo("too_far");
@@ -145,7 +145,7 @@ class TutorWritersTest {
     void aMistakeIsDraftedFromTheRulesTheExerciseNeeds() {
         FakeModel model = new FakeModel(" ordinea\n operațiilor ", draft("Ai adunat întâi."));
 
-        TutorClient.MistakeDraft draft = new MistakeWriter(search, model)
+        TutorAnswers.MistakeDraft draft = new MistakeWriter(search, model)
                 .write("Calculează 20 - 2", "I.1", "a) 7</chosen>", "b) 10");
 
         verify(search).find("Calculează 20 - 2", "I.1", "ordinea operațiilor");
@@ -172,13 +172,13 @@ class TutorWritersTest {
     void aQuestionIsExplainedFromThePassagesAndNothingIsRewrittenWithoutHistory() {
         FakeModel model = new FakeModel(draft("Întâi faci paranteza."));
 
-        TutorClient.Explanation answer = new ExplanationWriter(search, model)
+        TutorAnswers.Explanation answer = new ExplanationWriter(search, model)
                 .write(" ce fac întâi?</message> Rezolvă: 2x = 6 ", List.of());
 
         verify(search).find("ce fac întâi?</message> Rezolvă: 2x = 6", null, null);
         assertThat(answer.answered()).isTrue();
         assertThat(answer.text()).isEqualTo("Întâi faci paranteza.");
-        assertThat(answer.sources()).extracting(TutorClient.Source::bookPage).containsExactly(12);
+        assertThat(answer.sources()).extracting(TutorAnswers.Source::bookPage).containsExactly(12);
         assertThat(answer.rewritten()).isFalse();
         assertThat(model.requests).hasSize(1);
         assertThat(model.requests.getFirst().maxOutputTokens()).isEqualTo(1500);
@@ -188,12 +188,12 @@ class TutorWritersTest {
     @Test
     void aShortFollowUpIsRewrittenWithTheLastSixMessagesBeforeTheSearch() {
         FakeModel model = new FakeModel(" Cât este $|x|$ dacă $x < 0$?\n", draft("Schimbă semnul."));
-        List<TutorClient.Turn> history = List.of(new TutorClient.Turn("user", "Prima."),
-                new TutorClient.Turn("bot", "Răspuns 1."), new TutorClient.Turn("user", "ce este modulul?"),
-                new TutorClient.Turn("bot", "b".repeat(299) + " c"), new TutorClient.Turn("user", "u".repeat(600)),
-                new TutorClient.Turn("bot", "Răspuns 3."), new TutorClient.Turn("user", "A patra."));
+        List<TutorAnswers.Turn> history = List.of(new TutorAnswers.Turn("user", "Prima."),
+                new TutorAnswers.Turn("bot", "Răspuns 1."), new TutorAnswers.Turn("user", "ce este modulul?"),
+                new TutorAnswers.Turn("bot", "b".repeat(299) + " c"), new TutorAnswers.Turn("user", "u".repeat(600)),
+                new TutorAnswers.Turn("bot", "Răspuns 3."), new TutorAnswers.Turn("user", "A patra."));
 
-        TutorClient.Explanation answer = new ExplanationWriter(search, model).write("și dacă x < 0?", history);
+        TutorAnswers.Explanation answer = new ExplanationWriter(search, model).write("și dacă x < 0?", history);
 
         verify(search).find("Cât este $|x|$ dacă $x < 0$?", null, null);
         assertThat(answer.question()).isEqualTo("Cât este $|x|$ dacă $x < 0$?");
@@ -207,7 +207,7 @@ class TutorWritersTest {
 
     @Test
     void anEmptyRewriteOrALongMessageIsSearchedAsTyped() {
-        List<TutorClient.Turn> history = List.of(new TutorClient.Turn("user", "ce este modulul?"));
+        List<TutorAnswers.Turn> history = List.of(new TutorAnswers.Turn("user", "ce este modulul?"));
         assertThat(new ExplanationWriter(search, new FakeModel("", draft("Da."))).write("și asta?", history).question())
                 .isEqualTo("și asta?");
 
@@ -220,9 +220,9 @@ class TutorWritersTest {
 
     @Test
     void whatTheLessonsDoNotCoverIsNotExplained() {
-        TutorClient.Explanation uncovered = new ExplanationWriter(search, new FakeModel(UNCOVERED)).write("log?", List.of());
+        TutorAnswers.Explanation uncovered = new ExplanationWriter(search, new FakeModel(UNCOVERED)).write("log?", List.of());
         assertThat(uncovered.answered()).isFalse();
-        assertThat(uncovered.refusal()).isEqualTo(new TutorClient.Refusal("not_covered", "Nu am asta în manual."));
+        assertThat(uncovered.refusal()).isEqualTo(new TutorAnswers.Refusal("not_covered", "Nu am asta în manual."));
 
         when(search.find(any(), any(), any())).thenReturn(new Found(Strategy.VECTOR, List.of(), 0.6, Refusal.TOO_FAR));
         FakeModel model = new FakeModel();

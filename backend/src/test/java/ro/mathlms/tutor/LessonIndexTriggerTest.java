@@ -16,11 +16,10 @@ import static org.mockito.Mockito.when;
 /** Plan step 6: an approval or a show / hide refreshes the tutor's lesson index, after the commit, never blocking. */
 class LessonIndexTriggerTest {
 
-    private final TutorIndexes indexes = mock(TutorIndexes.class);
+    private final LessonIndexer indexer = mock(LessonIndexer.class);
 
     private LessonIndexTrigger trigger(boolean tutorOn) {
-        return new LessonIndexTrigger(new TutorProperties(tutorOn, "http://localhost:8001", "t", Duration.ofSeconds(55),
-                false, 20), indexes, Runnable::run);
+        return new LessonIndexTrigger(new TutorProperties(tutorOn, Duration.ofSeconds(55), false, 20), indexer, Runnable::run);
     }
 
     @AfterEach
@@ -32,23 +31,23 @@ class LessonIndexTriggerTest {
 
     @Test
     void theIndexIsRefreshedOnlyOnceTheChangeIsCommitted() {
-        when(indexes.indexLessons()).thenReturn(new TutorClient.IndexReport(3, 0, 0));
+        when(indexer.run()).thenReturn(new IndexReport(3, 0, 0));
         TransactionSynchronizationManager.initSynchronization();
 
         trigger(true).lessonsChanged();
 
-        verify(indexes, never()).indexLessons();  // a rolled back approval must not reach the index
+        verify(indexer, never()).run();  // a rolled back approval must not reach the index
         TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
-        verify(indexes).indexLessons();
+        verify(indexer).run();
     }
 
     @Test
     void nothingWhileTheTutorIsOffAndAFailureIsOnlyLogged() {
         trigger(false).lessonsChanged();
-        verify(indexes, never()).indexLessons();
+        verify(indexer, never()).run();
 
-        when(indexes.indexLessons()).thenThrow(new TutorException("Tutorul nu răspunde."));
+        when(indexer.run()).thenThrow(new TutorException("Tutorul nu răspunde."));
         assertThatCode(() -> trigger(true).lessonsChanged()).doesNotThrowAnyException();
-        verify(indexes).indexLessons();
+        verify(indexer).run();
     }
 }

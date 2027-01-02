@@ -398,3 +398,22 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+def passage_block(found: Found) -> str:
+    """The numbered passages as the prompt shows them, each one data that cannot close its section."""
+    return "\n\n".join(
+        f"[{p.n}] {passage_heading(p)}\n{_neutralize(p.content)}" for p in found.passages)
+
+
+def checked(found: Found, drafted: Drafted) -> tuple[str, list[Source], str | None]:
+    """The text and the passages it cites, or why it is not shown: not_covered, or no_citation (nobody could check it)."""
+    draft = drafted.draft
+    if not draft.covered or not draft.text.strip():
+        return "", [], "not_covered"
+    by_number = {p.n: p for p in found.passages}
+    cited = [n for n in dict.fromkeys(draft.source_ids) if n in by_number]  # no duplicates, no invented numbers
+    if not cited:
+        return "", [], "no_citation"
+    return draft.text.strip(), [Source(n=n, code=by_number[n].code, title=by_number[n].title,
+                                       book_page=by_number[n].book_page) for n in cited], None

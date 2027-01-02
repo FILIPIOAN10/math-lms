@@ -27,8 +27,9 @@ by default; `backend/.env.example` explains each one.
   accounts and a short walkthrough that builds a full dataset through the UI.
 - **Emails without a real inbox:** `docker compose --profile e2e up -d mailpit`, then start the backend with
   `SMTP_HOST=localhost SMTP_PORT=1025`. The inbox is at http://localhost:8025.
-- **Tutor (optional):** copy `tutor/.env.example` to `tutor/.env`, then
-  `cd tutor && uv sync && uv run uvicorn tutor.api:app --port 8001`, and set `TUTOR_ENABLED=true` in the backend.
+- **Tutor (optional):** set the `GEMINI_*` values and `TUTOR_ENABLED=true` in `backend/.env`. It answers only from the
+  passages in the database; the tools that put them there are in `tutor/` (copy `tutor/.env.example` to `tutor/.env`,
+  then `cd tutor && uv sync`).
 
 ## Tests
 
@@ -87,7 +88,7 @@ step-by-step guide has the server's own details, so it is kept out of this repos
 ```
 backend/      Spring Boot API — src/main/java/ro/mathlms/<domain>, Flyway migrations in src/main/resources/db/migration
 frontend/     React SPA + PWA — src/pages, src/components, src/lib/api/<domain>.ts
-tutor/        Python AI tutor (FastAPI + LangChain + pgvector), its tests and evaluation set
+tutor/        Python lesson tools (photos to passages, exercise checks), their tests and evaluation set
 deploy/       server setup and hardening, backup/restore, dev reset and seed scripts
 monitoring/   Prometheus, Alertmanager and Grafana config
 docs/         features, architecture, development, deployment, testing, security audit, EN chapters, screenshots

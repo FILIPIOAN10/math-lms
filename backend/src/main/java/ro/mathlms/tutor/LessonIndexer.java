@@ -4,7 +4,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 import ro.mathlms.ingest.TextEmbedder;
-import ro.mathlms.tutor.TutorClient.IndexReport;
 
 import java.util.ArrayList;
 import java.util.HashMap;

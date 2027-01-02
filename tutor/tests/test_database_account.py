@@ -1,4 +1,4 @@
-"""In production the tutor signs in to the database with its own account, which reaches the lessons and nothing about
+"""On the server the lesson tools sign in to the database with an account of their own, which reaches the lessons and nothing about
 people (backend/src/main/resources/db/tutor-account.sql). Here the tutor's own code runs with exactly those rights, on the
 whole real schema: a statement that needs a right the file does not give fails here, not on the server."""
 
@@ -17,15 +17,13 @@ from test_lesson_pages import TRANSCRIPT, png
 from test_store import doc
 from test_store_lesson import DRAFT, review
 
-from tutor.api import record_failed_usage
-from tutor.config import Settings, get_settings
+from tutor.config import get_settings
 from tutor.help_chain import DbRetriever
 from tutor.lesson_index import index_lessons
 from tutor.lesson_pages import Picture, store_page
 from tutor.publish import publish_notes
 from tutor.retrieval import STRATEGIES, search, slot_baseline
 from tutor.similar_index import index_similar
-from tutor.solver import SolveError
 from tutor.store import store_chunks
 from tutor.store_lesson import store_lesson
 
@@ -121,15 +119,6 @@ def test_the_similar_exercises_are_indexed_from_the_statements(owner, tutor):
     report = index_similar(tutor, EMBEDDINGS, MODEL)
 
     assert (report.inserted, report.removed) == (1, 1)
-
-
-def test_the_cost_of_a_failed_answer_is_written_down(owner, database):
-    dsn = "postgresql+psycopg://" + "{user}:{password}@{host}:{port}/{dbname}".format(
-        **{"host": "localhost", "port": "5432", **psycopg.conninfo.conninfo_to_dict(database[1])})
-
-    record_failed_usage(Settings(_env_file=None, database_url=dsn), "TUTOR_TEST", SolveError("nu s-a putut", 10, 5))
-
-    assert owner.execute("SELECT input_tokens FROM ai_usage WHERE feature = 'TUTOR_TEST'").fetchone() == (10,)
 
 
 @pytest.mark.parametrize("sql", ["SELECT email FROM users", "SELECT body FROM messages", "SELECT score FROM quiz_attempts",

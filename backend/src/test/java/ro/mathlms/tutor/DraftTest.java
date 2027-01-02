@@ -53,8 +53,8 @@ class DraftTest {
         Draft.Checked shown = new Draft(true, " Întâi paranteza. ", List.of(2, 9, 1, 2)).checkedAgainst(passages);
         assertThat(shown.text()).isEqualTo("Întâi paranteza.");
         assertThat(shown.refusal()).isNull();
-        assertThat(shown.sources()).containsExactly(new TutorClient.Source(2, "A2", "Proporții · Lecția", 0),
-                new TutorClient.Source(1, "A1", "Ordinea operațiilor", 12));
+        assertThat(shown.sources()).containsExactly(new TutorAnswers.Source(2, "A2", "Proporții · Lecția", 0),
+                new TutorAnswers.Source(1, "A1", "Ordinea operațiilor", 12));
 
         assertThat(new Draft(true, "Ceva.", List.of(9)).checkedAgainst(passages).refusal()).isEqualTo("no_citation");
         assertThat(new Draft(false, "Ceva.", List.of(1)).checkedAgainst(passages).refusal()).isEqualTo("not_covered");

@@ -1,6 +1,6 @@
 services:
   postgres:
-    # pgvector/pgvector is the official Postgres image plus the `vector` extension (the tutor service stores
+    # pgvector/pgvector is the official Postgres image plus the `vector` extension (the tutor stores
     # embeddings here). Same major version as before; it is Debian-based, not Alpine, so after switching an old
     # volume run `REINDEX DATABASE mathlms` (text ordering differs between the two C libraries).
     image: pgvector/pgvector:pg16
@@ -50,24 +50,6 @@ services:
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
-
-  # The tutor's help chain over HTTP (tutor/), called only by the backend ("Sugerează indicii (AI)" in the question
-  # editor). Opt-in: `docker compose --profile tutor up -d --build tutor`. GEMINI_PROJECT and GEMINI_CREDENTIALS_FILE come from tutor/.env; the
-  # token must equal the backend's TUTOR_SERVICE_TOKEN. Bound to localhost: the browser never talks to it.
-  tutor:
-    build: ./tutor
-    container_name: mathlms-tutor
-    profiles: ["tutor"]
-    restart: unless-stopped
-    env_file: ./tutor/.env
-    environment:
-      DATABASE_URL: postgresql+psycopg://mathlms:mathlms_dev_password@postgres:5432/mathlms
-      SERVICE_TOKEN: ${TUTOR_SERVICE_TOKEN:-dev-tutor-token}
-    ports:
-      - "127.0.0.1:8001:8001"
-    depends_on:
-      postgres:
-        condition: service_healthy
 
 volumes:
   pgdata:

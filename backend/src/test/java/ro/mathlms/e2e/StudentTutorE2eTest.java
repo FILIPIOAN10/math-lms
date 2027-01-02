@@ -14,10 +14,11 @@ import java.nio.charset.StandardCharsets;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The student's „Nu înțeleg…” box, with a make-believe tutor ({@link FakeTutor}) in place of the AI: an answer with the
+ * The student's „Nu înțeleg…” box, with a make-believe Gemini ({@link FakeGemini}) in place of the AI: an answer with the
  * link to its lesson, a question the lessons do not cover sent to the teacher without a name, the box closed during a
- * test, a tutor that is down, and no box without the agreement for AI. Runs only with {@code -De2e.tutor=true}: it needs
- * a backend started with TUTOR_ENABLED=true, TUTOR_STUDENT_ENABLED=true and TUTOR_BASE_URL on the fake's port.
+ * test, a Google that is down, and no box without the agreement for AI. Runs only with {@code -De2e.tutor=true}: it needs
+ * a backend started with TUTOR_ENABLED=true, TUTOR_STUDENT_ENABLED=true and GEMINI_BASE_URL on the
+ * fake's port, and the database ({@code -De2e.dbUrl}) for the passage it answers from.
  */
 class StudentTutorE2eTest extends E2eBase {
 
@@ -33,6 +34,7 @@ class StudentTutorE2eTest extends E2eBase {
 
     @Test
     void anAnswerLinksToItsLessonAndWhatTheLessonsDoNotCoverReachesTheTeacherWithoutAName() throws IOException {
+        TestDatabase.assumeGiven();
         String email = freshEmail("asistent");
         String name = "Elev Asistent";
         long classId = newStudent(name, email, PASS);
@@ -40,7 +42,8 @@ class StudentTutorE2eTest extends E2eBase {
         ApiSeeder admin = signedIn(ADMIN, PASSWORD);
         String code = "E2E" + (System.nanoTime() % 10_000_000L);
         long chapterId = admin.createEnLesson(code, "Asistent E2E");
-        try (FakeTutor tutor = new FakeTutor("factor comun", "Cauți numărul care se află în fiecare termen.", code, 21)) {
+        TestDatabase.addPassage(chapterId, 21, "Factorul comun se scrie în fața parantezei.", FakeGemini.vectorOfTheWord());
+        try (FakeGemini gemini = new FakeGemini("factor comun", "Cauți numărul care se află în fiecare termen.")) {
             login(email, PASS);
             openBox();
             assertThat(byTestId("tutor-ai-notice").getText()).contains("Asistent AI", "Poate greși");
@@ -57,10 +60,9 @@ class StudentTutorE2eTest extends E2eBase {
             assertThat(answer(2).getText()).contains("Nu am asta în manual.", "Am trimis întrebarea profesorului tău");
 
             // The follow-up went with what was said before it, and nothing says who asked
-            assertThat(tutor.asked()).hasSize(2);
-            assertThat(tutor.asked().get(1).get("history").valueStream().map(turn -> turn.get("role").asString()))
-                    .containsExactly("user", "bot");
-            assertThat(tutor.asked().toString()).doesNotContain(email).doesNotContain(name);
+            assertThat(gemini.asked()).filteredOn(request -> request.contains("<conversation>")).singleElement().asString()
+                    .contains("Elev: Cum scot factor comun?", "Tutor: Cauți numărul care se află în fiecare termen.", unknown);
+            assertThat(gemini.asked().toString()).doesNotContain(email).doesNotContain(name);
 
             answer(1).findElement(By.partialLinkText("Deschide lecția")).click();
             wait.until(ExpectedConditions.urlContains("/capitole/" + chapterId));
@@ -91,15 +93,15 @@ class StudentTutorE2eTest extends E2eBase {
         admin.publish(quizId);
         long attemptId = student.startAttempt(quizId);
 
-        try (FakeTutor tutor = new FakeTutor("2 + 2", "Nu trebuie să ajungă aici.", "X", 1)) {
+        try (FakeGemini gemini = new FakeGemini("2 + 2", "Nu trebuie să ajungă aici.")) {
             login(email, PASS);
             openBox();
             waitForText("Asistentul e oprit cât timp ai un test deschis: „" + title + "”.");
             assertThat(driver.findElements(By.xpath("//button[normalize-space()='Întreabă']"))).isEmpty();
-            // Not only hidden: the server refuses it too, and the tutor hears nothing
+            // Not only hidden: the server refuses it too, and Google hears nothing
             assertThat(student.raw("POST", "/api/quiz/tutor/explain", "application/json",
                     "{\"question\":\"Cât face 2 + 2?\",\"history\":[]}".getBytes(StandardCharsets.UTF_8)).statusCode()).isEqualTo(409);
-            assertThat(tutor.asked()).isEmpty();
+            assertThat(gemini.asked()).isEmpty();
         }
 
         student.submit(attemptId);
@@ -110,16 +112,16 @@ class StudentTutorE2eTest extends E2eBase {
     }
 
     @Test
-    void whileTheTutorIsDownTheQuestionStaysInTheBoxAndIsNotCounted() {
+    void whileGoogleIsDownTheQuestionStaysInTheBoxAndIsNotCounted() {
         String email = freshEmail("asistentoprit");
         newStudent("Elev Asistent Oprit", email, PASS);
         signedIn(email, PASS).finishTour();
 
-        login(email, PASS); // no FakeTutor: nobody answers on its port
+        login(email, PASS); // no FakeGemini: nobody answers on its port
         openBox();
         ask("Cum scot factor comun?");
 
-        waitForText("Tutorul nu răspunde acum. Încearcă din nou peste câteva minute.");
+        waitForText("Asistentul nu e disponibil acum. Încearcă mai târziu.");
         assertThat(field("Ce nu înțelegi?").getAttribute("value")).isEqualTo("Cum scot factor comun?");
         waitForText("Îți mai rămân 20 de întrebări azi.");
         assertThat(driver.findElements(ANSWERS)).isEmpty();

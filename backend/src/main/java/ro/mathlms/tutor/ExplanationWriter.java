@@ -5,7 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import ro.mathlms.ingest.GeminiChatModels;
 import ro.mathlms.tutor.PassageSearch.Found;
-import ro.mathlms.tutor.TutorClient.Turn;
+import ro.mathlms.tutor.TutorAnswers.Turn;
 
 import java.util.List;
 import java.util.Map;
@@ -46,7 +46,7 @@ class ExplanationWriter {
     }
 
     /** @param history what was said before, oldest first */
-    TutorClient.Explanation write(String typed, List<Turn> history) {
+    TutorAnswers.Explanation write(String typed, List<Turn> history) {
         String question = PassageText.strip(typed);
         int input = 0;
         int output = 0;
@@ -72,7 +72,7 @@ class ExplanationWriter {
         } else {
             draft = new Draft.Checked("", List.of(), HintWriter.reason(found));
         }
-        return new TutorClient.Explanation(draft.refusal() == null, draft.text(), draft.sources(),
+        return new TutorAnswers.Explanation(draft.refusal() == null, draft.text(), draft.sources(),
                 HintWriter.refusal(draft.refusal()), standalone, !standalone.equals(question), input, output,
                 TutorAnswers.costUsd(input, output));
     }

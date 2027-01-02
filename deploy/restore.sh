@@ -38,9 +38,7 @@ plain "$UPLOADS_FILE" | tar tz > /dev/null \
   || { echo "cannot read $UPLOADS_FILE (wrong key, or a damaged file) - nothing was changed" >&2; exit 1; }
 
 echo "stopping the app (database and cache keep running)"
-# The tutor too, where it runs: it would connect again to a database that is empty or half restored.
-TUTOR=$($COMPOSE --profile tutor ps --status running --services | grep -x tutor || true)
-$COMPOSE --profile tutor stop frontend backend $TUTOR
+$COMPOSE stop frontend backend
 
 echo "restoring the database"
 # Emptied first, whole: a backup of an older version does not know the newer tables, and `pg_restore --clean` stops at the
@@ -52,8 +50,8 @@ SELECT pg_terminate_backend(pid) FROM pg_stat_activity
 DROP SCHEMA public CASCADE;
 CREATE SCHEMA public;
 SQL
-# --no-owner and --no-privileges: the accounts of the old server may not exist here. The tutor's gets its rights back when
-# the backend starts.
+# --no-owner and --no-privileges: the accounts of the old server may not exist here. The lesson tools' one
+# (TUTOR_DB_PASSWORD) gets its rights back when the backend starts.
 $COMPOSE exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges --exit-on-error' < <(plain "$DB_FILE")
 
 echo "restoring the photos"
@@ -61,5 +59,4 @@ $COMPOSE run --rm --no-deps -T --entrypoint sh backend -c 'rm -rf /app/uploads/*
 
 echo "starting the app"
 $COMPOSE up -d --no-build
-[ -z "$TUTOR" ] || $COMPOSE --profile tutor up -d --no-build tutor   # also when COMPOSE_PROFILES does not name it
 echo "done — check: $COMPOSE ps"

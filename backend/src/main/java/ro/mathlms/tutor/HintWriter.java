@@ -37,9 +37,9 @@ class HintWriter {
     }
 
     /** Levels 1 to {@code levels}, in order; stops at the first one the passages do not cover. */
-    TutorClient.Answer write(String statement, String slot, int levels) {
+    TutorAnswers.Answer write(String statement, String slot, int levels) {
         Found found = search.find(statement, slot, null);
-        List<TutorClient.Step> steps = new ArrayList<>();
+        List<TutorAnswers.Step> steps = new ArrayList<>();
         String refusal = found.usable() ? null : reason(found);
         int input = 0;
         int output = 0;
@@ -54,15 +54,15 @@ class HintWriter {
             Draft.Checked draft = answer.value().checkedAgainst(found.passages());
             refusal = draft.refusal();
             if (refusal == null) {
-                steps.add(new TutorClient.Step(level, draft.text(), draft.sources()));
+                steps.add(new TutorAnswers.Step(level, draft.text(), draft.sources()));
             }
         }
-        return new TutorClient.Answer(!steps.isEmpty(), steps, refusal(refusal),
+        return new TutorAnswers.Answer(!steps.isEmpty(), steps, refusal(refusal),
                 found.strategy().name().toLowerCase(Locale.ROOT), found.bestDistance(), input, output,
                 TutorAnswers.costUsd(input, output));
     }
 
-    private static String given(List<TutorClient.Step> steps) {
+    private static String given(List<TutorAnswers.Step> steps) {
         List<String> lines = steps.stream().map(step -> "Treapta " + step.level() + ": " + step.text()).toList();
         return lines.isEmpty() ? "(nimic încă)" : TutorPrompt.data(String.join("\n", lines));
     }
@@ -71,7 +71,7 @@ class HintWriter {
         return found.refusal() == null ? "no_passages" : found.refusal().name().toLowerCase(Locale.ROOT);
     }
 
-    static TutorClient.Refusal refusal(String reason) {
-        return reason == null ? null : new TutorClient.Refusal(reason, NOT_IN_BOOK);
+    static TutorAnswers.Refusal refusal(String reason) {
+        return reason == null ? null : new TutorAnswers.Refusal(reason, NOT_IN_BOOK);
     }
 }

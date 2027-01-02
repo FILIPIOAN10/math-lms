@@ -32,9 +32,9 @@ public class TutorHintService {
     private static final Logger log = LoggerFactory.getLogger(TutorHintService.class);
 
     static final int LEVELS = 3;
-    /** The tutor service refuses longer statements. */
+    /** Longer statements are refused: the prompt stays small. */
     static final int MAX_STATEMENT = 4000;
-    /** An exam position the tutor's slot map knows: "I.1" .. "III.6" (the service accepts the same shape). */
+    /** An exam position the tutor's slot map knows: "I.1" .. "III.6" (en_chapter_slots). */
     private static final Pattern SLOT = Pattern.compile("^[IVX]{1,4}\\.[0-9]{1,2}$");
 
     public record TutorSettingsDto(boolean enabled) {
@@ -84,14 +84,14 @@ public class TutorHintService {
         }
         // Read in one short transaction, so none stays open while the model writes.
         Exercise exercise = readOnly.execute(status -> exercise(itemId));
-        TutorClient.Answer answer = answers.help(exercise.statement(), exercise.slot(), LEVELS);
+        TutorAnswers.Answer answer = answers.help(exercise.statement(), exercise.slot(), LEVELS);
         log.info("Tutor hints for item {}: answered {}, strategy {}, {} input + {} output tokens (~{} USD)", itemId,
                 answer.answered(), answer.strategy(), answer.inputTokens(), answer.outputTokens(), answer.costUsd());
         List<LevelDto> levels = answer.steps().stream()
-                .map(s -> new LevelDto(s.level(), s.text(), (s.sources() == null ? List.<TutorClient.Source>of() : s.sources())
+                .map(s -> new LevelDto(s.level(), s.text(), (s.sources() == null ? List.<TutorAnswers.Source>of() : s.sources())
                         .stream().map(src -> new SourceDto(src.code(), src.title(), src.bookPage())).toList()))
                 .toList();
-        TutorClient.Refusal refusal = answer.refusal();
+        TutorAnswers.Refusal refusal = answer.refusal();
         return new TutorHintsDto(!levels.isEmpty(), levels, refusal == null ? null : refusal.message(),
                 refusal == null ? null : refusal.reason(), answer.inputTokens(), answer.outputTokens(), answer.costUsd());
     }

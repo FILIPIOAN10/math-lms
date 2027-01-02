@@ -3,7 +3,7 @@ similar_index (V71), so the backend can hand a student the nearest ones by meani
 pgvector, nothing generated. Only the statements are embedded (never a solution, never anything a student wrote).
 
 A run embeds only what is new, changed (content_hash) or embedded by another model; rows of deleted questions go with
-them (ON DELETE CASCADE). The backend runs it every night through POST /similar-index; by hand:
+them (ON DELETE CASCADE). The backend writes the same rows every night (SimilarIndexer.java); by hand:
 
     uv run python -X utf8 -m tutor.similar_index [--dry-run]
 """

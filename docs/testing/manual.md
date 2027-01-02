@@ -992,8 +992,8 @@ Elevul scrie ce nu înțelege, iar un model AI răspunde în 2–3 propoziții *
 scrie „Nu am asta în manual.”, iar întrebarea ajunge în lista profesorului (fără nume, 30 de zile). Oprit cât timp
 elevul are un test cu notă deschis; un număr de întrebări pe zi.
 
-**Pregătire:** e oprit implicit. Pornește serviciul tutor (`cd tutor && uv run uvicorn tutor.api:app --port 8001`) și
-backend-ul cu `TUTOR_ENABLED=true`, `TUTOR_SERVICE_TOKEN=<SERVICE_TOKEN din tutor/.env>`, **`TUTOR_STUDENT_ENABLED=true`**
+**Pregătire:** e oprit implicit. Pornește backend-ul cu `GEMINI_*` completate,
+`TUTOR_ENABLED=true` și **`TUTOR_STUDENT_ENABLED=true`**
 (opțional `TUTOR_STUDENT_DAILY_LIMIT=3` ca să testezi limita). Cât timp lecțiile nu sunt încărcate în `tutor_chunks` (local sunt
 doar câteva bucăți din capitolul I), aproape orice întrebare primește „Nu am asta în manual.”: e comportamentul corect.
 Textul scris de elev pleacă la furnizorul modelului (Gemini).
@@ -1013,16 +1013,15 @@ Textul scris de elev pleacă la furnizorul modelului (Gemini).
 | 11 | Elev: începe un test cu notă (nu exersare) și, din altă filă, deschide caseta | „Asistentul e oprit cât timp ai un test deschis: „…”. Termină-l, apoi întreabă.”, fără câmp de scris |
 | 12 | Predă testul, redeschide caseta | Poți întreba din nou |
 | 13 | Cu `TUTOR_STUDENT_DAILY_LIMIT=3`, pune 4 întrebări | La a 4-a: „Ai folosit toate cele 3 întrebări de azi...”; butonul **Întreabă** e dezactivat |
-| 14 | Oprește serviciul tutor și întreabă | „Tutorul nu răspunde acum...”; întrebarea rămâne în casetă și **nu** se consumă din limita zilei |
+| 14 | Oprește internetul serverului și întreabă | „Asistentul nu e disponibil acum. Încearcă mai târziu.”; întrebarea rămâne în casetă și **nu** se consumă din limita zilei |
 | 15 | În DB: `SELECT * FROM tutor_unanswered_questions ORDER BY id DESC LIMIT 3;` și `SELECT * FROM tutor_daily_usage;` | Doar întrebările fără răspuns (nu și cele cu răspuns); un rând pe elev și zi. În fiecare noapte (04:25) se șterg întrebările mai vechi de 30 de zile, și cu căsuța oprită |
 | 16 | **Admin → Consumul AI** | Linia `tutor-explain` |
 | 17 | Elev → **Contul meu → Cere datele mele** (GDPR), deschide ZIP-ul | În `manifest.json`: `tutorQuestions` cu întrebările lui fără răspuns |
 | 18 | Elev → **Contul meu → Șterge contul** (confirmă din email) | Rândurile lui din cele două tabele dispar |
 
 **Teste automate:** `StudentTutorIntegrationTest` (Testcontainers: linkuri, lista profesorului, test deschis → 409,
-limita → 429, eroare tutor → nu se consumă, GDPR), `StudentTutorServiceTest` (oprit implicit), `TutorClientTest`
-(`/explain`), `tutor/tests/test_explain.py` + `test_api.py` (pytest: doar din pasaje, refuz, continuări, regulile din
-prompt), `StudentTutorBox.test.tsx` și `TutorQuestionsSection.test.tsx` (Vitest), `StudentTutorE2eTest` (în browser, cu un tutor de probă).
+limita → 429, eroare tutor → nu se consumă, GDPR), `StudentTutorServiceTest` (oprit implicit), `TutorWritersTest`
+(doar din pasaje, refuz, continuări), `StudentTutorBox.test.tsx` și `TutorQuestionsSection.test.tsx` (Vitest), `StudentTutorE2eTest` (în browser, cu un Gemini de probă).
 
 ### 58. „De ce am greșit?” pe pagina de rezultat (V70) — ca elev, apoi ca profesor, apoi din nou ca elev
 **Deocamdată scos:** elevul nu vede butonul „De ce am greșit?” (`frontend/src/lib/inWork.ts`). Pașii de mai jos sunt pentru când e
@@ -1035,7 +1034,7 @@ atunci, **toți** elevii care au ales acea variantă văd explicația pe rezulta
 generat de AI nu ajunge la elev nevăzut de profesor; un apel AI pe variantă, nu pe elev.
 
 **Pregătire:** butonul elevului și lista profesorului merg mereu. **Propune din lecții** apare doar cu `TUTOR_ENABLED=true`
-(serviciul tutor pornit, `TUTOR_SERVICE_TOKEN`); cât timp lecțiile nu sunt încărcate în `tutor_chunks`, răspunsul e de
+(și `GEMINI_*`); cât timp lecțiile nu sunt încărcate în `tutor_chunks`, răspunsul e de
 obicei „Nu am asta în manual.”, iar profesorul scrie explicația de mână.
 
 | # | Ce faci | Ce trebuie să vezi |

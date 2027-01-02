@@ -21,7 +21,7 @@ import java.util.List;
 
 /**
  * The student's "Nu înțeleg…" box: whether it is open for them, and an explanation from the lessons (a POST because it
- * calls the model and counts against the day's questions). The browser never reaches the tutor service itself.
+ * calls the model and counts against the day's questions). Every rule is checked in {@link StudentTutorService}.
  */
 @RestController
 @PreAuthorize("hasRole('STUDENT')")
@@ -49,8 +49,8 @@ public class StudentTutorController {
 
     @PostMapping("/api/quiz/tutor/explain")
     public ExplanationDto explain(@Valid @RequestBody ExplainRequest request, Authentication auth) {
-        List<TutorClient.Turn> history = request.history() == null ? List.of()
-                : request.history().stream().map(t -> new TutorClient.Turn(t.role(), t.text())).toList();
+        List<TutorAnswers.Turn> history = request.history() == null ? List.of()
+                : request.history().stream().map(t -> new TutorAnswers.Turn(t.role(), t.text())).toList();
         return service.explain(auth.getName(), request.question(), history);
     }
 

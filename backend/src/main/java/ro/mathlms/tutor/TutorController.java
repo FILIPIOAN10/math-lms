@@ -17,8 +17,7 @@ import java.util.List;
 
 /**
  * The tutor in the question editor: whether it is switched on, and its hint proposals for one question (a POST because
- * it calls the model and costs). The browser never reaches the tutor service itself - only through here, after the
- * same ownership check as editing the question.
+ * it calls the model and costs), after the same ownership check as editing the question.
  */
 @RestController
 @PreAuthorize("hasAnyRole('ADMIN','TEACHER')")

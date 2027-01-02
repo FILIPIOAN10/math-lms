@@ -24,7 +24,7 @@ PowerShell 5 nu are `&&`: întâi `cd`, apoi comanda, pe rânduri separate.
 | 2 | `cd backend` apoi `.\mvnw spring-boot:run` | `Started BackendApplication` |
 | 3 | `cd frontend` apoi `npm run dev` | `Local: http://localhost:5173/` |
 
-Opțional, pentru secțiunea M (indicii AI): fereastra 4, `cd tutor && uv run uvicorn …` (vezi `tutor/CHECKLIST.md`).
+Opțional, pentru secțiunea M (indicii AI): `GEMINI_*` și `TUTOR_ENABLED=true` în `backend/.env`.
 
 ### 0.2 `backend/.env` pentru testare locală
 
@@ -34,7 +34,7 @@ Opțional, pentru secțiunea M (indicii AI): fereastra 4, `cd tutor && uv run uv
 | `TWO_FACTOR_REQUIRED_FOR_ADMIN` | `false` pentru E2E și testarea zilnică; `true` doar când testezi B4.1 / B4.6 | cu `true`, `admin@` fără 2FA primește 403 `TWO_FACTOR_SETUP_REQUIRED` și toate E2E de profesor pică |
 | `AI_IMPORT_ENABLED` / `AI_PROVIDER` | `true` / `fake` | import AI fără cost (secțiunea L) |
 | `AI_GRADING_ENABLED` / `AI_GRADING_PROVIDER` | `true` / `fake` | barem + propuneri AI fără cost (I6) |
-| `TUTOR_ENABLED` | `true` doar cu tutorul pornit | butonul „Sugerează indicii (AI)” (F9) |
+| `TUTOR_ENABLED` | `true` doar cu `GEMINI_*` completate | butonul „Sugerează indicii (AI)” (F9) |
 
 După orice schimbare în `.env`: Ctrl+C în fereastra 2 și pornești din nou.
 
@@ -235,8 +235,8 @@ Pregătire: profesor2 din C1, cu 2FA dacă e cerut. Adminul are clasa „7A” �
 - [ ] **F6** Copiază testul → **Aștepți:** copie ciornă, fără încercări.
 - [ ] **F7** Publică / Retrage publicarea; șterge un test *cu* încercări → **Aștepți:** refuzat cu mesaj.
 - [ ] **F8** Dintr-un capitol: **Creează test din capitol** → test precompletat din exercițiile capitolului.
-- [ ] **F9** (cu tutorul pornit) **Sugerează indicii (AI)** pe o întrebare → **Aștepți:** indiciu, indiciu mai mare, rezolvare, cu
-  paginile capitolului EN folosite; tutorul oprit → mesaj „indisponibil”, nu crash.
+- [ ] **F9** (cu `TUTOR_ENABLED=true`) **Sugerează indicii (AI)** pe o întrebare → **Aștepți:** indiciu, indiciu mai mare, rezolvare, cu
+  paginile capitolului EN folosite; fără internet → mesaj, nu crash.
 - [ ] **F10** Statistici test (`/admin/quizzes/:id/stats`) după ce 2 elevi l-au dat → media și procentul pe întrebare corecte.
 
 ---

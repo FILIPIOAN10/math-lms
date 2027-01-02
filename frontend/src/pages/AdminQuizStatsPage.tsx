@@ -203,7 +203,7 @@ export function AdminQuizStatsPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [aiOn, setAiOn] = useState(false) // "Propune cu AI" only where the server has the AI switched on
-  const [tutorOn, setTutorOn] = useState(false) // "Propune din lecții" only where the tutor service is on
+  const [tutorOn, setTutorOn] = useState(false) // "Propune din lecții" only where the tutor is on
   // The questions whose "Asta e varianta corectă" buttons the teacher opened.
   const [keyOpen, setKeyOpen] = useState<ReadonlySet<number>>(new Set(wanted === null ? [] : [wanted]))
   const toggleKey = (itemId: number) =>

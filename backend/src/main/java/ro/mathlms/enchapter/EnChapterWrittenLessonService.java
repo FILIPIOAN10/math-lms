@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A chapter's NEW lesson (V78): written from all its sources and checked claim by claim by the tutor service
+ * A chapter's NEW lesson (V78): written from all its sources and checked claim by claim by the lesson tools
  * (tutor.synthesize, tutor.verify_lesson, tutor.store_lesson). The teacher reads it with the colours of the checks,
  * may correct the text, and approves it; a student or a parent reads it only once it is approved AND the chapter is
  * shown ("Arată-o elevilor", en_chapters.lesson_published).

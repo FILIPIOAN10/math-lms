@@ -69,9 +69,7 @@ jobs:
           JWT_SECRET=$(openssl rand -hex 32)
           EMAIL_TOKEN_SECRET=$(openssl rand -hex 32)
           TOTP_ENC_KEY=$(openssl rand -hex 32)
-          # Required by docker-compose.prod.yml even where their services are not started (tutor, monitoring profiles)
-          TUTOR_SERVICE_TOKEN=$(openssl rand -hex 32)
-          TUTOR_DB_PASSWORD=$(openssl rand -hex 16)
+          # Required by docker-compose.prod.yml even where its service is not started (monitoring profile)
           GRAFANA_PASSWORD=$(openssl rand -hex 16)
           GOOGLE_CLIENT_ID=dummy
           GOOGLE_CLIENT_SECRET=dummy

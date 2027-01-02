@@ -5,8 +5,7 @@ from fakes import FakeModel, passage, service, usable, written
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 
-from tutor.explain import passage_block
-from tutor.help_chain import NOT_IN_BOOK, DbRetriever, Found, Source, _neutralize
+from tutor.help_chain import NOT_IN_BOOK, DbRetriever, Found, Source, _neutralize, passage_block
 from tutor.store import store_chunks
 
 

@@ -45,6 +45,12 @@ final class TestDatabase {
         run("INSERT INTO en_photo_lessons (photo_id, markdown) VALUES (?, ?) RETURNING photo_id", photoId, markdown);
     }
 
+    /** One passage of a lesson page, as the import of the chapter's photos leaves it, standing at {@code vector}. */
+    static void addPassage(long chapterId, int page, String content, String vector) {
+        run("INSERT INTO tutor_chunks (chapter_id, kind, position, content, content_hash, embedded_with, embedding, book_page) "
+                + "VALUES (?, 'THEORY', 1, ?, ?, 'e2e', ?::vector, ?) RETURNING id", chapterId, content, "e".repeat(64), vector, page);
+    }
+
     /** What the tutor writes at night for „Dă-mi una asemănătoare”: where a question stands among the others. */
     static void indexQuestion(long itemId, String vector) {
         run("INSERT INTO similar_index (item_id, content_hash, embedded_with, embedding) VALUES (?, ?, 'e2e', ?::vector) "

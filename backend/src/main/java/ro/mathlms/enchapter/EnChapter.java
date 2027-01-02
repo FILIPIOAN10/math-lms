@@ -60,7 +60,7 @@ public class EnChapter {
     private String notes;
 
     /**
-     * The MD5 of the text tutor.build_chapter last wrote into {@link #notes} (V76). Written by the tutor service only:
+     * The MD5 of the text tutor.build_chapter last wrote into {@link #notes} (V76). Written by the lesson tools (tutor/) only:
      * while it still matches, the text is the AI's, unedited ({@link #notesWrittenByAi}).
      */
     @Column(name = "notes_generated_md5", insertable = false, updatable = false)

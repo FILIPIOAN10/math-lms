@@ -126,7 +126,7 @@ set_var() { if grep -q "^$1=" "$ENV"; then sed -i "s|^$1=.*|$1=$2|" "$ENV"; else
 # ---------------------------------------------------------------------------------------------- 4. validate .env.prod
 log "Checking $ENV"
 problems=()
-for k in POSTGRES_PASSWORD TUTOR_SERVICE_TOKEN TUTOR_DB_PASSWORD REDIS_PASSWORD JWT_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET ADMIN_EMAILS \
+for k in POSTGRES_PASSWORD REDIS_PASSWORD JWT_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET ADMIN_EMAILS \
          METRICS_TOKEN GRAFANA_PASSWORD BACKEND_IMAGE FRONTEND_IMAGE PRIVACY_OPERATOR PRIVACY_CONTACT; do
   [ -n "$(get "$k")" ] || problems+=("$k is empty")
 done
@@ -137,7 +137,7 @@ email_key="$(get EMAIL_TOKEN_SECRET)"; totp_key="$(get TOTP_ENC_KEY)"
 [ "${#email_key}" -ge 32 ] || problems+=("EMAIL_TOKEN_SECRET must be set, at least 32 characters (openssl rand -hex 32)")
 [ "${#totp_key}" -ge 32 ] || problems+=("TOTP_ENC_KEY must be set, at least 32 characters (openssl rand -hex 32)")
 { [ "$email_key" != "$jwt" ] && [ "$totp_key" != "$jwt" ] && [ "$email_key" != "$totp_key" ]; }   || problems+=("JWT_SECRET, EMAIL_TOKEN_SECRET and TOTP_ENC_KEY must all be different")
-tutor_db="$(get TUTOR_DB_PASSWORD)"
+tutor_db="$(get TUTOR_DB_PASSWORD)"   # optional: only for the lesson tools run from a PC (docs/DEPLOY.md §10)
 [ "$tutor_db" != "$(get POSTGRES_PASSWORD)" ] || problems+=("TUTOR_DB_PASSWORD must differ from POSTGRES_PASSWORD")
 case "$tutor_db" in *[!A-Za-z0-9]*) problems+=("TUTOR_DB_PASSWORD must have only letters and digits, it goes into a URL (openssl rand -hex 24)") ;; esac
 case "$(get FRONTEND_BASE_URL)" in https://*.example.*|"") problems+=("FRONTEND_BASE_URL is still the placeholder") ;; https://*) ;; *) problems+=("FRONTEND_BASE_URL must start with https://") ;; esac
@@ -165,7 +165,7 @@ if [ -n "$DOMAIN" ]; then
 fi
 PORT="$(get HTTP_PORT)"; PORT="${PORT:-80}"
 
-# secrets/ keeps the owners the containers need (101:102 for the backend, pinned in backend/Dockerfile; an ACL for the tutor; docs/DEPLOY.md §8):
+# secrets/ keeps the owners the containers need (101:102 for the backend, pinned in backend/Dockerfile; docs/DEPLOY.md §8):
 # a re-run of this script must not take the Google key away from them.
 find "$DEPLOY_PATH" -path "$DEPLOY_PATH/secrets" -prune -o -exec chown "$RUN_USER:$RUN_USER" {} +
 

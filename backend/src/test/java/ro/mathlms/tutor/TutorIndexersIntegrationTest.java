@@ -15,7 +15,6 @@ import ro.mathlms.enchapter.EnChapterExampleRepository;
 import ro.mathlms.enchapter.EnChapterRepository;
 import ro.mathlms.ingest.ExtractionException;
 import ro.mathlms.ingest.TextEmbedder;
-import ro.mathlms.tutor.TutorClient.IndexReport;
 
 import java.util.ArrayList;
 import java.util.List;

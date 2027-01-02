@@ -22,7 +22,7 @@ class MistakeDraftServiceTest {
         TutorAnswers answers = mock(TutorAnswers.class);
         QuizOptionRepository options = mock(QuizOptionRepository.class);
         MistakeDraftService service = new MistakeDraftService(
-                new TutorProperties(false, "http://localhost:8001", "t", Duration.ofSeconds(55), false, 20), answers,
+                new TutorProperties(false, Duration.ofSeconds(55), false, 20), answers,
                 mock(TutorHintService.class), options, mock(LessonLinks.class),
                 mock(PlatformTransactionManager.class));
 
@@ -33,8 +33,8 @@ class MistakeDraftServiceTest {
 
     @Test
     void aPageOfTheClassLessonIsLinkedBeforeAPassageReadInAWholeTextbook() {
-        TutorClient.Source manual = new TutorClient.Source(1, "G1", "Segmente · Manual clasa a V-a, pagina 212", 0);
-        TutorClient.Source lesson = new TutorClient.Source(2, "G3", "Triunghiul", 4);
+        TutorAnswers.Source manual = new TutorAnswers.Source(1, "G1", "Segmente · Manual clasa a V-a, pagina 212", 0);
+        TutorAnswers.Source lesson = new TutorAnswers.Source(2, "G3", "Triunghiul", 4);
 
         assertThat(MistakeDraftService.lessonPagesFirst(java.util.List.of(manual, lesson))).containsExactly(lesson, manual);
         assertThat(MistakeDraftService.lessonPagesFirst(java.util.List.of(manual))).containsExactly(manual);
