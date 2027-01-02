@@ -110,16 +110,18 @@ function TabIcon({ icon: Icon, current }: { icon: NavItem['icon']; current: bool
 
 /**
  * The phone's navigation: a tab bar at the bottom, where the thumb is, instead of a row of links under the name that
- * scrolls sideways and hides the last ones. With more links than fit, the last tab opens "Mai mult" with the rest;
- * it closes on Escape, on a tap outside it, and once a page is picked.
+ * scrolls sideways and hides the last ones. With more links than fit, the last tab opens "Mai mult" with the rest
+ * and the rarer pages; it closes on Escape, on a tap outside it, and once a page is picked.
  */
 function TabBar({ role, counts, pathname }: { role: Role; counts: Counts; pathname: string }) {
-  const { main, more } = tabBarItems(role)
+  const { main, more, rare } = tabBarItems(role)
   const [open, setOpen] = useState(false)
   const menuId = useId()
   const bar = useRef<HTMLDivElement>(null)
   const moreButton = useRef<HTMLButtonElement>(null)
-  const currentInMore = more.some((item) => isNavActive(item, pathname))
+  // As in the side menu: on a rarer page its own link is the current one, not the link that groups it.
+  const rareActive = rare.some((item) => isNavActive(item, pathname))
+  const currentInMore = rareActive || more.some((item) => isNavActive(item, pathname))
 
   useEffect(() => {
     if (!open) return
@@ -146,7 +148,7 @@ function TabBar({ role, counts, pathname }: { role: Role; counts: Counts; pathna
     >
       <div ref={bar} className="relative mx-auto flex max-w-lg">
         {main.map((item) => {
-          const current = isNavActive(item, pathname)
+          const current = !rareActive && isNavActive(item, pathname)
           return (
             <Link
               key={item.to}
@@ -167,7 +169,7 @@ function TabBar({ role, counts, pathname }: { role: Role; counts: Counts; pathna
             </Link>
           )
         })}
-        {more.length > 0 && (
+        {more.length + rare.length > 0 && (
           <>
             <button
               ref={moreButton}
@@ -188,10 +190,11 @@ function TabBar({ role, counts, pathname }: { role: Role; counts: Counts; pathna
                 aria-label="Mai mult"
                 className="absolute right-2 bottom-full mb-2 max-h-[70vh] min-w-48 overflow-y-auto rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg"
               >
-                {more.map((item) => {
-                  const current = isNavActive(item, pathname)
+                {[...more, ...rare].map((item) => {
+                  const isRare = rare.includes(item)
+                  const current = (isRare || !rareActive) && isNavActive(item, pathname)
                   return (
-                    <li key={item.to}>
+                    <li key={item.to} className={cn(more.length > 0 && item === rare[0] && 'mt-1 border-t pt-1')}>
                       <Link
                         to={item.to}
                         aria-current={current ? 'page' : undefined}
@@ -203,6 +206,7 @@ function TabBar({ role, counts, pathname }: { role: Role; counts: Counts; pathna
                       >
                         <item.icon aria-hidden="true" className="size-5 text-muted-foreground" />
                         {item.label}
+                        {item.count && <CountBadge kind={item.count} n={counts[item.count]} className="ml-auto" />}
                       </Link>
                     </li>
                   )

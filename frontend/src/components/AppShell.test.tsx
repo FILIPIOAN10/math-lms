@@ -331,7 +331,22 @@ describe('AppShell', () => {
       expect(tabLabels()).toEqual(['Acasă', 'Clase', 'Teste', 'Corectură'])
       await userEvent.click(within(tabBar()).getByRole('button', { name: 'Mai mult' }))
       expect(within(screen.getByRole('list', { name: 'Mai mult' })).getAllByRole('link').map((l) => l.textContent))
-        .toEqual(['Elevi', 'Mesaje', 'Calendar'])
+        .toEqual(['Elevi', 'Mesaje', 'Calendar', 'Capitole EN', 'Banca de întrebări', 'Greșeli tipice', 'Jurnal', 'Școli'])
+    })
+
+    it('marks a rarer page under "Mai mult", not the tab that groups it, and shows what waits there', async () => {
+      api.listFeedback.mockResolvedValue([{ id: 1 }, { id: 2 }])
+      auth.value.user = user({ role: 'ADMIN' })
+      renderShell('/admin/en-chapters')
+      expect(within(tabBar()).getByRole('link', { name: 'Clase' })).not.toHaveAttribute('aria-current')
+      const more = within(tabBar()).getByRole('button', { name: 'Mai mult' })
+      expect(more).toHaveAttribute('data-current', 'true')
+
+      await userEvent.click(more)
+      const list = within(screen.getByRole('list', { name: 'Mai mult' }))
+      expect(list.getByRole('link', { name: 'Capitole EN' })).toHaveAttribute('aria-current', 'page')
+      expect(await list.findByRole('link', { name: 'Jurnal, 2 mesaje despre ce nu merge' })).toBeInTheDocument()
+      api.listFeedback.mockResolvedValue([])
     })
 
     it('shows the parent links in the tab bar', () => {

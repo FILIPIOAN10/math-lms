@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { Role } from '@/lib/api'
-import { isNavActive, navItems, PRACTICE_PAGES, sideNavGroups, STUDENT_INNER_PAGES, tabBarItems } from '@/lib/roles'
+import { isNavActive, navItems, PRACTICE_PAGES, secondaryNavItems, sideNavGroups, STUDENT_INNER_PAGES, tabBarItems } from '@/lib/roles'
 
 const ROLES: Role[] = ['STUDENT', 'PARENT', 'PRINCIPAL', 'ADMIN', 'TEACHER']
+
+describe('tabBarItems', () => {
+  it.each(ROLES)('reaches on a phone every page the side menu has for %s, each once', (role) => {
+    const { main, more, rare } = tabBarItems(role)
+    expect([...main, ...more, ...rare]).toEqual([...navItems(role), ...secondaryNavItems(role)])
+  })
+})
 
 describe('sideNavGroups', () => {
   it.each(ROLES)('keeps every link of %s exactly once, in groups of at most 7', (role) => {
@@ -20,7 +27,7 @@ describe('sideNavGroups', () => {
   it('gives a student five links that all fit the tab bar, with every other page inside one of them', () => {
     const links = navItems('STUDENT')
     expect(links.map((i) => i.to)).toEqual(['/', '/quizzes', '/exersez', '/progress', '/mesaje'])
-    expect(tabBarItems('STUDENT')).toEqual({ main: links, more: [] })
+    expect(tabBarItems('STUDENT')).toEqual({ main: links, more: [], rare: [] })
 
     const parentOf = (pathname: string) => links.filter((i) => isNavActive(i, pathname)).map((i) => i.to)
     for (const { to } of PRACTICE_PAGES) expect(parentOf(to)).toEqual(['/exersez'])

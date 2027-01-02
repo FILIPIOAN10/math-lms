@@ -76,7 +76,7 @@ const NAV: Record<Role, NavItem[]> = {
 }
 
 /**
- * The pages a role opens rarely, under "Mai mult" in the computer's side menu (and in the search, Ctrl+K): kept out
+ * The pages a role opens rarely, under "Mai mult" in the side menu and on the phone (and in the search, Ctrl+K): kept out
  * of the main links so those stay five. A student's and a parent's pages all fit the main links.
  */
 const MORE: Record<Role, NavItem[]> = {
@@ -190,10 +190,11 @@ const TAB_BAR_SIZE = 5
 
 /**
  * The phone's tab bar: every link when they all fit (the student's five do), otherwise the first four plus a
- * "Mai mult" menu with the rest.
+ * "Mai mult" menu with the rest and, under a line (`rare`), the pages the computer's side menu keeps there.
  */
-export function tabBarItems(role: Role): { main: NavItem[]; more: NavItem[] } {
+export function tabBarItems(role: Role): { main: NavItem[]; more: NavItem[]; rare: NavItem[] } {
   const items = NAV[role]
-  if (items.length <= TAB_BAR_SIZE) return { main: items, more: [] }
-  return { main: items.slice(0, TAB_BAR_SIZE - 1), more: items.slice(TAB_BAR_SIZE - 1) }
+  const rare = MORE[role]
+  if (items.length <= TAB_BAR_SIZE && rare.length === 0) return { main: items, more: [], rare }
+  return { main: items.slice(0, TAB_BAR_SIZE - 1), more: items.slice(TAB_BAR_SIZE - 1), rare }
 }
